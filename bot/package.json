@@ -1,12 +1,28 @@
 {
-    "name": "aira",
-    "module": "index.ts",
-    "type": "module",
-    "private": true,
-    "devDependencies": {
-        "@types/bun": "latest"
-    },
-    "peerDependencies": {
-        "typescript": "^5"
-    }
+  "name": "aira-bot",
+  "type": "module",
+  "private": true,
+  "devDependencies": {
+    "@types/bun": "latest",
+    "@types/node": "^25.6.0"
+  },
+  "peerDependencies": {
+    "typescript": "^6.0.2"
+  },
+  "author": "YOG TANDEL",
+  "repository": {
+    "url": "https://github.com/YogTandel/Aira"
+  },
+  "dependencies": {
+    "chalk": "^5.6.2",
+    "discord.js": "^14.26.3",
+    "dotenv": "^17.4.2",
+    "gradient-string": "^3.0.0",
+    "winston": "^3.19.0"
+  },
+  "scripts": {
+    "dev": "bun --watch src/index.ts",
+    "cmd": "bun run src/deploy.ts",
+    "start": "bun run src/index.ts"
+  }
 }
