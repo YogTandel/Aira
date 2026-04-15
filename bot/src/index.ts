@@ -4,9 +4,16 @@ import { showBanner } from '@/utils/banner';
 import { Client, GatewayIntentBits } from 'discord.js';
 import { handlePrefix } from '@/handlers/prefixHandler';
 import { loadCommands } from '@/handlers/commandHandler';
-import { sendCommandLog, sendErrorLog, sendStartupLog } from '@/utils/webhookLogger';
+import {
+  sendCommandLog,
+  sendErrorLog,
+  sendShutdownLog,
+  sendStartupLog,
+} from '@/utils/webhookLogger';
 
-// 🔥 Global error handlers
+/**
+ * Global error handlers
+ */
 process.on('unhandledRejection', (err) => {
   sendErrorLog(err, 'Unhandled Rejection');
 });
@@ -25,7 +32,11 @@ const client = new Client({
 
 const commands = loadCommands();
 
-// 🔥 Ready event
+let isShuttingDown = false;
+
+/**
+ * Ready event
+ */
 client.once('clientReady', (client) => {
   showBanner();
 
@@ -35,7 +46,9 @@ client.once('clientReady', (client) => {
   sendStartupLog(client);
 });
 
-// 🔥 Client-level error
+/**
+ * Client-level error
+ */
 client.on('error', (err) => {
   sendErrorLog(err, 'Client Error');
 });
@@ -75,7 +88,43 @@ client.on('messageCreate', async (message) => {
   handlePrefix(message, commands, client);
 });
 
-// 🔥 Login with error catch
+/**
+ * Graceful shutdown
+ */
+async function shutdown(signal: string) {
+  if (isShuttingDown) return;
+  isShuttingDown = true;
+
+  try {
+    logger.warn(`[SHUTDOWN] (${signal})`);
+
+    await sendShutdownLog(client, signal);
+
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+
+    await client.destroy();
+
+    logger.info('✅ Discord client destroyed');
+
+    process.exit(0);
+  } catch (err) {
+    logger.error('Shutdown error');
+    await sendErrorLog(err, 'Shutdown Error');
+
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    process.exit(1);
+  }
+}
+
+/**
+ * Handle termination signals for graceful shutdown
+ */
+process.on('SIGINT', () => shutdown('SIGINT'));
+process.on('SIGTERM', () => shutdown('SIGTERM'));
+
+/**
+ * Login with error catch
+ */
 client.login(process.env.TOKEN).catch((err) => {
   sendErrorLog(err, 'Login Failed');
 });

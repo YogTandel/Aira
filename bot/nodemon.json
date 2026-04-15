@@ -1,0 +1,14 @@
+{
+  "watch": ["src"],
+  "ext": "ts,json",
+  "ignore": ["node_modules", "dist", ".git", ".env", "*.log"],
+  "exec": "bun run src/index.ts",
+  "delay": "300",
+  "signal": "SIGINT",
+  "restartable": "rs",
+  "env": {
+    "NODE_ENV": "development"
+  },
+  "verbose": false,
+  "legacyWatch": false
+}

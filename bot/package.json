@@ -4,7 +4,8 @@
   "private": true,
   "devDependencies": {
     "@types/bun": "latest",
-    "@types/node": "^25.6.0"
+    "@types/node": "^25.6.0",
+    "nodemon": "^3.1.14"
   },
   "peerDependencies": {
     "typescript": "^6.0.2"
@@ -21,7 +22,7 @@
     "winston": "^3.19.0"
   },
   "scripts": {
-    "dev": "bun --watch src/index.ts",
+    "dev": "nodemon",
     "cmd": "bun run src/deploy.ts",
     "start": "bun run src/index.ts"
   }

@@ -1,19 +1,35 @@
-import { EmbedBuilder, MessageFlags, SlashCommandBuilder } from 'discord.js';
+import {
+  ContainerBuilder,
+  MessageFlags,
+  SectionBuilder,
+  SeparatorBuilder,
+  SeparatorSpacingSize,
+  SlashCommandBuilder,
+  TextDisplayBuilder,
+  ThumbnailBuilder,
+} from 'discord.js';
 
 export const data = new SlashCommandBuilder().setName('help').setDescription('Show all commands');
 
-// 🔥 shared response
-function getHelpMessage() {
-  return new EmbedBuilder().setTitle('📖 Help Menu').setColor('#1C1F26').addFields(
-    {
-      name: '🛠️ Admin',
-      value: '`/help` → Show help menu',
-    },
-    {
-      name: '📘 General',
-      value: '`/ping` → Ping command',
-    },
-  );
+const TOTAL_COMMANDS = 2;
+
+function buildHelpContainer(client?: any) {
+  return new ContainerBuilder()
+    .addSectionComponents(
+      new SectionBuilder()
+        .addTextDisplayComponents(
+          new TextDisplayBuilder().setContent('- **Aira Help Menu**'),
+          new TextDisplayBuilder().setContent(
+            [`> Prefix: \`${process.env.PREFIX}\``, `> Commands: \`${TOTAL_COMMANDS}\``].join('\n'),
+          ),
+        )
+        .setThumbnailAccessory(
+          new ThumbnailBuilder().setURL(client?.user?.displayAvatarURL({ size: 256 })),
+        ),
+    )
+    .addSeparatorComponents(
+      new SeparatorBuilder().setSpacing(SeparatorSpacingSize.Small).setDivider(true),
+    );
 }
 
 /**
@@ -21,8 +37,8 @@ function getHelpMessage() {
  */
 export async function execute(interaction: any) {
   return interaction.reply({
-    embeds: [getHelpMessage()],
-    flags: MessageFlags.Crossposted,
+    components: [buildHelpContainer(interaction.client)],
+    flags: MessageFlags.IsComponentsV2,
   });
 }
 
@@ -31,6 +47,7 @@ export async function execute(interaction: any) {
  */
 export async function executePrefix(message: any) {
   return message.reply({
-    embeds: [getHelpMessage()],
+    components: [buildHelpContainer(message.client)],
+    flags: MessageFlags.IsComponentsV2,
   });
 }
