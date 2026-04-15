@@ -1,3 +1,4 @@
+import { env } from '@/config/env';
 import { logger } from '@/utils/logger';
 import { sendCommandLog, sendErrorLog } from '@/utils/webhookLogger';
 
@@ -5,7 +6,7 @@ export async function handlePrefix(message: any, commands: any, client: any) {
   try {
     if (!message || message.author?.bot) return;
 
-    const prefix = process.env.PREFIX!;
+    const prefix = env.PREFIX;
     if (!message.content.startsWith(prefix)) return;
 
     const args = message.content.slice(prefix.length).trim().split(/\s+/);

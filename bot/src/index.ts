@@ -10,6 +10,7 @@ import {
   sendShutdownLog,
   sendStartupLog,
 } from '@/utils/webhookLogger';
+import { env } from '@/config/env';
 
 /**
  * Global error handlers
@@ -125,6 +126,6 @@ process.on('SIGTERM', () => shutdown('SIGTERM'));
 /**
  * Login with error catch
  */
-client.login(process.env.TOKEN).catch((err) => {
+client.login(env.TOKEN).catch((err) => {
   sendErrorLog(err, 'Login Failed');
 });

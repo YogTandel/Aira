@@ -8,6 +8,7 @@ import {
   MessageFlags,
   AllowedMentionsTypes,
 } from 'discord.js';
+import { env } from '@/config/env';
 import { icons } from '@/utils/icons';
 import { logger } from '@/utils/logger';
 
@@ -15,9 +16,9 @@ import { logger } from '@/utils/logger';
  * CHANNEL CONFIG
  */
 const CHANNELS = {
-  error: process.env.ERROR_LOG_CHANNEL_ID!,
-  status: process.env.STATUS_LOG_CHANNEL_ID!,
-  command: process.env.COMMAND_LOG_CHANNEL_ID!,
+  error: env.ERROR_LOG_CHANNEL_ID,
+  status: env.STATUS_LOG_CHANNEL_ID,
+  command: env.COMMAND_LOG_CHANNEL_ID,
 };
 
 /**
@@ -99,7 +100,7 @@ export async function sendStartupLog(client: any) {
               `## ${icons.tick} Bot Online`,
               `**Tag:** ${client.user.tag}`,
               `**Servers:** ${client.guilds.cache.size}`,
-              `**Version:** ${process.env.VERSION}`,
+              `**Version:** ${env.VERSION}`,
             ].join('\n'),
           ),
         )

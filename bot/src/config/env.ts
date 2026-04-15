@@ -1,0 +1,33 @@
+import 'dotenv/config';
+
+/**
+ * Helper to validate env variables
+ */
+function required(name: string, value: string | undefined) {
+  if (!value) {
+    throw new Error(`❌ Missing environment variable: ${name}`);
+  }
+  return value;
+}
+
+/**
+ * ENV CONFIG
+ */
+export const env = {
+  // Bot
+  TOKEN: required('TOKEN', process.env.TOKEN),
+  PREFIX: required('PREFIX', process.env.PREFIX),
+  CLIENT_ID: required('CLIENT_ID', process.env.CLIENT_ID),
+
+  // App
+  NODE_ENV: process.env.NODE_ENV || 'development',
+  VERSION: process.env.VERSION || '1.0.0',
+
+  // Database (Supabase / Drizzle)
+  DATABASE_URL: required('DATABASE_URL', process.env.DATABASE_URL),
+
+  // Logs (your multi-channel system)
+  COMMAND_LOG_CHANNEL_ID: process.env.COMMAND_LOG_CHANNEL_ID || '',
+  ERROR_LOG_CHANNEL_ID: process.env.ERROR_LOG_CHANNEL_ID || '',
+  STATUS_LOG_CHANNEL_ID: process.env.STATUS_LOG_CHANNEL_ID || '',
+};

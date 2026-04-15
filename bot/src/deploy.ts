@@ -1,6 +1,7 @@
 import fs from 'fs';
 import 'dotenv/config';
 import path from 'path';
+import { env } from '@/config/env';
 import { REST, Routes } from 'discord.js';
 
 const commands: any[] = [];
@@ -13,13 +14,13 @@ for (const folder of folders) {
   commands.push(command.data.toJSON());
 }
 
-const rest = new REST({ version: '10' }).setToken(process.env.TOKEN!);
+const rest = new REST({ version: '10' }).setToken(env.TOKEN);
 
 (async () => {
   console.log('🔄 Refreshing commands...');
 
   // this overwrites ALL commands → removes old + adds new
-  await rest.put(Routes.applicationCommands(process.env.CLIENT_ID!), { body: commands });
+  await rest.put(Routes.applicationCommands(env.CLIENT_ID), { body: commands });
 
   console.log('✅ Commands refreshed');
 })();

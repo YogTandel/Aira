@@ -8,6 +8,7 @@ import {
   TextDisplayBuilder,
   ThumbnailBuilder,
 } from 'discord.js';
+import { env } from '@/config/env';
 
 export const data = new SlashCommandBuilder().setName('help').setDescription('Show all commands');
 
@@ -20,7 +21,7 @@ function buildHelpContainer(client?: any) {
         .addTextDisplayComponents(
           new TextDisplayBuilder().setContent('- **Aira Help Menu**'),
           new TextDisplayBuilder().setContent(
-            [`> Prefix: \`${process.env.PREFIX}\``, `> Commands: \`${TOTAL_COMMANDS}\``].join('\n'),
+            [`> Prefix: \`${env.PREFIX}\``, `> Commands: \`${TOTAL_COMMANDS}\``].join('\n'),
           ),
         )
         .setThumbnailAccessory(
