@@ -6,27 +6,38 @@ import {
   SeparatorBuilder,
   SeparatorSpacingSize,
   MessageFlags,
+  AllowedMentionsTypes,
 } from 'discord.js';
 import { icons } from '@/utils/icons';
 import { logger } from '@/utils/logger';
 
-const LOG_CHANNEL_ID = process.env.LOG_CHANNEL_ID!;
+/**
+ * CHANNEL CONFIG
+ */
+const CHANNELS = {
+  error: process.env.ERROR_LOG_CHANNEL_ID!,
+  status: process.env.STATUS_LOG_CHANNEL_ID!,
+  command: process.env.COMMAND_LOG_CHANNEL_ID!,
+};
 
 /**
- * 🔥 SEND HELPER (CHANNEL)
+ * 🔥 SEND HELPER (MULTI CHANNEL)
  */
-async function send(client: any, container: ContainerBuilder) {
+async function send(client: any, container: ContainerBuilder, channelId: string) {
   try {
-    const channel = client.channels.cache.get(LOG_CHANNEL_ID);
+    const channel = client.channels.cache.get(channelId);
 
     if (!channel) {
-      logger.error('❌ Log channel not found');
+      logger.error(`❌ Log channel not found: ${channelId}`);
       return;
     }
 
     await channel.send({
       components: [container],
       flags: MessageFlags.IsComponentsV2,
+      allowedMentions: {
+        parse: [],
+      },
     });
   } catch (err) {
     logger.error('Log send failed:', err);
@@ -34,7 +45,7 @@ async function send(client: any, container: ContainerBuilder) {
 }
 
 /**
- *  COMMAND LOG (V2)
+ * COMMAND LOG
  */
 export async function sendCommandLog(data: any) {
   const timestamp = Math.floor(Date.now() / 1000);
@@ -69,11 +80,11 @@ export async function sendCommandLog(data: any) {
       new TextDisplayBuilder().setContent(`-# <t:${timestamp}:F> • <t:${timestamp}:R>`),
     );
 
-  await send(data.client, container);
+  await send(data.client, container, CHANNELS.command);
 }
 
 /**
- *  STARTUP LOG (V2)
+ * STARTUP LOG
  */
 export async function sendStartupLog(client: any) {
   const timestamp = Math.floor(Date.now() / 1000);
@@ -103,16 +114,16 @@ export async function sendStartupLog(client: any) {
       new TextDisplayBuilder().setContent(`-# <t:${timestamp}:F> • <t:${timestamp}:R>`),
     );
 
-  await send(client, container);
+  await send(client, container, CHANNELS.status);
 }
 
 /**
- *  ERROR LOG (V2)
+ * ERROR LOG
  */
 export async function sendErrorLog(error: any, context?: string, client?: any) {
   const timestamp = Math.floor(Date.now() / 1000);
 
-  if (!client) return; // ⚠️ prevent crash if client missing
+  if (!client) return;
 
   const container = new ContainerBuilder()
     .setAccentColor(0xed4245)
@@ -137,11 +148,11 @@ export async function sendErrorLog(error: any, context?: string, client?: any) {
       new TextDisplayBuilder().setContent(`-# <t:${timestamp}:F> • <t:${timestamp}:R>`),
     );
 
-  await send(client, container);
+  await send(client, container, CHANNELS.error);
 }
 
 /**
- * 🟡 SHUTDOWN LOG (V2)
+ * SHUTDOWN LOG
  */
 export async function sendShutdownLog(client: any, signal?: string) {
   const timestamp = Math.floor(Date.now() / 1000);
@@ -171,5 +182,5 @@ export async function sendShutdownLog(client: any, signal?: string) {
       new TextDisplayBuilder().setContent(`-# <t:${timestamp}:F> • <t:${timestamp}:R>`),
     );
 
-  await send(client, container);
+  await send(client, container, CHANNELS.status);
 }
