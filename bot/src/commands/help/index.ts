@@ -12,16 +12,14 @@ import { env } from '@/config/env';
 
 export const data = new SlashCommandBuilder().setName('help').setDescription('Show all commands');
 
-const TOTAL_COMMANDS = 2;
-
-function buildHelpContainer(client?: any) {
+function buildHelpContainer(client?: any, totalCommands?: number) {
   return new ContainerBuilder()
     .addSectionComponents(
       new SectionBuilder()
         .addTextDisplayComponents(
           new TextDisplayBuilder().setContent('- **Aira Help Menu**'),
           new TextDisplayBuilder().setContent(
-            [`> Prefix: \`${env.PREFIX}\``, `> Commands: \`${TOTAL_COMMANDS}\``].join('\n'),
+            [`> Prefix: \`${env.PREFIX}\``, `> Commands: \`${totalCommands ?? 0}\``].join('\n'),
           ),
         )
         .setThumbnailAccessory(
@@ -37,8 +35,10 @@ function buildHelpContainer(client?: any) {
  * slash version
  */
 export async function execute(interaction: any) {
+  const totalCommands = interaction.client.commands?.size || 0;
+
   return interaction.reply({
-    components: [buildHelpContainer(interaction.client)],
+    components: [buildHelpContainer(interaction.client, totalCommands)],
     flags: MessageFlags.IsComponentsV2,
   });
 }
@@ -47,8 +47,10 @@ export async function execute(interaction: any) {
  * prefix version
  */
 export async function executePrefix(message: any) {
+  const totalCommands = message.client.commands?.size || 0;
+
   return message.reply({
-    components: [buildHelpContainer(message.client)],
+    components: [buildHelpContainer(message.client, totalCommands)],
     flags: MessageFlags.IsComponentsV2,
   });
 }

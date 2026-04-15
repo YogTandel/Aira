@@ -32,6 +32,8 @@ const client = new Client({
 });
 
 const commands = loadCommands();
+(client as any).commands = commands;
+logger.info(`📦 Loaded ${commands.size} commands`);
 
 let isShuttingDown = false;
 
