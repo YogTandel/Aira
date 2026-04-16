@@ -6,13 +6,6 @@ import {
   sendShutdownLog,
   sendStartupLog,
 } from '@/utils/webhookLogger';
-import 'dotenv/config';
-import { env } from '@/config/env';
-import { logger } from '@/utils/logger';
-import { showBanner } from '@/utils/banner';
-import { handlePrefix } from '@/handlers/prefixHandler';
-import { loadCommands } from '@/handlers/commandHandler';
-import { buildDMUI, buildOnboardingUI } from '@/ui/buildOnboardingUI';
 import {
   ChannelType,
   Client,
@@ -20,6 +13,13 @@ import {
   MessageFlags,
   PermissionsBitField,
 } from 'discord.js';
+import 'dotenv/config';
+import { env } from '@/config/env';
+import { logger } from '@/utils/logger';
+import { showBanner } from '@/utils/banner';
+import { handlePrefix } from '@/handlers/prefixHandler';
+import { loadCommands } from '@/handlers/commandHandler';
+import { buildDMUI, buildOnboardingUI } from '@/ui/buildOnboardingUI';
 
 /**
  * Global error handlers
