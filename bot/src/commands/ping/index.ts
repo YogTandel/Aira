@@ -12,14 +12,14 @@ import { icons } from '@/utils/icons';
 import { getMetrics } from '@/services/getMetrics';
 
 /**
- * 🎨 UI BUILDER
+ *  UI BUILDER
  */
 function buildPingUI(client: any, metrics: any) {
   return (
     new ContainerBuilder()
 
       /**
-       * 🟢 STATUS
+       *  STATUS
        */
       .addSectionComponents(
         new SectionBuilder()
@@ -39,7 +39,7 @@ function buildPingUI(client: any, metrics: any) {
       )
 
       /**
-       * 📊 DETAILS
+       *  DETAILS
        */
       .addTextDisplayComponents(
         new TextDisplayBuilder().setContent(`- **Detailed Metrics:**`),
@@ -59,7 +59,7 @@ function buildPingUI(client: any, metrics: any) {
       )
 
       /**
-       * 🕒 FOOTER
+       *  FOOTER
        */
       .addTextDisplayComponents(
         new TextDisplayBuilder().setContent(
@@ -70,7 +70,7 @@ function buildPingUI(client: any, metrics: any) {
 }
 
 /**
- * 📌 COMMAND DATA
+ *  COMMAND DATA
  */
 export const data = new SlashCommandBuilder()
   .setName('ping')
