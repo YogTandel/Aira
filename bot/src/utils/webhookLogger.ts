@@ -6,7 +6,6 @@ import {
   SeparatorBuilder,
   SeparatorSpacingSize,
   MessageFlags,
-  AllowedMentionsTypes,
 } from 'discord.js';
 import { env } from '@/config/env';
 import { icons } from '@/utils/icons';
@@ -22,7 +21,7 @@ const CHANNELS = {
 };
 
 /**
- * 🔥 SEND HELPER (MULTI CHANNEL)
+ *  SEND HELPER (MULTI CHANNEL)
  */
 async function send(client: any, container: ContainerBuilder, channelId: string) {
   try {
@@ -52,9 +51,7 @@ export async function sendCommandLog(data: any) {
   const timestamp = Math.floor(Date.now() / 1000);
 
   const container = new ContainerBuilder()
-    .addTextDisplayComponents(
-      new TextDisplayBuilder().setContent(`# ${data.client.user.username} • Command Executed`),
-    )
+    .addTextDisplayComponents(new TextDisplayBuilder().setContent(`# Command Executed`))
     .addSeparatorComponents(
       new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small),
     )
@@ -184,4 +181,44 @@ export async function sendShutdownLog(client: any, signal?: string) {
     );
 
   await send(client, container, CHANNELS.status);
+}
+
+/**
+ * SUCCESS LOG
+ */
+export async function sendSuccessLog(data: any) {
+  const timestamp = Math.floor(Date.now() / 1000);
+
+  const container = new ContainerBuilder()
+    .setAccentColor(0x57f287) // green
+    .addTextDisplayComponents(
+      new TextDisplayBuilder().setContent(`# ${icons.tick} Command Success`),
+    )
+    .addSeparatorComponents(
+      new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small),
+    )
+    .addSectionComponents(
+      new SectionBuilder()
+        .addTextDisplayComponents(
+          new TextDisplayBuilder().setContent(
+            [
+              `${icons.tick} **Command:** ${data.command}`,
+              `${icons.arrow} **Guild:** ${data.guild?.name} (${data.guild?.id})`,
+              `${icons.arrow} **Channel:** ${data.channel?.name} (${data.channel?.id})`,
+              `${icons.arrow} **User:** <@${data.user.id}>`,
+            ].join('\n'),
+          ),
+        )
+        .setThumbnailAccessory(
+          new ThumbnailBuilder().setURL(data.user.displayAvatarURL({ size: 256 })),
+        ),
+    )
+    .addSeparatorComponents(
+      new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small),
+    )
+    .addTextDisplayComponents(
+      new TextDisplayBuilder().setContent(`-# <t:${timestamp}:F> • <t:${timestamp}:R>`),
+    );
+
+  await send(data.client, container, CHANNELS.command);
 }

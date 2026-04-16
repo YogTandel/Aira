@@ -20,7 +20,7 @@ import { botProfiles } from '@/db/schema';
 import { uploadImage } from '@/utils/uploader';
 import { ApplyGuildProfileOptions } from '@/types';
 import { enqueueProfileUpdate } from '@/utils/profileQueue';
-import { sendCommandLog, sendErrorLog } from '@/utils/webhookLogger';
+import { sendErrorLog, sendSuccessLog } from '@/utils/webhookLogger';
 
 /**
  * APPLY PROFILE (FIXED)
@@ -133,6 +133,8 @@ export const data = new SlashCommandBuilder()
  * UI
  */
 function buildContainer(client: Client, data: any, title: string) {
+  const timestamp = Math.floor(Date.now() / 1000);
+
   return new ContainerBuilder()
     .addSectionComponents(
       new SectionBuilder()
@@ -154,6 +156,9 @@ function buildContainer(client: Client, data: any, title: string) {
     )
     .addSeparatorComponents(
       new SeparatorBuilder().setSpacing(SeparatorSpacingSize.Small).setDivider(true),
+    )
+    .addTextDisplayComponents(
+      new TextDisplayBuilder().setContent(`-# Customize Profile Update <t:${timestamp}:F>`),
     );
 }
 
@@ -219,8 +224,8 @@ export async function execute(interaction: ChatInputCommandInteraction) {
         bannerUrl: finalData.bannerUrl,
       });
 
-      await sendCommandLog({
-        command: `${icons.bot} customize ${sub}`,
+      await sendSuccessLog({
+        command: `customize ${sub}`,
         user: interaction.user,
         guild: interaction.guild,
         channel: interaction.channel,
@@ -272,11 +277,138 @@ export async function execute(interaction: ChatInputCommandInteraction) {
       });
     }
   } catch (err) {
-    logger.error(err);
+    logger.error(`Error executing customize (slash) command: ${(err as Error).message}`);
     await sendErrorLog(err, 'Customize Command');
 
     return interaction.editReply({
       content: `${icons.cross} Failed`,
     });
+  }
+}
+
+/**
+ * PREFIX VERSION
+ */
+export async function executePrefix(message: any, args: string[]) {
+  const client = message.client;
+  const guildId = message.guildId;
+
+  if (!guildId) return;
+
+  const sub = args.shift()?.toLowerCase();
+
+  try {
+    /**
+     * 🔹 SET / EDIT
+     */
+    if (sub === 'set' || sub === 'edit') {
+      const name = args[0] || null;
+      const avatarUrl = args[1] || null;
+      const bannerUrl = args[2] || null;
+
+      const [existing] = await db
+        .select()
+        .from(botProfiles)
+        .where(eq(botProfiles.guildId, guildId))
+        .limit(1);
+
+      const finalData = {
+        botName: name ?? existing?.botName ?? null,
+        avatarUrl: avatarUrl ?? existing?.avatarUrl ?? null,
+        bannerUrl: bannerUrl ?? existing?.bannerUrl ?? null,
+      };
+
+      await db
+        .insert(botProfiles)
+        .values({ guildId, ...finalData })
+        .onConflictDoUpdate({
+          target: botProfiles.guildId,
+          set: { ...finalData, updatedAt: new Date() },
+        });
+
+      enqueueProfileUpdate({
+        client,
+        guildId,
+        name: finalData.botName,
+        avatarUrl: finalData.avatarUrl,
+        bannerUrl: finalData.bannerUrl,
+      });
+
+      await applyGuildProfile({
+        client,
+        guildId,
+        name: finalData.botName,
+        avatarUrl: finalData.avatarUrl,
+        bannerUrl: finalData.bannerUrl,
+      });
+
+      await sendSuccessLog({
+        command: `customize ${sub}`,
+        user: message.author,
+        guild: message.guild,
+        channel: message.channel,
+        client,
+      });
+
+      return message.reply({
+        components: [
+          buildContainer(
+            client,
+            finalData,
+            sub === 'set' ? `${icons.tick} Profile Set` : `${icons.tick} Profile Updated`,
+          ),
+        ],
+        flags: MessageFlags.IsComponentsV2,
+      });
+    }
+
+    /**
+     * 🔹 REMOVE
+     */
+    if (sub === 'remove') {
+      await db.delete(botProfiles).where(eq(botProfiles.guildId, guildId));
+      await resetGuildProfile(client, guildId);
+
+      return message.reply({
+        components: [buildContainer(client, {}, `${icons.tick} Profile Removed`)],
+        flags: MessageFlags.IsComponentsV2,
+      });
+    }
+
+    /**
+     * 🔹 REFRESH
+     */
+    if (sub === 'refresh') {
+      const [profile] = await db
+        .select()
+        .from(botProfiles)
+        .where(eq(botProfiles.guildId, guildId))
+        .limit(1);
+
+      if (!profile) throw new Error('NO_PROFILE');
+
+      await applyGuildProfile({
+        client,
+        guildId,
+        name: profile.botName,
+        avatarUrl: profile.avatarUrl,
+        bannerUrl: profile.bannerUrl,
+      });
+
+      return message.reply({
+        components: [buildContainer(client, profile, `${icons.tick} Profile Refreshed`)],
+        flags: MessageFlags.IsComponentsV2,
+      });
+    }
+
+    /**
+     * ❌ INVALID
+     */
+    return message.reply(`${icons.cross} Invalid usage`);
+  } catch (err) {
+    logger.error('Error executing customize (prefix) command: ', err);
+    await sendErrorLog(err, 'Customize Prefix Command', client);
+
+    return message.reply(`${icons.cross} Failed`);
   }
 }

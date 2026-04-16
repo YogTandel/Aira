@@ -35,4 +35,7 @@ export const env = {
   CLOUDINARY_CLOUD_NAME: required('CLOUDINARY_CLOUD_NAME', process.env.CLOUDINARY_CLOUD_NAME),
   CLOUDINARY_API_KEY: required('CLOUDINARY_API_KEY', process.env.CLOUDINARY_API_KEY),
   CLOUDINARY_API_SECRET: required('CLOUDINARY_API_SECRET', process.env.CLOUDINARY_API_SECRET),
+
+  // Devs (comma-separated list of Discord IDs)
+  DEVS_IDS: JSON.parse(required('DEVS_IDS', process.env.DEVS_IDS)) as string[],
 };
