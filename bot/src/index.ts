@@ -16,6 +16,7 @@ import {
 import 'dotenv/config';
 import { env } from '@/config/env';
 import { logger } from '@/utils/logger';
+import { connectWS } from '@/services/ws';
 import { showBanner } from '@/utils/banner';
 import { handlePrefix } from '@/handlers/prefixHandler';
 import { loadCommands } from '@/handlers/commandHandler';
@@ -55,6 +56,8 @@ client.once('clientReady', (client) => {
 
   logger.info(`🌐 Serving ${client.guilds.cache.size} servers`);
   logger.log('success', `🤖 Logged in as ${client.user.tag}`);
+
+  connectWS(client);
 
   sendStartupLog(client);
 });

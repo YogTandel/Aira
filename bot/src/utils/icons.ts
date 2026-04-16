@@ -9,4 +9,5 @@ export const icons = {
   channel: '<:channel:123456789012345678>',
   server: '<a:discord:1493867839076044890>',
   time: '<a:time:1493856517009703033>',
+  loading: '<a:loading:1494358465978830968>',
 } as const;
