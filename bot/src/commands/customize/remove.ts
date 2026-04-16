@@ -1,0 +1,37 @@
+import { db } from '@/db';
+import { eq } from 'drizzle-orm';
+import { icons } from '@/utils/icons';
+import { botProfiles } from '@/db/schema';
+import { MessageFlags } from 'discord.js';
+import { buildContainer } from '@/commands/customize/ui/buildUI';
+import { resetGuildProfile } from '@/commands/customize/utils/resetGuildProfile';
+
+export async function execute(interaction: any) {
+  await interaction.deferReply();
+
+  const guildId = interaction.guildId!;
+  const client = interaction.client;
+
+  await db.delete(botProfiles).where(eq(botProfiles.guildId, guildId));
+  await resetGuildProfile(client, guildId);
+
+  return interaction.editReply({
+    components: [buildContainer(client, {}, `${icons.tick} Profile Removed`)],
+    flags: MessageFlags.IsComponentsV2,
+  });
+}
+
+export async function executePrefix(message: any) {
+  const client = message.client;
+  const guildId = message.guildId;
+
+  if (!guildId) return;
+
+  await db.delete(botProfiles).where(eq(botProfiles.guildId, guildId));
+  await resetGuildProfile(client, guildId);
+
+  return message.reply({
+    components: [buildContainer(client, {}, `${icons.tick} Profile Removed`)],
+    flags: MessageFlags.IsComponentsV2,
+  });
+}

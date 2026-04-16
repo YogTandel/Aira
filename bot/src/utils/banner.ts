@@ -28,6 +28,6 @@ export function showBanner() {
   console.log(center('Aira'));
   console.log(center('Developer: sm0kii'));
   console.log(center('Website: https://your-site.com'));
-  console.log(center('Discord: https://discord.gg/your-server'));
+  console.log(center('Discord: https://discord.gg/DgVYYukE83'));
   console.log(bottom + '\n');
 }

@@ -1,35 +1,7 @@
-import {
-  ContainerBuilder,
-  MessageFlags,
-  SectionBuilder,
-  SeparatorBuilder,
-  SeparatorSpacingSize,
-  SlashCommandBuilder,
-  TextDisplayBuilder,
-  ThumbnailBuilder,
-} from 'discord.js';
-import { env } from '@/config/env';
+import { buildHelpContainer } from '@/commands/help/ui/ui';
+import { MessageFlags, SlashCommandBuilder } from 'discord.js';
 
 export const data = new SlashCommandBuilder().setName('help').setDescription('Show all commands');
-
-function buildHelpContainer(client?: any, totalCommands?: number) {
-  return new ContainerBuilder()
-    .addSectionComponents(
-      new SectionBuilder()
-        .addTextDisplayComponents(
-          new TextDisplayBuilder().setContent('- **Aira Help Menu**'),
-          new TextDisplayBuilder().setContent(
-            [`> Prefix: \`${env.PREFIX}\``, `> Commands: \`${totalCommands ?? 0}\``].join('\n'),
-          ),
-        )
-        .setThumbnailAccessory(
-          new ThumbnailBuilder().setURL(client?.user?.displayAvatarURL({ size: 256 })),
-        ),
-    )
-    .addSeparatorComponents(
-      new SeparatorBuilder().setSpacing(SeparatorSpacingSize.Small).setDivider(true),
-    );
-}
 
 /**
  * slash version
