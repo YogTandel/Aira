@@ -16,6 +16,7 @@ import { logger } from '@/utils/logger';
  */
 const CHANNELS = {
   error: env.ERROR_LOG_CHANNEL_ID,
+  guild: env.GUILD_LOG_CHANNEL_ID,
   status: env.STATUS_LOG_CHANNEL_ID,
   command: env.COMMAND_LOG_CHANNEL_ID,
 };
@@ -221,4 +222,83 @@ export async function sendSuccessLog(data: any) {
     );
 
   await send(data.client, container, CHANNELS.command);
+}
+
+/**
+ * Guild Join Log
+ */
+export async function sendGuildJoinLog(client: any, guild: any) {
+  const timestamp = Math.floor(Date.now() / 1000);
+
+  const owner = await guild.fetchOwner().catch(() => null);
+
+  const container = new ContainerBuilder()
+    .setAccentColor(0x57f287)
+    .addTextDisplayComponents(
+      new TextDisplayBuilder().setContent(`# ${icons.tick} Joined New Server`),
+    )
+    .addSeparatorComponents(
+      new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small),
+    )
+    .addSectionComponents(
+      new SectionBuilder()
+        .addTextDisplayComponents(
+          new TextDisplayBuilder().setContent(
+            [
+              `**Server:** ${guild.name}`,
+              `**ID:** ${guild.id}`,
+              `**Members:** ${guild.memberCount}`,
+              `**Owner:** ${owner ? `<@${owner.id}>` : 'Unknown'}`,
+            ].join('\n'),
+          ),
+        )
+        .setThumbnailAccessory(
+          new ThumbnailBuilder().setURL(
+            guild.iconURL({ size: 256 }) || client.user.displayAvatarURL(),
+          ),
+        ),
+    )
+    .addSeparatorComponents(
+      new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small),
+    )
+    .addTextDisplayComponents(new TextDisplayBuilder().setContent(`-# <t:${timestamp}:F>`));
+
+  await send(client, container, CHANNELS.guild);
+}
+
+/**
+ * Guild leave Log
+ */
+export async function sendGuildLeaveLog(client: any, guild: any) {
+  const timestamp = Math.floor(Date.now() / 1000);
+
+  const container = new ContainerBuilder()
+    .setAccentColor(0xed4245)
+    .addTextDisplayComponents(new TextDisplayBuilder().setContent(`# ${icons.cross} Left Server`))
+    .addSeparatorComponents(
+      new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small),
+    )
+    .addSectionComponents(
+      new SectionBuilder()
+        .addTextDisplayComponents(
+          new TextDisplayBuilder().setContent(
+            [
+              `**Server:** ${guild.name}`,
+              `**ID:** ${guild.id}`,
+              `**Members:** ${guild.memberCount}`,
+            ].join('\n'),
+          ),
+        )
+        .setThumbnailAccessory(
+          new ThumbnailBuilder().setURL(
+            guild.iconURL({ size: 256 }) || client.user.displayAvatarURL(),
+          ),
+        ),
+    )
+    .addSeparatorComponents(
+      new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small),
+    )
+    .addTextDisplayComponents(new TextDisplayBuilder().setContent(`-# <t:${timestamp}:F>`));
+
+  await send(client, container, CHANNELS.guild);
 }

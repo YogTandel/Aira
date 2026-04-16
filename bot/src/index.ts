@@ -1,16 +1,25 @@
-import 'dotenv/config';
-import { logger } from '@/utils/logger';
-import { showBanner } from '@/utils/banner';
-import { Client, GatewayIntentBits } from 'discord.js';
-import { handlePrefix } from '@/handlers/prefixHandler';
-import { loadCommands } from '@/handlers/commandHandler';
 import {
   sendCommandLog,
   sendErrorLog,
+  sendGuildJoinLog,
+  sendGuildLeaveLog,
   sendShutdownLog,
   sendStartupLog,
 } from '@/utils/webhookLogger';
+import 'dotenv/config';
 import { env } from '@/config/env';
+import { logger } from '@/utils/logger';
+import { showBanner } from '@/utils/banner';
+import { handlePrefix } from '@/handlers/prefixHandler';
+import { loadCommands } from '@/handlers/commandHandler';
+import { buildDMUI, buildOnboardingUI } from '@/ui/buildOnboardingUI';
+import {
+  ChannelType,
+  Client,
+  GatewayIntentBits,
+  MessageFlags,
+  PermissionsBitField,
+} from 'discord.js';
 
 /**
  * Global error handlers
@@ -89,6 +98,100 @@ client.on('interactionCreate', async (interaction) => {
  */
 client.on('messageCreate', async (message) => {
   handlePrefix(message, commands, client);
+});
+
+/**
+ *  GUILD JOIN
+ */
+client.on('guildCreate', async (guild) => {
+  try {
+    const owner = await guild.fetchOwner().catch(() => null);
+
+    let inviter: any = null;
+
+    /**
+     *  GET INVITER (Audit Logs)
+     */
+    try {
+      const logs = await guild.fetchAuditLogs({
+        limit: 5,
+        type: 28,
+      });
+
+      const entry = logs.entries.first();
+      if (entry) inviter = entry.executor;
+    } catch {}
+
+    /**
+     *  SEND MESSAGE IN SERVER
+     */
+    const me = guild.members.me ?? (await guild.members.fetchMe().catch(() => null));
+
+    const channel =
+      guild.systemChannel ??
+      guild.channels.cache.find((c) => {
+        if (c.type !== ChannelType.GuildText) return false;
+        if (!me) return false;
+
+        const perms = c.permissionsFor(me);
+        return perms?.has(PermissionsBitField.Flags.SendMessages);
+      });
+
+    if (channel && channel.isTextBased()) {
+      try {
+        await channel.send({
+          components: buildOnboardingUI(client, guild),
+          flags: MessageFlags.IsComponentsV2,
+        });
+      } catch (err: any) {
+        logger.error('Onboarding send failed:', err?.rawError || err);
+        await sendErrorLog(err, 'Onboarding Message Send Failed', client);
+      }
+    }
+
+    /**
+     *  DM OWNER
+     */
+    if (owner) {
+      await owner
+        .send({
+          components: buildDMUI(client, guild),
+          flags: MessageFlags.IsComponentsV2,
+        })
+        .catch(() => {});
+    }
+
+    /**
+     *  DM INVITER
+     */
+    if (inviter && inviter.id !== owner?.id) {
+      await inviter
+        .send({
+          components: buildDMUI(client, guild),
+          flags: MessageFlags.IsComponentsV2,
+        })
+        .catch(() => {});
+    }
+
+    /**
+     *  LOG
+     */
+    await sendGuildJoinLog(client, guild);
+  } catch (err) {
+    logger.error('Guild join error: ', err);
+    await sendErrorLog(err, 'Guild Join Event', client);
+  }
+});
+
+/**
+ *  GUILD LEAVE
+ */
+client.on('guildDelete', async (guild) => {
+  try {
+    await sendGuildLeaveLog(client, guild);
+  } catch (err) {
+    await sendErrorLog(err, 'Guild Leave Event', client);
+  }
 });
 
 /**
