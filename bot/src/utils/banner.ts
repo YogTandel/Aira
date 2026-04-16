@@ -1,33 +1,33 @@
+import boxen from 'boxen';
 import chalk from 'chalk';
 import gradient from 'gradient-string';
 
-const borderGradient = gradient(['#ff00cc', '#3333ff']);
-// const borderGradient = gradient(['red', 'yellow', 'green', 'cyan', 'blue', 'magenta']);
+const titleGradient = gradient(['#ff00cc', '#3333ff']);
 
 export function showBanner() {
-  const width = 52;
+  const title = titleGradient.multiline(`
+      █████╗ ██╗██████╗  █████╗
+     ██╔══██╗██║██╔══██╗██╔══██╗
+     ███████║██║██████╔╝███████║
+     ██╔══██║██║██╔══██╗██╔══██║
+     ██║  ██║██║██║  ██║██║  ██║
+     ╚═╝  ╚═╝╚═╝╚═╝  ╚═╝╚═╝  ╚═╝
+     `);
 
-  const top = borderGradient('╔' + '═'.repeat(width) + '╗');
-  const bottom = borderGradient('╚' + '═'.repeat(width) + '╝');
+  const content = [
+    chalk.bold.white('🚀 Aira Bot'),
+    chalk.gray('Developer: ') + chalk.white('sm0kii'),
+    chalk.gray('Website: ') + chalk.cyan('https://your-site.com'),
+    chalk.gray('Discord: ') + chalk.blue('https://discord.gg/DgVYYukE83'),
+  ].join('\n');
 
-  const center = (text: string) => {
-    const padding = width - text.length;
-    const left = Math.floor(padding / 2);
-    const right = padding - left;
+  const box = boxen(`${title}\n${content}`, {
+    padding: 1,
+    margin: 1,
+    borderStyle: 'round',
+    borderColor: 'magenta',
+    align: 'center',
+  });
 
-    return (
-      borderGradient('║') +
-      ' '.repeat(left) +
-      chalk.bold.white(text) +
-      ' '.repeat(right) +
-      borderGradient('║')
-    );
-  };
-
-  console.log('\n' + top);
-  console.log(center('Aira'));
-  console.log(center('Developer: sm0kii'));
-  console.log(center('Website: https://your-site.com'));
-  console.log(center('Discord: https://discord.gg/DgVYYukE83'));
-  console.log(bottom + '\n');
+  console.log(box);
 }
