@@ -18,7 +18,7 @@ import { sendErrorLog, sendSuccessLog } from '@/utils/webhookLogger';
 
 export const data = new SlashCommandBuilder()
   .setName('np')
-  .setDescription('Manage no prefix users')
+  .setDescription('Manage no prefix users only for selected users')
   .addSubcommand((sub) =>
     sub
       .setName('add')
