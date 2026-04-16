@@ -3,7 +3,7 @@ import { eq } from 'drizzle-orm';
 import { icons } from '@/utils/icons';
 import { botProfiles } from '@/db/schema';
 import { MessageFlags } from 'discord.js';
-import { buildContainer } from '@/commands/customize/ui/buildUI';
+import { buildcustomizeContainer } from '@/commands/customize/ui/buildUI';
 import { resetGuildProfile } from '@/commands/customize/utils/resetGuildProfile';
 
 export async function execute(interaction: any) {
@@ -16,7 +16,7 @@ export async function execute(interaction: any) {
   await resetGuildProfile(client, guildId);
 
   return interaction.editReply({
-    components: [buildContainer(client, {}, `${icons.tick} Profile Removed`)],
+    components: [buildcustomizeContainer(client, {}, `${icons.tick} Profile Removed`)],
     flags: MessageFlags.IsComponentsV2,
   });
 }
@@ -31,7 +31,7 @@ export async function executePrefix(message: any) {
   await resetGuildProfile(client, guildId);
 
   return message.reply({
-    components: [buildContainer(client, {}, `${icons.tick} Profile Removed`)],
+    components: [buildcustomizeContainer(client, {}, `${icons.tick} Profile Removed`)],
     flags: MessageFlags.IsComponentsV2,
   });
 }

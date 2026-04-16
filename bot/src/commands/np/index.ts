@@ -6,7 +6,7 @@ import { sendErrorLog } from '@/utils/webhookLogger';
 import * as add from './add';
 import * as remove from './remove';
 import { isDev } from '@/commands/np/utils/isDev';
-import { buildContainer } from '@/commands/np/ui/ui';
+import { buildNPContainer } from '@/commands/np/ui/ui';
 
 export const data = new SlashCommandBuilder()
   .setName('np')
@@ -46,7 +46,7 @@ export async function execute(interaction: any) {
 
       return interaction.editReply({
         components: [
-          buildContainer(
+          buildNPContainer(
             interaction.client,
             `${icons.tick} No Prefix Enabled`,
             `> <@${target.id}> can now use commands without prefix`,
@@ -63,7 +63,7 @@ export async function execute(interaction: any) {
 
       return interaction.editReply({
         components: [
-          buildContainer(
+          buildNPContainer(
             interaction.client,
             `${icons.cross} No Prefix Disabled`,
             `> <@${target.id}> can no longer use no prefix`,

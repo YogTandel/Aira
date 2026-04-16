@@ -3,7 +3,7 @@ import { eq } from 'drizzle-orm';
 import { icons } from '@/utils/icons';
 import { botProfiles } from '@/db/schema';
 import { MessageFlags } from 'discord.js';
-import { buildContainer } from '@/commands/customize/ui/buildUI';
+import { buildcustomizeContainer } from '@/commands/customize/ui/buildUI';
 import { applyGuildProfile } from '@/commands/customize/utils/applyGuildProfile';
 
 export async function execute(interaction: any) {
@@ -31,7 +31,7 @@ export async function execute(interaction: any) {
   });
 
   return interaction.editReply({
-    components: [buildContainer(client, profile, `${icons.tick} Profile Refreshed`)],
+    components: [buildcustomizeContainer(client, profile, `${icons.tick} Profile Refreshed`)],
     flags: MessageFlags.IsComponentsV2,
   });
 }
@@ -61,7 +61,7 @@ export async function executePrefix(message: any) {
   });
 
   return message.reply({
-    components: [buildContainer(client, profile, `${icons.tick} Profile Refreshed`)],
+    components: [buildcustomizeContainer(client, profile, `${icons.tick} Profile Refreshed`)],
     flags: MessageFlags.IsComponentsV2,
   });
 }

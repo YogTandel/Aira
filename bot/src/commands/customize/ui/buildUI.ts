@@ -8,7 +8,7 @@ import {
   ThumbnailBuilder,
 } from 'discord.js';
 
-export function buildContainer(client: Client, data: any, title: string) {
+export function buildcustomizeContainer(client: Client, data: any, title: string) {
   const timestamp = Math.floor(Date.now() / 1000);
 
   return new ContainerBuilder()

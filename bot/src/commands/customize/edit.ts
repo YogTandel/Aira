@@ -4,7 +4,7 @@ import { icons } from '@/utils/icons';
 import { MessageFlags } from 'discord.js';
 import { botProfiles } from '@/db/schema';
 import { enqueueProfileUpdate } from '@/utils/profileQueue';
-import { buildContainer } from '@/commands/customize/ui/buildUI';
+import { buildcustomizeContainer } from '@/commands/customize/ui/buildUI';
 import { sendErrorLog, sendSuccessLog } from '@/utils/webhookLogger';
 import { applyGuildProfile } from '@/commands/customize/utils/applyGuildProfile';
 
@@ -64,7 +64,7 @@ export async function execute(interaction: any) {
     });
 
     return interaction.editReply({
-      components: [buildContainer(client, finalData, `${icons.tick} Profile Updated`)],
+      components: [buildcustomizeContainer(client, finalData, `${icons.tick} Profile Updated`)],
       flags: MessageFlags.IsComponentsV2,
     });
   } catch (err) {
@@ -124,7 +124,7 @@ export async function executePrefix(message: any, args: string[]) {
     });
 
     return message.reply({
-      components: [buildContainer(client, finalData, `${icons.tick} Profile Updated`)],
+      components: [buildcustomizeContainer(client, finalData, `${icons.tick} Profile Updated`)],
       flags: MessageFlags.IsComponentsV2,
     });
   } catch (err) {

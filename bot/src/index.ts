@@ -19,6 +19,7 @@ import { logger } from '@/utils/logger';
 import { showBanner } from '@/utils/banner';
 import { handlePrefix } from '@/handlers/prefixHandler';
 import { loadCommands } from '@/handlers/commandHandler';
+import { handleMention } from '@/handlers/mentionHandler';
 import { buildDMUI, buildOnboardingUI } from '@/ui/buildOnboardingUI';
 
 /**
@@ -98,6 +99,7 @@ client.on('interactionCreate', async (interaction) => {
  */
 client.on('messageCreate', async (message) => {
   handlePrefix(message, commands, client);
+  handleMention(message, client);
 });
 
 /**
