@@ -21,6 +21,7 @@ import { showBanner } from '@/utils/banner';
 import { handlePrefix } from '@/handlers/prefixHandler';
 import { loadCommands } from '@/handlers/commandHandler';
 import { handleMention } from '@/handlers/mentionHandler';
+import { buildStatsUI } from '@/commands/stats/ui/buildStatsUI';
 import { buildDMUI, buildOnboardingUI } from '@/ui/buildOnboardingUI';
 
 /**
@@ -73,6 +74,36 @@ client.on('error', (err) => {
  * Slash commands
  */
 client.on('interactionCreate', async (interaction) => {
+  /**
+   * 🔘 BUTTON HANDLER (STATS UI)
+   */
+  if (interaction.isButton()) {
+    const id = interaction.customId;
+
+    let page = 'stats';
+
+    if (id === 'dev_page') page = 'dev';
+    if (id === 'stats_page') page = 'stats';
+    if (id === 'system_page') page = 'system';
+    if (id === 'perf_page') page = 'performance';
+
+    try {
+      await interaction.deferUpdate();
+
+      await interaction.editReply({
+        components: [await buildStatsUI(interaction.client, page)],
+      });
+    } catch (err) {
+      logger.error('Stats button error');
+      sendErrorLog(err, 'Stats Button');
+    }
+
+    return; // 🔥 VERY IMPORTANT (stop execution)
+  }
+
+  /**
+   * ⚡ SLASH COMMANDS
+   */
   if (!interaction.isChatInputCommand()) return;
   if (interaction.user.bot) return;
 
