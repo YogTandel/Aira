@@ -61,6 +61,7 @@ export function buildHelpContainer(client: any, totalCommands: number) {
           `${icons.twitch} **: Twitch**`,
           `${icons.rank} **: Rank**`,
           `${icons.minecraft} **: Minecraft**`,
+          `${icons.valorant} **: Valorant**`,
         ].join('\n'),
       ),
     )
@@ -265,6 +266,15 @@ export function buildHelpContainer(client: any, totalCommands: number) {
               emoji: {
                 id: '1494936739792420975',
                 name: 'Minecraft',
+              },
+            },
+            {
+              label: 'Valorant',
+              value: 'Valorant',
+              description: 'Show all Valorant commands',
+              emoji: {
+                id: '1495013914159612004',
+                name: 'Valorant',
               },
             },
           ]),

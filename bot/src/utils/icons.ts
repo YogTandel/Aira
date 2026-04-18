@@ -11,8 +11,9 @@ export const icons = {
   server: '<a:discord:1493867839076044890>',
   time: '<a:time:1493856517009703033>',
   loading: '<a:loading:1494358465978830968>',
-  earlysupporter: '<:earlysupporter:1494922150627381339>',
   website: '<:website:1494922376734052393>',
+  valorant: '<:valorantroleicon:1495013914159612004>',
+  earlysupporter: '<:earlysupporter:1494922150627381339>',
 
   /**
    * help menu
