@@ -1,0 +1,38 @@
+import * as help from './help';
+import { MessageFlags, SlashCommandBuilder } from 'discord.js';
+
+export const data = new SlashCommandBuilder()
+  .setName('antinuke')
+  .setDescription('Advanced server security system')
+  .addSubcommand((sub) => sub.setName('help').setDescription('Show antinuke help'))
+  .addSubcommand((sub) => sub.setName('enable').setDescription('Enable antinuke'))
+  .addSubcommand((sub) => sub.setName('disable').setDescription('Disable antinuke'))
+  .addSubcommand((sub) => sub.setName('status').setDescription('Check status'))
+  .addSubcommand((sub) => sub.setName('toggle').setDescription('Toggle antinuke'))
+  .addSubcommand((sub) => sub.setName('punishment').setDescription('Set punishment'))
+  .addSubcommand((sub) => sub.setName('scan').setDescription('Scan vulnerabilities'));
+
+/**
+ * SLASH
+ */
+export async function execute(interaction: any) {
+  const sub = interaction.options.getSubcommand();
+
+  if (sub === 'help') return help.execute(interaction);
+
+  return interaction.reply({
+    content: '🚧 This subcommand is not implemented yet.',
+    flags: MessageFlags.Ephemeral,
+  });
+}
+
+/**
+ * PREFIX
+ */
+export async function executePrefix(message: any, args: string[]) {
+  const sub = args.shift()?.toLowerCase();
+
+  if (!sub || sub === 'help') return help.executePrefix(message);
+
+  return message.reply('🚧 This subcommand is not implemented yet.');
+}

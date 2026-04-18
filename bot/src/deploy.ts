@@ -3,48 +3,62 @@ import path from 'path';
 import 'dotenv/config';
 import { REST, Routes } from 'discord.js';
 import { env } from '@/config/env';
+import { logger } from './utils/logger';
 
 const commands: any[] = [];
 
 function loadCommands() {
   const basePath = path.join(__dirname, 'commands');
-  const folders = fs.readdirSync(basePath);
 
-  for (const folder of folders) {
-    const filePath = path.join(basePath, folder, 'index.ts');
+  function readDir(dir: string) {
+    const items = fs.readdirSync(dir);
 
-    if (!fs.existsSync(filePath)) continue;
+    for (const item of items) {
+      const fullPath = path.join(dir, item);
+      const stat = fs.statSync(fullPath);
 
-    try {
-      delete require.cache[require.resolve(filePath)];
-
-      const command = require(filePath);
-
-      if (!command?.data) {
-        console.warn(`⚠️ Skipping ${folder} (no data)`);
+      // 📁 if folder → go deeper
+      if (stat.isDirectory()) {
+        readDir(fullPath);
         continue;
       }
 
-      const json = command.data.toJSON();
+      // 📄 only load index.ts
+      if (item !== 'index.ts') continue;
 
-      // 🔥 DEBUG VALIDATION
-      if (!json.name || !json.description) {
-        console.error(`❌ INVALID COMMAND → ${folder}`);
-        console.dir(json, { depth: null });
-        continue;
+      try {
+        delete require.cache[require.resolve(fullPath)];
+
+        const command = require(fullPath);
+
+        if (!command?.data) {
+          logger.warn(`⚠️ Skipping ${fullPath} (no data)`);
+          continue;
+        }
+
+        const json = command.data.toJSON();
+
+        // 🔥 VALIDATION
+        if (!json.name || !json.description) {
+          logger.error(`❌ INVALID COMMAND → ${fullPath}`);
+          console.dir(json, { depth: null });
+          continue;
+        }
+
+        commands.push(json);
+        logger.info(`✅ Loaded: ${json.name}`);
+      } catch (err) {
+        console.error(`❌ Failed loading ${fullPath}`, err);
       }
-
-      commands.push(json);
-      console.log(`✅ Loaded: ${json.name}`);
-    } catch (err) {
-      console.error(`❌ Failed loading ${folder}`, err);
     }
   }
+
+  readDir(basePath);
 }
 
 async function deploy() {
   try {
-    console.log('🚀 Starting command deployment...');
+    logger.info('🚀 Starting command deployment...');
 
     loadCommands();
 
@@ -54,9 +68,9 @@ async function deploy() {
       body: commands,
     });
 
-    console.log(`✅ Reloaded ${commands.length} commands`);
+    logger.info(`✅ Reloaded ${commands.length} commands`);
   } catch (err) {
-    console.error('❌ Reload failed:', err);
+    logger.error('❌ Reload failed:', err);
   }
 }
 

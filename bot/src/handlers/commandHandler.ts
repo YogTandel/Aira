@@ -2,24 +2,49 @@ import fs from 'fs';
 import path from 'path';
 import { Collection } from 'discord.js';
 import { logger } from '@/utils/logger';
+import { Command } from '@/types/command';
 
-export function loadCommands() {
-  const commands = new Collection<string, any>();
+export function loadCommands(): Collection<string, Command> {
+  const commands = new Collection<string, Command>();
 
-  const basePath = path.join(__dirname, '../commands');
-  const folders = fs.readdirSync(basePath);
+  const basePath = path.join(__dirname, '..', 'commands');
 
-  for (const folder of folders) {
-    const filePath = path.join(basePath, folder, 'index.ts');
+  function readDir(dir: string) {
+    const items = fs.readdirSync(dir);
 
-    try {
-      const command = require(filePath);
-      commands.set(command.data.name, command);
-      logger.log('success', `Loaded command: ${command.data.name}`);
-    } catch {
-      logger.warn(`Skipped: ${folder}`);
+    for (const item of items) {
+      const fullPath = path.join(dir, item);
+      const stat = fs.statSync(fullPath);
+
+      if (stat.isDirectory()) {
+        readDir(fullPath);
+        continue;
+      }
+
+      if (item !== 'index.ts') continue;
+
+      try {
+        delete require.cache[require.resolve(fullPath)];
+
+        const command = require(fullPath) as Command;
+
+        if (!command?.data) {
+          logger.warn(`Skipped: ${fullPath}`);
+          continue;
+        }
+
+        const name = command.data.name;
+
+        commands.set(name, command);
+
+        logger.log('success', `Loaded command: ${name}`);
+      } catch (err) {
+        logger.error(`Failed loading ${fullPath}`);
+      }
     }
   }
+
+  readDir(basePath);
 
   return commands;
 }

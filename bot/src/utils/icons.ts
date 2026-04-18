@@ -1,6 +1,7 @@
 export const icons = {
-  tick: '<a:icon_tick:1493539716899930142>',
-  cross: '<a:icon_cross:1493563051235082270>',
+  tick: '<a:tick:1494988117390655570>',
+  cross: '<a:cross:1494988126018601001>',
+  nothing: '<a:nothing:1494988121807257670>',
   warn: '<a:warn:1493867035875082342>',
   info: '<a:info:1493867566202884106>',
   arrow: '<a:arrow:1493857886118481970>',
@@ -39,4 +40,9 @@ export const icons = {
   paintbrush: '<:paintbrush:1494931954490015775>',
   helpdelete: '<:help_delete:1494743902220189706>',
   vcroleemoji: '<:vcroleemoji:1494739518644027602>',
+
+  /**
+   * Antinuke
+   */
+  shield: '<:shield:1494959176659501177>',
 } as const;
