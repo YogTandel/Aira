@@ -1,7 +1,6 @@
 import { icons } from '@/utils/icons';
 import {
   ContainerBuilder,
-  MediaGalleryBuilder,
   SectionBuilder,
   SeparatorBuilder,
   SeparatorSpacingSize,
