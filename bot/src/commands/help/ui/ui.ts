@@ -60,6 +60,7 @@ export function buildHelpContainer(client: any, totalCommands: number) {
           `${icons.youtube} **: YouTube**`,
           `${icons.twitch} **: Twitch**`,
           `${icons.rank} **: Rank**`,
+          `${icons.minecraft} **: Minecraft**`,
         ].join('\n'),
       ),
     )
@@ -255,6 +256,15 @@ export function buildHelpContainer(client: any, totalCommands: number) {
               emoji: {
                 id: '1494923475624657017',
                 name: 'Rank',
+              },
+            },
+            {
+              label: 'Minecraft',
+              value: 'Minecraft',
+              description: 'Show all Minecraft commands',
+              emoji: {
+                id: '1494936739792420975',
+                name: 'Minecraft',
               },
             },
           ]),

@@ -35,6 +35,7 @@ export const icons = {
   antinuke: '<:antinuke:1494721992530858205>',
   autoplay: '<:autoplay:1494735879858688141>',
   volumeup: '<:Volume_up:1494738733164003550>',
+  minecraft: '<:minecraft:1494936739792420975>',
   paintbrush: '<:paintbrush:1494931954490015775>',
   helpdelete: '<:help_delete:1494743902220189706>',
   vcroleemoji: '<:vcroleemoji:1494739518644027602>',
