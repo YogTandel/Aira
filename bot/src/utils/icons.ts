@@ -10,4 +10,31 @@ export const icons = {
   server: '<a:discord:1493867839076044890>',
   time: '<a:time:1493856517009703033>',
   loading: '<a:loading:1494358465978830968>',
+  earlysupporter: '<:earlysupporter:1494922150627381339>',
+  website: '<:website:1494922376734052393>',
+
+  /**
+   * help menu
+   */
+  np: '<:np:1494730379716726885>',
+  mod: '<:mod:1494723155313561691>',
+  fun: '<:fun:1494741403652067549>',
+  role: '<:role:1494736942569492521>',
+  logs: '<:logs:1494740772317302937>',
+  rank: '<:rank:1494923475624657017>',
+  greet: '<:greet:1494737509542920393>',
+  ticket: '<:ticket:1494740129317785862>',
+  others: '<:others:1494724709525487646>',
+  search: '<:search:1494745209483956335>',
+  helphome: '<:home:1494747358150267101>',
+  twitch: '<:twitch:1494917798785191997>',
+  automod: '<:automod:1494722670669856768>',
+  youtube: '<:youtube:1494741861632577667>',
+  utility: '<:utility:1494723678628221088>',
+  feedback: '<:Feedback:1494738016512639086>',
+  antinuke: '<:antinuke:1494721992530858205>',
+  autoplay: '<:autoplay:1494735879858688141>',
+  volumeup: '<:Volume_up:1494738733164003550>',
+  helpdelete: '<:help_delete:1494743902220189706>',
+  vcroleemoji: '<:vcroleemoji:1494739518644027602>',
 } as const;

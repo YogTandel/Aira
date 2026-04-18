@@ -10,7 +10,7 @@ export async function execute(interaction: any) {
   const totalCommands = interaction.client.commands?.size || 0;
 
   return interaction.reply({
-    components: [buildHelpContainer(interaction.client, totalCommands)],
+    components: buildHelpContainer(interaction.client, totalCommands),
     flags: MessageFlags.IsComponentsV2,
   });
 }
@@ -22,7 +22,7 @@ export async function executePrefix(message: any) {
   const totalCommands = message.client.commands?.size || 0;
 
   return message.reply({
-    components: [buildHelpContainer(message.client, totalCommands)],
+    components: buildHelpContainer(message.client, totalCommands),
     flags: MessageFlags.IsComponentsV2,
   });
 }
