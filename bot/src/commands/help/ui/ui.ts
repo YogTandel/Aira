@@ -44,6 +44,7 @@ export function buildHelpContainer(client: any, totalCommands: number) {
           `${icons.antinuke} **: Security**`,
           `${icons.automod} **: Automod**`,
           `${icons.mod} **: Moderation**`,
+          `${icons.paintbrush} **: Customize**`,
           `${icons.utility} **: Utility**`,
           `${icons.others} **: Others**`,
           `${icons.np} **: No Prefix**`,
@@ -110,6 +111,15 @@ export function buildHelpContainer(client: any, totalCommands: number) {
               emoji: {
                 id: '1494723155313561691',
                 name: 'mod',
+              },
+            },
+            {
+              label: 'Customize',
+              value: 'Customize',
+              description: 'Show all Customize commands',
+              emoji: {
+                id: '1494931954490015775',
+                name: 'Customize',
               },
             },
             {
