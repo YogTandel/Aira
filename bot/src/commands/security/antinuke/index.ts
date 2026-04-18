@@ -5,6 +5,9 @@ export const data = new SlashCommandBuilder()
   .setName('antinuke')
   .setDescription('Advanced server security system')
   .addSubcommand((sub) => sub.setName('help').setDescription('Show antinuke help'))
+  .addSubcommand((sub) =>
+    sub.setName('setup').setDescription('Interactive setup with advanced configuration'),
+  )
   .addSubcommand((sub) => sub.setName('enable').setDescription('Enable antinuke'))
   .addSubcommand((sub) => sub.setName('disable').setDescription('Disable antinuke'))
   .addSubcommand((sub) => sub.setName('status').setDescription('Check status'))
