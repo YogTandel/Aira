@@ -10,6 +10,7 @@ export const icons = {
   channel: '<:channel:123456789012345678>',
   server: '<a:discord:1493867839076044890>',
   time: '<a:time:1493856517009703033>',
+  save: '<:savebutton:1495316237767675985>',
   loading: '<a:loading:1494358465978830968>',
   website: '<:website:1494922376734052393>',
   valorant: '<:valorantroleicon:1495013914159612004>',
@@ -45,5 +46,8 @@ export const icons = {
   /**
    * Antinuke
    */
+  users: '<:users:1495329175303880845>',
   shield: '<:shield:1494959176659501177>',
+  example: '<:example:1495330868556988566>',
+  clipboard: '<:clipboard:1495329825873727528>',
 } as const;

@@ -15,6 +15,7 @@ import {
 } from 'discord.js';
 import 'dotenv/config';
 import { env } from '@/config/env';
+import { icons } from '@/utils/icons';
 import { logger } from '@/utils/logger';
 import { connectWS } from '@/services/ws';
 import { showBanner } from '@/utils/banner';
@@ -23,6 +24,8 @@ import { loadCommands } from '@/handlers/commandHandler';
 import { handleMention } from '@/handlers/mentionHandler';
 import { buildStatsUI } from '@/commands/stats/ui/buildStatsUI';
 import { buildDMUI, buildOnboardingUI } from '@/ui/buildOnboardingUI';
+import { buildAntinukeSetupUI } from '@/commands/security/antinuke/ui/buildAntinukeSetupUI';
+import { handleAntinukeCategory } from '@/commands/security/antinuke/utils/handleAntinukeCategory';
 
 /**
  * Global error handlers
@@ -75,34 +78,127 @@ client.on('error', (err) => {
  */
 client.on('interactionCreate', async (interaction) => {
   /**
-   * 🔘 BUTTON HANDLER (STATS UI)
+   * =========================
+   * 🔘 BUTTON HANDLER
+   * =========================
    */
   if (interaction.isButton()) {
     const id = interaction.customId;
 
-    let page = 'stats';
+    /**
+     * 📊 STATS BUTTONS
+     */
+    if (id === 'dev_page' || id === 'stats_page' || id === 'system_page' || id === 'perf_page') {
+      let page = 'stats';
 
-    if (id === 'dev_page') page = 'dev';
-    if (id === 'stats_page') page = 'stats';
-    if (id === 'system_page') page = 'system';
-    if (id === 'perf_page') page = 'performance';
+      if (id === 'dev_page') page = 'dev';
+      if (id === 'system_page') page = 'system';
+      if (id === 'perf_page') page = 'performance';
 
-    try {
-      await interaction.deferUpdate();
+      try {
+        await interaction.deferUpdate();
 
-      await interaction.editReply({
-        components: [await buildStatsUI(interaction.client, page)],
-      });
-    } catch (err) {
-      logger.error('Stats button error');
-      sendErrorLog(err, 'Stats Button');
+        await interaction.editReply({
+          components: [await buildStatsUI(interaction.client, page)],
+        });
+      } catch (err) {
+        logger.error('Stats button error');
+        sendErrorLog(err, 'Stats Button');
+      }
+
+      return;
     }
 
-    return; // 🔥 VERY IMPORTANT (stop execution)
+    /**
+     * 🛡️ ANTINUKE BUTTONS
+     */
+    if (id.startsWith('antinuke_')) {
+      try {
+        await interaction.deferUpdate();
+
+        /**
+         * 🔙 BACK
+         */
+        if (id === 'antinuke_back') {
+          const ui = buildAntinukeSetupUI(interaction.client, interaction.user);
+          return interaction.editReply(ui);
+        }
+
+        /**
+         * 🚧 PLACEHOLDERS
+         */
+        if (id.startsWith('antinuke_disable')) {
+          return interaction.followUp({
+            content: `${icons.warn} Disable not implemented yet`,
+            flags: MessageFlags.Ephemeral,
+          });
+        }
+
+        if (id.startsWith('antinuke_limit')) {
+          return interaction.followUp({
+            content: `${icons.warn} Limit edit UI coming soon`,
+            flags: MessageFlags.Ephemeral,
+          });
+        }
+
+        if (id.startsWith('antinuke_save')) {
+          return interaction.followUp({
+            content: `${icons.save} Settings saved (mock)`,
+            flags: MessageFlags.Ephemeral,
+          });
+        }
+
+        if (id.startsWith('antinuke_reset')) {
+          return interaction.followUp({
+            content: `${icons.autoplay} Settings reset (mock)`,
+            flags: MessageFlags.Ephemeral,
+          });
+        }
+      } catch (err) {
+        logger.error('Antinuke button error');
+      }
+
+      return;
+    }
   }
 
   /**
+   * =========================
+   * 📂 DROPDOWN HANDLER
+   * =========================
+   */
+  if (interaction.isStringSelectMenu()) {
+    const id = interaction.customId;
+
+    /**
+     * 🛡️ ANTINUKE CATEGORY SELECT
+     * 👉 USING HANDLER (CLEAN)
+     */
+    if (id === 'antinuke_category') {
+      const selected = interaction.values[0];
+
+      return handleAntinukeCategory(interaction, selected);
+    }
+
+    /**
+     * ⚔️ ANTINUKE PUNISHMENT SELECT
+     */
+    if (id.startsWith('antinuke_punishment_')) {
+      const value = interaction.values[0];
+
+      return interaction.reply({
+        content: `${icons.others} Punishment set to **${value}** (mock)`,
+        flags: MessageFlags.Ephemeral,
+      });
+    }
+
+    return;
+  }
+
+  /**
+   * =========================
    * ⚡ SLASH COMMANDS
+   * =========================
    */
   if (!interaction.isChatInputCommand()) return;
   if (interaction.user.bot) return;

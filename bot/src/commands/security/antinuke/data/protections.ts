@@ -1,0 +1,33 @@
+export const PROTECTIONS = [
+  { key: 'ban', label: 'Ban', limit: 3, punishment: 'Ban', description: 'Unauthorized bans' },
+  { key: 'unban', label: 'Unban', limit: 3, punishment: 'Ban', description: 'Unauthorized unbans' },
+  { key: 'kick', label: 'Kick', limit: 3, punishment: 'Ban', description: 'Unauthorized kicks' },
+  { key: 'prune', label: 'Prune', limit: 5, punishment: 'Ban', description: 'Member pruning' },
+  { key: 'bot_add', label: 'Bot Add', limit: 1, punishment: 'Ban', description: 'Bot additions' },
+  { key: 'channel', label: 'Channel', limit: 5, punishment: 'Ban', description: 'Channel changes' },
+  { key: 'role', label: 'Role', limit: 3, punishment: 'Ban', description: 'Role changes' },
+  {
+    key: 'role_members',
+    label: 'Role Members',
+    limit: 0,
+    punishment: 'Ban',
+    description: 'Role assignment',
+  },
+  {
+    key: 'mention',
+    label: 'Mention',
+    limit: 0,
+    punishment: 'Ban',
+    description: 'Mass mention spam',
+  },
+  { key: 'webhook', label: 'Webhook', limit: 0, punishment: 'Ban', description: 'Webhooks' },
+  {
+    key: 'emoji_sticker',
+    label: 'Emoji Sticker',
+    limit: 0,
+    punishment: 'Ban',
+    description: 'Emoji & stickers',
+  },
+  { key: 'event', label: 'Event', limit: 0, punishment: 'Ban', description: 'Events' },
+  { key: 'server', label: 'Server', limit: 0, punishment: 'Ban', description: 'Server settings' },
+];
