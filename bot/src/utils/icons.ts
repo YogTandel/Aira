@@ -47,6 +47,7 @@ export const icons = {
    * Antinuke
    */
   users: '<:users:1495329175303880845>',
+  locked: '<:locked:1495673983515885608>',
   shield: '<:shield:1494959176659501177>',
   example: '<:example:1495330868556988566>',
   clipboard: '<:clipboard:1495329825873727528>',

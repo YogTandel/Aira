@@ -1,4 +1,5 @@
 import * as help from './help';
+import * as scan from './scan';
 import * as setup from './setup';
 import * as enable from './enable';
 import * as status from './status';
@@ -26,6 +27,7 @@ export async function execute(interaction: any) {
   const sub = interaction.options.getSubcommand();
 
   if (sub === 'help') return help.execute(interaction);
+  if (sub === 'scan') return scan.execute(interaction);
   if (sub === 'setup') return setup.execute(interaction);
   if (sub === 'status') return status.execute(interaction);
   if (sub === 'enable') return enable.execute(interaction);
@@ -50,6 +52,7 @@ export async function executePrefix(message: any, args: string[]) {
   if (sub === 'disable') return disable.executePrefix(message);
   if (sub === 'status') return status.executePrefix(message);
   if (sub === 'punishment') return punishment.executePrefix(message);
+  if (sub === 'scan') return scan.executePrefix(message);
 
   return message.reply('🚧 This command is not implemented yet.');
 }

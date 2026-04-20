@@ -7,7 +7,7 @@ export function buildAntinukeStatusUI(user: any, enabled: boolean) {
       new EmbedBuilder()
         .setTitle(`${icons.shield} Antinuke System`)
         .setDescription('Protect your server from nukes and raids')
-        .setColor(0x1e293b)
+        .setColor('#673ED7')
 
         .addFields(
           {

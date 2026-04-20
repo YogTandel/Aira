@@ -24,6 +24,7 @@ import { loadCommands } from '@/handlers/commandHandler';
 import { handleMention } from '@/handlers/mentionHandler';
 import { buildStatsUI } from '@/commands/stats/ui/buildStatsUI';
 import { buildDMUI, buildOnboardingUI } from '@/ui/buildOnboardingUI';
+import { buildAntinukeFixUI } from '@/commands/security/antinuke/ui/buildAntinukeFixUI';
 import { buildAntinukeSetupUI } from '@/commands/security/antinuke/ui/buildAntinukeSetupUI';
 import { handleAntinukeCategory } from '@/commands/security/antinuke/utils/handleAntinukeCategory';
 
@@ -79,14 +80,14 @@ client.on('error', (err) => {
 client.on('interactionCreate', async (interaction) => {
   /**
    * =========================
-   * 🔘 BUTTON HANDLER
+   * BUTTON HANDLER
    * =========================
    */
   if (interaction.isButton()) {
     const id = interaction.customId;
 
     /**
-     * 📊 STATS BUTTONS
+     * STATS BUTTONS
      */
     if (id === 'dev_page' || id === 'stats_page' || id === 'system_page' || id === 'perf_page') {
       let page = 'stats';
@@ -110,14 +111,22 @@ client.on('interactionCreate', async (interaction) => {
     }
 
     /**
-     * 🛡️ ANTINUKE BUTTONS
+     * ANTINUKE BUTTONS
      */
     if (id.startsWith('antinuke_')) {
       try {
         await interaction.deferUpdate();
 
         /**
-         * 🔙 BACK
+         * FIX ISSUES BUTTON
+         */
+        if (id === 'antinuke_fix') {
+          const ui = buildAntinukeFixUI(interaction.user);
+          return interaction.editReply(ui);
+        }
+
+        /**
+         * BACK
          */
         if (id === 'antinuke_back') {
           const ui = buildAntinukeSetupUI(interaction.client, interaction.user);
@@ -125,7 +134,7 @@ client.on('interactionCreate', async (interaction) => {
         }
 
         /**
-         * 🚧 PLACEHOLDERS
+         * PLACEHOLDERS
          */
         if (id.startsWith('antinuke_disable')) {
           return interaction.followUp({
@@ -164,15 +173,15 @@ client.on('interactionCreate', async (interaction) => {
 
   /**
    * =========================
-   * 📂 DROPDOWN HANDLER
+   * DROPDOWN HANDLER
    * =========================
    */
   if (interaction.isStringSelectMenu()) {
     const id = interaction.customId;
 
     /**
-     * 🛡️ ANTINUKE CATEGORY SELECT
-     * 👉 USING HANDLER (CLEAN)
+     * ANTINUKE CATEGORY SELECT
+     * USING HANDLER (CLEAN)
      */
     if (id === 'antinuke_category') {
       const selected = interaction.values[0];
@@ -181,7 +190,7 @@ client.on('interactionCreate', async (interaction) => {
     }
 
     /**
-     * ⚔️ ANTINUKE PUNISHMENT SELECT
+     * ANTINUKE PUNISHMENT SELECT
      */
     if (id.startsWith('antinuke_punishment_')) {
       const value = interaction.values[0];
@@ -197,7 +206,7 @@ client.on('interactionCreate', async (interaction) => {
 
   /**
    * =========================
-   * ⚡ SLASH COMMANDS
+   * SLASH COMMANDS
    * =========================
    */
   if (!interaction.isChatInputCommand()) return;
