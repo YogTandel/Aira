@@ -1,6 +1,6 @@
 import { db } from '@/db';
-import { antinuke } from '@/db/schema';
 import { eq } from 'drizzle-orm';
+import { antinuke } from '@/db/schema';
 
 /**
  * ENSURE ROW EXISTS
