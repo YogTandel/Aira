@@ -1,13 +1,45 @@
+import { icons } from '@/utils/icons';
+import { logger } from '@/utils/logger';
+import { sendErrorLog } from '@/utils/webhookLogger';
 import { buildAntinukeStatusUI } from '@/commands/security/antinuke/ui/StatusUI';
+import { getAntinukeState } from '@/commands/security/antinuke/services/antinukeService';
 
 export async function execute(interaction: any) {
-  const enabled = true;
+  try {
+    const guildId = interaction.guild.id;
 
-  return interaction.reply(buildAntinukeStatusUI(interaction.user, enabled));
+    const enabled = await getAntinukeState(guildId);
+
+    return interaction.reply(buildAntinukeStatusUI(interaction.user, enabled));
+  } catch (err) {
+    await sendErrorLog(err, 'antinuke status', interaction.client);
+
+    logger.error(
+      `Failed to fetch antinuke status in guild ${interaction.guild.id} (slash): ${err}`,
+    );
+
+    return interaction.reply({
+      content: `${icons.cross} Failed to fetch antinuke status`,
+      ephemeral: true,
+    });
+  }
 }
 
+/**
+ * PREFIX
+ */
 export async function executePrefix(message: any) {
-  const enabled = false;
+  try {
+    const guildId = message.guild.id;
 
-  return message.reply(buildAntinukeStatusUI(message.author, enabled));
+    const enabled = await getAntinukeState(guildId);
+
+    return message.reply(buildAntinukeStatusUI(message.author, enabled));
+  } catch (err) {
+    await sendErrorLog(err, 'antinuke status (prefix)', message.client);
+
+    logger.error(`Failed to fetch antinuke status in guild ${message.guild.id} (prefix): ${err}`);
+
+    return message.reply(`${icons.cross} Failed to fetch antinuke status`);
+  }
 }
