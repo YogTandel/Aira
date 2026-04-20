@@ -5,7 +5,9 @@ import * as enable from './commands/enable';
 import * as status from './commands/status';
 import * as disable from './commands/disable';
 import * as punishment from './commands/punishment';
+import { icons } from '@/utils/icons';
 import { MessageFlags, SlashCommandBuilder } from 'discord.js';
+import { hasAntinukeAccess } from '@/commands/security/antinuke/utils/antinukePermission';
 
 export const data = new SlashCommandBuilder()
   .setName('antinuke')
@@ -27,6 +29,15 @@ export async function execute(interaction: any) {
   const sub = interaction.options.getSubcommand();
 
   if (sub === 'help') return help.execute(interaction);
+
+  const allowed = await hasAntinukeAccess(interaction);
+  if (!allowed) {
+    return interaction.reply({
+      content: `${icons.cross} You don't have permission to use this command.`,
+      flags: MessageFlags.Ephemeral,
+    });
+  }
+
   if (sub === 'scan') return scan.execute(interaction);
   if (sub === 'setup') return setup.execute(interaction);
   if (sub === 'status') return status.execute(interaction);
@@ -47,6 +58,12 @@ export async function executePrefix(message: any, args: string[]) {
   const sub = args.shift()?.toLowerCase();
 
   if (!sub || sub === 'help') return help.executePrefix(message);
+
+  const allowed = await hasAntinukeAccess(message);
+  if (!allowed) {
+    return message.reply(`${icons.cross} You don't have permission to use this command.`);
+  }
+
   if (sub === 'setup') return setup.executePrefix(message);
   if (sub === 'enable') return enable.executePrefix(message);
   if (sub === 'disable') return disable.executePrefix(message);
