@@ -1,5 +1,7 @@
 import * as help from './help';
 import * as setup from './setup';
+import * as enable from './enable';
+import * as disable from './disable';
 import { MessageFlags, SlashCommandBuilder } from 'discord.js';
 
 export const data = new SlashCommandBuilder()
@@ -12,7 +14,6 @@ export const data = new SlashCommandBuilder()
   .addSubcommand((sub) => sub.setName('enable').setDescription('Enable antinuke'))
   .addSubcommand((sub) => sub.setName('disable').setDescription('Disable antinuke'))
   .addSubcommand((sub) => sub.setName('status').setDescription('Check status'))
-  .addSubcommand((sub) => sub.setName('toggle').setDescription('Toggle antinuke'))
   .addSubcommand((sub) => sub.setName('punishment').setDescription('Set punishment'))
   .addSubcommand((sub) => sub.setName('scan').setDescription('Scan vulnerabilities'));
 
@@ -24,6 +25,8 @@ export async function execute(interaction: any) {
 
   if (sub === 'help') return help.execute(interaction);
   if (sub === 'setup') return setup.execute(interaction);
+  if (sub === 'enable') return enable.execute(interaction);
+  if (sub === 'disable') return disable.execute(interaction);
 
   return interaction.reply({
     content: '🚧 This subcommand is not implemented yet.',
@@ -39,6 +42,8 @@ export async function executePrefix(message: any, args: string[]) {
 
   if (!sub || sub === 'help') return help.executePrefix(message);
   if (sub === 'setup') return setup.executePrefix(message);
+  if (sub === 'enable') return enable.executePrefix(message);
+  if (sub === 'disable') return disable.executePrefix(message);
 
   return message.reply('🚧 This subcommand is not implemented yet.');
 }
