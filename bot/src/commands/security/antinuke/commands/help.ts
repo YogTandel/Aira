@@ -1,5 +1,5 @@
 import { MessageFlags } from 'discord.js';
-import { buildAntinukeHelpUI } from '@/commands/security/antinuke/ui/buildAntinukeHelpUI';
+import { buildAntinukeHelpUI } from '@/commands/security/antinuke/ui/HelpUI';
 
 export async function execute(interaction: any) {
   return interaction.reply({

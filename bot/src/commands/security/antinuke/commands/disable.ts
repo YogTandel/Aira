@@ -1,4 +1,4 @@
-import { buildAntinukeToggleUI } from '@/commands/security/antinuke/ui/buildAntinukeToggleUI';
+import { buildAntinukeToggleUI } from '@/commands/security/antinuke/ui/ToggleUI';
 
 export async function execute(interaction: any) {
   const enabled = false;

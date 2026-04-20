@@ -1,4 +1,4 @@
-import buildAntinukeCategoryUI from '@/commands/security/antinuke/ui/buildAntinukeCategoryUI';
+import buildAntinukeCategoryUI from '@/commands/security/antinuke/ui/CategoryUI';
 
 export async function handleAntinukeCategory(interaction: any, key: string) {
   try {

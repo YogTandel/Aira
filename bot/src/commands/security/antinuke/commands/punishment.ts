@@ -1,4 +1,4 @@
-import { buildAntinukePunishmentUI } from '@/commands/security/antinuke/ui/buildAntinukePunishmentUI';
+import { buildAntinukePunishmentUI } from '@/commands/security/antinuke/ui/PunishmentUI';
 
 export async function execute(interaction: any) {
   const enabled = true;

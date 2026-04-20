@@ -1,4 +1,4 @@
-import { buildAntinukeStatusUI } from '@/commands/security/antinuke/ui/buildAntinukeStatusUI';
+import { buildAntinukeStatusUI } from '@/commands/security/antinuke/ui/StatusUI';
 
 export async function execute(interaction: any) {
   const enabled = true;

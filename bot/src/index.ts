@@ -24,8 +24,8 @@ import { loadCommands } from '@/handlers/commandHandler';
 import { handleMention } from '@/handlers/mentionHandler';
 import { buildStatsUI } from '@/commands/stats/ui/buildStatsUI';
 import { buildDMUI, buildOnboardingUI } from '@/ui/buildOnboardingUI';
-import { buildAntinukeFixUI } from '@/commands/security/antinuke/ui/buildAntinukeFixUI';
-import { buildAntinukeSetupUI } from '@/commands/security/antinuke/ui/buildAntinukeSetupUI';
+import { buildAntinukeFixUI } from '@/commands/security/antinuke/ui/FixUI';
+import { buildAntinukeSetupUI } from '@/commands/security/antinuke/ui/SetupUI';
 import { handleAntinukeCategory } from '@/commands/security/antinuke/utils/handleAntinukeCategory';
 
 /**
