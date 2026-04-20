@@ -1,10 +1,10 @@
-import * as help from './help';
-import * as scan from './scan';
-import * as setup from './setup';
-import * as enable from './enable';
-import * as status from './status';
-import * as disable from './disable';
-import * as punishment from './punishment';
+import * as help from './commands/help';
+import * as scan from './commands/scan';
+import * as setup from './commands/setup';
+import * as enable from './commands/enable';
+import * as status from './commands/status';
+import * as disable from './commands/disable';
+import * as punishment from './commands/punishment';
 import { MessageFlags, SlashCommandBuilder } from 'discord.js';
 
 export const data = new SlashCommandBuilder()
