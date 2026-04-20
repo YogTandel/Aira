@@ -33,7 +33,7 @@ export async function execute(interaction: any) {
   if (sub === 'punishment') return punishment.execute(interaction);
 
   return interaction.reply({
-    content: '🚧 This subcommand is not implemented yet.',
+    content: '🚧 This command is not implemented yet.',
     flags: MessageFlags.Ephemeral,
   });
 }
@@ -51,5 +51,5 @@ export async function executePrefix(message: any, args: string[]) {
   if (sub === 'status') return status.executePrefix(message);
   if (sub === 'punishment') return punishment.executePrefix(message);
 
-  return message.reply('🚧 This subcommand is not implemented yet.');
+  return message.reply('🚧 This command is not implemented yet.');
 }
