@@ -1,7 +1,7 @@
 import { icons } from '@/utils/icons';
 import { EmbedBuilder } from 'discord.js';
 
-export function buildAntinukeStatusUI(user: any, enabled: boolean) {
+export function buildAntinukeToggleUI(user: any, enabled: boolean) {
   const statusText = enabled ? `${icons.tick} Enabled` : `${icons.nothing} Disabled`;
 
   return {
