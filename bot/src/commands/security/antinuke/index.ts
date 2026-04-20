@@ -1,7 +1,9 @@
 import * as help from './help';
 import * as setup from './setup';
 import * as enable from './enable';
+import * as status from './status';
 import * as disable from './disable';
+import * as punishment from './punishment';
 import { MessageFlags, SlashCommandBuilder } from 'discord.js';
 
 export const data = new SlashCommandBuilder()
@@ -25,8 +27,10 @@ export async function execute(interaction: any) {
 
   if (sub === 'help') return help.execute(interaction);
   if (sub === 'setup') return setup.execute(interaction);
+  if (sub === 'status') return status.execute(interaction);
   if (sub === 'enable') return enable.execute(interaction);
   if (sub === 'disable') return disable.execute(interaction);
+  if (sub === 'punishment') return punishment.execute(interaction);
 
   return interaction.reply({
     content: '🚧 This subcommand is not implemented yet.',
@@ -44,6 +48,8 @@ export async function executePrefix(message: any, args: string[]) {
   if (sub === 'setup') return setup.executePrefix(message);
   if (sub === 'enable') return enable.executePrefix(message);
   if (sub === 'disable') return disable.executePrefix(message);
+  if (sub === 'status') return status.executePrefix(message);
+  if (sub === 'punishment') return punishment.executePrefix(message);
 
   return message.reply('🚧 This subcommand is not implemented yet.');
 }
