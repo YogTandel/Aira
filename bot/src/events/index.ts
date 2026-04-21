@@ -1,0 +1,66 @@
+import kickHandler from '@/events/guild/kick';
+import pruneHandler from '@/events/guild/prune';
+import eventHandler from '@/events/guild/event';
+import botAddHandler from '@/events/guild/botAdd';
+import banAddHandler from '@/events/guild/banAdd';
+import mentionHandler from '@/events/guild/mention';
+import banRemoveHandler from '@/events/guild/banRemove';
+import roleCreateHandler from '@/events/guild/roleCreate';
+import roleDeleteHandler from '@/events/guild/roleDelete';
+import roleUpdateHandler from '@/events/guild/roleUpdate';
+import roleMembersHandler from '@/events/guild/roleMembers';
+import emojiUpdateHandler from '@/events/guild/emojiUpdate';
+import guildUpdateHandler from '@/events/guild/guildUpdate';
+import channelDeleteHandler from '@/events/guild/channelDelete';
+import webhookUpdateHandler from '@/events/guild/webhookUpdate';
+import channelCreateHandler from '@/events/guild/channelCreate';
+import { logger } from '@/utils/logger';
+
+export function registerEvents(client: any) {
+  // CHANNEL
+  client.on('channelDelete', channelDeleteHandler);
+  client.on('channelCreate', channelCreateHandler);
+
+  // ROLE
+  client.on('roleCreate', roleCreateHandler);
+  client.on('roleDelete', roleDeleteHandler);
+  client.on('roleUpdate', roleUpdateHandler);
+  client.on('guildMemberUpdate', roleMembersHandler);
+
+  // BAN / UNBAN
+  client.on('guildBanAdd', banAddHandler);
+  client.on('guildBanRemove', banRemoveHandler);
+
+  // KICK
+  client.on('guildMemberRemove', kickHandler);
+
+  // BOT ADD
+  client.on('guildMemberAdd', botAddHandler);
+
+  // WEBHOOK
+  client.on('webhooksUpdate', webhookUpdateHandler);
+
+  // EMOJI / STICKER
+  client.on('emojiUpdate', emojiUpdateHandler);
+
+  // SERVER SETTINGS
+  client.on('guildUpdate', guildUpdateHandler);
+
+  // PRUNE
+  client.on('guildAuditLogEntryCreate', async (entry: any, guild: any) => {
+    if (!guild) return;
+    if (entry.action === 21) {
+      await pruneHandler(guild);
+    }
+  });
+
+  // MENTION
+  client.on('messageCreate', mentionHandler);
+
+  // EVENTS
+  client.on('guildScheduledEventCreate', eventHandler);
+  client.on('guildScheduledEventDelete', eventHandler);
+  client.on('guildScheduledEventUpdate', eventHandler);
+
+  logger.info('✅ Antinuke events registered');
+}

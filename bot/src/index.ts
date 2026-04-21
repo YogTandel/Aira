@@ -9,7 +9,6 @@ import {
 import {
   ChannelType,
   Client,
-  EmbedBuilder,
   GatewayIntentBits,
   MessageFlags,
   PermissionsBitField,
@@ -20,6 +19,7 @@ import { env } from '@/config/env';
 import { icons } from '@/utils/icons';
 import { logger } from '@/utils/logger';
 import { connectWS } from '@/services/ws';
+import { registerEvents } from '@/events';
 import { showBanner } from '@/utils/banner';
 import { antinukeProtections } from '@/db/schema';
 import { handlePrefix } from '@/handlers/prefixHandler';
@@ -69,6 +69,11 @@ client.once('clientReady', (client) => {
 
   sendStartupLog(client);
 });
+
+/**
+ *  REGISTER ANTINUKE EVENTS HERE
+ */
+registerEvents(client);
 
 /**
  * Client-level error

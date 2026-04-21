@@ -1,0 +1,29 @@
+import { logger } from '@/utils/logger';
+import { trackAction } from '@/commands/security/antinuke/services/antinukeCache';
+import { applyPunishment } from '@/commands/security/antinuke/services/antinukePunish';
+import { handleAntinuke } from '@/commands/security/antinuke/services/antinukeExecutor';
+
+export default async function botAddHandler(member: any) {
+  try {
+    if (!member.user.bot) return;
+
+    const guild = member.guild;
+
+    const logs = await guild.fetchAuditLogs({ limit: 1, type: 28 });
+    const user = logs.entries.first()?.executor;
+    if (!user) return;
+
+    const count = trackAction(guild.id, user.id, 'bot_add');
+    const config = await handleAntinuke(guild, user, 'bot_add');
+    if (!config) return;
+
+    if (count >= config.limit && config.limit !== 0) {
+      await member.kick('Antinuke Bot Protection');
+      await applyPunishment(guild, user.id, config.punishment);
+
+      logger.info(`🚨 Unauthorized bot added → ${user.tag}`);
+    }
+  } catch (err) {
+    logger.error('Antinuke botAdd error:', err);
+  }
+}
