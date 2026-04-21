@@ -212,7 +212,7 @@ client.on('interactionCreate', async (interaction) => {
             .where(eq(extraOwners.guildId, guildId));
 
           /**
-           * BUILD SUCCESS EMBED 🔥
+           * BUILD SUCCESS EMBED
            */
           const embed = new EmbedBuilder()
             .setTitle(`${icons.shield} Settings Saved Successfully`)
@@ -244,7 +244,7 @@ client.on('interactionCreate', async (interaction) => {
             .setTimestamp();
 
           /**
-           * DISABLE UI (LIKE DISCORD SETTINGS)
+           * DISABLE UI
            */
           const disabledUI = await buildAntinukeSetupUI(
             interaction.client,
@@ -254,7 +254,7 @@ client.on('interactionCreate', async (interaction) => {
           );
 
           /**
-           * UPDATE ORIGINAL MESSAGE (IMPORTANT)
+           * UPDATE ORIGINAL MESSAGE
            */
           await interaction.deferUpdate();
 
