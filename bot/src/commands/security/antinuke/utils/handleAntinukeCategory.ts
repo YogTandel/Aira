@@ -1,13 +1,20 @@
+import { icons } from '@/utils/icons';
+import { MessageFlags } from 'discord.js';
 import buildAntinukeCategoryUI from '@/commands/security/antinuke/ui/CategoryUI';
 
 export async function handleAntinukeCategory(interaction: any, key: string) {
   try {
-    const ui = buildAntinukeCategoryUI(interaction.client, interaction.user, key);
+    const ui = await buildAntinukeCategoryUI(
+      interaction.client,
+      interaction.user,
+      interaction.guild.id,
+      key,
+    );
 
     if (!ui) {
       return interaction.reply({
-        content: '❌ Invalid category',
-        ephemeral: true,
+        content: `${icons.cross} Invalid category`,
+        flags: MessageFlags.Ephemeral,
       });
     }
 

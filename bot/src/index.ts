@@ -9,12 +9,15 @@ import {
 import {
   ChannelType,
   Client,
+  EmbedBuilder,
   GatewayIntentBits,
   MessageFlags,
   PermissionsBitField,
 } from 'discord.js';
 import 'dotenv/config';
+import { db } from '@/db';
 import { env } from '@/config/env';
+import { and, eq } from 'drizzle-orm';
 import { icons } from '@/utils/icons';
 import { logger } from '@/utils/logger';
 import { connectWS } from '@/services/ws';
@@ -22,10 +25,14 @@ import { showBanner } from '@/utils/banner';
 import { handlePrefix } from '@/handlers/prefixHandler';
 import { loadCommands } from '@/handlers/commandHandler';
 import { handleMention } from '@/handlers/mentionHandler';
+import { antinuke, antinukeProtections, extraOwners, whitelist } from '@/db/schema';
 import { buildStatsUI } from '@/commands/stats/ui/buildStatsUI';
 import { buildDMUI, buildOnboardingUI } from '@/ui/buildOnboardingUI';
 import { buildAntinukeFixUI } from '@/commands/security/antinuke/ui/FixUI';
+import { PROTECTIONS } from '@/commands/security/antinuke/data/protections';
 import { buildAntinukeSetupUI } from '@/commands/security/antinuke/ui/SetupUI';
+import buildAntinukeCategoryUI from '@/commands/security/antinuke/ui/CategoryUI';
+import { buildLimitModal } from '@/commands/security/antinuke/utils/buildLimitModal';
 import { handleAntinukeCategory } from '@/commands/security/antinuke/utils/handleAntinukeCategory';
 
 /**
@@ -115,12 +122,11 @@ client.on('interactionCreate', async (interaction) => {
      */
     if (id.startsWith('antinuke_')) {
       try {
-        await interaction.deferUpdate();
-
         /**
-         * FIX ISSUES BUTTON
+         * FIX DASHBOARD
          */
         if (id === 'antinuke_fix') {
+          await interaction.deferUpdate();
           const ui = buildAntinukeFixUI(interaction.user);
           return interaction.editReply(ui);
         }
@@ -129,42 +135,216 @@ client.on('interactionCreate', async (interaction) => {
          * BACK
          */
         if (id === 'antinuke_back') {
-          const ui = buildAntinukeSetupUI(interaction.client, interaction.user);
+          if (!interaction.guild) return;
+
+          await interaction.deferUpdate();
+
+          const ui = await buildAntinukeSetupUI(
+            interaction.client,
+            interaction.user,
+            interaction.guild.id,
+          );
+
           return interaction.editReply(ui);
         }
 
         /**
-         * PLACEHOLDERS
+         * GLOBAL DISABLE
          */
-        if (id.startsWith('antinuke_disable')) {
-          return interaction.followUp({
-            content: `${icons.warn} Disable not implemented yet`,
+        if (id === 'antinuke_disable') {
+          if (!interaction.guild) return;
+
+          await db
+            .insert(antinuke)
+            .values({
+              guildId: interaction.guild.id,
+              enabled: false,
+            })
+            .onConflictDoUpdate({
+              target: antinuke.guildId,
+              set: { enabled: false, updatedAt: new Date() },
+            });
+
+          return interaction.reply({
+            content: `${icons.tick} Antinuke disabled`,
             flags: MessageFlags.Ephemeral,
           });
         }
 
-        if (id.startsWith('antinuke_limit')) {
-          return interaction.followUp({
-            content: `${icons.warn} Limit edit UI coming soon`,
+        /**
+         * SAVE SETTINGS
+         */
+        if (id === 'antinuke_save') {
+          if (!interaction.guild) return;
+
+          const guildId = interaction.guild.id;
+
+          /**
+           * ENABLE ANTINUKE
+           */
+          await db
+            .insert(antinuke)
+            .values({
+              guildId,
+              enabled: true,
+            })
+            .onConflictDoUpdate({
+              target: antinuke.guildId,
+              set: { enabled: true, updatedAt: new Date() },
+            });
+
+          /**
+           * GET DATA FOR SUMMARY
+           */
+          const protections = await db
+            .select()
+            .from(antinukeProtections)
+            .where(eq(antinukeProtections.guildId, guildId));
+
+          const whitelistCount = await db
+            .select()
+            .from(whitelist)
+            .where(eq(whitelist.guildId, guildId));
+
+          const extraOwnersCount = await db
+            .select()
+            .from(extraOwners)
+            .where(eq(extraOwners.guildId, guildId));
+
+          /**
+           * BUILD SUCCESS EMBED 🔥
+           */
+          const embed = new EmbedBuilder()
+            .setTitle(`${icons.shield} Settings Saved Successfully`)
+            .setDescription(
+              `${icons.tick} All antinuke settings have been saved and are now active.`,
+            )
+            .setColor(0x1f2937)
+            .addFields(
+              {
+                name: 'Configuration Summary',
+                value:
+                  `**Active Protections:** ${protections.length}/13 categories\n` +
+                  `**System Status:** Enabled\n` +
+                  `**Extra Owners:** ${extraOwnersCount.length} users\n` +
+                  `**Total Whitelisted:** ${whitelistCount.length} entries`,
+              },
+              {
+                name: 'Next Steps',
+                value:
+                  '• Your server is now protected with the configured settings\n' +
+                  '• Use `whitelist <user/role>` to manage whitelist entries\n' +
+                  '• Use `antinuke setup` anytime to modify settings',
+              },
+            )
+            .setFooter({
+              text: `Configured by ${interaction.user.username}`,
+              iconURL: interaction.user.displayAvatarURL(),
+            })
+            .setTimestamp();
+
+          /**
+           * DISABLE UI (LIKE DISCORD SETTINGS)
+           */
+          const disabledUI = await buildAntinukeSetupUI(
+            interaction.client,
+            interaction.user,
+            guildId,
+            true,
+          );
+
+          /**
+           * UPDATE ORIGINAL MESSAGE (IMPORTANT)
+           */
+          await interaction.deferUpdate();
+
+          return interaction.editReply({
+            embeds: [embed],
+            components: disabledUI.components,
+          });
+        }
+
+        /**
+         * RESET
+         */
+        if (id === 'antinuke_reset') {
+          if (!interaction.guild) return;
+
+          await db
+            .delete(antinukeProtections)
+            .where(eq(antinukeProtections.guildId, interaction.guild.id));
+
+          return interaction.reply({
+            content: `${icons.autoplay} All settings reset`,
             flags: MessageFlags.Ephemeral,
           });
         }
 
-        if (id.startsWith('antinuke_save')) {
-          return interaction.followUp({
-            content: `${icons.save} Settings saved (mock)`,
-            flags: MessageFlags.Ephemeral,
-          });
+        if (id.startsWith('antinuke_limit_')) {
+          const key = id.split('_').slice(2).join('_');
+
+          const protection = PROTECTIONS.find((p) => p.key === key);
+          if (!protection) return;
+
+          const modal = buildLimitModal(key, protection.label);
+
+          return interaction.showModal(modal);
         }
 
-        if (id.startsWith('antinuke_reset')) {
-          return interaction.followUp({
-            content: `${icons.autoplay} Settings reset (mock)`,
-            flags: MessageFlags.Ephemeral,
-          });
+        if (id.startsWith('antinuke_disable_')) {
+          if (!interaction.guild) return;
+
+          const key = id.split('_').slice(2).join('_');
+
+          /**
+           * GET CURRENT STATE
+           */
+          const data = await db
+            .select()
+            .from(antinukeProtections)
+            .where(
+              and(
+                eq(antinukeProtections.guildId, interaction.guild.id),
+                eq(antinukeProtections.key, key),
+              ),
+            )
+            .limit(1);
+
+          const current = data[0]?.enabled ?? true;
+
+          /**
+           * TOGGLE ENABLED
+           */
+          await db
+            .insert(antinukeProtections)
+            .values({
+              guildId: interaction.guild.id,
+              key,
+              enabled: !current,
+            })
+            .onConflictDoUpdate({
+              target: [antinukeProtections.guildId, antinukeProtections.key],
+              set: {
+                enabled: !current,
+                updatedAt: new Date(),
+              },
+            });
+
+          /**
+           * REFRESH UI
+           */
+          const ui = await buildAntinukeCategoryUI(
+            interaction.client,
+            interaction.user,
+            interaction.guild.id,
+            key,
+          );
+
+          await interaction.deferUpdate();
+          return interaction.editReply(ui);
         }
       } catch (err) {
-        logger.error('Antinuke button error');
+        logger.error('Antinuke button error', err);
       }
 
       return;
@@ -193,15 +373,115 @@ client.on('interactionCreate', async (interaction) => {
      * ANTINUKE PUNISHMENT SELECT
      */
     if (id.startsWith('antinuke_punishment_')) {
-      const value = interaction.values[0];
+      if (!interaction.guild) return;
 
-      return interaction.reply({
-        content: `${icons.others} Punishment set to **${value}** (mock)`,
-        flags: MessageFlags.Ephemeral,
-      });
+      const key = id.split('_').slice(2).join('_');
+
+      const raw = interaction.values[0];
+      if (!['ban', 'kick', 'timeout'].includes(raw)) return;
+
+      const value = raw as 'ban' | 'kick' | 'timeout';
+
+      /**
+       * UPSERT
+       */
+      await db
+        .insert(antinukeProtections)
+        .values({
+          guildId: interaction.guild.id,
+          key,
+          punishment: value,
+        })
+        .onConflictDoUpdate({
+          target: [antinukeProtections.guildId, antinukeProtections.key],
+          set: {
+            punishment: value,
+            updatedAt: new Date(),
+          },
+        });
+
+      /**
+       * REFRESH UI (VERY IMPORTANT)
+       */
+      const ui = await buildAntinukeCategoryUI(
+        interaction.client,
+        interaction.user,
+        interaction.guild.id,
+        key,
+      );
+
+      await interaction.deferUpdate();
+      await interaction.editReply(ui);
     }
 
     return;
+  }
+
+  /**
+   * =========================
+   * MODAL HANDLER
+   * =========================
+   */
+  if (interaction.isModalSubmit()) {
+    const id = interaction.customId;
+
+    if (id.startsWith('antinuke_limit_modal_')) {
+      if (!interaction.guild) return;
+
+      const key = id.split('_').slice(3).join('_');
+
+      const value = interaction.fields.getTextInputValue('limit_input');
+      const parsed = parseInt(value);
+
+      /**
+       * VALIDATION
+       */
+      if (isNaN(parsed) || parsed < 0 || parsed > 5) {
+        return interaction.reply({
+          content: `${icons.cross} Limit must be between 0 and 5`,
+          flags: MessageFlags.Ephemeral,
+        });
+      }
+
+      /**
+       * SAVE
+       */
+      await db
+        .insert(antinukeProtections)
+        .values({
+          guildId: interaction.guild.id,
+          key,
+          limit: parsed,
+        })
+        .onConflictDoUpdate({
+          target: [antinukeProtections.guildId, antinukeProtections.key],
+          set: {
+            limit: parsed,
+            updatedAt: new Date(),
+          },
+        });
+
+      /**
+       * REFRESH UI
+       */
+      const ui = await buildAntinukeCategoryUI(
+        interaction.client,
+        interaction.user,
+        interaction.guild.id,
+        key,
+      );
+
+      await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+
+      if (interaction.message) {
+        await interaction.message.edit(ui);
+      }
+
+      return interaction.followUp({
+        content: `${icons.tick} Limit updated → ${parsed}`,
+        flags: MessageFlags.Ephemeral,
+      });
+    }
   }
 
   /**

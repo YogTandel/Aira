@@ -1,6 +1,7 @@
 import { db } from '@/db';
 import { eq } from 'drizzle-orm';
-import { antinuke } from '@/db/schema';
+import { antinuke, antinukeProtections } from '@/db/schema';
+import { PROTECTIONS } from '@/commands/security/antinuke/data/protections';
 
 /**
  * ENSURE ROW EXISTS
@@ -19,16 +20,53 @@ export async function ensureAntinuke(guildId: string) {
 /**
  * SET ENABLE STATE
  */
-export async function setAntinukeState(guildId: string, state: boolean) {
-  await ensureAntinuke(guildId);
-
+export async function setAntinukeState(guildId: string, enabled: boolean) {
+  /**
+   * ENABLE / DISABLE MAIN SYSTEM
+   */
   await db
-    .update(antinuke)
-    .set({
-      enabled: state,
-      updatedAt: new Date(),
+    .insert(antinuke)
+    .values({
+      guildId,
+      enabled,
     })
-    .where(eq(antinuke.guildId, guildId));
+    .onConflictDoUpdate({
+      target: antinuke.guildId,
+      set: {
+        enabled,
+        updatedAt: new Date(),
+      },
+    });
+
+  /**
+   * ONLY INIT DEFAULTS IF ENABLING
+   */
+  if (!enabled) return;
+
+  /**
+   * CHECK EXISTING PROTECTIONS
+   */
+  const existing = await db
+    .select()
+    .from(antinukeProtections)
+    .where(eq(antinukeProtections.guildId, guildId));
+
+  const existingKeys = new Set(existing.map((e) => e.key));
+
+  /**
+   * INSERT MISSING ONLY
+   */
+  const toInsert = PROTECTIONS.filter((p) => !existingKeys.has(p.key)).map((p) => ({
+    guildId,
+    key: p.key,
+    enabled: true,
+    limit: 3,
+    punishment: 'ban' as 'ban',
+  }));
+
+  if (toInsert.length > 0) {
+    await db.insert(antinukeProtections).values(toInsert);
+  }
 }
 
 /**

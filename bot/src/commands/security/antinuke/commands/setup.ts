@@ -8,19 +8,29 @@ import { buildAntinukeSetupUI } from '@/commands/security/antinuke/ui/SetupUI';
  */
 export async function execute(interaction: any) {
   try {
-    const ui = buildAntinukeSetupUI(interaction.client, interaction.user);
+    if (!interaction.guild) return;
 
-    await interaction.reply({
-      ...ui,
-    });
+    const ui = await buildAntinukeSetupUI(
+      interaction.client,
+      interaction.user,
+      interaction.guild.id,
+    );
 
+    await interaction.reply(ui);
+
+    /**
+     *  AUTO DISABLE UI
+     */
     setTimeout(async () => {
       try {
-        const disabledUI = buildAntinukeSetupUI(interaction.client, interaction.user, true);
+        const disabledUI = await buildAntinukeSetupUI(
+          interaction.client,
+          interaction.user,
+          interaction.guild.id,
+          true,
+        );
 
-        await interaction.editReply({
-          ...disabledUI,
-        });
+        await interaction.editReply(disabledUI);
       } catch {}
     }, 120000);
   } catch (err) {
@@ -40,19 +50,25 @@ export async function execute(interaction: any) {
  */
 export async function executePrefix(message: any) {
   try {
-    const ui = buildAntinukeSetupUI(message.client, message.author);
+    if (!message.guild) return;
 
-    const msg = await message.reply({
-      ...ui,
-    });
+    const ui = await buildAntinukeSetupUI(message.client, message.author, message.guild.id);
 
+    const msg = await message.reply(ui);
+
+    /**
+     *  AUTO DISABLE UI
+     */
     setTimeout(async () => {
       try {
-        const disabledUI = buildAntinukeSetupUI(message.client, message.author, true);
+        const disabledUI = await buildAntinukeSetupUI(
+          message.client,
+          message.author,
+          message.guild.id,
+          true,
+        );
 
-        await msg.edit({
-          ...disabledUI,
-        });
+        await msg.edit(disabledUI);
       } catch {}
     }, 120000);
   } catch (err) {

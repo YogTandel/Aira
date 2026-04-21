@@ -65,6 +65,7 @@ export const antinukeProtections = pgTable(
         onDelete: 'cascade',
       }),
     key: text('key').notNull(),
+    enabled: boolean('enabled').default(true).notNull(),
     limit: integer('limit').default(0).notNull(),
     punishment: punishmentEnum('punishment').default('ban').notNull(),
     createdAt: timestamp('created_at').defaultNow().notNull(),

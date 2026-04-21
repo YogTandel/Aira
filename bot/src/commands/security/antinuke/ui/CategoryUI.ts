@@ -5,28 +5,52 @@ import {
   StringSelectMenuBuilder,
   EmbedBuilder,
 } from 'discord.js';
+import { db } from '@/db';
+import { and, eq } from 'drizzle-orm';
 import { icons } from '@/utils/icons';
+import { antinukeProtections } from '@/db/schema';
 import { PROTECTIONS } from '@/commands/security/antinuke/data/protections';
 
-export default function buildAntinukeCategoryUI(client: any, user: any, key: string) {
-  const data = PROTECTIONS.find((p) => p.key === key);
-  if (!data) return {};
+export default async function buildAntinukeCategoryUI(
+  client: any,
+  user: any,
+  guildId: string,
+  key: string,
+) {
+  const staticData = PROTECTIONS.find((p) => p.key === key);
+  if (!staticData) return {};
+
+  const dbData = await db
+    .select()
+    .from(antinukeProtections)
+    .where(and(eq(antinukeProtections.guildId, guildId), eq(antinukeProtections.key, key)))
+    .limit(1);
+
+  const config = dbData[0];
+
+  const limit = config?.limit ?? staticData.limit;
+  const enabled = config?.enabled ?? true;
+  const punishment = config?.punishment ?? staticData.punishment.toLowerCase();
 
   /**
    * EMBED
    */
   const embed = new EmbedBuilder()
-    .setTitle(`${icons.shield} Antinuke Setup - ${data.label}`)
-    .setDescription(`Configure settings for **${data.label}** protection`)
+    .setTitle(`${icons.shield} Antinuke Setup - ${staticData.label}`)
+    .setDescription(`Configure settings for **${staticData.label}** protection`)
     .setColor('#673ED7')
     .addFields(
-      { name: 'Status', value: `${icons.tick} Enabled`, inline: true },
-      { name: 'Action Limit', value: `${data.limit}`, inline: true },
-      { name: 'Punishment', value: data.punishment, inline: true },
+      {
+        name: 'Status',
+        value: enabled ? `${icons.tick} Enabled` : `${icons.cross} Disabled`,
+        inline: true,
+      },
+      { name: 'Action Limit', value: `${limit}`, inline: true },
+      { name: 'Punishment', value: punishment, inline: true },
       { name: 'Whitelisted Users/Roles', value: `${icons.users} 0 entries`, inline: true },
       {
         name: 'Protection Description',
-        value: `Protects against unauthorized ${data.description}`,
+        value: `Protects against unauthorized ${staticData.description}`,
       },
       {
         name: `${icons.clipboard} Limit System`,
@@ -54,8 +78,8 @@ export default function buildAntinukeCategoryUI(client: any, user: any, key: str
   const buttonsTop = new ActionRowBuilder<ButtonBuilder>().addComponents(
     new ButtonBuilder()
       .setCustomId(`antinuke_disable_${key}`)
-      .setLabel('Disable')
-      .setStyle(ButtonStyle.Danger),
+      .setLabel(enabled ? 'Disable' : 'Enable')
+      .setStyle(enabled ? ButtonStyle.Danger : ButtonStyle.Success),
 
     new ButtonBuilder()
       .setCustomId(`antinuke_limit_${key}`)
@@ -66,14 +90,29 @@ export default function buildAntinukeCategoryUI(client: any, user: any, key: str
   /**
    * PUNISHMENT DROPDOWN
    */
-  const punishment = new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(
+  const punishmentRow = new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(
     new StringSelectMenuBuilder()
       .setCustomId(`antinuke_punishment_${key}`)
-      .setPlaceholder('Select punishment type...')
+      .setPlaceholder(`Current: ${punishment}`)
       .addOptions([
-        { label: 'Ban', value: 'ban', description: 'Ban user' },
-        { label: 'Kick', value: 'kick', description: 'Kick user' },
-        { label: 'Mute', value: 'mute', description: 'Timeout user' },
+        {
+          label: 'Ban',
+          value: 'ban',
+          description: 'Ban user',
+          default: punishment === 'ban',
+        },
+        {
+          label: 'Kick',
+          value: 'kick',
+          description: 'Kick user',
+          default: punishment === 'kick',
+        },
+        {
+          label: 'Timeout',
+          value: 'timeout',
+          description: 'Timeout user',
+          default: punishment === 'timeout',
+        },
       ]),
   );
 
@@ -89,6 +128,6 @@ export default function buildAntinukeCategoryUI(client: any, user: any, key: str
 
   return {
     embeds: [embed],
-    components: [buttonsTop, punishment, back],
+    components: [buttonsTop, punishmentRow, back],
   };
 }

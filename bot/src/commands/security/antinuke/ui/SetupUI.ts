@@ -5,13 +5,33 @@ import {
   StringSelectMenuBuilder,
   EmbedBuilder,
 } from 'discord.js';
+import { db } from '@/db';
+import { eq } from 'drizzle-orm';
 import { icons } from '@/utils/icons';
+import { antinukeProtections } from '@/db/schema';
 import { PROTECTIONS } from '@/commands/security/antinuke/data/protections';
 
-export function buildAntinukeSetupUI(client: any, user: any, disabled = false) {
-  const overview = PROTECTIONS.map(
-    (p) => `${icons.tick} **${p.label}** - Limit: ${p.limit}, Punishment: ${p.punishment}`,
-  ).join('\n');
+export async function buildAntinukeSetupUI(
+  client: any,
+  user: any,
+  guildId: string,
+  disabled = false,
+) {
+  const dbData = await db
+    .select()
+    .from(antinukeProtections)
+    .where(eq(antinukeProtections.guildId, guildId));
+
+  const map = new Map(dbData.map((d) => [d.key, d]));
+
+  const overview = PROTECTIONS.map((p) => {
+    const config = map.get(p.key);
+
+    const limit = config?.limit ?? p.limit;
+    const punishment = config?.punishment ?? p.punishment.toLowerCase();
+
+    return `${icons.tick} **${p.label}** - Limit: ${limit}, Punishment: ${punishment}`;
+  }).join('\n');
 
   /**
    *  EMBED (THIS IS WHAT YOUR JSON USES)
