@@ -1,5 +1,5 @@
-import { buildSaveSuccessEmbed } from '@/ui/saveSuccessUI';
 import { getAntinukeSummary } from '@/services/antinuke/summary';
+import { buildSaveSuccessEmbed } from '@/ui/antinuke/saveSuccessUI';
 import { buildAntinukeSetupUI } from '@/commands/security/antinuke/ui/SetupUI';
 import { setAntinukeState } from '@/commands/security/antinuke/services/antinukeService';
 

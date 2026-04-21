@@ -6,6 +6,7 @@ import { antinukeProtections } from '@/db/schema';
 import { toggleCategory } from '@/services/antinuke/toggle';
 import { setAntinukeState } from '@/services/antinuke/state';
 import { handleSave } from '@/handlers/antinuke/services/save';
+import { buildResetSuccessEmbed } from '@/ui/antinuke/resetSuccessUI';
 import { buildAntinukeFixUI } from '@/commands/security/antinuke/ui/FixUI';
 import { PROTECTIONS } from '@/commands/security/antinuke/data/protections';
 import { buildAntinukeSetupUI } from '@/commands/security/antinuke/ui/SetupUI';
@@ -63,12 +64,52 @@ export async function handleAntinukeButtons(interaction: any) {
    * RESET
    */
   if (id === 'antinuke_reset') {
-    await db
-      .delete(antinukeProtections)
-      .where(eq(antinukeProtections.guildId, interaction.guild.id));
+    if (!interaction.guild) return;
 
-    return interaction.reply({
-      content: `${icons.autoplay} All settings reset`,
+    const guildId = interaction.guild.id;
+
+    /**
+     * RESET ALL PROTECTIONS
+     */
+    for (const p of PROTECTIONS) {
+      await db
+        .insert(antinukeProtections)
+        .values({
+          guildId,
+          key: p.key,
+          limit: 3,
+          punishment: 'ban',
+          enabled: true,
+        })
+        .onConflictDoUpdate({
+          target: [antinukeProtections.guildId, antinukeProtections.key],
+          set: {
+            limit: 3,
+            punishment: 'ban',
+            enabled: true,
+            updatedAt: new Date(),
+          },
+        });
+    }
+
+    /**
+     * BUILD RESET SUMMARY
+     */
+    const embed = buildResetSuccessEmbed(interaction.user, {
+      protections: PROTECTIONS.length,
+    });
+
+    await interaction.deferUpdate();
+
+    /**
+     * SHOW DASHBOARD + SUCCESS
+     */
+    const ui = await buildAntinukeSetupUI(interaction.client, interaction.user, guildId);
+
+    await interaction.editReply(ui);
+
+    return interaction.followUp({
+      embeds: [embed],
       flags: MessageFlags.Ephemeral,
     });
   }
