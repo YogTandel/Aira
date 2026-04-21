@@ -1,3 +1,4 @@
+import { icons } from '@/utils/icons';
 import * as help from './commands/help';
 import * as scan from './commands/scan';
 import * as setup from './commands/setup';
@@ -5,7 +6,6 @@ import * as enable from './commands/enable';
 import * as status from './commands/status';
 import * as disable from './commands/disable';
 import * as punishment from './commands/punishment';
-import { icons } from '@/utils/icons';
 import { MessageFlags, SlashCommandBuilder } from 'discord.js';
 import { hasAntinukeAccess } from '@/commands/security/antinuke/utils/antinukePermission';
 
