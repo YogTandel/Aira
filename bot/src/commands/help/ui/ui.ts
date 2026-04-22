@@ -48,11 +48,11 @@ export function buildHelpContainer(client: any, totalCommands: number) {
           `${icons.utility} **: Utility**`,
           `${icons.others} **: Others**`,
           `${icons.np} **: No Prefix**`,
-          `${icons.autoplay} **: Voice**`,
+          `${icons.voice} **: Voice**`,
           `${icons.role} **: Custom Roles**`,
           `${icons.greet} **: Greeting**`,
           `${icons.feedback} **: Feedback**`,
-          `${icons.volumeup} **: Music**`,
+          `${icons.music} **: Music**`,
           `${icons.vcroleemoji} **: Temp Voice**`,
           `${icons.ticket} **: Ticket**`,
           `${icons.logs} **: Logger**`,
@@ -84,7 +84,7 @@ export function buildHelpContainer(client: any, totalCommands: number) {
               value: 'home',
               description: 'Go back to main help page',
               emoji: {
-                id: '1494747358150267101',
+                id: '1496478229043875912',
                 name: 'home',
               },
             },
@@ -93,7 +93,7 @@ export function buildHelpContainer(client: any, totalCommands: number) {
               value: 'security',
               description: 'Show all Security commands',
               emoji: {
-                id: '1494721992530858205',
+                id: '1496507959109484574',
                 name: 'antinuke',
               },
             },
@@ -102,7 +102,7 @@ export function buildHelpContainer(client: any, totalCommands: number) {
               value: 'automod',
               description: 'Show all Automod commands',
               emoji: {
-                id: '1494722670669856768',
+                id: '1496465364270448721',
                 name: 'automod',
               },
             },
@@ -111,7 +111,7 @@ export function buildHelpContainer(client: any, totalCommands: number) {
               value: 'moderation',
               description: 'Show all Moderation commands',
               emoji: {
-                id: '1494723155313561691',
+                id: '1496508981546582056',
                 name: 'mod',
               },
             },
@@ -120,7 +120,7 @@ export function buildHelpContainer(client: any, totalCommands: number) {
               value: 'Customize',
               description: 'Show all Customize commands',
               emoji: {
-                id: '1494931954490015775',
+                id: '1496508015757758617',
                 name: 'Customize',
               },
             },
@@ -129,7 +129,7 @@ export function buildHelpContainer(client: any, totalCommands: number) {
               value: 'utility',
               description: 'Show all Utility commands',
               emoji: {
-                id: '1494723678628221088',
+                id: '1496508597381628115',
                 name: 'utility',
               },
             },
@@ -138,7 +138,7 @@ export function buildHelpContainer(client: any, totalCommands: number) {
               value: 'feedback',
               description: 'Show all Feedback system commands',
               emoji: {
-                id: '1494738016512639086',
+                id: '1496537539886973048',
                 name: 'feedback',
               },
             },
@@ -147,7 +147,7 @@ export function buildHelpContainer(client: any, totalCommands: number) {
               value: 'music',
               description: 'Show all Music commands',
               emoji: {
-                id: '1494738733164003550',
+                id: '1496513592571199558',
                 name: 'music',
               },
             },
@@ -156,7 +156,7 @@ export function buildHelpContainer(client: any, totalCommands: number) {
               value: 'Temp Voice',
               description: 'Show all Temp Voice commands',
               emoji: {
-                id: '1494739518644027602',
+                id: '1496515107218395197',
                 name: 'Temp Voice',
               },
             },
@@ -165,7 +165,7 @@ export function buildHelpContainer(client: any, totalCommands: number) {
               value: 'ticket',
               description: 'Show all Ticket commands',
               emoji: {
-                id: '1494740129317785862',
+                id: '1496520100600221738',
                 name: 'ticket',
               },
             },
@@ -174,7 +174,7 @@ export function buildHelpContainer(client: any, totalCommands: number) {
               value: 'logger',
               description: 'Show all Logger commands',
               emoji: {
-                id: '1494740772317302937',
+                id: '1496531699197284492',
                 name: 'Logger',
               },
             },
@@ -183,7 +183,7 @@ export function buildHelpContainer(client: any, totalCommands: number) {
               value: 'Others',
               description: 'Show all AutoResponder commands',
               emoji: {
-                id: '1494724709525487646',
+                id: '1496509468651950211',
                 name: 'Others',
               },
             },
@@ -192,7 +192,7 @@ export function buildHelpContainer(client: any, totalCommands: number) {
               value: 'No Prefix',
               description: 'Show all No Prefix commands',
               emoji: {
-                id: '1494730379716726885',
+                id: '1496507931779268688',
                 name: 'No Prefix',
               },
             },
@@ -201,7 +201,7 @@ export function buildHelpContainer(client: any, totalCommands: number) {
               value: 'Voice',
               description: 'Show all Voice commands',
               emoji: {
-                id: '1494735879858688141',
+                id: '1496509907816677426',
                 name: 'Voice',
               },
             },
@@ -210,7 +210,7 @@ export function buildHelpContainer(client: any, totalCommands: number) {
               value: 'Custom Roles',
               description: 'Show all Roles commands',
               emoji: {
-                id: '1494736942569492521',
+                id: '1496511049103310968',
                 name: 'Custom Roles',
               },
             },
@@ -219,7 +219,7 @@ export function buildHelpContainer(client: any, totalCommands: number) {
               value: 'Greeting',
               description: 'Show all Greeting and event system commands',
               emoji: {
-                id: '1494737509542920393',
+                id: '1496512938079424643',
                 name: 'Greeting',
               },
             },
@@ -228,7 +228,7 @@ export function buildHelpContainer(client: any, totalCommands: number) {
               value: 'Fun',
               description: 'Show all Fun commands',
               emoji: {
-                id: '1494741403652067549',
+                id: '1496531716272029898',
                 name: 'Fun',
               },
             },
@@ -237,7 +237,7 @@ export function buildHelpContainer(client: any, totalCommands: number) {
               value: 'YouTube',
               description: 'Show all YouTube integration commands',
               emoji: {
-                id: '1494741861632577667',
+                id: '1496479436156047553',
                 name: 'YouTube',
               },
             },
@@ -246,7 +246,7 @@ export function buildHelpContainer(client: any, totalCommands: number) {
               value: 'Twitch',
               description: 'Show all Twitch integration commands',
               emoji: {
-                id: '1494917798785191997',
+                id: '1496480336131915837',
                 name: 'Twitch',
               },
             },
@@ -255,7 +255,7 @@ export function buildHelpContainer(client: any, totalCommands: number) {
               value: 'Rank',
               description: 'Show all Rank system commands',
               emoji: {
-                id: '1494923475624657017',
+                id: '1496532132779262123',
                 name: 'Rank',
               },
             },
@@ -264,7 +264,7 @@ export function buildHelpContainer(client: any, totalCommands: number) {
               value: 'Minecraft',
               description: 'Show all Minecraft commands',
               emoji: {
-                id: '1494936739792420975',
+                id: '1496533988511059999',
                 name: 'Minecraft',
               },
             },
@@ -273,7 +273,7 @@ export function buildHelpContainer(client: any, totalCommands: number) {
               value: 'Valorant',
               description: 'Show all Valorant commands',
               emoji: {
-                id: '1495013914159612004',
+                id: '1496533985688420552',
                 name: 'Valorant',
               },
             },

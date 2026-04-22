@@ -1,9 +1,9 @@
 import { SlashCommandBuilder } from 'discord.js';
 
-import * as set from './set';
-import * as edit from './edit';
-import * as remove from './remove';
-import * as refresh from './refresh';
+import * as set from './commands/set';
+import * as edit from './commands/edit';
+import * as remove from './commands/remove';
+import * as refresh from './commands/refresh';
 
 export const data = new SlashCommandBuilder()
   .setName('customize')
