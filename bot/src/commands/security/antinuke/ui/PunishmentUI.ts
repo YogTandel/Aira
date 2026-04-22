@@ -1,5 +1,5 @@
 import { icons } from '@/utils/icons';
-import { EmbedBuilder } from 'discord.js';
+import { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder } from 'discord.js';
 
 export function buildAntinukePunishmentUI(user: any, enabled: boolean) {
   return {
@@ -35,5 +35,59 @@ export function buildAntinukePunishmentUI(user: any, enabled: boolean) {
 
         .setTimestamp(),
     ],
+  };
+}
+
+export function buildNotImplementedUI(user: any) {
+  const embed = new EmbedBuilder()
+    .setTitle(`${icons.warn} Feature Not Ready`)
+    .setDescription(`This command is not implemented yet.`)
+    .setColor(0x1f2937)
+    .addFields({
+      name: 'Status',
+      value: 'Currently under development',
+    })
+    .setFooter({
+      text: `Requested by ${user.username}`,
+      iconURL: user.displayAvatarURL(),
+    })
+    .setTimestamp();
+
+  return {
+    embeds: [embed],
+  };
+}
+
+export function buildNoPermissionUI(user: any) {
+  const embed = new EmbedBuilder()
+    .setTitle(`${icons.cross} Access Denied`)
+    .setDescription(`You are not allowed to use this command.`)
+    .setColor(0x1f2937)
+    .addFields(
+      {
+        name: 'Reason',
+        value: '• Your role is higher than the bot\n' + '• OR you lack required permissions\n',
+      },
+      {
+        name: 'How to fix',
+        value: '• Move the bot role above your role\n' + '• OR ask server admin for access\n',
+      },
+    )
+    .setFooter({
+      text: `User: ${user.username}`,
+      iconURL: user.displayAvatarURL(),
+    })
+    .setTimestamp();
+
+  const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
+    new ButtonBuilder()
+      .setLabel('Why this happens?')
+      .setStyle(ButtonStyle.Secondary)
+      .setCustomId('antinuke_perm_info'),
+  );
+
+  return {
+    embeds: [embed],
+    components: [row],
   };
 }

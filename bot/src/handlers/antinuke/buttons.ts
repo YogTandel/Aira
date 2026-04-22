@@ -133,5 +133,12 @@ export async function handleAntinukeButtons(interaction: any) {
     return toggleCategory(interaction, key);
   }
 
+  if (id === 'antinuke_perm_info') {
+    return interaction.reply({
+      content: `${icons.bot} Bot cannot moderate users with higher roles due to Discord limitations.`,
+      flags: MessageFlags.Ephemeral,
+    });
+  }
+
   return true;
 }

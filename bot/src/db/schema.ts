@@ -43,6 +43,7 @@ export const antinuke = pgTable('antinuke', {
   id: uuid('id').defaultRandom().primaryKey(),
   guildId: text('guild_id').notNull().unique(),
   enabled: boolean('enabled').default(false).notNull(),
+  logChannelId: text('log_channel_id'),
   createdAt: timestamp('created_at').defaultNow().notNull(),
   updatedAt: timestamp('updated_at').defaultNow().notNull(),
 });

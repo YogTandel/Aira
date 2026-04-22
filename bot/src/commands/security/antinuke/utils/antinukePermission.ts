@@ -11,32 +11,49 @@ export async function hasAntinukeAccess(interactionOrMessage: any) {
 
   if (!guild) return false;
 
+  const member = await guild.members.fetch(user.id).catch(() => null);
+  const botMember = guild.members.me;
+
+  if (!member || !botMember) return false;
+
   /**
-   *  SERVER OWNER
+   * SERVER OWNER (FULL BYPASS)
    */
   if (guild.ownerId === user.id) return true;
 
   /**
-   *  ADMIN PERMISSION
-   */
-  const member = await guild.members.fetch(user.id);
-  if (member.permissions.has('Administrator')) return true;
-
-  /**
-   *  BOT OWNER
+   * BOT OWNER (FULL BYPASS)
    */
   if (BOT_OWNERS.includes(user.id)) return true;
 
   /**
-   *  EXTRA OWNER (DB)
+   * EXTRA OWNER (FULL BYPASS — YOUR REQUIREMENT)
    */
-  const data = await db
+  const extra = await db
     .select()
     .from(extraOwners)
     .where(and(eq(extraOwners.guildId, guild.id), eq(extraOwners.userId, user.id)))
     .limit(1);
 
-  if (data.length > 0) return true;
+  if (extra.length > 0) return true;
+
+  /**
+   * HIERARCHY CHECK (APPLIES TO ADMINS + MODS)
+   */
+  if (member.roles.highest.position >= botMember.roles.highest.position) {
+    return false;
+  }
+
+  /**
+   * ADMIN
+   */
+  if (member.permissions.has('Administrator')) return true;
+
+  /**
+   * MOD PERMISSIONS (CUSTOM LOGIC)
+   * You can tweak this list
+   */
+  if (member.permissions.has('ManageGuild')) return true;
 
   return false;
 }
