@@ -1,5 +1,6 @@
 import { db } from '@/db';
 import { eq, and } from 'drizzle-orm';
+import { icons } from '@/utils/icons';
 import { logger } from '@/utils/logger';
 import { whitelist, extraOwners, antinuke } from '@/db/schema';
 import { buildPunishmentDM } from '@/commands/security/antinuke/ui/PunishmentDMUI';
@@ -27,7 +28,7 @@ async function isTrusted(guildId: string, userId: string) {
 }
 
 /**
- * GET CONFIGURED LOG CHANNEL ONLY
+ * GET LOG CHANNEL
  */
 async function getLogChannel(guild: any) {
   const config = await db.select().from(antinuke).where(eq(antinuke.guildId, guild.id)).limit(1);
@@ -35,35 +36,66 @@ async function getLogChannel(guild: any) {
   const logId = config[0]?.logChannelId;
 
   if (logId) {
-    const channel = guild.channels.cache.get(logId);
-    if (channel && channel.isTextBased()) return channel;
+    const ch = guild.channels.cache.get(logId);
+    if (ch && ch.isTextBased()) return ch;
   }
 
   return guild.systemChannel;
 }
 
 /**
- * NOTIFY FAILURE (OWNER + LOG CHANNEL)
+ * SUCCESS LOG
+ */
+async function notifySuccess(guild: any, data: any) {
+  try {
+    const channel = await getLogChannel(guild);
+    if (!channel) return;
+
+    await channel.send({
+      embeds: [
+        {
+          color: 0x22c55e,
+          title: `${icons.shield} Antinuke Action Executed`,
+          description: `A user has been punished successfully.`,
+          fields: [
+            {
+              name: `${icons.users} User`,
+              value: `<@${data.user.id}> (${data.user.tag})`,
+            },
+            {
+              name: `${icons.antinuke} Action`,
+              value: data.type,
+              inline: true,
+            },
+            {
+              name: `${icons.warn} Reason`,
+              value: data.reason || 'Limit exceeded',
+              inline: true,
+            },
+          ],
+          timestamp: new Date().toISOString(),
+        },
+      ],
+    });
+  } catch {}
+}
+
+/**
+ * FAILURE LOG (OWNER + CHANNEL)
  */
 async function notifyFailure(guild: any, data: any) {
   const ui = buildPunishmentFailUI(data);
 
-  /**
-   * DM OWNER
-   */
+  // DM OWNER
   try {
     const owner = await guild.fetchOwner();
     await owner.send({
       components: [ui],
       flags: 32768,
     });
-  } catch {
-    // ignore DM failure
-  }
+  } catch {}
 
-  /**
-   * LOG CHANNEL
-   */
+  // CHANNEL LOG
   try {
     const channel = await getLogChannel(guild);
     if (channel) {
@@ -71,9 +103,7 @@ async function notifyFailure(guild: any, data: any) {
         components: [ui],
       });
     }
-  } catch {
-    // ignore
-  }
+  } catch {}
 }
 
 /**
@@ -111,9 +141,6 @@ export async function applyPunishment(guild: any, userId: string, type: string) 
       return;
     }
 
-    /**
-     * EXECUTION
-     */
     let success = false;
 
     /**
@@ -131,8 +158,18 @@ export async function applyPunishment(guild: any, userId: string, type: string) 
       }
 
       try {
-        await guild.members.ban(userId, { reason: 'Antinuke Protection' });
+        await guild.members.ban(userId, {
+          reason: 'Antinuke Protection',
+        });
+
         success = true;
+
+        // 🔥 ADD THIS
+        await notifySuccess(guild, {
+          user: member.user,
+          type: 'ban',
+          reason: 'Antinuke limit exceeded',
+        });
       } catch (err: any) {
         logger.error('Ban failed:', err.message);
         await notifyFailure(guild, {
@@ -160,7 +197,15 @@ export async function applyPunishment(guild: any, userId: string, type: string) 
 
       try {
         await member.kick('Antinuke Protection');
+
         success = true;
+
+        // 🔥 ADD THIS
+        await notifySuccess(guild, {
+          user: member.user,
+          type: 'kick',
+          reason: 'Antinuke limit exceeded',
+        });
       } catch (err: any) {
         logger.error('Kick failed:', err.message);
         await notifyFailure(guild, {
@@ -211,9 +256,17 @@ export async function applyPunishment(guild: any, userId: string, type: string) 
     }
 
     /**
-     * DM USER (ONLY IF SUCCESS)
+     * SUCCESS FLOW
      */
     if (success) {
+      // 🔥 THIS FIXES YOUR ISSUE
+      await notifySuccess(guild, {
+        user: member.user,
+        type,
+        reason: 'Antinuke limit exceeded',
+      });
+
+      // DM USER
       try {
         const dmUI = buildPunishmentDM(member.user, type);
 
@@ -221,9 +274,7 @@ export async function applyPunishment(guild: any, userId: string, type: string) 
           components: [dmUI],
           flags: 32768,
         });
-      } catch {
-        // ignore DM fail
-      }
+      } catch {}
     }
   } catch (err) {
     logger.error('Punishment fatal error:', err);
