@@ -5,6 +5,7 @@ import {
 
 import * as add from './commands/add';
 import * as help from './commands/help';
+import * as view from './commands/view';
 import * as remove from './commands/remove';
 
 import { MessageFlags, SlashCommandBuilder } from 'discord.js';
@@ -65,13 +66,8 @@ export async function execute(interaction: any) {
    * ROUTING (FOR NOW → NOT IMPLEMENTED)
    */
   if (sub === 'add') return add.execute(interaction);
+  if (sub === 'view') return view.execute(interaction);
   if (sub === 'remove') return remove.execute(interaction);
-
-  if (sub === 'view')
-    return interaction.reply({
-      ...buildNotImplementedUI(interaction.user),
-      flags: MessageFlags.Ephemeral,
-    });
 
   if (sub === 'reset')
     return interaction.reply({
@@ -96,12 +92,13 @@ export async function executePrefix(message: any, args: string[], cmdName?: stri
    */
   if (cmdName === 'wl') {
     if (!sub || sub === 'help') return help.executePrefix(message);
+    if (sub === 'view') return view.executePrefix(message);
 
     return add.executePrefix(message, [sub, ...args]);
   }
 
   if (cmdName === 'wld') {
-    return handleCommand(message, 'view', args);
+    return view.executePrefix(message);
   }
 
   if (cmdName === 'unwl') {
@@ -137,7 +134,7 @@ async function handleCommand(message: any, sub: string, args: string[]) {
    */
   if (sub === 'add') return add.executePrefix(message, args);
   if (sub === 'remove') return remove.executePrefix(message, args);
-  if (sub === 'view') return message.reply(buildNotImplementedUI(message.author));
+  if (sub === 'view') return view.executePrefix(message);
   if (sub === 'reset') return message.reply(buildNotImplementedUI(message.author));
 
   return message.reply(buildNotImplementedUI(message.author));

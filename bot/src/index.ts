@@ -28,6 +28,7 @@ import { handleMention } from '@/handlers/mentionHandler';
 import { buildStatsUI } from '@/commands/stats/ui/buildStatsUI';
 import { handleAntinukeButtons } from '@/handlers/antinuke/buttons';
 import { buildDMUI, buildOnboardingUI } from '@/ui/buildOnboardingUI';
+import { handleWhitelistInteractions } from '@/handlers/whitelist/buttons';
 import buildAntinukeCategoryUI from '@/commands/security/antinuke/ui/CategoryUI';
 import { handleAntinukeCategory } from '@/commands/security/antinuke/utils/handleAntinukeCategory';
 
@@ -126,6 +127,12 @@ client.on('interactionCreate', async (interaction) => {
       if (handled) return;
     }
   }
+
+  /**
+   * WHITELIST BUTTONS
+   */
+  const whitelistHandled = await handleWhitelistInteractions(interaction);
+  if (whitelistHandled) return;
 
   /**
    * =========================
