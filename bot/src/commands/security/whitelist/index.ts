@@ -2,8 +2,12 @@ import {
   buildNoPermissionUI,
   buildNotImplementedUI,
 } from '@/commands/security/antinuke/ui/PunishmentUI';
+
+import * as add from './commands/add';
+import * as help from './commands/help';
+import * as remove from './commands/remove';
+
 import { MessageFlags, SlashCommandBuilder } from 'discord.js';
-import { buildWhitelistHelpUI } from '@/commands/security/whitelist/ui/HelpUI';
 import { hasWhitelistAccess } from '@/commands/security/whitelist/utils/whitelistPermission';
 
 /**
@@ -20,7 +24,13 @@ export const data = new SlashCommandBuilder()
       .addUserOption((opt) => opt.setName('user').setDescription('User').setRequired(false))
       .addRoleOption((opt) => opt.setName('role').setDescription('Role').setRequired(false)),
   )
-  .addSubcommand((sub) => sub.setName('remove').setDescription('Remove user/role from whitelist'))
+  .addSubcommand((sub) =>
+    sub
+      .setName('remove')
+      .setDescription('Remove user/role from whitelist')
+      .addUserOption((opt) => opt.setName('user').setDescription('User').setRequired(false))
+      .addRoleOption((opt) => opt.setName('role').setDescription('Role').setRequired(false)),
+  )
   .addSubcommand((sub) => sub.setName('view').setDescription('View whitelist'))
   .addSubcommand((sub) => sub.setName('reset').setDescription('Reset whitelist'));
 
@@ -35,14 +45,14 @@ export const aliases = ['wl', 'wld', 'unwl', 'wlreset'];
 export async function execute(interaction: any) {
   const sub = interaction.options.getSubcommand();
 
-  if (sub === 'help') {
-    return interaction.reply({
-      components: [buildWhitelistHelpUI(interaction.client, interaction.user)],
-      flags: MessageFlags.IsComponentsV2,
-      allowedMentions: { parse: [] },
-    });
-  }
+  /**
+   * HELP (NO PERMISSION)
+   */
+  if (sub === 'help') return help.execute(interaction);
 
+  /**
+   * PERMISSION CHECK
+   */
   const allowed = await hasWhitelistAccess(interaction);
   if (!allowed) {
     return interaction.reply({
@@ -50,6 +60,24 @@ export async function execute(interaction: any) {
       flags: MessageFlags.Ephemeral,
     });
   }
+
+  /**
+   * ROUTING (FOR NOW → NOT IMPLEMENTED)
+   */
+  if (sub === 'add') return add.execute(interaction);
+  if (sub === 'remove') return remove.execute(interaction);
+
+  if (sub === 'view')
+    return interaction.reply({
+      ...buildNotImplementedUI(interaction.user),
+      flags: MessageFlags.Ephemeral,
+    });
+
+  if (sub === 'reset')
+    return interaction.reply({
+      ...buildNotImplementedUI(interaction.user),
+      flags: MessageFlags.Ephemeral,
+    });
 
   return interaction.reply({
     ...buildNotImplementedUI(interaction.user),
@@ -67,15 +95,9 @@ export async function executePrefix(message: any, args: string[], cmdName?: stri
    * ALIAS ROUTING
    */
   if (cmdName === 'wl') {
-    if (!sub || sub === 'help') {
-      return message.reply({
-        components: [buildWhitelistHelpUI(message.client, message.author)],
-        flags: MessageFlags.IsComponentsV2,
-        allowedMentions: { parse: [] },
-      });
-    }
+    if (!sub || sub === 'help') return help.executePrefix(message);
 
-    return handleCommand(message, 'add', [sub, ...args]);
+    return add.executePrefix(message, [sub, ...args]);
   }
 
   if (cmdName === 'wld') {
@@ -83,7 +105,7 @@ export async function executePrefix(message: any, args: string[], cmdName?: stri
   }
 
   if (cmdName === 'unwl') {
-    return handleCommand(message, 'remove', args);
+    return remove.executePrefix(message, args);
   }
 
   if (cmdName === 'wlreset') {
@@ -93,13 +115,7 @@ export async function executePrefix(message: any, args: string[], cmdName?: stri
   /**
    * DEFAULT → HELP
    */
-  if (!sub || sub === 'help') {
-    return message.reply({
-      components: [buildWhitelistHelpUI(message.client, message.author)],
-      flags: MessageFlags.IsComponentsV2,
-      allowedMentions: { parse: [] },
-    });
-  }
+  if (!sub || sub === 'help') return help.executePrefix(message);
 
   return handleCommand(message, sub, args);
 }
@@ -119,8 +135,8 @@ async function handleCommand(message: any, sub: string, args: string[]) {
   /**
    * ROUTING
    */
-  if (sub === 'add') return message.reply(buildNotImplementedUI(message.author));
-  if (sub === 'remove') return message.reply(buildNotImplementedUI(message.author));
+  if (sub === 'add') return add.executePrefix(message, args);
+  if (sub === 'remove') return remove.executePrefix(message, args);
   if (sub === 'view') return message.reply(buildNotImplementedUI(message.author));
   if (sub === 'reset') return message.reply(buildNotImplementedUI(message.author));
 
