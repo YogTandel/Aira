@@ -11,10 +11,6 @@ import { icons } from '@/utils/icons';
 export function buildWhitelistHelpUI(client: any, user: any) {
   return (
     new ContainerBuilder()
-
-      /**
-       * HEADER
-       */
       .addSectionComponents(
         new SectionBuilder()
           .addTextDisplayComponents(

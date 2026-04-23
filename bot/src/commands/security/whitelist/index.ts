@@ -35,9 +35,6 @@ export const aliases = ['wl', 'wld', 'unwl', 'wlreset'];
 export async function execute(interaction: any) {
   const sub = interaction.options.getSubcommand();
 
-  /**
-   * HELP (NO PERMISSION REQUIRED)
-   */
   if (sub === 'help') {
     return interaction.reply({
       components: [buildWhitelistHelpUI(interaction.client, interaction.user)],
@@ -46,9 +43,6 @@ export async function execute(interaction: any) {
     });
   }
 
-  /**
-   * PERMISSION CHECK
-   */
   const allowed = await hasWhitelistAccess(interaction);
   if (!allowed) {
     return interaction.reply({
@@ -56,14 +50,6 @@ export async function execute(interaction: any) {
       flags: MessageFlags.Ephemeral,
     });
   }
-
-  /**
-   * ROUTING (PLACEHOLDER FOR NOW)
-   */
-  if (sub === 'add') return interaction.reply(buildNotImplementedUI(interaction.user));
-  if (sub === 'remove') return interaction.reply(buildNotImplementedUI(interaction.user));
-  if (sub === 'view') return interaction.reply(buildNotImplementedUI(interaction.user));
-  if (sub === 'reset') return interaction.reply(buildNotImplementedUI(interaction.user));
 
   return interaction.reply({
     ...buildNotImplementedUI(interaction.user),
@@ -74,8 +60,35 @@ export async function execute(interaction: any) {
 /**
  * PREFIX EXECUTE
  */
-export async function executePrefix(message: any, args: string[]) {
+export async function executePrefix(message: any, args: string[], cmdName?: string) {
   const sub = args.shift()?.toLowerCase();
+
+  /**
+   * ALIAS ROUTING
+   */
+  if (cmdName === 'wl') {
+    if (!sub || sub === 'help') {
+      return message.reply({
+        components: [buildWhitelistHelpUI(message.client, message.author)],
+        flags: MessageFlags.IsComponentsV2,
+        allowedMentions: { parse: [] },
+      });
+    }
+
+    return handleCommand(message, 'add', [sub, ...args]);
+  }
+
+  if (cmdName === 'wld') {
+    return handleCommand(message, 'view', args);
+  }
+
+  if (cmdName === 'unwl') {
+    return handleCommand(message, 'remove', args);
+  }
+
+  if (cmdName === 'wlreset') {
+    return handleCommand(message, 'reset', args);
+  }
 
   /**
    * DEFAULT → HELP
@@ -88,6 +101,13 @@ export async function executePrefix(message: any, args: string[]) {
     });
   }
 
+  return handleCommand(message, sub, args);
+}
+
+/**
+ * SHARED HANDLER
+ */
+async function handleCommand(message: any, sub: string, args: string[]) {
   /**
    * PERMISSION CHECK
    */
@@ -97,15 +117,7 @@ export async function executePrefix(message: any, args: string[]) {
   }
 
   /**
-   * ALIAS MAPPING
-   */
-  if (sub === 'wl') return message.reply(buildNotImplementedUI(message.author));
-  if (sub === 'wld') return message.reply(buildNotImplementedUI(message.author));
-  if (sub === 'unwl') return message.reply(buildNotImplementedUI(message.author));
-  if (sub === 'wlreset') return message.reply(buildNotImplementedUI(message.author));
-
-  /**
-   * MAIN COMMANDS
+   * ROUTING
    */
   if (sub === 'add') return message.reply(buildNotImplementedUI(message.author));
   if (sub === 'remove') return message.reply(buildNotImplementedUI(message.author));

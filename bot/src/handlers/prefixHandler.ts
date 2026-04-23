@@ -18,7 +18,7 @@ export async function handlePrefix(message: any, commands: any, client: any) {
     let args: string[] = [];
 
     /**
-     * 🔥 CHECK NO PREFIX USER
+     * CHECK NO PREFIX USER
      */
     try {
       const [user] = await db
@@ -26,15 +26,13 @@ export async function handlePrefix(message: any, commands: any, client: any) {
         .from(noPrefixUsers)
         .where(eq(noPrefixUsers.id, message.author.id));
 
-      if (user?.enabled) {
-        isNoPrefix = true;
-      }
-    } catch (err) {
+      if (user?.enabled) isNoPrefix = true;
+    } catch {
       logger.error('NoPrefix DB error');
     }
 
     /**
-     * 🔵 PREFIX MODE
+     * PREFIX MODE
      */
     if (content.startsWith(prefix)) {
       const sliced = content.slice(prefix.length).trim().split(/\s+/);
@@ -42,29 +40,42 @@ export async function handlePrefix(message: any, commands: any, client: any) {
       args = sliced;
     } else if (isNoPrefix) {
       /**
-       * 🟢 NO PREFIX MODE
+       * NO PREFIX MODE
        */
       const split = content.split(/\s+/);
       name = split.shift()?.toLowerCase();
       args = split;
     } else {
-      return; // ❌ ignore
+      return;
     }
 
     if (!name) return;
 
-    const command = commands.get(name);
+    /**
+     * COMMAND RESOLUTION (MAIN + ALIASES)
+     */
+    let command = commands.get(name);
+
+    if (!command) {
+      for (const cmd of commands.values()) {
+        if (cmd.aliases?.includes(name)) {
+          command = cmd;
+          break;
+        }
+      }
+    }
+
     if (!command) return;
 
     /**
-     * 🔥 EXECUTE
+     * EXECUTE (pass command name for alias logic)
      */
-    await command.executePrefix(message, args);
+    await command.executePrefix(message, args, name);
 
     logger.info(`${isNoPrefix ? 'NP' : 'PX'}: ${name}`);
 
     /**
-     * 🔥 LOG (same system)
+     * LOG
      */
     await sendCommandLog({
       command: `${isNoPrefix ? 'NP' : 'PX'} ${name}`,
@@ -74,7 +85,7 @@ export async function handlePrefix(message: any, commands: any, client: any) {
       client,
     });
   } catch (err) {
-    logger.error(`Prefix error`);
+    logger.error('Prefix handler error:', err);
     await sendErrorLog(err, 'Prefix Handler Error', client);
   }
 }
