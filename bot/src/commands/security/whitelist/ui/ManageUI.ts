@@ -43,15 +43,17 @@ export function buildWhitelistManageUI(
    */
   const embed = new EmbedBuilder()
     .setTitle(`${icons.shield} Antinuke Whitelist`)
-    .setDescription(
-      `${action === 'add' ? 'Add' : 'Remove'} whitelist access for ${targetMention}\n\n` +
-        `Use the dropdown to toggle categories.`,
-    )
+    .setDescription(`${action === 'add' ? 'Add' : 'Remove'} whitelist access for ${targetMention}`)
     .setColor('#1f2937')
+    .setThumbnail(user.client?.user?.displayAvatarURL({ size: 512 }))
     .addFields(
       {
+        name: ' ',
+        value: 'Use the dropdown to toggle categories.',
+      },
+      {
         name: 'Target Info',
-        value: `- Type: ${targetType}\n• ID: ${target?.id ?? 'N/A'}`,
+        value: `• Type: ${targetType}\n• ID: ${target?.id ?? 'N/A'}`,
         inline: true,
       },
       {
@@ -75,7 +77,7 @@ export function buildWhitelistManageUI(
    */
   const select = new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(
     new StringSelectMenuBuilder()
-      .setCustomId(`wl_select_${target?.id ?? 'none'}`)
+      .setCustomId(`wl_select_${target?.id ?? 'none'}_${action}`)
       .setPlaceholder(target ? 'Select categories to toggle...' : 'Select a target first')
       .setMinValues(1)
       .setMaxValues(PROTECTIONS.length)

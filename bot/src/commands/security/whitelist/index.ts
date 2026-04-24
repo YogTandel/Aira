@@ -90,7 +90,7 @@ export async function executePrefix(message: any, args: string[], cmdName?: stri
     if (!sub || sub === 'help') return help.executePrefix(message);
     if (sub === 'view') return view.executePrefix(message);
 
-    return add.executePrefix(message, [sub, ...args]);
+    return add.executePrefix(message);
   }
 
   if (cmdName === 'wld') {
@@ -98,7 +98,7 @@ export async function executePrefix(message: any, args: string[], cmdName?: stri
   }
 
   if (cmdName === 'unwl') {
-    return remove.executePrefix(message, args);
+    return remove.executePrefix(message);
   }
 
   if (cmdName === 'wlreset') {
@@ -128,10 +128,10 @@ async function handleCommand(message: any, sub: string, args: string[]) {
   /**
    * ROUTING
    */
+  if (sub === 'add') return add.executePrefix(message);
   if (sub === 'view') return view.executePrefix(message);
   if (sub === 'reset') return reset.executePrefix(message);
-  if (sub === 'add') return add.executePrefix(message, args);
-  if (sub === 'remove') return remove.executePrefix(message, args);
+  if (sub === 'remove') return remove.executePrefix(message);
 
   return message.reply(buildNotImplementedUI(message.author));
 }

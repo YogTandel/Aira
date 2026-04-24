@@ -21,6 +21,7 @@ import { logger } from '@/utils/logger';
 import { connectWS } from '@/services/ws';
 import { registerEvents } from '@/events';
 import { showBanner } from '@/utils/banner';
+import { ExtendedClient } from '@/types/client';
 import { antinukeProtections } from '@/db/schema';
 import { handlePrefix } from '@/handlers/prefixHandler';
 import { loadCommands } from '@/handlers/commandHandler';
@@ -29,6 +30,7 @@ import { buildStatsUI } from '@/commands/stats/ui/buildStatsUI';
 import { handleAntinukeButtons } from '@/handlers/antinuke/buttons';
 import { buildDMUI, buildOnboardingUI } from '@/ui/buildOnboardingUI';
 import { handleWhitelistInteractions } from '@/handlers/whitelist/buttons';
+import { handleWhitelistManage } from '@/handlers/whitelist/whitelistHandler';
 import buildAntinukeCategoryUI from '@/commands/security/antinuke/ui/CategoryUI';
 import { handleAntinukeCategory } from '@/commands/security/antinuke/utils/handleAntinukeCategory';
 
@@ -129,10 +131,35 @@ client.on('interactionCreate', async (interaction) => {
   }
 
   /**
-   * WHITELIST BUTTONS
+   * WHITELIST
    */
-  const whitelistHandled = await handleWhitelistInteractions(interaction);
-  if (whitelistHandled) return;
+  try {
+    const whitelistHandled = await handleWhitelistInteractions(interaction);
+    if (whitelistHandled) return;
+
+    /**
+     * 🎯 HANDLE COMPONENTS FIRST (IMPORTANT)
+     */
+    if (interaction.isStringSelectMenu() || interaction.isButton()) {
+      const handled = await handleWhitelistManage(interaction);
+
+      if (handled !== false) return;
+    }
+
+    const bot = interaction.client as ExtendedClient;
+
+    /**
+     * ⚡ SLASH COMMANDS
+     */
+    if (interaction.isChatInputCommand()) {
+      const command = bot.commands.get(interaction.commandName);
+      if (!command) return;
+
+      await command.execute(interaction);
+    }
+  } catch (err) {
+    logger.error('Interaction error:', err);
+  }
 
   /**
    * =========================
