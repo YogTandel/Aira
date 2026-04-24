@@ -22,13 +22,13 @@ export const FIELD_MAP: Record<string, keyof typeof whitelist.$inferInsert> = {
 };
 
 /**
- * GET
+ * GET SINGLE
  */
-export async function getWhitelist(guildId: string, userId: string) {
+export async function getWhitelist(guildId: string, targetId: string) {
   const [data] = await db
     .select()
     .from(whitelist)
-    .where(and(eq(whitelist.guildId, guildId), eq(whitelist.userId, userId)))
+    .where(and(eq(whitelist.guildId, guildId), eq(whitelist.targetId, targetId)))
     .limit(1);
 
   return data || null;
@@ -37,13 +37,18 @@ export async function getWhitelist(guildId: string, userId: string) {
 /**
  * UPSERT
  */
-export async function upsertWhitelist(guildId: string, userId: string) {
-  const existing = await getWhitelist(guildId, userId);
+export async function upsertWhitelist(
+  guildId: string,
+  target: any, // user or role object
+) {
+  const existing = await getWhitelist(guildId, target.id);
 
   if (!existing) {
     await db.insert(whitelist).values({
       guildId,
-      userId,
+      targetId: target.id,
+      type: target.username ? 'user' : 'role',
+      name: target.username || target.name,
     });
   }
 }
@@ -51,8 +56,8 @@ export async function upsertWhitelist(guildId: string, userId: string) {
 /**
  * ADD ONLY SELECTED
  */
-export async function addWhitelistCategories(guildId: string, userId: string, keys: string[]) {
-  await upsertWhitelist(guildId, userId);
+export async function addWhitelistCategories(guildId: string, target: any, keys: string[]) {
+  await upsertWhitelist(guildId, target);
 
   const updates: any = {};
 
@@ -70,13 +75,13 @@ export async function addWhitelistCategories(guildId: string, userId: string, ke
       all: false,
       updatedAt: new Date(),
     })
-    .where(and(eq(whitelist.guildId, guildId), eq(whitelist.userId, userId)));
+    .where(and(eq(whitelist.guildId, guildId), eq(whitelist.targetId, target.id)));
 }
 
 /**
  * REMOVE ONLY SELECTED
  */
-export async function removeWhitelistCategories(guildId: string, userId: string, keys: string[]) {
+export async function removeWhitelistCategories(guildId: string, targetId: string, keys: string[]) {
   const updates: any = {};
 
   for (const key of keys) {
@@ -95,16 +100,17 @@ export async function removeWhitelistCategories(guildId: string, userId: string,
       all: false,
       updatedAt: new Date(),
     })
-    .where(and(eq(whitelist.guildId, guildId), eq(whitelist.userId, userId)));
+    .where(and(eq(whitelist.guildId, guildId), eq(whitelist.targetId, targetId)));
 }
 
 /**
  * ENABLE ALL
  */
-export async function enableAllWhitelist(guildId: string, userId: string) {
-  await upsertWhitelist(guildId, userId);
+export async function enableAllWhitelist(guildId: string, target: any) {
+  await upsertWhitelist(guildId, target);
 
   const updates: any = {};
+
   for (const key in FIELD_MAP) {
     updates[FIELD_MAP[key]] = true;
   }
@@ -116,14 +122,15 @@ export async function enableAllWhitelist(guildId: string, userId: string) {
       all: true,
       updatedAt: new Date(),
     })
-    .where(and(eq(whitelist.guildId, guildId), eq(whitelist.userId, userId)));
+    .where(and(eq(whitelist.guildId, guildId), eq(whitelist.targetId, target.id)));
 }
 
 /**
  * REMOVE ALL
  */
-export async function removeAllWhitelist(guildId: string, userId: string) {
+export async function removeAllWhitelist(guildId: string, targetId: string) {
   const updates: any = {};
+
   for (const key in FIELD_MAP) {
     updates[FIELD_MAP[key]] = false;
   }
@@ -135,5 +142,12 @@ export async function removeAllWhitelist(guildId: string, userId: string) {
       all: false,
       updatedAt: new Date(),
     })
-    .where(and(eq(whitelist.guildId, guildId), eq(whitelist.userId, userId)));
+    .where(and(eq(whitelist.guildId, guildId), eq(whitelist.targetId, targetId)));
+}
+
+/**
+ * GET ALL (FOR VIEW)
+ */
+export async function getAllWhitelist(guildId: string) {
+  return await db.select().from(whitelist).where(eq(whitelist.guildId, guildId));
 }

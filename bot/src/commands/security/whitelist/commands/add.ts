@@ -2,15 +2,21 @@ import {
   getWhitelist,
   upsertWhitelist,
 } from '@/commands/security/whitelist/utils/whitelistService';
+
 import { icons } from '@/utils/icons';
 import { logger } from '@/utils/logger';
 import { MessageFlags } from 'discord.js';
+
 import { buildWhitelistManageUI } from '@/commands/security/whitelist/ui/ManageUI';
 import { buildNoPermissionUI } from '@/commands/security/antinuke/ui/PunishmentUI';
 import { buildMissingTargetUI } from '@/commands/security/whitelist/ui/MissingTargetUI';
+
 import { mapWhitelistToKeys } from '@/commands/security/whitelist/utils/whitelistMapper';
 import { hasWhitelistAccess } from '@/commands/security/whitelist/utils/whitelistPermission';
 
+/**
+ * SLASH
+ */
 export async function execute(interaction: any) {
   const guild = interaction.guild;
   if (!guild) return;
@@ -24,10 +30,18 @@ export async function execute(interaction: any) {
     });
   }
 
+  const allowed = await hasWhitelistAccess(interaction);
+  if (!allowed) {
+    return interaction.reply({
+      ...buildNoPermissionUI(interaction.user),
+      flags: MessageFlags.Ephemeral,
+    });
+  }
+
   await interaction.deferReply();
 
   try {
-    await upsertWhitelist(guild.id, target.id);
+    await upsertWhitelist(guild.id, target);
 
     const data = await getWhitelist(guild.id, target.id);
     const current = mapWhitelistToKeys(data);
@@ -47,6 +61,9 @@ export async function execute(interaction: any) {
   }
 }
 
+/**
+ * PREFIX
+ */
 export async function executePrefix(message: any) {
   const guild = message.guild;
   if (!guild) return;
@@ -63,7 +80,7 @@ export async function executePrefix(message: any) {
   }
 
   try {
-    await upsertWhitelist(guild.id, target.id);
+    await upsertWhitelist(guild.id, target);
 
     const data = await getWhitelist(guild.id, target.id);
     const current = mapWhitelistToKeys(data);
@@ -75,7 +92,8 @@ export async function executePrefix(message: any) {
       components: ui.components,
     });
   } catch (err) {
-    console.error(err);
+    logger.error('ADD PREFIX ERROR:', err);
+
     return message.reply(`${icons.cross} Failed to load whitelist.`);
   }
 }

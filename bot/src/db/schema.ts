@@ -81,6 +81,8 @@ export const antinukeProtections = pgTable(
 /**
  * Whitelist Table
  */
+export const whitelistTypeEnum = pgEnum('whitelist_type', ['user', 'role']);
+
 export const whitelist = pgTable(
   'whitelist',
   {
@@ -90,7 +92,9 @@ export const whitelist = pgTable(
       .references(() => antinuke.guildId, {
         onDelete: 'cascade',
       }),
-    userId: text('user_id').notNull(),
+    targetId: text('target_id').notNull(),
+    type: whitelistTypeEnum('type').notNull(),
+    name: text('name'),
     all: boolean('all').default(false),
     ban: boolean('ban').default(false),
     unban: boolean('unban').default(false),
@@ -109,8 +113,9 @@ export const whitelist = pgTable(
     updatedAt: timestamp('updated_at').defaultNow().notNull(),
   },
   (table) => ({
-    uniqueUserGuild: unique().on(table.guildId, table.userId),
+    uniqueTargetGuild: unique().on(table.guildId, table.targetId),
     guildIndex: index('whitelist_guild_idx').on(table.guildId),
+    targetIndex: index('whitelist_target_idx').on(table.targetId),
   }),
 );
 

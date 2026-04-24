@@ -16,17 +16,17 @@ export function buildWhitelistManageUI(
   action: 'add' | 'remove' = 'add',
   disabled = false,
 ) {
+  if (!target || !target.id) {
+    throw new Error('Whitelist UI: target is missing or invalid');
+  }
+
   /**
    * SAFE TARGET HANDLING
    */
   const isUser = target?.username;
   const isRole = target?.name && !target?.username;
 
-  const targetMention = target
-    ? isUser
-      ? `<@${target.id}>`
-      : `<@&${target.id}>`
-    : '`No target provided`';
+  const targetMention = isUser ? `${icons.user} <@${target.id}>` : `${icons.role} <@&${target.id}>`;
 
   const targetType = isUser ? 'User' : isRole ? 'Role' : 'Unknown';
 
@@ -53,7 +53,7 @@ export function buildWhitelistManageUI(
       },
       {
         name: 'Target Info',
-        value: `• Type: ${targetType}\n• ID: ${target?.id ?? 'N/A'}`,
+        value: `• Type: ${targetType}\n• ID: ${target.id}`,
         inline: true,
       },
       {
@@ -73,15 +73,22 @@ export function buildWhitelistManageUI(
     .setTimestamp();
 
   /**
+   * 🔥 SAFE CUSTOM IDs (NO FALLBACKS)
+   */
+  const selectId = `wl_select_${target.id}_${action}`;
+  const removeAllId = `wl_remove_all_${target.id}`;
+  const enableAllId = `wl_enable_all_${target.id}`;
+
+  /**
    * DROPDOWN
    */
   const select = new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(
     new StringSelectMenuBuilder()
-      .setCustomId(`wl_select_${target?.id ?? 'none'}_${action}`)
-      .setPlaceholder(target ? 'Select categories to toggle...' : 'Select a target first')
+      .setCustomId(selectId)
+      .setPlaceholder('Select categories to toggle...')
       .setMinValues(1)
       .setMaxValues(PROTECTIONS.length)
-      .setDisabled(disabled || !target)
+      .setDisabled(disabled)
       .addOptions(
         PROTECTIONS.map((p) => ({
           label: p.label,
@@ -97,10 +104,10 @@ export function buildWhitelistManageUI(
    */
   const removeAll = new ActionRowBuilder<ButtonBuilder>().addComponents(
     new ButtonBuilder()
-      .setCustomId(`wl_remove_all_${target?.id ?? 'none'}`)
+      .setCustomId(removeAllId)
       .setLabel('Remove All Whitelist')
       .setStyle(ButtonStyle.Danger)
-      .setDisabled(disabled || !target),
+      .setDisabled(disabled),
   );
 
   /**
@@ -108,10 +115,10 @@ export function buildWhitelistManageUI(
    */
   const enableAll = new ActionRowBuilder<ButtonBuilder>().addComponents(
     new ButtonBuilder()
-      .setCustomId(`wl_enable_all_${target?.id ?? 'none'}`)
+      .setCustomId(enableAllId)
       .setLabel('Whitelist All Categories')
       .setStyle(ButtonStyle.Success)
-      .setDisabled(disabled || !target),
+      .setDisabled(disabled),
   );
 
   /**

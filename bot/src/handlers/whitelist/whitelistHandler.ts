@@ -13,38 +13,62 @@ import { mapWhitelistToKeys } from '@/commands/security/whitelist/utils/whitelis
 export async function handleWhitelistManage(interaction: any) {
   try {
     /**
+     * =========================
      * SELECT MENU
+     * =========================
      */
     if (interaction.isStringSelectMenu()) {
       if (interaction.customId.startsWith('wl_select_')) {
         const parts = interaction.customId.split('_');
 
+        if (parts.length < 4) return;
+
         const targetId = parts[2];
         const mode = parts[3];
         const selected = interaction.values;
 
-        if (!targetId || !mode) return;
+        if (!targetId || targetId === 'none') {
+          logger.error('INVALID TARGET ID:', interaction.customId);
+          return;
+        }
 
-        const data = await getWhitelist(interaction.guildId, targetId);
+        const guild = interaction.guild;
+        if (!guild) return;
+
+        const guildId = guild.id;
+
+        /**
+         * 🔥 IMPORTANT FIX → GET TARGET OBJECT
+         */
+        const target = guild.members.cache.get(targetId)?.user || guild.roles.cache.get(targetId);
+
+        if (!target) {
+          logger.error('TARGET NOT FOUND:', targetId);
+          return;
+        }
+
+        /**
+         * CURRENT STATE
+         */
+        const data = await getWhitelist(guildId, targetId);
         const current = mapWhitelistToKeys(data);
 
+        /**
+         * APPLY CHANGE
+         */
         if (mode === 'remove') {
           const toRemove = current.filter((k) => !selected.includes(k));
 
-          await removeWhitelistCategories(interaction.guildId, targetId, toRemove);
+          await removeWhitelistCategories(guildId, targetId, toRemove);
         } else {
-          await addWhitelistCategories(interaction.guildId, targetId, selected);
+          await addWhitelistCategories(guildId, target, selected);
         }
 
         /**
          * REFRESH UI
          */
-        const updated = await getWhitelist(interaction.guildId, targetId);
+        const updated = await getWhitelist(guildId, targetId);
         const newCurrent = mapWhitelistToKeys(updated);
-
-        const target =
-          interaction.guild.members.cache.get(targetId)?.user ||
-          interaction.guild.roles.cache.get(targetId);
 
         const ui = buildWhitelistManageUI(
           interaction.user,
@@ -61,22 +85,35 @@ export async function handleWhitelistManage(interaction: any) {
     }
 
     /**
+     * =========================
      * BUTTONS
+     * =========================
      */
     if (interaction.isButton()) {
-      const guildId = interaction.guild.id;
+      const guild = interaction.guild;
+      if (!guild) return;
 
+      const guildId = guild.id;
+
+      /**
+       * ENABLE ALL
+       */
       if (interaction.customId.startsWith('wl_enable_all_')) {
         const targetId = interaction.customId.replace('wl_enable_all_', '');
 
-        await enableAllWhitelist(guildId, targetId);
+        if (!targetId || targetId === 'none') return;
+
+        const target = guild.members.cache.get(targetId)?.user || guild.roles.cache.get(targetId);
+
+        if (!target) {
+          logger.error('TARGET NOT FOUND (ENABLE ALL):', targetId);
+          return;
+        }
+
+        await enableAllWhitelist(guildId, target);
 
         const data = await getWhitelist(guildId, targetId);
         const current = mapWhitelistToKeys(data);
-
-        const target =
-          interaction.guild.members.cache.get(targetId)?.user ||
-          interaction.guild.roles.cache.get(targetId);
 
         const ui = buildWhitelistManageUI(interaction.user, target, current, 'add');
 
@@ -86,17 +123,25 @@ export async function handleWhitelistManage(interaction: any) {
         });
       }
 
+      /**
+       * REMOVE ALL
+       */
       if (interaction.customId.startsWith('wl_remove_all_')) {
         const targetId = interaction.customId.replace('wl_remove_all_', '');
+
+        if (!targetId || targetId === 'none') return;
+
+        const target = guild.members.cache.get(targetId)?.user || guild.roles.cache.get(targetId);
+
+        if (!target) {
+          logger.error('TARGET NOT FOUND (REMOVE ALL):', targetId);
+          return;
+        }
 
         await removeAllWhitelist(guildId, targetId);
 
         const data = await getWhitelist(guildId, targetId);
         const current = mapWhitelistToKeys(data);
-
-        const target =
-          interaction.guild.members.cache.get(targetId)?.user ||
-          interaction.guild.roles.cache.get(targetId);
 
         const ui = buildWhitelistManageUI(interaction.user, target, current, 'remove');
 
