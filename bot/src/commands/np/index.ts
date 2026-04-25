@@ -3,8 +3,8 @@ import { icons } from '@/utils/icons';
 import { logger } from '@/utils/logger';
 import { sendErrorLog } from '@/utils/webhookLogger';
 
-import * as add from './add';
-import * as remove from './remove';
+import * as add from './commands/add';
+import * as remove from './commands/remove';
 import { isDev } from '@/commands/np/utils/isDev';
 import { buildNPContainer } from '@/commands/np/ui/ui';
 
