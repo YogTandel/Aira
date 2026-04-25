@@ -39,4 +39,7 @@ export const env = {
 
   // Devs (comma-separated list of Discord IDs)
   DEVS_IDS: JSON.parse(required('DEVS_IDS', process.env.DEVS_IDS)) as string[],
+
+  // Sentry
+  SENTRY_DSN: process.env.SENTRY_DSN || '',
 };

@@ -21,7 +21,7 @@ import { logger } from '@/utils/logger';
 import { connectWS } from '@/services/ws';
 import { registerEvents } from '@/events';
 import { showBanner } from '@/utils/banner';
-import { ExtendedClient } from '@/types/client';
+import { initSentry, Sentry } from '@/lib/sentry';
 import { antinukeProtections } from '@/db/schema';
 import { handlePrefix } from '@/handlers/prefixHandler';
 import { loadCommands } from '@/handlers/commandHandler';
@@ -34,15 +34,19 @@ import { handleWhitelistManage } from '@/handlers/whitelist/whitelistHandler';
 import buildAntinukeCategoryUI from '@/commands/security/antinuke/ui/CategoryUI';
 import { handleAntinukeCategory } from '@/commands/security/antinuke/utils/handleAntinukeCategory';
 
+initSentry();
+
 /**
  * Global error handlers
  */
 process.on('unhandledRejection', (err) => {
   sendErrorLog(err, 'Unhandled Rejection');
+  Sentry.captureException(err);
 });
 
 process.on('uncaughtException', (err) => {
   sendErrorLog(err, 'Uncaught Exception');
+  Sentry.captureException(err);
 });
 
 const client = new Client({
@@ -83,6 +87,7 @@ registerEvents(client);
  */
 client.on('error', (err) => {
   sendErrorLog(err, 'Client Error');
+  Sentry.captureException(err);
 });
 
 /**
@@ -247,11 +252,6 @@ client.on('interactionCreate', async (interaction) => {
       }
     }
 
-    /**
-     * =========================
-     * 🔥 SLASH COMMANDS (ONLY ONCE)
-     * =========================
-     */
     if (!interaction.isChatInputCommand()) return;
 
     const command = commands.get(interaction.commandName);
@@ -271,10 +271,25 @@ client.on('interactionCreate', async (interaction) => {
       });
     } catch (err) {
       logger.error(`Slash error: ${interaction.commandName}`);
+
+      Sentry.setContext('slash', {
+        command: interaction.commandName,
+        userId: interaction.user?.id,
+        guildId: interaction.guild?.id,
+      });
+
+      Sentry.captureException(err);
+
       sendErrorLog(err, `Slash: ${interaction.commandName}`);
     }
   } catch (err) {
     logger.error('Interaction global error:', err);
+    Sentry.setContext('interaction', {
+      userId: interaction.user?.id,
+      guildId: interaction.guild?.id,
+    });
+
+    Sentry.captureException(err);
   }
 });
 
@@ -365,6 +380,11 @@ client.on('guildCreate', async (guild) => {
     await sendGuildJoinLog(client, guild);
   } catch (err) {
     logger.error('Guild join error: ', err);
+    Sentry.setContext('guild_join', {
+      guildId: guild.id,
+    });
+
+    Sentry.captureException(err);
     await sendErrorLog(err, 'Guild Join Event', client);
   }
 });
@@ -401,6 +421,7 @@ async function shutdown(signal: string) {
     process.exit(0);
   } catch (err) {
     logger.error('Shutdown error');
+    Sentry.captureException(err);
     await sendErrorLog(err, 'Shutdown Error');
 
     await new Promise((resolve) => setTimeout(resolve, 1000));
@@ -418,5 +439,6 @@ process.on('SIGTERM', () => shutdown('SIGTERM'));
  * Login with error catch
  */
 client.login(env.TOKEN).catch((err) => {
+  Sentry.captureException(err);
   sendErrorLog(err, 'Login Failed');
 });
