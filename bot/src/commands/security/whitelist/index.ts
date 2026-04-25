@@ -33,7 +33,7 @@ export const data = new SlashCommandBuilder()
       .addUserOption((opt) => opt.setName('user').setDescription('User').setRequired(false))
       .addRoleOption((opt) => opt.setName('role').setDescription('Role').setRequired(false)),
   )
-  .addSubcommand((sub) => sub.setName('view').setDescription('View whitelist'))
+  .addSubcommand((sub) => sub.setName('view').setDescription('View whitelisted users and roles'))
   .addSubcommand((sub) => sub.setName('reset').setDescription('Reset whitelist'));
 
 /**
