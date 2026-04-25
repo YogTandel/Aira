@@ -89,237 +89,192 @@ client.on('error', (err) => {
  * Slash commands
  */
 client.on('interactionCreate', async (interaction) => {
-  /**
-   * =========================
-   * BUTTON HANDLER
-   * =========================
-   */
-  if (interaction.isButton()) {
-    const id = interaction.customId;
-
+  try {
     /**
-     * STATS BUTTONS
-     */
-    if (id === 'dev_page' || id === 'stats_page' || id === 'system_page' || id === 'perf_page') {
-      let page = 'stats';
-
-      if (id === 'dev_page') page = 'dev';
-      if (id === 'system_page') page = 'system';
-      if (id === 'perf_page') page = 'performance';
-
-      try {
-        await interaction.deferUpdate();
-
-        await interaction.editReply({
-          components: [await buildStatsUI(interaction.client, page)],
-        });
-      } catch (err) {
-        logger.error('Stats button error');
-        sendErrorLog(err, 'Stats Button');
-      }
-
-      return;
-    }
-
-    /**
-     * ANTINUKE BUTTONS
+     * =========================
+     * BUTTONS (GLOBAL)
+     * =========================
      */
     if (interaction.isButton()) {
-      const handled = await handleAntinukeButtons(interaction);
-      if (handled) return;
-    }
-  }
+      const id = interaction.customId;
 
-  /**
-   * WHITELIST
-   */
-  try {
-    const whitelistHandled = await handleWhitelistInteractions(interaction);
-    if (whitelistHandled) return;
+      /**
+       * STATS BUTTONS
+       */
+      if (id === 'dev_page' || id === 'stats_page' || id === 'system_page' || id === 'perf_page') {
+        let page = 'stats';
+
+        if (id === 'dev_page') page = 'dev';
+        if (id === 'system_page') page = 'system';
+        if (id === 'perf_page') page = 'performance';
+
+        await interaction.deferUpdate();
+
+        return interaction.editReply({
+          components: [await buildStatsUI(interaction.client, page)],
+        });
+      }
+
+      /**
+       * ANTINUKE BUTTONS
+       */
+      const handledAntinuke = await handleAntinukeButtons(interaction);
+      if (handledAntinuke) return;
+    }
 
     /**
-     * 🎯 HANDLE COMPONENTS FIRST (IMPORTANT)
+     * =========================
+     * WHITELIST VIEW / REMOVE
+     * =========================
      */
     if (interaction.isStringSelectMenu() || interaction.isButton()) {
-      const handled = await handleWhitelistManage(interaction);
-
-      if (handled !== false) return;
-    }
-
-    const bot = interaction.client as ExtendedClient;
-
-    /**
-     * ⚡ SLASH COMMANDS
-     */
-    if (interaction.isChatInputCommand()) {
-      const command = bot.commands.get(interaction.commandName);
-      if (!command) return;
-
-      await command.execute(interaction);
-    }
-  } catch (err) {
-    logger.error('Interaction error:', err);
-  }
-
-  /**
-   * =========================
-   * DROPDOWN HANDLER
-   * =========================
-   */
-  if (interaction.isStringSelectMenu()) {
-    const id = interaction.customId;
-
-    /**
-     * ANTINUKE CATEGORY SELECT
-     * USING HANDLER (CLEAN)
-     */
-    if (id === 'antinuke_category') {
-      const selected = interaction.values[0];
-
-      return handleAntinukeCategory(interaction, selected);
+      await handleWhitelistInteractions(interaction);
     }
 
     /**
-     * ANTINUKE PUNISHMENT SELECT
+     * =========================
+     * WHITELIST MANAGE (ADD/REMOVE UI)
+     * =========================
      */
-    if (id.startsWith('antinuke_punishment_')) {
-      if (!interaction.guild) return;
+    if (interaction.isStringSelectMenu() || interaction.isButton()) {
+      await handleWhitelistManage(interaction);
+    }
 
-      const key = id.split('_').slice(2).join('_');
+    /**
+     * =========================
+     * ANTINUKE DROPDOWNS
+     * =========================
+     */
+    if (interaction.isStringSelectMenu()) {
+      const id = interaction.customId;
 
-      const raw = interaction.values[0];
-      if (!['ban', 'kick', 'timeout'].includes(raw)) return;
+      if (id === 'antinuke_category') {
+        const selected = interaction.values[0];
+        return handleAntinukeCategory(interaction, selected);
+      }
 
-      const value = raw as 'ban' | 'kick' | 'timeout';
+      if (id.startsWith('antinuke_punishment_')) {
+        if (!interaction.guild) return;
 
-      /**
-       * UPSERT
-       */
-      await db
-        .insert(antinukeProtections)
-        .values({
-          guildId: interaction.guild.id,
-          key,
-          punishment: value,
-        })
-        .onConflictDoUpdate({
-          target: [antinukeProtections.guildId, antinukeProtections.key],
-          set: {
+        const key = id.split('_').slice(2).join('_');
+        const raw = interaction.values[0];
+
+        if (!['ban', 'kick', 'timeout'].includes(raw)) return;
+
+        const value = raw as 'ban' | 'kick' | 'timeout';
+
+        await db
+          .insert(antinukeProtections)
+          .values({
+            guildId: interaction.guild.id,
+            key,
             punishment: value,
-            updatedAt: new Date(),
-          },
-        });
+          })
+          .onConflictDoUpdate({
+            target: [antinukeProtections.guildId, antinukeProtections.key],
+            set: {
+              punishment: value,
+              updatedAt: new Date(),
+            },
+          });
 
-      /**
-       * REFRESH UI (VERY IMPORTANT)
-       */
-      const ui = await buildAntinukeCategoryUI(
-        interaction.client,
-        interaction.user,
-        interaction.guild.id,
-        key,
-      );
+        const ui = await buildAntinukeCategoryUI(
+          interaction.client,
+          interaction.user,
+          interaction.guild.id,
+          key,
+        );
 
-      await interaction.deferUpdate();
-      await interaction.editReply(ui);
+        await interaction.deferUpdate();
+        return interaction.editReply(ui);
+      }
     }
 
-    return;
-  }
+    /**
+     * =========================
+     * MODALS
+     * =========================
+     */
+    if (interaction.isModalSubmit()) {
+      const id = interaction.customId;
 
-  /**
-   * =========================
-   * MODAL HANDLER
-   * =========================
-   */
-  if (interaction.isModalSubmit()) {
-    const id = interaction.customId;
+      if (id.startsWith('antinuke_limit_modal_')) {
+        if (!interaction.guild) return;
 
-    if (id.startsWith('antinuke_limit_modal_')) {
-      if (!interaction.guild) return;
+        const key = id.split('_').slice(3).join('_');
+        const value = interaction.fields.getTextInputValue('limit_input');
+        const parsed = parseInt(value);
 
-      const key = id.split('_').slice(3).join('_');
+        if (isNaN(parsed) || parsed < 0 || parsed > 5) {
+          return interaction.reply({
+            content: `${icons.cross} Limit must be between 0 and 5`,
+            flags: MessageFlags.Ephemeral,
+          });
+        }
 
-      const value = interaction.fields.getTextInputValue('limit_input');
-      const parsed = parseInt(value);
+        await db
+          .insert(antinukeProtections)
+          .values({
+            guildId: interaction.guild.id,
+            key,
+            limit: parsed,
+          })
+          .onConflictDoUpdate({
+            target: [antinukeProtections.guildId, antinukeProtections.key],
+            set: {
+              limit: parsed,
+              updatedAt: new Date(),
+            },
+          });
 
-      /**
-       * VALIDATION
-       */
-      if (isNaN(parsed) || parsed < 0 || parsed > 5) {
-        return interaction.reply({
-          content: `${icons.cross} Limit must be between 0 and 5`,
+        const ui = await buildAntinukeCategoryUI(
+          interaction.client,
+          interaction.user,
+          interaction.guild.id,
+          key,
+        );
+
+        await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+
+        if (interaction.message) {
+          await interaction.message.edit(ui);
+        }
+
+        return interaction.followUp({
+          content: `${icons.tick} Limit updated → ${parsed}`,
           flags: MessageFlags.Ephemeral,
         });
       }
-
-      /**
-       * SAVE
-       */
-      await db
-        .insert(antinukeProtections)
-        .values({
-          guildId: interaction.guild.id,
-          key,
-          limit: parsed,
-        })
-        .onConflictDoUpdate({
-          target: [antinukeProtections.guildId, antinukeProtections.key],
-          set: {
-            limit: parsed,
-            updatedAt: new Date(),
-          },
-        });
-
-      /**
-       * REFRESH UI
-       */
-      const ui = await buildAntinukeCategoryUI(
-        interaction.client,
-        interaction.user,
-        interaction.guild.id,
-        key,
-      );
-
-      await interaction.deferReply({ flags: MessageFlags.Ephemeral });
-
-      if (interaction.message) {
-        await interaction.message.edit(ui);
-      }
-
-      return interaction.followUp({
-        content: `${icons.tick} Limit updated → ${parsed}`,
-        flags: MessageFlags.Ephemeral,
-      });
     }
-  }
 
-  /**
-   * =========================
-   * SLASH COMMANDS
-   * =========================
-   */
-  if (!interaction.isChatInputCommand()) return;
-  if (interaction.user.bot) return;
+    /**
+     * =========================
+     * 🔥 SLASH COMMANDS (ONLY ONCE)
+     * =========================
+     */
+    if (!interaction.isChatInputCommand()) return;
 
-  const command = commands.get(interaction.commandName);
-  if (!command) return;
+    const command = commands.get(interaction.commandName);
+    if (!command) return;
 
-  try {
-    await command.execute(interaction);
+    try {
+      await command.execute(interaction);
 
-    logger.info(`Slash: ${interaction.commandName}`);
+      logger.info(`Slash: ${interaction.commandName}`);
 
-    await sendCommandLog({
-      command: interaction.commandName,
-      user: interaction.user,
-      guild: interaction.guild ?? { name: 'DM', id: 'N/A' },
-      channel: interaction.channel ?? { name: 'DM', id: 'N/A' },
-      client,
-    });
+      await sendCommandLog({
+        command: interaction.commandName,
+        user: interaction.user,
+        guild: interaction.guild ?? { name: 'DM', id: 'N/A' },
+        channel: interaction.channel ?? { name: 'DM', id: 'N/A' },
+        client,
+      });
+    } catch (err) {
+      logger.error(`Slash error: ${interaction.commandName}`);
+      sendErrorLog(err, `Slash: ${interaction.commandName}`);
+    }
   } catch (err) {
-    logger.error(`Slash error: ${interaction.commandName}`);
-    sendErrorLog(err, `Slash: ${interaction.commandName}`);
+    logger.error('Interaction global error:', err);
   }
 });
 

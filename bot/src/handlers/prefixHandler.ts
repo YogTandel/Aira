@@ -11,37 +11,34 @@ export async function handlePrefix(message: any, commands: any, client: any) {
     if (!message || message.author?.bot) return;
 
     const content = message.content.trim();
+    if (!content.length) return;
+
     const prefix = env.PREFIX;
 
-    let isNoPrefix = false;
-    let name: string | undefined;
-    let args: string[] = [];
+    let isNoPrefixUser = false;
 
-    /**
-     * CHECK NO PREFIX USER
-     */
     try {
       const [user] = await db
         .select()
         .from(noPrefixUsers)
         .where(eq(noPrefixUsers.id, message.author.id));
 
-      if (user?.enabled) isNoPrefix = true;
+      if (user?.enabled) isNoPrefixUser = true;
     } catch {
       logger.error('NoPrefix DB error');
     }
 
-    /**
-     * PREFIX MODE
-     */
+    let name: string | undefined;
+    let args: string[] = [];
+    let usedPrefix = false;
+
     if (content.startsWith(prefix)) {
+      usedPrefix = true;
+
       const sliced = content.slice(prefix.length).trim().split(/\s+/);
       name = sliced.shift()?.toLowerCase();
       args = sliced;
-    } else if (isNoPrefix) {
-      /**
-       * NO PREFIX MODE
-       */
+    } else if (isNoPrefixUser) {
       const split = content.split(/\s+/);
       name = split.shift()?.toLowerCase();
       args = split;
@@ -51,9 +48,6 @@ export async function handlePrefix(message: any, commands: any, client: any) {
 
     if (!name) return;
 
-    /**
-     * COMMAND RESOLUTION (MAIN + ALIASES)
-     */
     let command = commands.get(name);
 
     if (!command) {
@@ -67,18 +61,14 @@ export async function handlePrefix(message: any, commands: any, client: any) {
 
     if (!command) return;
 
-    /**
-     * EXECUTE (pass command name for alias logic)
-     */
     await command.executePrefix(message, args, name);
 
-    logger.info(`${isNoPrefix ? 'NP' : 'PX'}: ${name}`);
+    const mode = usedPrefix ? 'PX' : 'NP';
 
-    /**
-     * LOG
-     */
+    logger.info(`${mode}: ${name}`);
+
     await sendCommandLog({
-      command: `${isNoPrefix ? 'NP' : 'PX'} ${name}`,
+      command: `${mode} ${name}`,
       user: message.author,
       guild: message.guild ?? { name: 'DM', id: 'N/A' },
       channel: message.channel ?? { name: 'DM', id: 'N/A' },
