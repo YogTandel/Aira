@@ -151,3 +151,26 @@ export async function removeAllWhitelist(guildId: string, targetId: string) {
 export async function getAllWhitelist(guildId: string) {
   return await db.select().from(whitelist).where(eq(whitelist.guildId, guildId));
 }
+
+export async function resetWhitelistGuild(guildId: string) {
+  const rows = await db.select().from(whitelist).where(eq(whitelist.guildId, guildId));
+
+  if (!rows.length) return 0;
+
+  const updates: any = {};
+
+  for (const key in FIELD_MAP) {
+    updates[FIELD_MAP[key]] = false;
+  }
+
+  await db
+    .update(whitelist)
+    .set({
+      ...updates,
+      all: false,
+      updatedAt: new Date(),
+    })
+    .where(eq(whitelist.guildId, guildId));
+
+  return rows.length;
+}

@@ -1,16 +1,16 @@
+import { logger } from '@/utils/logger';
 import { MessageFlags } from 'discord.js';
 import { buildWhitelistResetUI } from '@/commands/security/whitelist/ui/ResetUI';
 import { buildNoPermissionUI } from '@/commands/security/antinuke/ui/PunishmentUI';
+import { resetWhitelistGuild } from '@/commands/security/whitelist/utils/whitelistService';
 import { hasWhitelistAccess } from '@/commands/security/whitelist/utils/whitelistPermission';
 
 /**
  * SLASH COMMAND
  */
 export async function execute(interaction: any) {
-  /**
-   * PERMISSION CHECK
-   */
   const allowed = await hasWhitelistAccess(interaction);
+
   if (!allowed) {
     return interaction.reply({
       ...buildNoPermissionUI(interaction.user),
@@ -18,32 +18,38 @@ export async function execute(interaction: any) {
     });
   }
 
-  const removedCount = 27;
+  await interaction.deferReply();
 
-  /**
-   * SUCCESS UI
-   */
-  return interaction.reply({
-    ...buildWhitelistResetUI(interaction.user, removedCount),
-  });
+  try {
+    const removedCount = await resetWhitelistGuild(interaction.guild.id);
+
+    return interaction.editReply(buildWhitelistResetUI(interaction.user, removedCount));
+  } catch (err) {
+    logger.error('RESET ERROR:', err);
+
+    return interaction.editReply({
+      content: '❌ Failed to reset whitelist.',
+    });
+  }
 }
 
 /**
  * PREFIX COMMAND
  */
 export async function executePrefix(message: any) {
-  /**
-   * PERMISSION CHECK
-   */
   const allowed = await hasWhitelistAccess(message);
+
   if (!allowed) {
     return message.reply(buildNoPermissionUI(message.author));
   }
 
-  const removedCount = 27;
+  try {
+    const removedCount = await resetWhitelistGuild(message.guild.id);
 
-  /**
-   * SUCCESS UI
-   */
-  return message.reply(buildWhitelistResetUI(message.author, removedCount));
+    return message.reply(buildWhitelistResetUI(message.author, removedCount));
+  } catch (err) {
+    logger.error('RESET PREFIX ERROR:', err);
+
+    return message.reply('❌ Failed to reset whitelist.');
+  }
 }
