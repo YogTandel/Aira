@@ -1,11 +1,27 @@
+import { Sentry } from '@/lib/sentry';
 import 'dotenv/config';
+
+/**
+ * INIT SENTRY EARLY (before anything else)
+ */
+if (process.env.SENTRY_DSN) {
+  Sentry.init({
+    dsn: process.env.SENTRY_DSN,
+    tracesSampleRate: 1.0,
+    environment: process.env.NODE_ENV || 'development',
+  });
+}
 
 /**
  * Helper to validate env variables
  */
 function required(name: string, value: string | undefined) {
   if (!value) {
-    throw new Error(`❌ Missing environment variable: ${name}`);
+    const error = new Error(`❌ Missing environment variable: ${name}`);
+
+    Sentry.captureException(error);
+
+    throw error;
   }
   return value;
 }
@@ -41,5 +57,5 @@ export const env = {
   DEVS_IDS: JSON.parse(required('DEVS_IDS', process.env.DEVS_IDS)) as string[],
 
   // Sentry
-  SENTRY_DSN: process.env.SENTRY_DSN || '',
+  SENTRY_DSN: required('SENTRY_DSN', process.env.SENTRY_DSN || ''),
 };
