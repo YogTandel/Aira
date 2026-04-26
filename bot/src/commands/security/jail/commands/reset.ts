@@ -1,5 +1,6 @@
-import { MessageFlags, PermissionsBitField } from 'discord.js';
 import { icons } from '@/utils/icons';
+import { logger } from '@/utils/logger';
+import { MessageFlags, PermissionsBitField } from 'discord.js';
 
 import { buildJailResetUI } from '@/commands/security/jail/ui/reset/ResetUI';
 import { buildJailResetTimeoutUI } from '@/commands/security/jail/ui/reset/TimeoutUI';
@@ -79,7 +80,7 @@ export async function execute(interaction: any) {
       try {
         await handleJailResetFlow(interaction, i);
       } catch (err) {
-        console.error('JAIL RESET ERROR:', err);
+        logger.error('JAIL RESET ERROR:', err);
 
         return i.editReply({
           content: `${icons.cross} Reset failed.`,
@@ -106,9 +107,99 @@ export async function execute(interaction: any) {
    */
   collector.on('end', async (_: any, reason: any) => {
     if (!finished && reason === 'time') {
-      await msg.edit({
-        components: [buildJailResetTimeoutUI(interaction.client, interaction.user)],
+      try {
+        await msg.edit({
+          components: [buildJailResetTimeoutUI(interaction.client, interaction.user)],
+        });
+      } catch {}
+    }
+  });
+}
+
+/**
+ * PREFIX COMMAND
+ */
+export async function executePrefix(message: any) {
+  const allowed = await hasJailAccess(message);
+
+  /**
+   * USER PERMISSION CHECK
+   */
+  if (!allowed) {
+    return message.reply(`${icons.cross} No permission.`);
+  }
+
+  /**
+   * BOT PERMISSION CHECK
+   */
+  if (!hasRequiredPermissions(message.guild)) {
+    return message.reply(`${icons.cross} Missing permissions: Manage Roles / Channels`);
+  }
+
+  /**
+   * SHOW RESET UI
+   */
+  const msg = await message.reply({
+    components: [buildJailResetUI(message.client, message.author)],
+    flags: MessageFlags.IsComponentsV2,
+  });
+
+  let finished = false;
+
+  const collector = msg.createMessageComponentCollector({
+    time: 180_000,
+  });
+
+  collector.on('collect', async (i: any) => {
+    if (i.user.id !== message.author.id) {
+      return i.reply({
+        content: `${icons.cross} You cannot use this interaction.`,
+        flags: MessageFlags.Ephemeral,
       });
+    }
+
+    /**
+     * CONFIRM RESET
+     */
+    if (i.customId === 'jail_reset_confirm') {
+      finished = true;
+      collector.stop('completed');
+
+      try {
+        await handleJailResetFlow(message, i);
+      } catch (err) {
+        logger.error('JAIL RESET ERROR:', err);
+
+        return i.editReply({
+          content: `${icons.cross} Reset failed.`,
+          components: [],
+        });
+      }
+    }
+
+    /**
+     * CANCEL RESET
+     */
+    if (i.customId === 'jail_reset_cancel') {
+      finished = true;
+      collector.stop('cancelled');
+
+      return i.update({
+        components: [buildJailResetCancelledUI(i.client, i.user)],
+      });
+    }
+  });
+
+  /**
+   * TIMEOUT
+   */
+  collector.on('end', async (_: any, reason: any) => {
+    if (!finished && reason === 'time') {
+      try {
+        await msg.edit({
+          components: [buildJailResetTimeoutUI(message.client, message.author)],
+        });
+      } catch {}
     }
   });
 }
