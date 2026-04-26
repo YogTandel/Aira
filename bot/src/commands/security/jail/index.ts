@@ -78,9 +78,6 @@ export const aliases = ['quarantine', 'q', 'unjail', 'unquarantine', 'uq'];
  * SLASH EXECUTE
  */
 export async function execute(interaction: any) {
-  /**
-   * 🔥 COOLDOWN CHECK
-   */
   const cd = checkCooldown(interaction.user.id);
 
   if (!cd.allowed) {
