@@ -16,6 +16,9 @@ import * as log from './commands/log';
 import { MessageFlags, SlashCommandBuilder } from 'discord.js';
 import { hasJailAccess } from '@/commands/security/jail/utils/jailPermission';
 
+import { checkCooldown } from '@/commands/security/jail/utils/cooldown';
+import { buildCooldownUI } from '@/commands/security/jail/ui/CooldownUI';
+
 /**
  * SLASH STRUCTURE
  */
@@ -23,9 +26,6 @@ export const data = new SlashCommandBuilder()
   .setName('jail')
   .setDescription('Manage jail (quarantine) system')
 
-  /**
-   * CORE
-   */
   .addSubcommand((sub) =>
     sub
       .setName('add')
@@ -43,22 +43,29 @@ export const data = new SlashCommandBuilder()
       ),
   )
 
-  /**
-   * MANAGEMENT
-   */
   .addSubcommand((sub) => sub.setName('setup').setDescription('Setup jail system'))
   .addSubcommand((sub) => sub.setName('enable').setDescription('Enable jail system'))
   .addSubcommand((sub) => sub.setName('disable').setDescription('Disable jail system'))
   .addSubcommand((sub) => sub.setName('reset').setDescription('Reset jail system'))
   .addSubcommand((sub) => sub.setName('list').setDescription('List jailed users'))
   .addSubcommand((sub) => sub.setName('help').setDescription('Show jail help'))
-
   .addSubcommand((sub) =>
     sub
       .setName('log')
-      .setDescription('Set jail log channel')
+      .setDescription('Configure jail logs')
+      .addStringOption((opt) =>
+        opt
+          .setName('action')
+          .setDescription('Action')
+          .setRequired(true)
+          .addChoices(
+            { name: 'set', value: 'set' },
+            { name: 'disable', value: 'disable' },
+            { name: 'status', value: 'status' },
+          ),
+      )
       .addChannelOption((opt) =>
-        opt.setName('channel').setDescription('Select log channel').setRequired(true),
+        opt.setName('channel').setDescription('Log channel').setRequired(false),
       ),
   );
 
@@ -71,13 +78,22 @@ export const aliases = ['quarantine', 'q', 'unjail', 'unquarantine', 'uq'];
  * SLASH EXECUTE
  */
 export async function execute(interaction: any) {
+  /**
+   * 🔥 COOLDOWN CHECK
+   */
+  const cd = checkCooldown(interaction.user.id);
+
+  if (!cd.allowed) {
+    return interaction.reply({
+      components: [buildCooldownUI(interaction.client, cd.remaining)],
+      flags: MessageFlags.IsComponentsV2,
+    });
+  }
+
   const sub = interaction.options.getSubcommand();
 
   if (sub === 'help') return help.execute(interaction);
 
-  /**
-   * PERMISSION CHECK
-   */
   const allowed = await hasJailAccess(interaction);
   if (!allowed) {
     return interaction.reply({
@@ -86,9 +102,6 @@ export async function execute(interaction: any) {
     });
   }
 
-  /**
-   * ROUTING
-   */
   if (sub === 'add') return jail.execute(interaction);
   if (sub === 'remove') return unjail.execute(interaction);
 
@@ -109,19 +122,22 @@ export async function execute(interaction: any) {
  * PREFIX EXECUTE
  */
 export async function executePrefix(message: any, args: string[], cmdName?: string) {
+  const cd = checkCooldown(message.author.id);
+
+  if (!cd.allowed) {
+    return message.reply({
+      components: [buildCooldownUI(message.client, cd.remaining)],
+      flags: MessageFlags.IsComponentsV2,
+    });
+  }
+
   const sub = args.shift()?.toLowerCase();
 
-  /**
-   * GLOBAL PERMISSION CHECK
-   */
   const allowed = await hasJailAccess(message);
   if (!allowed) {
     return message.reply(buildNoPermissionUI(message.author));
   }
 
-  /**
-   * QUICK ALIASES (NOW SAFE)
-   */
   if (cmdName === 'q' || cmdName === 'quarantine') {
     return jail.executePrefix(message);
   }
@@ -130,9 +146,6 @@ export async function executePrefix(message: any, args: string[], cmdName?: stri
     return unjail.executePrefix(message);
   }
 
-  /**
-   * MAIN "jail" COMMAND
-   */
   if (cmdName === 'jail') {
     if (!sub) return help.executePrefix(message);
 
@@ -146,7 +159,7 @@ export async function executePrefix(message: any, args: string[], cmdName?: stri
     if (sub === 'disable') return disable.executePrefix(message);
     if (sub === 'reset') return reset.executePrefix(message);
     if (sub === 'list') return list.executePrefix(message);
-    if (sub === 'log') return log.executePrefix(message);
+    if (sub === 'log') return log.executePrefix(message, args);
 
     return jail.executePrefix(message);
   }
@@ -168,7 +181,7 @@ async function handleCommand(message: any, sub: string | undefined, args: string
   if (sub === 'disable') return disable.executePrefix(message);
   if (sub === 'reset') return reset.executePrefix(message);
   if (sub === 'list') return list.executePrefix(message);
-  if (sub === 'log') return log.executePrefix(message);
+  if (sub === 'log') return log.executePrefix(message, args);
 
   return message.reply(buildNotImplementedUI(message.author));
 }
