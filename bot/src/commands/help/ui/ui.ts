@@ -12,21 +12,23 @@ import {
 } from 'discord.js';
 import { env } from '@/config/env';
 import { icons } from '@/utils/icons';
+import { getBotAvatar } from '@/utils/getBotProfile';
 
-export function buildHelpContainer(client: any, totalCommands: number) {
+export function buildHelpContainer(client: any, totalCommands: number, profile?: any) {
+  const avatar = getBotAvatar(client, profile);
+  const botName = profile?.botName?.trim() || client.user.username || 'Aira';
+
   const container = new ContainerBuilder()
     .addSectionComponents(
       new SectionBuilder()
         .addTextDisplayComponents(
-          new TextDisplayBuilder().setContent(`- **Aira Help Menu**`),
+          new TextDisplayBuilder().setContent(`- **${botName} Help Menu**`),
 
           new TextDisplayBuilder().setContent(
             `> My prefix for this server is \`${env.PREFIX}\`\n> I have \`${totalCommands}\` commands`,
           ),
         )
-        .setThumbnailAccessory(
-          new ThumbnailBuilder().setURL(client.user.displayAvatarURL({ size: 512 })),
-        ),
+        .setThumbnailAccessory(new ThumbnailBuilder().setURL(avatar)),
     )
 
     .addSeparatorComponents(

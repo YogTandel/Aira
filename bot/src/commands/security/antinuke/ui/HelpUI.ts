@@ -1,3 +1,4 @@
+import { getBotAvatar } from '@/utils/getBotProfile';
 import { icons } from '@/utils/icons';
 import {
   ContainerBuilder,
@@ -8,7 +9,9 @@ import {
   ThumbnailBuilder,
 } from 'discord.js';
 
-export function buildAntinukeHelpUI(client: any, user: any) {
+export function buildAntinukeHelpUI(client: any, user: any, profile?: any) {
+  const avatar = getBotAvatar(client, profile);
+
   return (
     new ContainerBuilder()
       /**
@@ -22,9 +25,7 @@ export function buildAntinukeHelpUI(client: any, user: any) {
               `> Protect your server from nukes and raids with Aira Antinuke`,
             ),
           )
-          .setThumbnailAccessory(
-            new ThumbnailBuilder().setURL(client.user.displayAvatarURL({ size: 512 })),
-          ),
+          .setThumbnailAccessory(new ThumbnailBuilder().setURL(avatar)),
       )
 
       .addSeparatorComponents(

@@ -6,8 +6,11 @@ import {
   TextDisplayBuilder,
   ThumbnailBuilder,
 } from 'discord.js';
+import { getBotAvatar } from '@/utils/getBotProfile';
 
-export function buildJailHelpUI(client: any, user: any) {
+export function buildJailHelpUI(client: any, user: any, profile?: any) {
+  const avatar = getBotAvatar(client, profile);
+
   return (
     new ContainerBuilder()
       .addSectionComponents(
@@ -17,9 +20,7 @@ export function buildJailHelpUI(client: any, user: any) {
               `**- Jail System Commands**\n\n> Quarantine system to isolate users from the server`,
             ),
           )
-          .setThumbnailAccessory(
-            new ThumbnailBuilder().setURL(client.user.displayAvatarURL({ size: 512 })),
-          ),
+          .setThumbnailAccessory(new ThumbnailBuilder().setURL(avatar)),
       )
 
       .addSeparatorComponents(

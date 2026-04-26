@@ -1,3 +1,4 @@
+import { getBotAvatar } from '@/utils/getBotProfile';
 import {
   ContainerBuilder,
   SectionBuilder,
@@ -7,8 +8,15 @@ import {
   ThumbnailBuilder,
 } from 'discord.js';
 
-export function buildNPContainer(client: any, title: string, description: string, user: any) {
+export function buildNPContainer(
+  client: any,
+  title: string,
+  description: string,
+  user: any,
+  profile?: any,
+) {
   const timestamp = Math.floor(Date.now() / 1000);
+  const avatar = getBotAvatar(client, profile);
 
   return new ContainerBuilder()
     .addSectionComponents(
@@ -17,7 +25,7 @@ export function buildNPContainer(client: any, title: string, description: string
           new TextDisplayBuilder().setContent(`## ${title}`),
           new TextDisplayBuilder().setContent(description),
         )
-        .setThumbnailAccessory(new ThumbnailBuilder().setURL(user.displayAvatarURL({ size: 256 }))),
+        .setThumbnailAccessory(new ThumbnailBuilder().setURL(avatar)),
     )
     .addSeparatorComponents(
       new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small),

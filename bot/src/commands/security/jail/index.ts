@@ -128,7 +128,7 @@ export async function executePrefix(message: any, args: string[], cmdName?: stri
 }
 
 /**
- * 🔥 SHARED HANDLER
+ * SHARED HANDLER
  */
 async function handleCommand(message: any, sub: string | undefined, args: string[]) {
   const allowed = await hasJailAccess(message);

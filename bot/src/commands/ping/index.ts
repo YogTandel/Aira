@@ -10,11 +10,14 @@ import {
 } from 'discord.js';
 import { icons } from '@/utils/icons';
 import { getMetrics } from '@/services/getMetrics';
+import { getBotAvatar, getBotProfile } from '@/utils/getBotProfile';
 
 /**
  *  UI BUILDER
  */
-function buildPingUI(client: any, metrics: any) {
+function buildPingUI(client: any, metrics: any, profile?: any) {
+  const avatar = getBotAvatar(client, profile);
+
   return (
     new ContainerBuilder()
 
@@ -29,9 +32,7 @@ function buildPingUI(client: any, metrics: any) {
               `> **Average Response Time:** \`${metrics.response}ms\``,
             ),
           )
-          .setThumbnailAccessory(
-            new ThumbnailBuilder().setURL(client.user.displayAvatarURL({ size: 512 })),
-          ),
+          .setThumbnailAccessory(new ThumbnailBuilder().setURL(avatar)),
       )
 
       .addSeparatorComponents(
@@ -46,10 +47,10 @@ function buildPingUI(client: any, metrics: any) {
 
         new TextDisplayBuilder().setContent(
           [
-            `> ✅ **Bot Latency:** \`${metrics.ws}ms\``,
-            `> ✅ **DB Latency:** \`${metrics.db === -1 ? 'DOWN' : metrics.db + 'ms'}\``,
-            `> ✅ **API Latency:** \`${metrics.api === -1 ? 'DOWN' : metrics.api + 'ms'}\``,
-            `> ✅ **WS (Dashboard):** \`${metrics.wsInternal === -1 ? 'N/A' : metrics.wsInternal + 'ms'}\``,
+            `> ${icons.tick} **Bot Latency:** \`${metrics.ws}ms\``,
+            `> ${icons.tick} **DB Latency:** \`${metrics.db === -1 ? 'DOWN' : metrics.db + 'ms'}\``,
+            `> ${icons.tick} **API Latency:** \`${metrics.api === -1 ? 'DOWN' : metrics.api + 'ms'}\``,
+            `> ${icons.tick} **WS (Dashboard):** \`${metrics.wsInternal === -1 ? 'N/A' : metrics.wsInternal + 'ms'}\``,
           ].join('\n'),
         ),
       )
@@ -88,9 +89,11 @@ export async function execute(interaction: any) {
 
   const metrics = await getMetrics(interaction.client, start);
 
+  const profile = await getBotProfile(interaction.guildId);
+
   await interaction.editReply({
     content: '',
-    components: [buildPingUI(interaction.client, metrics)],
+    components: [buildPingUI(interaction.client, metrics, profile)],
     flags: MessageFlags.IsComponentsV2,
   });
 }
@@ -105,9 +108,11 @@ export async function executePrefix(message: any) {
 
   const metrics = await getMetrics(message.client, start);
 
+  const profile = await getBotProfile(message.guildId);
+
   await msg.edit({
     content: '',
-    components: [buildPingUI(message.client, metrics)],
+    components: [buildPingUI(message.client, metrics, profile)],
     flags: MessageFlags.IsComponentsV2,
   });
 }

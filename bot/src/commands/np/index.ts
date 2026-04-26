@@ -6,6 +6,7 @@ import { sendErrorLog } from '@/utils/webhookLogger';
 import * as add from './commands/add';
 import * as remove from './commands/remove';
 import { isDev } from '@/commands/np/utils/isDev';
+import { getBotProfile } from '@/utils/getBotProfile';
 import { buildNPContainer } from '@/commands/np/ui/ui';
 
 export const data = new SlashCommandBuilder()
@@ -30,6 +31,7 @@ export const data = new SlashCommandBuilder()
 export async function execute(interaction: any) {
   const sub = interaction.options.getSubcommand();
   const target = interaction.options.getUser('user');
+  const profile = await getBotProfile(interaction.guildId);
 
   if (!isDev(interaction.user.id)) {
     return interaction.reply({
@@ -51,6 +53,7 @@ export async function execute(interaction: any) {
             `${icons.tick} No Prefix Enabled`,
             `> <@${target.id}> can now use commands without prefix`,
             target,
+            profile,
           ),
         ],
         flags: MessageFlags.IsComponentsV2,
@@ -68,6 +71,7 @@ export async function execute(interaction: any) {
             `${icons.cross} No Prefix Disabled`,
             `> <@${target.id}> can no longer use no prefix`,
             target,
+            profile,
           ),
         ],
         flags: MessageFlags.IsComponentsV2,

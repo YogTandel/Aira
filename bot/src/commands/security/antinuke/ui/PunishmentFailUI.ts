@@ -17,7 +17,7 @@ export function buildPunishmentFailUI(data: {
   return new ContainerBuilder()
     .setAccentColor(0xed4245)
     .addTextDisplayComponents(
-      new TextDisplayBuilder().setContent(`# 🚨 Antinuke Punishment Failed`),
+      new TextDisplayBuilder().setContent(`# ${icons.warn} Antinuke Punishment Failed`),
     )
     .addSeparatorComponents(
       new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small),
