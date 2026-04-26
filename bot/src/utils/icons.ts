@@ -45,13 +45,14 @@ export const icons = {
   vcroleemoji: '<:tempvoice:1496515107218395197>',
 
   /**
-   * Antinuke
+   * Security
    */
   back: '<:back:1496821908103102545>',
   users: '<:users:1496478232097194095>',
   trash: '<:trash:1496818233901060096>',
-  locked: '<:locked:1495673983515885608>',
   shield: '<:shield:1494959176659501177>',
+  reload: '<:reload:1497911320333520988>',
+  locked: '<:locked:1495673983515885608>',
   example: '<:example:1495330868556988566>',
   clipboard: '<:clipboard:1495329825873727528>',
 } as const;
