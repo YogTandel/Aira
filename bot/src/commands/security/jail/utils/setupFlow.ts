@@ -19,7 +19,7 @@ async function applyJailPermissions(guild: any, role: any, jailChannelId: string
       if (!ch.permissionOverwrites) continue;
 
       /**
-       * 🔍 Check if channel is PUBLIC
+       * Check if channel is PUBLIC
        */
       const everyonePerms = ch.permissionOverwrites.cache.get(guild.roles.everyone.id);
 
