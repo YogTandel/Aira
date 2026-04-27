@@ -3,15 +3,15 @@ import {
   buildNotImplementedUI,
 } from '@/commands/security/antinuke/ui/PunishmentUI';
 
+import * as log from './commands/log';
 import * as jail from './commands/jail';
-import * as unjail from './commands/unjail';
-import * as setup from './commands/setup';
-import * as enable from './commands/enable';
-import * as disable from './commands/disable';
-import * as reset from './commands/reset';
 import * as list from './commands/list';
 import * as help from './commands/help';
-import * as log from './commands/log';
+import * as setup from './commands/setup';
+import * as reset from './commands/reset';
+import * as unjail from './commands/unjail';
+import * as enable from './commands/enable';
+import * as disable from './commands/disable';
 
 import { MessageFlags, SlashCommandBuilder } from 'discord.js';
 import { hasJailAccess } from '@/commands/security/jail/utils/jailPermission';
