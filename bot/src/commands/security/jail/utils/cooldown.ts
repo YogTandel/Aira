@@ -1,6 +1,6 @@
 const cooldowns = new Map<string, number>();
 
-const COOLDOWN_TIME = 30 * 1000; // 30 sec
+const COOLDOWN_TIME = 10 * 1000; // 10 sec
 
 export function checkCooldown(userId: string) {
   const now = Date.now();

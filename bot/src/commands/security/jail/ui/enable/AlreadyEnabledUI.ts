@@ -6,7 +6,7 @@ export function buildJailAlreadyEnabledUI(client: any) {
     new SectionBuilder()
       .addTextDisplayComponents(
         new TextDisplayBuilder().setContent(
-          [`**- ${icons.cross} Already Enabled**`, ``, `> Jail system is already enabled.`].join(
+          [`**- ${icons.tick} Already Enabled**`, ``, `> Jail system is already enabled.`].join(
             '\n',
           ),
         ),

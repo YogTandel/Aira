@@ -1,25 +1,12 @@
 import { MessageFlags } from 'discord.js';
 
-import { buildJailDisableNotSetupUI } from '@/commands/security/jail/ui/disable/NotSetupUI';
 import { buildJailDisableSuccessUI } from '@/commands/security/jail/ui/disable/SuccessUI';
+import { buildJailDisableNotSetupUI } from '@/commands/security/jail/ui/disable/NotSetupUI';
 import { buildJailAlreadyDisabledUI } from '@/commands/security/jail/ui/disable/AlreadyDisabledUI';
 
-/**
- * SAME MEMORY STORE AS ENABLE
- */
-const enabledGuilds = new Set<string>();
-
-/**
- * CHECK SETUP
- */
-function getJailSetup(guild: any) {
-  const role = guild.roles.cache.find((r: any) => r.name === 'Quarantine');
-  const channel = guild.channels.cache.find((c: any) => c.name === 'jail');
-
-  if (!role || !channel) return null;
-
-  return { role, channel };
-}
+import { db } from '@/db';
+import { eq } from 'drizzle-orm';
+import { jailSettings } from '@/db/schema';
 
 /**
  * SLASH
@@ -28,20 +15,30 @@ export async function execute(interaction: any) {
   const guildId = interaction.guildId;
 
   /**
-   * CHECK SETUP
+   * FETCH FROM DB
    */
-  const setup = getJailSetup(interaction.guild);
-  if (!setup) {
+  const existing = await db
+    .select()
+    .from(jailSettings)
+    .where(eq(jailSettings.guildId, guildId))
+    .limit(1);
+
+  /**
+   * NOT SETUP
+   */
+  if (existing.length === 0) {
     return interaction.reply({
       components: [buildJailDisableNotSetupUI(interaction.client)],
       flags: MessageFlags.IsComponentsV2,
     });
   }
 
+  const config = existing[0];
+
   /**
    * ALREADY DISABLED
    */
-  if (!enabledGuilds.has(guildId)) {
+  if (!config.enabled) {
     return interaction.reply({
       components: [buildJailAlreadyDisabledUI(interaction.client)],
       flags: MessageFlags.IsComponentsV2,
@@ -51,7 +48,13 @@ export async function execute(interaction: any) {
   /**
    * DISABLE SYSTEM
    */
-  enabledGuilds.delete(guildId);
+  await db
+    .update(jailSettings)
+    .set({
+      enabled: false,
+      updatedAt: new Date(),
+    })
+    .where(eq(jailSettings.guildId, guildId));
 
   return interaction.reply({
     components: [buildJailDisableSuccessUI(interaction.client)],
@@ -65,22 +68,35 @@ export async function execute(interaction: any) {
 export async function executePrefix(message: any) {
   const guildId = message.guildId;
 
-  const setup = getJailSetup(message.guild);
-  if (!setup) {
+  const existing = await db
+    .select()
+    .from(jailSettings)
+    .where(eq(jailSettings.guildId, guildId))
+    .limit(1);
+
+  if (existing.length === 0) {
     return message.reply({
       components: [buildJailDisableNotSetupUI(message.client)],
       flags: MessageFlags.IsComponentsV2,
     });
   }
 
-  if (!enabledGuilds.has(guildId)) {
+  const config = existing[0];
+
+  if (!config.enabled) {
     return message.reply({
       components: [buildJailAlreadyDisabledUI(message.client)],
       flags: MessageFlags.IsComponentsV2,
     });
   }
 
-  enabledGuilds.delete(guildId);
+  await db
+    .update(jailSettings)
+    .set({
+      enabled: false,
+      updatedAt: new Date(),
+    })
+    .where(eq(jailSettings.guildId, guildId));
 
   return message.reply({
     components: [buildJailDisableSuccessUI(message.client)],
