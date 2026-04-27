@@ -12,6 +12,7 @@ import { buildJailNotSetupUI } from '@/commands/security/jail/ui/add/NotSetupUI'
 import { buildJailChannelUI } from '@/commands/security/jail/ui/add/JailChannelUI';
 import { buildJailCancelledUI } from '@/commands/security/jail/ui/add/CancelledUI';
 import { buildJailExtraOwnerUI } from '@/commands/security/jail/ui/add/ExtraOwnerUI';
+import { buildJailInvalidUsageUI } from '@/commands/security/jail/ui/add/InvalidUsageUI';
 import { buildJailRoleHierarchyUI } from '@/commands/security/jail/ui/add/RoleHierarchyUI';
 
 /**
@@ -191,7 +192,10 @@ export async function execute(interaction: any) {
 export async function executePrefix(message: any) {
   const target = message.mentions.users.first();
   if (!target) {
-    return message.reply(`${icons.cross} Please mention a user.`);
+    return message.reply({
+      components: [buildJailInvalidUsageUI(message.client, message.author)],
+      flags: MessageFlags.IsComponentsV2,
+    });
   }
 
   const reason = message.content.split(' ').slice(2).join(' ') || 'No reason';
