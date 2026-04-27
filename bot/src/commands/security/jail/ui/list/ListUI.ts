@@ -15,30 +15,36 @@ export function buildJailListUI(
   data: any[],
   page: number,
   totalPages: number,
+  total: number,
 ) {
   /**
-   * HEADER TEXT
+   * HEADER
    */
+  const start = (page - 1) * 10 + 1;
+  const end = start + data.length - 1;
+
   const header = [
     `**- Jailed Users List**`,
-    `> Showing ${(page - 1) * 10 + 1}-${(page - 1) * 10 + data.length} of ${
-      data.length
-    } jailed users`,
+    `> Showing ${start}-${end} of ${total} jailed users`,
   ].join('\n');
 
   /**
-   * USERS LIST
+   * LIST
    */
   const list = data
     .map((user, i) => {
-      const index = (page - 1) * 10 + i + 1;
+      const index = start + i;
+
+      const timestamp = user.timestamp
+        ? Math.floor(new Date(user.timestamp).getTime() / 1000)
+        : null;
 
       return [
-        `> \`${String(index).padStart(2, '0')}.\` **${user.username || 'Unknown'}**`,
+        `> \`${String(index).padStart(2, '0')}.\` **User**`,
         `>     User: <@${user.userId}>`,
         `>     Reason: ${user.reason || 'No reason'}`,
         `>     Jailed by: <@${user.moderatorId}>`,
-        `>     Time: <t:${user.timestamp}:R>`,
+        `>     Time: ${timestamp ? `<t:${timestamp}:R>` : 'Unknown'}`,
       ].join('\n');
     })
     .join('\n');
@@ -48,7 +54,7 @@ export function buildJailListUI(
    */
   const stats = [
     `**- Statistics**`,
-    `> Total Jailed Users: **${data.length}**`,
+    `> Total Jailed Users: **${total}**`,
     `> Page: **${page}/${totalPages}**`,
   ].join('\n');
 
@@ -88,15 +94,14 @@ export function buildJailListUI(
       .addTextDisplayComponents(new TextDisplayBuilder().setContent(stats))
 
       /**
-       * BUTTONS
+       * BUTTON
        */
       .addActionRowComponents(
         new ActionRowBuilder<ButtonBuilder>().addComponents(
           new ButtonBuilder()
-            .setCustomId('refresh')
-            .setStyle(ButtonStyle.Success)
-            .setEmoji(`${icons.reload}`)
-            .setDisabled(true),
+            .setCustomId('jail_list_refresh')
+            .setStyle(ButtonStyle.Secondary)
+            .setEmoji(`${icons.reload}`),
         ),
       )
   );

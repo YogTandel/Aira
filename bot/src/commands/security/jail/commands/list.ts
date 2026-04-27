@@ -1,14 +1,24 @@
 import { MessageFlags } from 'discord.js';
 
+import { db } from '@/db';
+import { eq } from 'drizzle-orm';
+import { jailedUsers } from '@/db/schema';
+
 import { buildJailListUI } from '@/commands/security/jail/ui/list/ListUI';
 import { buildJailListEmptyUI } from '@/commands/security/jail/ui/list/EmptyUI';
 
 /**
- * ⚠️ TEMP DATA (NO DB YET)
- * Replace this later with DB query
+ * GET DATA FROM DB + NORMALIZE
  */
-function getJailedUsers(guildId: string) {
-  return []; // ← currently empty (since no DB yet)
+async function getJailedUsers(guildId: string) {
+  const rows = await db.select().from(jailedUsers).where(eq(jailedUsers.guildId, guildId));
+
+  return rows.map((u) => ({
+    userId: u.userId,
+    moderatorId: u.jailedBy,
+    reason: u.reason,
+    timestamp: u.jailedAt,
+  }));
 }
 
 /**
@@ -17,14 +27,8 @@ function getJailedUsers(guildId: string) {
 export async function execute(interaction: any) {
   const guildId = interaction.guildId;
 
-  /**
-   * FETCH DATA
-   */
-  const data = getJailedUsers(guildId);
+  const data = await getJailedUsers(guildId);
 
-  /**
-   * EMPTY STATE
-   */
   if (!data || data.length === 0) {
     return interaction.reply({
       components: [buildJailListEmptyUI(interaction.client)],
@@ -32,23 +36,19 @@ export async function execute(interaction: any) {
     });
   }
 
-  /**
-   * PAGINATION (basic)
-   */
   const page = 1;
   const perPage = 10;
 
-  const paginated = data.slice(0, perPage);
-  const totalPages = Math.ceil(data.length / perPage);
+  const total = data.length;
+  const totalPages = Math.ceil(total / perPage);
+  const paginated = data.slice((page - 1) * perPage, page * perPage);
 
-  /**
-   * SEND UI
-   */
   return interaction.reply({
     components: [
-      buildJailListUI(interaction.client, interaction.guild, paginated, page, totalPages),
+      buildJailListUI(interaction.client, interaction.guild, paginated, page, totalPages, total),
     ],
     flags: MessageFlags.IsComponentsV2,
+    allowedMentions: { parse: [] },
   });
 }
 
@@ -58,14 +58,8 @@ export async function execute(interaction: any) {
 export async function executePrefix(message: any) {
   const guildId = message.guildId;
 
-  /**
-   * FETCH DATA
-   */
-  const data = getJailedUsers(guildId);
+  const data = await getJailedUsers(guildId);
 
-  /**
-   * EMPTY
-   */
   if (!data || data.length === 0) {
     return message.reply({
       components: [buildJailListEmptyUI(message.client)],
@@ -73,17 +67,18 @@ export async function executePrefix(message: any) {
     });
   }
 
-  /**
-   * PAGINATION
-   */
   const page = 1;
   const perPage = 10;
 
-  const paginated = data.slice(0, perPage);
-  const totalPages = Math.ceil(data.length / perPage);
+  const total = data.length;
+  const totalPages = Math.ceil(total / perPage);
+  const paginated = data.slice((page - 1) * perPage, page * perPage);
 
   return message.reply({
-    components: [buildJailListUI(message.client, message.guild, paginated, page, totalPages)],
+    components: [
+      buildJailListUI(message.client, message.guild, paginated, page, totalPages, total),
+    ],
     flags: MessageFlags.IsComponentsV2,
+    allowedMentions: { parse: [] },
   });
 }
