@@ -146,7 +146,7 @@ export const extraOwners = pgTable(
  */
 export const jailSettings = pgTable('jail_settings', {
   guildId: text('guild_id').primaryKey(),
-  enabled: boolean('enabled').default(false).notNull(),
+  enabled: boolean('enabled').default(true).notNull(),
   jailRoleId: text('jail_role_id'),
   jailChannelId: text('jail_channel_id'),
   logChannelId: text('log_channel_id'),
