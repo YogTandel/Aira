@@ -1,9 +1,10 @@
 import { icons } from '@/utils/icons';
+import { logger } from '@/utils/logger';
 import { MessageFlags } from 'discord.js';
 
 import { db } from '@/db';
 import { and, eq } from 'drizzle-orm';
-import { extraOwners } from '@/db/schema';
+import { extraOwners, jailedUsers, jailLogs } from '@/db/schema';
 
 import { buildJailSuccessUI } from '@/commands/security/jail/ui/add/SuccessUI';
 import { buildJailConfirmUI } from '@/commands/security/jail/ui/add/ConfirmUI';
@@ -16,14 +17,13 @@ import { buildJailInvalidUsageUI } from '@/commands/security/jail/ui/add/Invalid
 import { buildJailRoleHierarchyUI } from '@/commands/security/jail/ui/add/RoleHierarchyUI';
 
 /**
- * CHECK IF JAIL SETUP EXISTS
+ * GET SETUP
  */
 function getJailSetup(guild: any) {
   const role = guild.roles.cache.find((r: any) => r.name === 'Quarantine');
   const channel = guild.channels.cache.find((c: any) => c.name === 'jail');
 
   if (!role || !channel) return null;
-
   return { role, channel };
 }
 
@@ -37,7 +37,7 @@ function getUnmanageableRoles(member: any, bot: any) {
 }
 
 /**
- * EXTRA OWNER CHECK (DB)
+ * EXTRA OWNER CHECK
  */
 async function isExtraOwner(guildId: string, userId: string) {
   const result = await db
@@ -50,7 +50,80 @@ async function isExtraOwner(guildId: string, userId: string) {
 }
 
 /**
- * SLASH COMMAND
+ * MAIN JAIL LOGIC (ONLY RUN AFTER CONFIRM)
+ */
+async function performJail(
+  guild: any,
+  member: any,
+  moderator: any,
+  reason: string,
+  setup: any,
+  client: any,
+) {
+  const guildId = guild.id;
+
+  /**
+   * PREVENT DOUBLE JAIL
+   */
+  const existing = await db
+    .select()
+    .from(jailedUsers)
+    .where(and(eq(jailedUsers.guildId, guildId), eq(jailedUsers.userId, member.id)))
+    .limit(1);
+
+  if (existing.length > 0) return;
+
+  /**
+   * SAVE PREVIOUS ROLES
+   */
+  const previousRoles = member.roles.cache
+    .filter((r: any) => r.id !== guild.id)
+    .map((r: any) => r.id);
+
+  /**
+   * APPLY ROLE CHANGES
+   */
+  await member.roles.remove(previousRoles);
+  await member.roles.add(setup.role.id);
+
+  /**
+   * SAVE DB
+   */
+  await db.insert(jailedUsers).values({
+    guildId,
+    userId: member.id,
+    jailedBy: moderator.id,
+    reason,
+    previousRoles,
+  });
+
+  await db.insert(jailLogs).values({
+    guildId,
+    userId: member.id,
+    action: 'jail',
+    moderatorId: moderator.id,
+    reason,
+  });
+
+  /**
+   * SEND TO JAIL CHANNEL
+   */
+  const jailChannel = guild.channels.cache.get(setup.channel.id);
+
+  if (jailChannel && jailChannel.isTextBased()) {
+    try {
+      await jailChannel.send({
+        content: `<@${member.id}>`,
+        embeds: [buildJailChannelUI(client, member, moderator, reason)],
+      });
+    } catch (err) {
+      logger.error('Failed to send jail UI:', err);
+    }
+  }
+}
+
+/**
+ * SLASH
  */
 export async function execute(interaction: any) {
   const target = interaction.options.getUser('user');
@@ -58,9 +131,6 @@ export async function execute(interaction: any) {
 
   const member = await interaction.guild.members.fetch(target.id);
 
-  /**
-   * SETUP CHECK
-   */
   const setup = getJailSetup(interaction.guild);
   if (!setup) {
     return interaction.reply({
@@ -69,20 +139,14 @@ export async function execute(interaction: any) {
     });
   }
 
-  /**
-   * ROLE HIERARCHY
-   */
   const unmanageable = getUnmanageableRoles(member, interaction.guild.members.me);
   if (unmanageable.length > 0) {
     return interaction.reply({
-      components: [buildJailRoleHierarchyUI(interaction.client, `<@${target.id}>`, unmanageable)],
+      components: [buildJailRoleHierarchyUI(interaction.client, target, unmanageable)],
       flags: MessageFlags.IsComponentsV2,
     });
   }
 
-  /**
-   * EXTRA OWNER
-   */
   if (await isExtraOwner(interaction.guildId, target.id)) {
     return interaction.reply({
       components: [buildJailExtraOwnerUI(interaction.client)],
@@ -111,86 +175,49 @@ export async function execute(interaction: any) {
       });
     }
 
-    /**
-     * CONFIRM
-     */
     if (i.customId === 'confirm_jail') {
       finished = true;
-      collector.stop('confirmed');
+      collector.stop();
 
-      try {
-        const rolesToRemove = member.roles.cache
-          .filter((r: any) => r.id !== interaction.guild.id)
-          .map((r: any) => r.id);
-
-        await member.roles.remove(rolesToRemove);
-        await member.roles.add(setup.role.id);
-
-        /**
-         * SEND UI IN JAIL CHANNEL
-         */
-        const jailChannel = interaction.guild.channels.cache.get(setup.channel.id);
-
-        if (jailChannel) {
-          await jailChannel.send({
-            content: `<@${target.id}>`,
-            components: [
-              buildJailChannelUI(
-                interaction.client,
-                `<@${target.id}>`,
-                `<@${interaction.user.id}>`,
-                reason,
-              ),
-            ],
-            flags: MessageFlags.IsComponentsV2,
-          });
-        }
-      } catch (err) {
-        console.error('Jail error:', err);
-      }
+      await performJail(
+        interaction.guild,
+        member,
+        interaction.user,
+        reason,
+        setup,
+        interaction.client,
+      );
 
       return i.update({
-        components: [
-          buildJailSuccessUI(
-            interaction.client,
-            `<@${target.id}>`,
-            reason,
-            `<@${interaction.user.id}>`,
-          ),
-        ],
+        components: [buildJailSuccessUI(interaction.client, target, reason, interaction.user)],
       });
     }
 
-    /**
-     * CANCEL
-     */
     if (i.customId === 'cancel_jail') {
       finished = true;
-      collector.stop('cancelled');
+      collector.stop();
 
       return i.update({
-        components: [buildJailCancelledUI(interaction.client, `<@${target.id}>`)],
+        components: [buildJailCancelledUI(interaction.client, target)],
       });
     }
   });
 
-  /**
-   * TIMEOUT
-   */
   collector.on('end', async (_: any, reasonEnd: any) => {
     if (!finished && reasonEnd === 'time') {
       await msg.edit({
-        components: [buildJailTimeoutUI(interaction.client, `<@${target.id}>`)],
+        components: [buildJailTimeoutUI(interaction.client, target)],
       });
     }
   });
 }
 
 /**
- * PREFIX COMMAND
+ * PREFIX
  */
 export async function executePrefix(message: any) {
   const target = message.mentions.users.first();
+
   if (!target) {
     return message.reply({
       components: [buildJailInvalidUsageUI(message.client, message.author)],
@@ -201,9 +228,6 @@ export async function executePrefix(message: any) {
   const reason = message.content.split(' ').slice(2).join(' ') || 'No reason';
   const member = await message.guild.members.fetch(target.id);
 
-  /**
-   * SETUP CHECK
-   */
   const setup = getJailSetup(message.guild);
   if (!setup) {
     return message.reply({
@@ -212,20 +236,14 @@ export async function executePrefix(message: any) {
     });
   }
 
-  /**
-   * ROLE CHECK
-   */
   const unmanageable = getUnmanageableRoles(member, message.guild.members.me);
   if (unmanageable.length > 0) {
     return message.reply({
-      components: [buildJailRoleHierarchyUI(message.client, `<@${target.id}>`, unmanageable)],
+      components: [buildJailRoleHierarchyUI(message.client, target, unmanageable)],
       flags: MessageFlags.IsComponentsV2,
     });
   }
 
-  /**
-   * EXTRA OWNER
-   */
   if (await isExtraOwner(message.guildId, target.id)) {
     return message.reply({
       components: [buildJailExtraOwnerUI(message.client)],
@@ -233,9 +251,6 @@ export async function executePrefix(message: any) {
     });
   }
 
-  /**
-   * CONFIRM UI
-   */
   const msg = await message.reply({
     components: [buildJailConfirmUI(message.client, target, reason)],
     flags: MessageFlags.IsComponentsV2,
@@ -255,52 +270,21 @@ export async function executePrefix(message: any) {
 
     if (i.customId === 'confirm_jail') {
       finished = true;
-      collector.stop('confirmed');
+      collector.stop();
 
-      try {
-        const rolesToRemove = member.roles.cache
-          .filter((r: any) => r.id !== message.guild.id)
-          .map((r: any) => r.id);
-
-        await member.roles.remove(rolesToRemove);
-        await member.roles.add(setup.role.id);
-
-        /**
-         * SEND UI IN JAIL CHANNEL
-         */
-        const jailChannel = message.guild.channels.cache.get(setup.channel.id);
-
-        if (jailChannel) {
-          await jailChannel.send({
-            content: `<@${target.id}>`,
-            components: [
-              buildJailChannelUI(
-                message.client,
-                `<@${target.id}>`,
-                `<@${message.author.id}>`,
-                reason,
-              ),
-            ],
-            flags: MessageFlags.IsComponentsV2,
-          });
-        }
-      } catch (err) {
-        console.error('Jail error:', err);
-      }
+      await performJail(message.guild, member, message.author, reason, setup, message.client);
 
       return i.update({
-        components: [
-          buildJailSuccessUI(message.client, `<@${target.id}>`, reason, `<@${message.author.id}>`),
-        ],
+        components: [buildJailSuccessUI(message.client, target, reason, message.author)],
       });
     }
 
     if (i.customId === 'cancel_jail') {
       finished = true;
-      collector.stop('cancelled');
+      collector.stop();
 
       return i.update({
-        components: [buildJailCancelledUI(message.client, `<@${target.id}>`)],
+        components: [buildJailCancelledUI(message.client, target)],
       });
     }
   });
@@ -308,7 +292,7 @@ export async function executePrefix(message: any) {
   collector.on('end', async (_: any, reasonEnd: any) => {
     if (!finished && reasonEnd === 'time') {
       await msg.edit({
-        components: [buildJailTimeoutUI(message.client, `<@${target.id}>`)],
+        components: [buildJailTimeoutUI(message.client, target)],
       });
     }
   });

@@ -1,23 +1,30 @@
-import { icons } from '@/utils/icons';
 import { ContainerBuilder, SectionBuilder, TextDisplayBuilder, ThumbnailBuilder } from 'discord.js';
 
-export function buildJailSuccessUI(client: any, target: any, reason: string, author: any) {
+import { icons } from '@/utils/icons';
+
+export function buildJailSuccessUI(client: any, target: any, reason: string, moderator: any) {
+  const avatar =
+    typeof target === 'string'
+      ? client.user.displayAvatarURL()
+      : target.displayAvatarURL({ size: 512 });
+
+  const userMention = typeof target === 'string' ? target : `<@${target.id}>`;
+
+  const modMention = typeof moderator === 'string' ? moderator : `<@${moderator.id}>`;
+
   return new ContainerBuilder().addSectionComponents(
     new SectionBuilder()
       .addTextDisplayComponents(
         new TextDisplayBuilder().setContent(
           [
-            `- ${icons.tick} **User Jailed Successfully**`,
+            `**- ${icons.tick} User Jailed Successfully**`,
             ``,
-            `> **User:** ${target}`,
-            `> **Reason:** ${reason || 'No reason'}`,
-            `> **Jailed by:** ${author}`,
-            `> **Time:** <t:${Math.floor(Date.now() / 1000)}:F>`,
-            ``,
-            `> -# User is now quarantined.`,
+            `> **User:** ${userMention}`,
+            `> **Moderator:** ${modMention}`,
+            `> **Reason:** ${reason}`,
           ].join('\n'),
         ),
       )
-      .setThumbnailAccessory(new ThumbnailBuilder().setURL(target.displayAvatarURL({ size: 512 }))),
+      .setThumbnailAccessory(new ThumbnailBuilder().setURL(avatar)),
   );
 }
