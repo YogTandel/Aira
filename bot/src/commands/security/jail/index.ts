@@ -102,12 +102,12 @@ export async function execute(interaction: any) {
   if (sub === 'add') return jail.execute(interaction);
   if (sub === 'remove') return unjail.execute(interaction);
 
+  if (sub === 'log') return log.execute(interaction);
+  if (sub === 'list') return list.execute(interaction);
   if (sub === 'setup') return setup.execute(interaction);
+  if (sub === 'reset') return reset.execute(interaction);
   if (sub === 'enable') return enable.execute(interaction);
   if (sub === 'disable') return disable.execute(interaction);
-  if (sub === 'reset') return reset.execute(interaction);
-  if (sub === 'list') return list.execute(interaction);
-  if (sub === 'log') return log.execute(interaction);
 
   return interaction.reply({
     ...buildNotImplementedUI(interaction.user),
@@ -151,11 +151,11 @@ export async function executePrefix(message: any, args: string[], cmdName?: stri
     if (sub === 'add') return jail.executePrefix(message);
     if (sub === 'remove') return unjail.executePrefix(message);
 
+    if (sub === 'list') return list.executePrefix(message);
     if (sub === 'setup') return setup.executePrefix(message);
+    if (sub === 'reset') return reset.executePrefix(message);
     if (sub === 'enable') return enable.executePrefix(message);
     if (sub === 'disable') return disable.executePrefix(message);
-    if (sub === 'reset') return reset.executePrefix(message);
-    if (sub === 'list') return list.executePrefix(message);
     if (sub === 'log') return log.executePrefix(message, args);
 
     return jail.executePrefix(message);
@@ -173,11 +173,11 @@ async function handleCommand(message: any, sub: string | undefined, args: string
   if (sub === 'add') return jail.executePrefix(message);
   if (sub === 'remove') return unjail.executePrefix(message);
 
+  if (sub === 'list') return list.executePrefix(message);
   if (sub === 'setup') return setup.executePrefix(message);
+  if (sub === 'reset') return reset.executePrefix(message);
   if (sub === 'enable') return enable.executePrefix(message);
   if (sub === 'disable') return disable.executePrefix(message);
-  if (sub === 'reset') return reset.executePrefix(message);
-  if (sub === 'list') return list.executePrefix(message);
   if (sub === 'log') return log.executePrefix(message, args);
 
   return message.reply(buildNotImplementedUI(message.author));
