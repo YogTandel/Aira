@@ -13,6 +13,7 @@ import { buildJailNotSetupUI } from '@/commands/security/jail/ui/add/NotSetupUI'
 import { buildJailChannelUI } from '@/commands/security/jail/ui/add/JailChannelUI';
 import { buildJailCancelledUI } from '@/commands/security/jail/ui/add/CancelledUI';
 import { buildJailExtraOwnerUI } from '@/commands/security/jail/ui/add/ExtraOwnerUI';
+import { buildAlreadyJailedUI } from '@/commands/security/jail/ui/add/AlreadyJailedUI';
 import { buildJailInvalidUsageUI } from '@/commands/security/jail/ui/add/InvalidUsageUI';
 import { buildJailRoleHierarchyUI } from '@/commands/security/jail/ui/add/RoleHierarchyUI';
 
@@ -50,7 +51,7 @@ async function isExtraOwner(guildId: string, userId: string) {
 }
 
 /**
- * MAIN JAIL LOGIC (ONLY RUN AFTER CONFIRM)
+ * MAIN JAIL LOGIC
  */
 async function performJail(
   guild: any,
@@ -61,17 +62,6 @@ async function performJail(
   client: any,
 ) {
   const guildId = guild.id;
-
-  /**
-   * PREVENT DOUBLE JAIL
-   */
-  const existing = await db
-    .select()
-    .from(jailedUsers)
-    .where(and(eq(jailedUsers.guildId, guildId), eq(jailedUsers.userId, member.id)))
-    .limit(1);
-
-  if (existing.length > 0) return;
 
   /**
    * SAVE PREVIOUS ROLES
@@ -87,7 +77,7 @@ async function performJail(
   await member.roles.add(setup.role.id);
 
   /**
-   * SAVE DB
+   * SAVE TO DB
    */
   await db.insert(jailedUsers).values({
     guildId,
@@ -97,6 +87,9 @@ async function performJail(
     previousRoles,
   });
 
+  /**
+   * LOG ENTRY
+   */
   await db.insert(jailLogs).values({
     guildId,
     userId: member.id,
@@ -106,7 +99,7 @@ async function performJail(
   });
 
   /**
-   * SEND TO JAIL CHANNEL
+   * SEND UI IN JAIL CHANNEL
    */
   const jailChannel = guild.channels.cache.get(setup.channel.id);
 
@@ -123,7 +116,7 @@ async function performJail(
 }
 
 /**
- * SLASH
+ * SLASH COMMAND
  */
 export async function execute(interaction: any) {
   const target = interaction.options.getUser('user');
@@ -131,6 +124,9 @@ export async function execute(interaction: any) {
 
   const member = await interaction.guild.members.fetch(target.id);
 
+  /**
+   * SETUP CHECK
+   */
   const setup = getJailSetup(interaction.guild);
   if (!setup) {
     return interaction.reply({
@@ -139,6 +135,9 @@ export async function execute(interaction: any) {
     });
   }
 
+  /**
+   * ROLE HIERARCHY CHECK
+   */
   const unmanageable = getUnmanageableRoles(member, interaction.guild.members.me);
   if (unmanageable.length > 0) {
     return interaction.reply({
@@ -147,9 +146,28 @@ export async function execute(interaction: any) {
     });
   }
 
+  /**
+   * EXTRA OWNER CHECK
+   */
   if (await isExtraOwner(interaction.guildId, target.id)) {
     return interaction.reply({
       components: [buildJailExtraOwnerUI(interaction.client)],
+      flags: MessageFlags.IsComponentsV2,
+    });
+  }
+
+  /**
+   * ALREADY JAILED CHECK
+   */
+  const existing = await db
+    .select()
+    .from(jailedUsers)
+    .where(and(eq(jailedUsers.guildId, interaction.guildId), eq(jailedUsers.userId, target.id)))
+    .limit(1);
+
+  if (existing.length > 0) {
+    return interaction.reply({
+      components: [buildAlreadyJailedUI(interaction.client, interaction.guild, target)],
       flags: MessageFlags.IsComponentsV2,
     });
   }
@@ -213,7 +231,7 @@ export async function execute(interaction: any) {
 }
 
 /**
- * PREFIX
+ * PREFIX COMMAND
  */
 export async function executePrefix(message: any) {
   const target = message.mentions.users.first();
@@ -247,6 +265,22 @@ export async function executePrefix(message: any) {
   if (await isExtraOwner(message.guildId, target.id)) {
     return message.reply({
       components: [buildJailExtraOwnerUI(message.client)],
+      flags: MessageFlags.IsComponentsV2,
+    });
+  }
+
+  /**
+   * ALREADY JAILED CHECK
+   */
+  const existing = await db
+    .select()
+    .from(jailedUsers)
+    .where(and(eq(jailedUsers.guildId, message.guildId), eq(jailedUsers.userId, target.id)))
+    .limit(1);
+
+  if (existing.length > 0) {
+    return message.reply({
+      components: [buildAlreadyJailedUI(message.client, message.guild, target)],
       flags: MessageFlags.IsComponentsV2,
     });
   }
