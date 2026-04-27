@@ -2,20 +2,20 @@ import { ContainerBuilder, SectionBuilder, TextDisplayBuilder, ThumbnailBuilder 
 
 import { icons } from '@/utils/icons';
 
-export function buildJailResetCompleteUI(
-  client: any,
-  guild: any,
-  data?: {
-    roleDeleted?: boolean;
-    channelDeleted?: boolean;
-    usersReleased?: number;
-  },
-) {
+type ResetResult = {
+  roleDeleted?: boolean;
+  channelDeleted?: boolean;
+  usersReleased?: number;
+  dbCleared?: boolean; // ✅ NEW
+};
+
+export function buildJailResetCompleteUI(client: any, guild: any, data?: ResetResult) {
   const roleDeleted = data?.roleDeleted ?? false;
   const channelDeleted = data?.channelDeleted ?? false;
   const usersReleased = data?.usersReleased ?? 0;
+  const dbCleared = data?.dbCleared ?? false; // ✅ NEW
 
-  const icon = guild?.iconURL?.({ size: 1024 }) || client.user.displayAvatarURL();
+  const icon = guild?.iconURL?.({ size: 1024 }) || client.user.displayAvatarURL({ size: 1024 });
 
   return (
     new ContainerBuilder()
@@ -48,9 +48,13 @@ export function buildJailResetCompleteUI(
         new TextDisplayBuilder().setContent(
           [
             `**- What was removed:**`,
-            `> Jail role: ${roleDeleted ? icons.tick + ' Deleted' : icons.cross + ' Not Found / Failed'}`,
-            `> Jail channel: ${channelDeleted ? icons.tick + ' Deleted' : icons.cross + ' Not Found / Failed'}`,
-            `> Database data: ${icons.tick} Cleared`,
+            `> Jail role: ${
+              roleDeleted ? `${icons.tick} Deleted` : `${icons.cross} Not Found / Failed`
+            }`,
+            `> Jail channel: ${
+              channelDeleted ? `${icons.tick} Deleted` : `${icons.cross} Not Found / Failed`
+            }`,
+            `> Database data: ${dbCleared ? `${icons.tick} Cleared` : `${icons.cross} Failed`}`,
             `> Jailed users: ${icons.tick} Released (${usersReleased} users)`,
             ``,
             `> -# All previously jailed users have had their roles restored.`,

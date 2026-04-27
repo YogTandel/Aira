@@ -1,13 +1,20 @@
 import { buildJailResetProgressUI } from '@/commands/security/jail/ui/reset/ProgressUI';
 import { buildJailResetCompleteUI } from '@/commands/security/jail/ui/reset/CompleteUI';
 
+import { db } from '@/db';
+import { eq } from 'drizzle-orm';
+import { jailSettings, jailedUsers, jailLogs } from '@/db/schema';
+
 const delay = (ms: number) => new Promise((res) => setTimeout(res, ms));
 
 export async function handleJailResetFlow(interaction: any, i: any) {
   const guild = interaction.guild;
+  const guildId = interaction.guild.id;
 
   let roleDeleted = false;
   let channelDeleted = false;
+  let usersReleased = 0;
+  let dbCleared = false;
 
   /**
    * STEP 1 → DELETE ROLE
@@ -50,6 +57,30 @@ export async function handleJailResetFlow(interaction: any, i: any) {
   await delay(1000);
 
   /**
+   * STEP 3 → CLEAR DATABASE
+   */
+  await i.editReply({
+    components: [buildJailResetProgressUI(i.client, 3, i.user)],
+  });
+
+  try {
+    // count users before delete (for UI)
+    const users = await db.select().from(jailedUsers).where(eq(jailedUsers.guildId, guildId));
+
+    usersReleased = users.length;
+
+    await db.delete(jailedUsers).where(eq(jailedUsers.guildId, guildId));
+    await db.delete(jailLogs).where(eq(jailLogs.guildId, guildId));
+    await db.delete(jailSettings).where(eq(jailSettings.guildId, guildId));
+
+    dbCleared = true;
+  } catch (err) {
+    console.error('DB reset failed:', err);
+  }
+
+  await delay(1200);
+
+  /**
    * COMPLETE
    */
   await i.editReply({
@@ -57,7 +88,8 @@ export async function handleJailResetFlow(interaction: any, i: any) {
       buildJailResetCompleteUI(i.client, guild, {
         roleDeleted,
         channelDeleted,
-        usersReleased: 0,
+        usersReleased,
+        dbCleared,
       }),
     ],
   });

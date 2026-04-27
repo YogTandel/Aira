@@ -89,7 +89,7 @@ export async function handleJailSetupFlow(interaction: any, i: any) {
     .insert(jailSettings)
     .values({
       guildId: interaction.guild.id,
-      enabled: false,
+      enabled: true,
       jailRoleId: role.id,
       jailChannelId: channel.id,
     })
