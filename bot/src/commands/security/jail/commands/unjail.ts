@@ -1,8 +1,10 @@
 import { icons } from '@/utils/icons';
 import { MessageFlags } from 'discord.js';
 
+import { logger } from '@/utils/logger';
 import { buildNotJailedUI } from '@/commands/security/jail/ui/remove/NotJailedUI';
 import { buildJailRemoveSuccessUI } from '@/commands/security/jail/ui/remove/SuccessUI';
+import { buildUnjailInvalidUsageUI } from '@/commands/security/jail/ui/remove/InvalidUsageUI';
 import { buildJailChannelReleaseUI } from '@/commands/security/jail/ui/remove/JailChannelReleaseUI';
 
 /**
@@ -48,7 +50,7 @@ export async function execute(interaction: any) {
   try {
     await member.roles.remove(setup.role.id);
   } catch (err) {
-    console.error('Unjail error:', err);
+    logger.error('Unjail error:', err);
   }
 
   /**
@@ -89,7 +91,10 @@ export async function execute(interaction: any) {
 export async function executePrefix(message: any) {
   const target = message.mentions.users.first();
   if (!target) {
-    return message.reply(`${icons.cross} Please mention a user.`);
+    return message.reply({
+      components: [buildUnjailInvalidUsageUI(message.author)],
+      flags: MessageFlags.IsComponentsV2,
+    });
   }
 
   const member = await message.guild.members.fetch(target.id);
@@ -109,7 +114,7 @@ export async function executePrefix(message: any) {
   try {
     await member.roles.remove(setup.role.id);
   } catch (err) {
-    console.error(err);
+    logger.error(err);
   }
 
   /**
