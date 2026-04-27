@@ -5,12 +5,17 @@ import { MessageFlags, PermissionsBitField } from 'discord.js';
 import { buildJailSetupUI } from '@/commands/security/jail/ui/setup/SetupUI';
 import { buildJailSetupTimeoutUI } from '@/commands/security/jail/ui/setup/TimeoutUI';
 import { buildJailSetupCancelledUI } from '@/commands/security/jail/ui/setup/CancelledUI';
+import { buildJailSetupAlreadyUI } from '@/commands/security/jail/ui/setup/AlreadySetupUI';
 
 import { hasJailAccess } from '@/commands/security/jail/utils/jailPermission';
 import { buildNoPermissionUI } from '@/commands/security/antinuke/ui/PunishmentUI';
 
 import { getBotProfile } from '@/utils/getBotProfile';
 import { handleJailSetupFlow } from '@/commands/security/jail/utils/setupFlow';
+
+import { db } from '@/db';
+import { eq } from 'drizzle-orm';
+import { jailSettings } from '@/db/schema';
 
 /**
  * CHECK BOT PERMISSIONS
@@ -45,18 +50,37 @@ export async function execute(interaction: any) {
     });
   }
 
+  const existing = await db
+    .select()
+    .from(jailSettings)
+    .where(eq(jailSettings.guildId, interaction.guildId))
+    .limit(1);
+
+  if (existing.length > 0) {
+    return interaction.reply({
+      components: [
+        buildJailSetupAlreadyUI(
+          interaction.client,
+          existing[0].jailRoleId ?? undefined,
+          existing[0].jailChannelId ?? undefined,
+        ),
+      ],
+      flags: MessageFlags.IsComponentsV2,
+    });
+  }
+
+  /**
+   * NORMAL FLOW
+   */
   await interaction.reply({
     components: [buildJailSetupUI(interaction.client, profile)],
     flags: MessageFlags.IsComponentsV2,
   });
 
   const msg = await interaction.fetchReply();
-
   let finished = false;
 
-  const collector = msg.createMessageComponentCollector({
-    time: 180_000,
-  });
+  const collector = msg.createMessageComponentCollector({ time: 180_000 });
 
   collector.on('collect', async (i: any) => {
     if (i.user.id !== interaction.user.id) {
@@ -66,9 +90,6 @@ export async function execute(interaction: any) {
       });
     }
 
-    /**
-     * CONTINUE
-     */
     if (i.customId === 'jail_setup_continue') {
       finished = true;
       collector.stop('completed');
@@ -85,9 +106,6 @@ export async function execute(interaction: any) {
       }
     }
 
-    /**
-     * CANCEL
-     */
     if (i.customId === 'jail_setup_cancel') {
       finished = true;
       collector.stop('cancelled');
@@ -98,9 +116,6 @@ export async function execute(interaction: any) {
     }
   });
 
-  /**
-   * TIMEOUT
-   */
   collector.on('end', async (_: any, reason: any) => {
     if (!finished && reason === 'time') {
       await msg.edit({
@@ -117,14 +132,34 @@ export async function executePrefix(message: any) {
   const allowed = await hasJailAccess(message);
   const profile = await getBotProfile(message.guildId);
 
-  if (!allowed) {
-    return message.reply(buildNoPermissionUI(message.author));
-  }
+  if (!allowed) return message.reply(buildNoPermissionUI(message.author));
 
   if (!hasRequiredPermissions(message.guild)) {
     return message.reply(`${icons.cross} Missing permissions`);
   }
 
+  const existing = await db
+    .select()
+    .from(jailSettings)
+    .where(eq(jailSettings.guildId, message.guildId))
+    .limit(1);
+
+  if (existing.length > 0) {
+    return message.reply({
+      components: [
+        buildJailSetupAlreadyUI(
+          message.client,
+          existing[0].jailRoleId ?? undefined,
+          existing[0].jailChannelId ?? undefined,
+        ),
+      ],
+      flags: MessageFlags.IsComponentsV2,
+    });
+  }
+
+  /**
+   * NORMAL FLOW
+   */
   const msg = await message.reply({
     components: [buildJailSetupUI(message.client, profile)],
     flags: MessageFlags.IsComponentsV2,
@@ -132,9 +167,7 @@ export async function executePrefix(message: any) {
 
   let finished = false;
 
-  const collector = msg.createMessageComponentCollector({
-    time: 180_000,
-  });
+  const collector = msg.createMessageComponentCollector({ time: 180_000 });
 
   collector.on('collect', async (i: any) => {
     if (i.user.id !== message.author.id) {
