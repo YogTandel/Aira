@@ -140,3 +140,71 @@ export const extraOwners = pgTable(
     guildIndex: index('extraowners_guild_idx').on(table.guildId),
   }),
 );
+
+/**
+ * Jail Settings Table
+ */
+export const jailSettings = pgTable('jail_settings', {
+  guildId: text('guild_id').primaryKey(),
+  enabled: boolean('enabled').default(false).notNull(),
+  jailRoleId: text('jail_role_id'),
+  jailChannelId: text('jail_channel_id'),
+  logChannelId: text('log_channel_id'),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+  updatedAt: timestamp('updated_at')
+    .defaultNow()
+    .$onUpdate(() => new Date()),
+});
+
+/**
+ * Jailed Users Table
+ */
+export const jailedUsers = pgTable(
+  'jailed_users',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    guildId: text('guild_id').notNull(),
+    userId: text('user_id').notNull(),
+    jailedBy: text('jailed_by').notNull(),
+    reason: text('reason').default('No reason'),
+    previousRoles: text('previous_roles').array().notNull(),
+    jailedAt: timestamp('jailed_at').defaultNow().notNull(),
+    releaseAt: timestamp('release_at'),
+    releasedAt: timestamp('released_at'),
+    active: boolean('active').default(true).notNull(),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+    updatedAt: timestamp('updated_at')
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (table) => ({
+    uniqueJail: unique().on(table.guildId, table.userId),
+    guildIndex: index('jailed_users_guild_idx').on(table.guildId),
+    userIndex: index('jailed_users_user_idx').on(table.userId),
+    activeIndex: index('jailed_users_active_idx').on(table.guildId, table.active),
+  }),
+);
+
+/**
+ * Jail Logs Table
+ */
+export const jailActionEnum = pgEnum('jail_action', ['jail', 'unjail']);
+
+export const jailLogs = pgTable(
+  'jail_logs',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    guildId: text('guild_id').notNull(),
+    userId: text('user_id').notNull(),
+    action: jailActionEnum('action').notNull(),
+    moderatorId: text('moderator_id').notNull(),
+    reason: text('reason'),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+    updatedAt: timestamp('updated_at')
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (table) => ({
+    guildIndex: index('jail_logs_guild_idx').on(table.guildId),
+  }),
+);
