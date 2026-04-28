@@ -1,33 +1,74 @@
 import { getBotProfile } from '@/utils/getBotProfile';
 import { buildHelpContainer } from '@/commands/help/ui/ui';
 import { MessageFlags, SlashCommandBuilder } from 'discord.js';
+import { logger } from '@/utils/logger';
 
-export const data = new SlashCommandBuilder().setName('help').setDescription('Show all commands');
+export const data = new SlashCommandBuilder()
+  .setName('help')
+  .setDescription('Get detailed information about commands and categories');
 
 /**
- * SLASH VERSION
+ * COUNT STATS
+ */
+function getCommandStats(client: any) {
+  const commands = client?.commands;
+
+  if (!commands || typeof commands.values !== 'function') {
+    logger.warn('⚠ commands not loaded');
+    return {
+      totalCommands: 0,
+      totalSubcommands: 0,
+      totalAll: 0,
+    };
+  }
+
+  const totalCommands = commands.size || 0;
+  let totalSubcommands = 0;
+
+  for (const cmd of commands.values()) {
+    const json = cmd.data?.toJSON?.();
+    const options = (json?.options ?? []) as any[];
+
+    for (const opt of options) {
+      if (opt.type === 1) totalSubcommands++;
+
+      if (opt.type === 2 && opt.options) {
+        for (const sub of opt.options) {
+          if (sub.type === 1) totalSubcommands++;
+        }
+      }
+    }
+  }
+
+  return {
+    totalCommands,
+    totalSubcommands,
+    totalAll: totalCommands + totalSubcommands,
+  };
+}
+
+/**
+ * SLASH
  */
 export async function execute(interaction: any) {
-  const totalCommands = interaction.client.commands?.size || 0;
-
+  const stats = getCommandStats(interaction.client);
   const profile = await getBotProfile(interaction.guildId);
 
   return interaction.reply({
-    components: buildHelpContainer(interaction.client, totalCommands, profile),
+    components: buildHelpContainer(interaction.client, stats, profile),
     flags: MessageFlags.IsComponentsV2,
   });
 }
 
 /**
- * PREFIX VERSION
+ * PREFIX
  */
 export async function executePrefix(message: any) {
-  const totalCommands = message.client.commands?.size || 0;
-
+  const stats = getCommandStats(message.client);
   const profile = await getBotProfile(message.guildId);
 
   return message.reply({
-    components: buildHelpContainer(message.client, totalCommands, profile),
+    components: buildHelpContainer(message.client, stats, profile),
     flags: MessageFlags.IsComponentsV2,
   });
 }

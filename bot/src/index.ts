@@ -59,7 +59,30 @@ const client = new Client({
 
 const commands = loadCommands();
 (client as any).commands = commands;
-logger.info(`📦 Loaded ${commands.size} commands`);
+let totalSubcommands = 0;
+
+for (const cmd of commands.values()) {
+  const json = cmd.data?.toJSON?.();
+  const options = (json?.options ?? []) as any[];
+
+  for (const opt of options) {
+    if (opt.type === 1) {
+      totalSubcommands++;
+    }
+
+    if (opt.type === 2 && opt.options) {
+      for (const sub of opt.options) {
+        if (sub.type === 1) totalSubcommands++;
+      }
+    }
+  }
+}
+
+logger.info(
+  `📦 Loaded ${commands.size} commands (${totalSubcommands} subcommands | ${
+    commands.size + totalSubcommands
+  } total)`,
+);
 
 let isShuttingDown = false;
 

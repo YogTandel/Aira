@@ -40,6 +40,7 @@ export const icons = {
   autoplay: '<:autoplay:1494735879858688141>',
   voice: '<:voice:1496509907816677426>',
   music: '<:music:1496513592571199558>',
+  F1: '<:F1:1498679824171008118>',
   minecraft: '<:minecraft:1496533988511059999>',
   paintbrush: '<:customize:1496508015757758617>',
   helpdelete: '<:help_delete:1494743902220189706>',

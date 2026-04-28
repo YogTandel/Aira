@@ -14,7 +14,15 @@ import { env } from '@/config/env';
 import { icons } from '@/utils/icons';
 import { getBotAvatar } from '@/utils/getBotProfile';
 
-export function buildHelpContainer(client: any, totalCommands: number, profile?: any) {
+export function buildHelpContainer(
+  client: any,
+  stats: {
+    totalCommands: number;
+    totalSubcommands: number;
+    totalAll: number;
+  },
+  profile?: any,
+) {
   const avatar = getBotAvatar(client, profile);
   const botName = profile?.botName?.trim() || client.user.username || 'Aira';
 
@@ -25,7 +33,12 @@ export function buildHelpContainer(client: any, totalCommands: number, profile?:
           new TextDisplayBuilder().setContent(`- **${botName} Help Menu**`),
 
           new TextDisplayBuilder().setContent(
-            `> My prefix for this server is \`${env.PREFIX}\`\n> I have \`${totalCommands}\` commands`,
+            [
+              `> My prefix for this server is \`${env.PREFIX}\``,
+              `> Categories: \`${stats.totalCommands}\``,
+              `> Commands: \`${stats.totalSubcommands}\``,
+              `> Total: \`${stats.totalAll}\``,
+            ].join('\n'),
           ),
         )
         .setThumbnailAccessory(new ThumbnailBuilder().setURL(avatar)),
@@ -55,6 +68,7 @@ export function buildHelpContainer(client: any, totalCommands: number, profile?:
           `${icons.greet} **: Greeting**`,
           `${icons.feedback} **: Feedback**`,
           `${icons.music} **: Music**`,
+          `${icons.F1} **: F1**`,
           `${icons.vcroleemoji} **: Temp Voice**`,
           `${icons.ticket} **: Ticket**`,
           `${icons.logs} **: Logger**`,
@@ -151,6 +165,15 @@ export function buildHelpContainer(client: any, totalCommands: number, profile?:
               emoji: {
                 id: '1496513592571199558',
                 name: 'music',
+              },
+            },
+            {
+              label: 'F1',
+              value: 'F1',
+              description: 'Show all F1 commands',
+              emoji: {
+                id: '1498679824171008118',
+                name: 'F1',
               },
             },
             {

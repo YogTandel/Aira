@@ -21,25 +21,28 @@ export function loadCommands(): Collection<string, Command> {
         continue;
       }
 
-      if (item !== 'index.ts') continue;
+      if (!['index.ts', 'index.js'].includes(item)) continue;
 
       try {
         delete require.cache[require.resolve(fullPath)];
 
-        const command = require(fullPath) as Command;
+        const imported = require(fullPath);
+        const command: Command = imported.default || imported;
 
-        if (!command?.data) {
-          logger.warn(`Skipped: ${fullPath}`);
+        /**
+         * VALIDATION
+         */
+        if (!command?.data?.name) {
+          logger.warn(`Skipped invalid command: ${fullPath}`);
           continue;
         }
 
-        const name = command.data.name;
+        commands.set(command.data.name, command);
 
-        commands.set(name, command);
-
-        logger.log('success', `Loaded command: ${name}`);
+        logger.log('success', `Loaded command: ${command.data.name}`);
       } catch (err) {
         logger.error(`Failed loading ${fullPath}`);
+        console.error(err);
       }
     }
   }
