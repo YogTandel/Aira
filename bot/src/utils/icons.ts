@@ -14,6 +14,7 @@ export const icons = {
   loading: '<a:loading:1494358465978830968>',
   website: '<:website:1494922376734052393>',
   valorant: '<:valorant:1496533985688420552>',
+  crown: '<:crown:1498564294390845562>',
   earlysupporter: '<:earlysupporter:1494922150627381339>',
 
   /**
