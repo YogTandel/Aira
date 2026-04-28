@@ -6,6 +6,7 @@ import { db } from '@/db';
 import { and, eq } from 'drizzle-orm';
 import { extraOwners, jailedUsers, jailLogs } from '@/db/schema';
 
+import { sendJailLog } from '@/commands/security/jail/utils/sendJailLog';
 import { buildJailSuccessUI } from '@/commands/security/jail/ui/add/SuccessUI';
 import { buildJailConfirmUI } from '@/commands/security/jail/ui/add/ConfirmUI';
 import { buildJailTimeoutUI } from '@/commands/security/jail/ui/add/TimeoutUI';
@@ -92,8 +93,10 @@ async function performJail(
     reason,
   });
 
+  await sendJailLog(client, guild, 'jail', `<@${member.id}>`, `<@${moderator.id}>`, reason);
+
   /**
-   * SEND JAIL CHANNEL MESSAGE (✅ FIXED: using EMBEDS)
+   * SEND JAIL CHANNEL MESSAGE
    */
   const jailChannel = guild.channels.cache.get(setup.channel.id);
 

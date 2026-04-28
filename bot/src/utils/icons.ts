@@ -48,11 +48,13 @@ export const icons = {
    * Security
    */
   back: '<:back:1496821908103102545>',
+  lock: ' <:lock:1498539701228015687>',
   users: '<:users:1496478232097194095>',
   trash: '<:trash:1496818233901060096>',
   shield: '<:shield:1494959176659501177>',
   reload: '<:reload:1497911320333520988>',
   locked: '<:locked:1495673983515885608>',
+  unlock: '<:unlock:1498539703337484309>',
   example: '<:example:1495330868556988566>',
   clipboard: '<:clipboard:1495329825873727528>',
 } as const;

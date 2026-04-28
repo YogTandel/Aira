@@ -1,5 +1,9 @@
 import { icons } from '@/utils/icons';
-import { MessageFlags } from 'discord.js';
+import { MessageFlags, ChannelType } from 'discord.js';
+
+import { db } from '@/db';
+import { eq } from 'drizzle-orm';
+import { jailSettings } from '@/db/schema';
 
 import { buildJailLogStatusUI } from '@/commands/security/jail/ui/log/StatusUI';
 import { buildJailLogSuccessUI } from '@/commands/security/jail/ui/log/SuccessUI';
@@ -7,20 +11,12 @@ import { buildJailLogDisabledUI } from '@/commands/security/jail/ui/log/Disabled
 import { buildJailLogNotSetupUI } from '@/commands/security/jail/ui/log/NotSetupUI';
 
 /**
- * TEMP STORE (NO DB YET)
+ * GET SETTINGS
  */
-const jailLogChannels = new Map<string, string>();
+async function getSettings(guildId: string) {
+  const [row] = await db.select().from(jailSettings).where(eq(jailSettings.guildId, guildId));
 
-/**
- * CHECK SETUP
- */
-function getJailSetup(guild: any) {
-  const role = guild.roles.cache.find((r: any) => r.name === 'Quarantine');
-  const channel = guild.channels.cache.find((c: any) => c.name === 'jail');
-
-  if (!role || !channel) return null;
-
-  return { role, channel };
+  return row;
 }
 
 /**
@@ -29,10 +25,14 @@ function getJailSetup(guild: any) {
 export async function execute(interaction: any) {
   const guildId = interaction.guildId;
   const channel = interaction.options.getChannel('channel');
-  const action = interaction.options.getString('action'); // set / disable / status
+  const action = interaction.options.getString('action');
 
-  const setup = getJailSetup(interaction.guild);
-  if (!setup) {
+  const settings = await getSettings(guildId);
+
+  /**
+   * NOT SETUP
+   */
+  if (!settings?.jailRoleId || !settings?.jailChannelId) {
     return interaction.reply({
       components: [buildJailLogNotSetupUI(interaction.client)],
       flags: MessageFlags.IsComponentsV2,
@@ -42,8 +42,21 @@ export async function execute(interaction: any) {
   /**
    * SET LOG CHANNEL
    */
-  if (action === 'set' && channel) {
-    jailLogChannels.set(guildId, channel.id);
+  if (action === 'set') {
+    if (!channel || channel.type !== ChannelType.GuildText) {
+      return interaction.reply({
+        content: `${icons.cross} Please select a text channel.`,
+        flags: MessageFlags.Ephemeral,
+      });
+    }
+
+    await db
+      .update(jailSettings)
+      .set({
+        logChannelId: channel.id,
+        updatedAt: new Date(),
+      })
+      .where(eq(jailSettings.guildId, guildId));
 
     return interaction.reply({
       components: [buildJailLogSuccessUI(interaction.client, channel.id)],
@@ -55,7 +68,13 @@ export async function execute(interaction: any) {
    * DISABLE
    */
   if (action === 'disable') {
-    jailLogChannels.delete(guildId);
+    await db
+      .update(jailSettings)
+      .set({
+        logChannelId: null,
+        updatedAt: new Date(),
+      })
+      .where(eq(jailSettings.guildId, guildId));
 
     return interaction.reply({
       components: [buildJailLogDisabledUI(interaction.client)],
@@ -64,12 +83,12 @@ export async function execute(interaction: any) {
   }
 
   /**
-   * STATUS
+   * STATUS (FRESH FETCH)
    */
-  const existing = jailLogChannels.get(guildId);
+  const fresh = await getSettings(guildId);
 
   return interaction.reply({
-    components: [buildJailLogStatusUI(interaction.client, existing)],
+    components: [buildJailLogStatusUI(interaction.client, fresh?.logChannelId ?? undefined)],
     flags: MessageFlags.IsComponentsV2,
   });
 }
@@ -79,9 +98,9 @@ export async function execute(interaction: any) {
  */
 export async function executePrefix(message: any, args: string[]) {
   const guildId = message.guildId;
+  const settings = await getSettings(guildId);
 
-  const setup = getJailSetup(message.guild);
-  if (!setup) {
+  if (!settings?.jailRoleId || !settings?.jailChannelId) {
     return message.reply({
       components: [buildJailLogNotSetupUI(message.client)],
       flags: MessageFlags.IsComponentsV2,
@@ -95,9 +114,18 @@ export async function executePrefix(message: any, args: string[]) {
    */
   if (sub === 'set') {
     const channel = message.mentions.channels.first();
-    if (!channel) return message.reply(`${icons.cross} Mention a channel.`);
 
-    jailLogChannels.set(guildId, channel.id);
+    if (!channel || channel.type !== ChannelType.GuildText) {
+      return message.reply(`${icons.cross} Mention a valid text channel.`);
+    }
+
+    await db
+      .update(jailSettings)
+      .set({
+        logChannelId: channel.id,
+        updatedAt: new Date(),
+      })
+      .where(eq(jailSettings.guildId, guildId));
 
     return message.reply({
       components: [buildJailLogSuccessUI(message.client, channel.id)],
@@ -109,7 +137,13 @@ export async function executePrefix(message: any, args: string[]) {
    * DISABLE
    */
   if (sub === 'disable') {
-    jailLogChannels.delete(guildId);
+    await db
+      .update(jailSettings)
+      .set({
+        logChannelId: null,
+        updatedAt: new Date(),
+      })
+      .where(eq(jailSettings.guildId, guildId));
 
     return message.reply({
       components: [buildJailLogDisabledUI(message.client)],
@@ -120,10 +154,10 @@ export async function executePrefix(message: any, args: string[]) {
   /**
    * STATUS
    */
-  const existing = jailLogChannels.get(guildId);
+  const fresh = await getSettings(guildId);
 
   return message.reply({
-    components: [buildJailLogStatusUI(message.client, existing)],
+    components: [buildJailLogStatusUI(message.client, fresh?.logChannelId ?? undefined)],
     flags: MessageFlags.IsComponentsV2,
   });
 }

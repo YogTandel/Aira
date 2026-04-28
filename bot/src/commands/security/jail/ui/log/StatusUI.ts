@@ -1,6 +1,6 @@
 import { ContainerBuilder, SectionBuilder, TextDisplayBuilder, ThumbnailBuilder } from 'discord.js';
 
-export function buildJailLogStatusUI(client: any, channelId?: string) {
+export function buildJailLogStatusUI(client: any, channelId?: string | null) {
   const enabled = !!channelId;
 
   return new ContainerBuilder().addSectionComponents(

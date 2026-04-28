@@ -3,6 +3,7 @@ import { buildJailSetupProgressUI } from '@/commands/security/jail/ui/setup/Prog
 import { buildJailSetupCompleteUI } from '@/commands/security/jail/ui/setup/CompleteUI';
 
 import { db } from '@/db';
+import { eq } from 'drizzle-orm';
 import { jailSettings } from '@/db/schema';
 
 const delay = (ms: number) => new Promise((res) => setTimeout(res, ms));
@@ -35,17 +36,29 @@ async function applyJailPermissions(guild: any, role: any, jailChannelId: string
  * MAIN FLOW
  */
 export async function handleJailSetupFlow(interaction: any, i: any) {
+  const guild = interaction.guild;
+  const guildId = guild.id;
+
   /**
-   * STEP 1 → ROLE
+   * GET EXISTING SETTINGS
+   */
+  const [existing] = await db.select().from(jailSettings).where(eq(jailSettings.guildId, guildId));
+
+  /**
+   * STEP 1 → ROLE (REUSE IF EXISTS)
    */
   await i.update({
     components: [buildJailSetupProgressUI(i.client, 1, i.user)],
   });
 
-  const role = await interaction.guild.roles.create({
-    name: 'Quarantine',
-    reason: 'Jail system setup',
-  });
+  let role = existing?.jailRoleId && guild.roles.cache.get(existing.jailRoleId);
+
+  if (!role) {
+    role = await guild.roles.create({
+      name: 'Quarantine',
+      reason: 'Jail system setup',
+    });
+  }
 
   await delay(1000);
 
@@ -56,18 +69,22 @@ export async function handleJailSetupFlow(interaction: any, i: any) {
     components: [buildJailSetupProgressUI(i.client, 2, i.user)],
   });
 
-  const channel = await interaction.guild.channels.create({
-    name: 'jail',
-    type: 0,
-    permissionOverwrites: [
-      { id: interaction.guild.roles.everyone.id, deny: ['ViewChannel'] },
-      { id: role.id, allow: ['ViewChannel', 'SendMessages', 'ReadMessageHistory'] },
-      {
-        id: interaction.guild.members.me.id,
-        allow: ['ViewChannel', 'SendMessages', 'ManageChannels', 'ManageRoles'],
-      },
-    ],
-  });
+  let channel = existing?.jailChannelId && guild.channels.cache.get(existing.jailChannelId);
+
+  if (!channel) {
+    channel = await guild.channels.create({
+      name: 'jail',
+      type: 0,
+      permissionOverwrites: [
+        { id: guild.roles.everyone.id, deny: ['ViewChannel'] },
+        { id: role.id, allow: ['ViewChannel', 'SendMessages', 'ReadMessageHistory'] },
+        {
+          id: guild.members.me.id,
+          allow: ['ViewChannel', 'SendMessages', 'ManageChannels', 'ManageRoles'],
+        },
+      ],
+    });
+  }
 
   await delay(1000);
 
@@ -78,26 +95,29 @@ export async function handleJailSetupFlow(interaction: any, i: any) {
     components: [buildJailSetupProgressUI(i.client, 3, i.user)],
   });
 
-  await applyJailPermissions(interaction.guild, role, channel.id);
+  await applyJailPermissions(guild, role, channel.id);
 
   await delay(1500);
 
   /**
-   * 🔥 SAVE TO DATABASE
+   * SAVE TO DATABASE
    */
   await db
     .insert(jailSettings)
     .values({
-      guildId: interaction.guild.id,
+      guildId,
       enabled: true,
       jailRoleId: role.id,
       jailChannelId: channel.id,
+      logChannelId: existing?.logChannelId ?? null,
     })
     .onConflictDoUpdate({
       target: jailSettings.guildId,
       set: {
+        enabled: true,
         jailRoleId: role.id,
         jailChannelId: channel.id,
+        logChannelId: existing?.logChannelId ?? null,
         updatedAt: new Date(),
       },
     });

@@ -1,3 +1,4 @@
+import { icons } from '@/utils/icons';
 import { ContainerBuilder, SectionBuilder, TextDisplayBuilder, ThumbnailBuilder } from 'discord.js';
 
 export function buildJailNotSetupUI(client: any) {
@@ -6,7 +7,7 @@ export function buildJailNotSetupUI(client: any) {
       .addTextDisplayComponents(
         new TextDisplayBuilder().setContent(
           [
-            `**- ❌ Jail System Not Set Up**`,
+            `**- ${icons.cross} Jail System Not Set Up**`,
             ``,
             `> Jail system is not set up.`,
             `> Please run \`jail setup\` first.`,
