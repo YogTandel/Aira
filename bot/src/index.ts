@@ -96,9 +96,7 @@ client.on('error', (err) => {
 client.on('interactionCreate', async (interaction) => {
   try {
     /**
-     * =========================
-     * BUTTONS (GLOBAL)
-     * =========================
+     * BUTTONS
      */
     if (interaction.isButton()) {
       const id = interaction.customId;
@@ -128,27 +126,21 @@ client.on('interactionCreate', async (interaction) => {
     }
 
     /**
-     * =========================
      * WHITELIST VIEW / REMOVE
-     * =========================
      */
     if (interaction.isStringSelectMenu() || interaction.isButton()) {
       await handleWhitelistInteractions(interaction);
     }
 
     /**
-     * =========================
-     * WHITELIST MANAGE (ADD/REMOVE UI)
-     * =========================
+     * WHITELIST MANAGE
      */
     if (interaction.isStringSelectMenu() || interaction.isButton()) {
       await handleWhitelistManage(interaction);
     }
 
     /**
-     * =========================
      * ANTINUKE DROPDOWNS
-     * =========================
      */
     if (interaction.isStringSelectMenu()) {
       const id = interaction.customId;
@@ -196,9 +188,7 @@ client.on('interactionCreate', async (interaction) => {
     }
 
     /**
-     * =========================
      * MODALS
-     * =========================
      */
     if (interaction.isModalSubmit()) {
       const id = interaction.customId;
