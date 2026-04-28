@@ -6,6 +6,7 @@ import { extraOwners } from '@/db/schema';
 
 import * as add from '@/commands/security/extraowner/commands/add';
 import * as help from '@/commands/security/extraowner/commands/help';
+import * as list from '@/commands/security/extraowner/commands/list';
 import * as remove from '@/commands/security/extraowner/commands/remove';
 
 import { env } from '@/config/env';
@@ -97,15 +98,7 @@ export async function execute(interaction: any) {
    * LIST
    */
   if (sub === 'list') {
-    const data = await db.select().from(extraOwners).where(eq(extraOwners.guildId, guildId));
-
-    if (data.length === 0) {
-      return interaction.reply(`No extra owners set.`);
-    }
-
-    const list = data.map((u, i) => `${i + 1}. <@${u.userId}>`).join('\n');
-
-    return interaction.reply(`**Extra Owners:**\n${list}`);
+    return list.execute(interaction);
   }
 
   /**
@@ -159,15 +152,7 @@ export async function executePrefix(message: any, args: string[]) {
    * LIST
    */
   if (sub === 'list') {
-    const data = await db.select().from(extraOwners).where(eq(extraOwners.guildId, guildId));
-
-    if (data.length === 0) {
-      return message.reply(`No extra owners set.`);
-    }
-
-    const list = data.map((u, i) => `${i + 1}. <@${u.userId}>`).join('\n');
-
-    return message.reply(`**Extra Owners:**\n${list}`);
+    return list.executePrefix(message);
   }
 
   /**
