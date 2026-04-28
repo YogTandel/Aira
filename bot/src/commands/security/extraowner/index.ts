@@ -4,6 +4,7 @@ import { db } from '@/db';
 import { eq, and } from 'drizzle-orm';
 import { extraOwners } from '@/db/schema';
 
+import * as add from '@/commands/security/extraowner/commands/add';
 import * as help from '@/commands/security/extraowner/commands/help';
 
 import { env } from '@/config/env';
@@ -81,17 +82,7 @@ export async function execute(interaction: any) {
    * ADD
    */
   if (sub === 'add') {
-    const user = interaction.options.getUser('user');
-
-    await db
-      .insert(extraOwners)
-      .values({
-        guildId,
-        userId: user.id,
-      })
-      .onConflictDoNothing();
-
-    return interaction.reply(`✅ Added <@${user.id}> as extra owner.`);
+    return add.execute(interaction);
   }
 
   /**
@@ -159,18 +150,7 @@ export async function executePrefix(message: any, args: string[]) {
    * ADD
    */
   if (sub === 'add') {
-    const user = message.mentions.users.first();
-    if (!user) return message.reply('Mention a user.');
-
-    await db
-      .insert(extraOwners)
-      .values({
-        guildId,
-        userId: user.id,
-      })
-      .onConflictDoNothing();
-
-    return message.reply(`✅ Added <@${user.id}> as extra owner.`);
+    return add.executePrefix(message);
   }
 
   /**
