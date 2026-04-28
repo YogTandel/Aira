@@ -12,6 +12,7 @@ import * as remove from '@/commands/security/extraowner/commands/remove';
 
 import { env } from '@/config/env';
 import { buildNoPermissionUI } from '@/commands/security/antinuke/ui/PunishmentUI';
+import { buildExtraOwnerCooldownUI } from '@/commands/security/extraowner/ui/CooldownUI';
 
 /**
  * SLASH STRUCTURE
@@ -41,6 +42,24 @@ export const data = new SlashCommandBuilder()
 export const aliases = ['eo'];
 
 /**
+ * COOLDOWN SYSTEM
+ */
+const cooldown = new Map<string, number>();
+const COOLDOWN_TIME = 10_000;
+
+function checkCooldown(userId: string) {
+  const now = Date.now();
+  const last = cooldown.get(userId);
+
+  if (last && now - last < COOLDOWN_TIME) {
+    return Math.ceil((COOLDOWN_TIME - (now - last)) / 1000);
+  }
+
+  cooldown.set(userId, now);
+  return null;
+}
+
+/**
  * PERMISSION CHECK
  */
 async function hasAccess(guild: any, userId: string) {
@@ -61,14 +80,24 @@ async function hasAccess(guild: any, userId: string) {
  */
 export async function execute(interaction: any) {
   const guild = interaction.guild;
-  const guildId = guild.id;
   const sub = interaction.options.getSubcommand();
 
   /**
-   * HELP (public)
+   * HELP (NO COOLDOWN)
    */
   if (sub === 'help') {
     return help.execute(interaction);
+  }
+
+  /**
+   * COOLDOWN
+   */
+  const cd = checkCooldown(interaction.user.id);
+  if (cd) {
+    return interaction.reply({
+      components: [buildExtraOwnerCooldownUI(interaction.client, interaction.user, cd)],
+      flags: MessageFlags.IsComponentsV2,
+    });
   }
 
   /**
@@ -81,33 +110,10 @@ export async function execute(interaction: any) {
     });
   }
 
-  /**
-   * ADD
-   */
-  if (sub === 'add') {
-    return add.execute(interaction);
-  }
-
-  /**
-   * REMOVE
-   */
-  if (sub === 'remove') {
-    return remove.execute(interaction);
-  }
-
-  /**
-   * LIST
-   */
-  if (sub === 'list') {
-    return list.execute(interaction);
-  }
-
-  /**
-   * RESET
-   */
-  if (sub === 'reset') {
-    return reset.execute(interaction);
-  }
+  if (sub === 'add') return add.execute(interaction);
+  if (sub === 'remove') return remove.execute(interaction);
+  if (sub === 'list') return list.execute(interaction);
+  if (sub === 'reset') return reset.execute(interaction);
 }
 
 /**
@@ -115,14 +121,24 @@ export async function execute(interaction: any) {
  */
 export async function executePrefix(message: any, args: string[]) {
   const guild = message.guild;
-
   const sub = args.shift()?.toLowerCase();
 
   /**
-   * HELP (public)
+   * HELP (NO COOLDOWN)
    */
   if (!sub || sub === 'help') {
     return help.executePrefix(message);
+  }
+
+  /**
+   * COOLDOWN
+   */
+  const cd = checkCooldown(message.author.id);
+  if (cd) {
+    return message.reply({
+      components: [buildExtraOwnerCooldownUI(message.client, message.author, cd)],
+      flags: MessageFlags.IsComponentsV2,
+    });
   }
 
   /**
@@ -132,33 +148,10 @@ export async function executePrefix(message: any, args: string[]) {
     return message.reply(buildNoPermissionUI(message.author));
   }
 
-  /**
-   * ADD
-   */
-  if (sub === 'add') {
-    return add.executePrefix(message);
-  }
-
-  /**
-   * REMOVE
-   */
-  if (sub === 'remove') {
-    return remove.executePrefix(message);
-  }
-
-  /**
-   * LIST
-   */
-  if (sub === 'list') {
-    return list.executePrefix(message);
-  }
-
-  /**
-   * RESET
-   */
-  if (sub === 'reset') {
-    return reset.executePrefix(message);
-  }
+  if (sub === 'add') return add.executePrefix(message);
+  if (sub === 'remove') return remove.executePrefix(message);
+  if (sub === 'list') return list.executePrefix(message);
+  if (sub === 'reset') return reset.executePrefix(message);
 
   return message.reply(`Usage: eo <add|remove|list|reset>`);
 }
