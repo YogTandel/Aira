@@ -1,10 +1,9 @@
-import { icons } from '@/utils/icons';
 import { MessageFlags } from 'discord.js';
 
 import { logger } from '@/utils/logger';
-
 import { sendJailLog } from '@/commands/security/jail/utils/sendJailLog';
 
+import { getJailSetup } from '@/commands/security/jail/utils/getJailSetup';
 import { buildNotJailedUI } from '@/commands/security/jail/ui/remove/NotJailedUI';
 import { buildJailNotSetupUI } from '@/commands/security/jail/ui/remove/NotSetupUI';
 import { buildJailRemoveSuccessUI } from '@/commands/security/jail/ui/remove/SuccessUI';
@@ -16,15 +15,30 @@ import { eq, and } from 'drizzle-orm';
 import { jailedUsers, jailLogs } from '@/db/schema';
 
 /**
- * GET SETUP
+ * SAFE ROLE RESTORE
  */
-function getJailSetup(guild: any) {
-  const role = guild.roles.cache.find((r: any) => r.name === 'Quarantine');
-  const channel = guild.channels.cache.find((c: any) => c.name === 'jail');
+async function restoreRoles(member: any, guild: any, setup: any, previousRoles: string[]) {
+  try {
+    const botHighest = guild.members.me.roles.highest.position;
 
-  if (!role || !channel) return null;
+    const validRoles = previousRoles.filter((roleId: string) => {
+      const role = guild.roles.cache.get(roleId);
 
-  return { role, channel };
+      if (!role) return false;
+      if (role.id === guild.id) return false;
+      if (role.id === setup.role.id) return false;
+      if (role.position >= botHighest) return false;
+      if (member.roles.cache.has(role.id)) return false;
+
+      return true;
+    });
+
+    if (validRoles.length > 0) {
+      await member.roles.add(validRoles);
+    }
+  } catch (err) {
+    logger.error('Role restore failed:', err);
+  }
 }
 
 /**
@@ -40,10 +54,14 @@ export async function execute(interaction: any) {
     });
   }
 
-  const guildId = interaction.guild.id;
-  const member = await interaction.guild.members.fetch(target.id);
+  const guild = interaction.guild;
+  const guildId = guild.id;
 
-  const setup = getJailSetup(interaction.guild);
+  const member = await guild.members.fetch(target.id);
+
+  // ✅ FIXED HERE
+  const setup = await getJailSetup(guild);
+
   if (!setup) {
     return interaction.reply({
       components: [buildJailNotSetupUI(interaction.client)],
@@ -51,9 +69,6 @@ export async function execute(interaction: any) {
     });
   }
 
-  /**
-   * GET FROM DB
-   */
   const [jailData] = await db
     .select()
     .from(jailedUsers)
@@ -67,57 +82,47 @@ export async function execute(interaction: any) {
   }
 
   /**
-   * REMOVE ROLE
+   * REMOVE QUARANTINE
    */
   try {
-    await member.roles.remove(setup.role.id);
+    if (member.roles.cache.has(setup.role.id)) {
+      await member.roles.remove(setup.role.id);
+    }
   } catch (err) {
-    logger.error('Unjail error:', err);
+    logger.error('Failed removing quarantine:', err);
   }
 
   /**
    * RESTORE ROLES
    */
-  try {
-    if (jailData.previousRoles?.length) {
-      await member.roles.add(jailData.previousRoles);
-    }
-  } catch (err) {
-    logger.error('Restore roles failed:', err);
+  if (jailData.previousRoles?.length) {
+    await restoreRoles(member, guild, setup, jailData.previousRoles);
   }
 
   /**
-   * DELETE FROM DB
+   * DELETE DB
    */
-  try {
-    await db
-      .delete(jailedUsers)
-      .where(and(eq(jailedUsers.guildId, guildId), eq(jailedUsers.userId, target.id)));
-  } catch (err) {
-    logger.error('DB delete failed:', err);
-  }
+  await db
+    .delete(jailedUsers)
+    .where(and(eq(jailedUsers.guildId, guildId), eq(jailedUsers.userId, target.id)));
 
   /**
-   * INSERT LOG
+   * LOG DB
    */
-  try {
-    await db.insert(jailLogs).values({
-      guildId,
-      userId: target.id,
-      action: 'unjail',
-      moderatorId: interaction.user.id,
-      reason: 'Manual unjail',
-    });
-  } catch (err) {
-    logger.error('Log insert failed:', err);
-  }
+  await db.insert(jailLogs).values({
+    guildId,
+    userId: target.id,
+    action: 'unjail',
+    moderatorId: interaction.user.id,
+    reason: 'Manual unjail',
+  });
 
   /**
    * SEND LOG CHANNEL
    */
   await sendJailLog(
     interaction.client,
-    interaction.guild,
+    guild,
     'unjail',
     `<@${target.id}>`,
     `<@${interaction.user.id}>`,
@@ -127,9 +132,9 @@ export async function execute(interaction: any) {
    * SEND IN JAIL CHANNEL
    */
   try {
-    const jailChannel = interaction.guild.channels.cache.get(setup.channel.id);
+    const jailChannel = guild.channels.cache.get(setup.channel.id);
 
-    if (jailChannel && jailChannel.isTextBased()) {
+    if (jailChannel?.isTextBased()) {
       await jailChannel.send({
         components: [
           buildJailChannelReleaseUI(
@@ -145,9 +150,6 @@ export async function execute(interaction: any) {
     logger.error('Failed to send jail release UI:', err);
   }
 
-  /**
-   * SUCCESS UI
-   */
   return interaction.reply({
     components: [
       buildJailRemoveSuccessUI(interaction.client, `<@${target.id}>`, `<@${interaction.user.id}>`),
@@ -169,10 +171,13 @@ export async function executePrefix(message: any) {
     });
   }
 
-  const guildId = message.guild.id;
-  const member = await message.guild.members.fetch(target.id);
+  const guild = message.guild;
+  const guildId = guild.id;
 
-  const setup = getJailSetup(message.guild);
+  const member = await guild.members.fetch(target.id);
+
+  const setup = await getJailSetup(guild);
+
   if (!setup) {
     return message.reply({
       components: [buildJailNotSetupUI(message.client)],
@@ -180,9 +185,6 @@ export async function executePrefix(message: any) {
     });
   }
 
-  /**
-   * GET FROM DB
-   */
   const [jailData] = await db
     .select()
     .from(jailedUsers)
@@ -195,70 +197,36 @@ export async function executePrefix(message: any) {
     });
   }
 
-  /**
-   * REMOVE ROLE
-   */
   try {
-    await member.roles.remove(setup.role.id);
+    if (member.roles.cache.has(setup.role.id)) {
+      await member.roles.remove(setup.role.id);
+    }
   } catch (err) {
     logger.error(err);
   }
 
-  /**
-   * RESTORE ROLES
-   */
-  try {
-    if (jailData.previousRoles?.length) {
-      await member.roles.add(jailData.previousRoles);
-    }
-  } catch (err) {
-    logger.error('Restore roles failed:', err);
+  if (jailData.previousRoles?.length) {
+    await restoreRoles(member, guild, setup, jailData.previousRoles);
   }
 
-  /**
-   * DELETE DB
-   */
+  await db
+    .delete(jailedUsers)
+    .where(and(eq(jailedUsers.guildId, guildId), eq(jailedUsers.userId, target.id)));
+
+  await db.insert(jailLogs).values({
+    guildId,
+    userId: target.id,
+    action: 'unjail',
+    moderatorId: message.author.id,
+    reason: 'Manual unjail',
+  });
+
+  await sendJailLog(message.client, guild, 'unjail', `<@${target.id}>`, `<@${message.author.id}>`);
+
   try {
-    await db
-      .delete(jailedUsers)
-      .where(and(eq(jailedUsers.guildId, guildId), eq(jailedUsers.userId, target.id)));
-  } catch (err) {
-    logger.error('DB delete failed:', err);
-  }
+    const jailChannel = guild.channels.cache.get(setup.channel.id);
 
-  /**
-   * INSERT LOG
-   */
-  try {
-    await db.insert(jailLogs).values({
-      guildId,
-      userId: target.id,
-      action: 'unjail',
-      moderatorId: message.author.id,
-      reason: 'Manual unjail',
-    });
-  } catch (err) {
-    logger.error('Log insert failed:', err);
-  }
-
-  /**
-   * SEND LOG CHANNEL
-   */
-  await sendJailLog(
-    message.client,
-    message.guild,
-    'unjail',
-    `<@${target.id}>`,
-    `<@${message.author.id}>`,
-  );
-
-  /**
-   * SEND IN JAIL CHANNEL
-   */
-  try {
-    const jailChannel = message.guild.channels.cache.get(setup.channel.id);
-
-    if (jailChannel && jailChannel.isTextBased()) {
+    if (jailChannel?.isTextBased()) {
       await jailChannel.send({
         components: [
           buildJailChannelReleaseUI(message.client, `<@${target.id}>`, `<@${message.author.id}>`),
@@ -267,12 +235,9 @@ export async function executePrefix(message: any) {
       });
     }
   } catch (err) {
-    logger.error('Failed to send jail release UI:', err);
+    logger.error(err);
   }
 
-  /**
-   * SUCCESS UI
-   */
   return message.reply({
     components: [
       buildJailRemoveSuccessUI(message.client, `<@${target.id}>`, `<@${message.author.id}>`),
