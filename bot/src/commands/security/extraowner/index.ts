@@ -6,6 +6,7 @@ import { extraOwners } from '@/db/schema';
 
 import * as add from '@/commands/security/extraowner/commands/add';
 import * as help from '@/commands/security/extraowner/commands/help';
+import * as remove from '@/commands/security/extraowner/commands/remove';
 
 import { env } from '@/config/env';
 import { buildNoPermissionUI } from '@/commands/security/antinuke/ui/PunishmentUI';
@@ -89,13 +90,7 @@ export async function execute(interaction: any) {
    * REMOVE
    */
   if (sub === 'remove') {
-    const user = interaction.options.getUser('user');
-
-    await db
-      .delete(extraOwners)
-      .where(and(eq(extraOwners.guildId, guildId), eq(extraOwners.userId, user.id)));
-
-    return interaction.reply(`❌ Removed <@${user.id}> from extra owners.`);
+    return remove.execute(interaction);
   }
 
   /**
@@ -157,14 +152,7 @@ export async function executePrefix(message: any, args: string[]) {
    * REMOVE
    */
   if (sub === 'remove') {
-    const user = message.mentions.users.first();
-    if (!user) return message.reply('Mention a user.');
-
-    await db
-      .delete(extraOwners)
-      .where(and(eq(extraOwners.guildId, guildId), eq(extraOwners.userId, user.id)));
-
-    return message.reply(`❌ Removed <@${user.id}> from extra owners.`);
+    return remove.executePrefix(message);
   }
 
   /**
