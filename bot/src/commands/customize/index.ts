@@ -1,9 +1,10 @@
 import { SlashCommandBuilder } from 'discord.js';
 
-import * as set from './commands/set';
-import * as edit from './commands/edit';
-import * as remove from './commands/remove';
-import * as refresh from './commands/refresh';
+import * as set from '@/commands/customize/commands/set';
+import * as edit from '@/commands/customize/commands/edit';
+import * as remove from '@/commands/customize/commands/remove';
+import * as refresh from '@/commands/customize/commands/refresh';
+import { checkAccessAndReply } from '@/commands/customize/utils/checkAccessAndReply';
 
 export const data = new SlashCommandBuilder()
   .setName('customize')
@@ -33,6 +34,8 @@ export const data = new SlashCommandBuilder()
   .addSubcommand((sub) => sub.setName('refresh').setDescription('Refresh profile for this server'));
 
 export async function execute(interaction: any) {
+  if (!(await checkAccessAndReply(interaction))) return;
+
   const sub = interaction.options.getSubcommand();
 
   if (sub === 'set') return set.execute(interaction);
@@ -45,6 +48,8 @@ export async function execute(interaction: any) {
  * PREFIX
  */
 export async function executePrefix(message: any, args: string[]) {
+  if (!(await checkAccessAndReply(message, true))) return;
+
   const sub = args.shift()?.toLowerCase();
 
   if (sub === 'set') return set.executePrefix(message, args);
