@@ -7,6 +7,7 @@ import { extraOwners } from '@/db/schema';
 import * as add from '@/commands/security/extraowner/commands/add';
 import * as help from '@/commands/security/extraowner/commands/help';
 import * as list from '@/commands/security/extraowner/commands/list';
+import * as reset from '@/commands/security/extraowner/commands/reset';
 import * as remove from '@/commands/security/extraowner/commands/remove';
 
 import { env } from '@/config/env';
@@ -105,9 +106,7 @@ export async function execute(interaction: any) {
    * RESET
    */
   if (sub === 'reset') {
-    await db.delete(extraOwners).where(eq(extraOwners.guildId, guildId));
-
-    return interaction.reply(`♻️ All extra owners removed.`);
+    return reset.execute(interaction);
   }
 }
 
@@ -116,7 +115,6 @@ export async function execute(interaction: any) {
  */
 export async function executePrefix(message: any, args: string[]) {
   const guild = message.guild;
-  const guildId = guild.id;
 
   const sub = args.shift()?.toLowerCase();
 
@@ -159,9 +157,7 @@ export async function executePrefix(message: any, args: string[]) {
    * RESET
    */
   if (sub === 'reset') {
-    await db.delete(extraOwners).where(eq(extraOwners.guildId, guildId));
-
-    return message.reply(`♻️ All extra owners removed.`);
+    return reset.executePrefix(message);
   }
 
   return message.reply(`Usage: eo <add|remove|list|reset>`);
