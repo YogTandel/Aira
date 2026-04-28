@@ -11,9 +11,6 @@ export async function sendStats(ctx: any, page: string, isPrefix = false) {
     flags: MessageFlags.IsComponentsV2,
   });
 
-  /**
-   * ⏱ Disable buttons after 15s
-   */
   setTimeout(async () => {
     try {
       const disabledUI = await buildStatsUI(client, page, true);
