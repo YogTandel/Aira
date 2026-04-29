@@ -1,5 +1,6 @@
 import { SlashCommandBuilder } from 'discord.js';
 
+import * as logs from '@/commands/automod/commands/log';
 import * as help from '@/commands/automod/commands/help';
 import * as whitelist from '@/commands/automod/commands/wl';
 import * as config from '@/commands/automod/commands/config';
@@ -36,6 +37,24 @@ export const data = new SlashCommandBuilder()
    * PUNISHMENT
    */
   .addSubcommand((sub) => sub.setName('punishment').setDescription('Set automod punishment type'))
+
+  /**
+   * LOG
+   */
+  .addSubcommandGroup((group) =>
+    group
+      .setName('logs')
+      .setDescription('Manage automod logs')
+      .addSubcommand((sub) =>
+        sub
+          .setName('set')
+          .setDescription('Set logs channel')
+          .addChannelOption((opt) =>
+            opt.setName('channel').setDescription('Channel').setRequired(true),
+          ),
+      )
+      .addSubcommand((sub) => sub.setName('remove').setDescription('Remove logs channel')),
+  )
 
   /**
    * WHITELIST GROUP
@@ -111,6 +130,13 @@ export async function execute(interaction: any) {
   if (group === 'wl') {
     return whitelist.execute(interaction);
   }
+
+  /**
+   * LOGS
+   */
+  if (group === 'logs') {
+    return logs.execute(interaction);
+  }
 }
 
 /**
@@ -144,5 +170,12 @@ export async function executePrefix(message: any, args: string[]) {
    */
   if (sub === 'wl') {
     return whitelist.executePrefix(message, args);
+  }
+
+  /**
+   * LOGS
+   */
+  if (sub === 'logs') {
+    return logs.executePrefix(message, args);
   }
 }
