@@ -136,7 +136,7 @@ export async function executePrefix(message: any, args: string[]) {
    */
   if (sub === 'enable') return enable.executePrefix(message);
   if (sub === 'disable') return disable.executePrefix(message);
-  if (sub === 'config') return config.executePrefix(message, args);
+  if (sub === 'config') return config.executePrefix(message);
   if (sub === 'punishment') return punishment.executePrefix(message, args);
 
   /**
