@@ -1,0 +1,148 @@
+import { SlashCommandBuilder } from 'discord.js';
+
+import * as help from '@/commands/automod/commands/help';
+import * as config from '@/commands/automod/commands/config';
+import * as enable from '@/commands/automod/commands/enable';
+import * as disable from '@/commands/automod/commands/disable';
+import * as whitelist from '@/commands/automod/commands/whitelist';
+import * as punishment from '@/commands/automod/commands/punishment';
+
+import { checkAccessAndReply } from '@/commands/customize/utils/checkAccessAndReply';
+
+/**
+ * SLASH STRUCTURE
+ */
+export const data = new SlashCommandBuilder()
+  .setName('automod')
+  .setDescription('Manage Discord Auto Moderation')
+
+  /**
+   * HELP
+   */
+  .addSubcommand((sub) => sub.setName('help').setDescription('Show automod help menu'))
+
+  /**
+   * ENABLE / DISABLE
+   */
+  .addSubcommand((sub) => sub.setName('enable').setDescription('Enable automod system'))
+  .addSubcommand((sub) => sub.setName('disable').setDescription('Disable automod system'))
+
+  /**
+   * CONFIG
+   */
+  .addSubcommand((sub) => sub.setName('config').setDescription('Configure automod rules'))
+
+  /**
+   * PUNISHMENT
+   */
+  .addSubcommand((sub) => sub.setName('punishment').setDescription('Set automod punishment type'))
+
+  /**
+   * WHITELIST GROUP
+   */
+  .addSubcommandGroup((group) =>
+    group
+      .setName('whitelist')
+      .setDescription('Manage automod whitelist')
+
+      .addSubcommand((sub) =>
+        sub
+          .setName('user_add')
+          .setDescription('Add user to whitelist')
+          .addUserOption((opt) => opt.setName('user').setDescription('User').setRequired(true)),
+      )
+
+      .addSubcommand((sub) =>
+        sub
+          .setName('user_remove')
+          .setDescription('Remove user from whitelist')
+          .addUserOption((opt) => opt.setName('user').setDescription('User').setRequired(true)),
+      )
+
+      .addSubcommand((sub) =>
+        sub
+          .setName('role_add')
+          .setDescription('Add role to whitelist')
+          .addRoleOption((opt) => opt.setName('role').setDescription('Role').setRequired(true)),
+      )
+
+      .addSubcommand((sub) =>
+        sub
+          .setName('role_remove')
+          .setDescription('Remove role from whitelist')
+          .addRoleOption((opt) => opt.setName('role').setDescription('Role').setRequired(true)),
+      )
+
+      .addSubcommand((sub) => sub.setName('list').setDescription('List whitelist')),
+  );
+
+/**
+ * SLASH EXECUTE
+ */
+export async function execute(interaction: any) {
+  const sub = interaction.options.getSubcommand();
+  const group = interaction.options.getSubcommandGroup(false);
+
+  /**
+   * HELP (public)
+   */
+  if (sub === 'help') {
+    return help.execute(interaction);
+  }
+
+  /**
+   * PERMISSION CHECK
+   */
+  if (!(await checkAccessAndReply(interaction))) return;
+
+  /**
+   * ROOT COMMANDS
+   */
+  if (!group) {
+    if (sub === 'enable') return enable.execute(interaction);
+    if (sub === 'disable') return disable.execute(interaction);
+    if (sub === 'config') return config.execute(interaction);
+    if (sub === 'punishment') return punishment.execute(interaction);
+  }
+
+  /**
+   * WHITELIST GROUP
+   */
+  if (group === 'whitelist') {
+    return whitelist.execute(interaction);
+  }
+}
+
+/**
+ * PREFIX EXECUTE
+ */
+export async function executePrefix(message: any, args: string[]) {
+  const sub = args.shift()?.toLowerCase();
+
+  /**
+   * HELP (public)
+   */
+  if (!sub || sub === 'help') {
+    return help.executePrefix(message);
+  }
+
+  /**
+   * PERMISSION CHECK
+   */
+  if (!(await checkAccessAndReply(message, true))) return;
+
+  /**
+   * ROOT COMMANDS
+   */
+  if (sub === 'enable') return enable.executePrefix(message);
+  if (sub === 'disable') return disable.executePrefix(message);
+  if (sub === 'config') return config.executePrefix(message, args);
+  if (sub === 'punishment') return punishment.executePrefix(message, args);
+
+  /**
+   * WHITELIST
+   */
+  if (sub === 'whitelist') {
+    return whitelist.executePrefix(message, args);
+  }
+}
