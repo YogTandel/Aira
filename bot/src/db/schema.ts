@@ -208,3 +208,80 @@ export const jailLogs = pgTable(
     guildIndex: index('jail_logs_guild_idx').on(table.guildId),
   }),
 );
+
+/**
+ * Automod Settings Table
+ */
+export const automodPunishmentEnum = pgEnum('automod_punishment', [
+  'warn',
+  'timeout',
+  'kick',
+  'ban',
+]);
+
+export const automodSettings = pgTable('automod_settings', {
+  guildId: text('guild_id').primaryKey(),
+  enabled: boolean('enabled').default(false),
+  punishment: automodPunishmentEnum('punishment').default('warn'),
+  timeoutDuration: text('timeout_duration'),
+  antiSpam: boolean('anti_spam').default(false),
+  antiLinks: boolean('anti_links').default(false),
+  antiCaps: boolean('anti_caps').default(false),
+  antiInvite: boolean('anti_invite').default(false),
+  antiMentionSpam: boolean('anti_mention_spam').default(false),
+  maxMentions: text('max_mentions'),
+  capsPercentage: text('caps_percentage'),
+  createdAt: timestamp('created_at').defaultNow(),
+  updatedAt: timestamp('updated_at').defaultNow(),
+});
+
+/**
+ * Automod Whitelist Table
+ */
+export const automodWhitelistTypeEnum = pgEnum('automod_whitelist_type', ['user', 'role']);
+
+export const automodWhitelist = pgTable(
+  'automod_whitelist',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    guildId: text('guild_id').notNull(),
+    type: automodWhitelistTypeEnum('type').notNull(),
+    targetId: text('target_id').notNull(),
+    createdAt: timestamp('created_at').defaultNow(),
+  },
+  (table) => ({
+    uniqueTarget: unique().on(table.guildId, table.targetId),
+    guildIndex: index('automod_wl_guild_idx').on(table.guildId),
+    targetIndex: index('automod_wl_target_idx').on(table.targetId),
+  }),
+);
+
+/**
+ * Automod Logs Table
+ */
+export const automodActionEnum = pgEnum('automod_action', [
+  'warn',
+  'timeout',
+  'kick',
+  'ban',
+  'delete',
+]);
+
+export const automodLogs = pgTable(
+  'automod_logs',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    guildId: text('guild_id').notNull(),
+    userId: text('user_id').notNull(),
+    action: automodActionEnum('action').notNull(),
+    rule: text('rule'),
+    content: text('content'),
+    moderatorId: text('moderator_id'),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+  },
+  (table) => ({
+    guildIndex: index('automod_logs_guild_idx').on(table.guildId),
+    userIndex: index('automod_logs_user_idx').on(table.userId),
+    actionIndex: index('automod_logs_action_idx').on(table.action),
+  }),
+);
