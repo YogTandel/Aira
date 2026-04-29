@@ -108,7 +108,7 @@ export async function execute(interaction: any) {
   /**
    * WHITELIST GROUP
    */
-  if (group === 'whitelist') {
+  if (group === 'wl') {
     return whitelist.execute(interaction);
   }
 }
@@ -142,7 +142,7 @@ export async function executePrefix(message: any, args: string[]) {
   /**
    * WHITELIST
    */
-  if (sub === 'whitelist') {
+  if (sub === 'wl') {
     return whitelist.executePrefix(message, args);
   }
 }

@@ -1,0 +1,12 @@
+import { icons } from '@/utils/icons';
+import { ContainerBuilder, SectionBuilder, TextDisplayBuilder } from 'discord.js';
+
+export function buildWhitelistNotFoundUI(client: any, guild: any, target: string) {
+  return new ContainerBuilder().addSectionComponents(
+    new SectionBuilder().addTextDisplayComponents(
+      new TextDisplayBuilder().setContent(
+        [`**- ${icons.warn} Not Found**`, ``, `> ${target} is not in whitelist.`].join('\n'),
+      ),
+    ),
+  );
+}
