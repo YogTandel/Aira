@@ -6,7 +6,7 @@ import { buildAutomodConfigSetupUI } from '@/commands/automod/ui/config/SetupUI'
 import { buildAutomodConfigTimeoutUI } from '@/commands/automod/ui/config/TimeoutUI';
 import { buildAutomodConfigCancelledUI } from '@/commands/automod/ui/config/CancelledUI';
 
-import { handleAutomodSetupFlow } from '@/commands/automod/utils/setupFlow';
+import { handleAutomodConfigFlow } from '@/commands/automod/utils/configFlow';
 
 /**
  * SLASH
@@ -51,7 +51,7 @@ export async function execute(interaction: any) {
       collector.stop('completed');
 
       try {
-        await handleAutomodSetupFlow(interaction, i);
+        await handleAutomodConfigFlow(interaction, i);
       } catch (err) {
         logger.error('AUTOMOD SETUP ERROR:', err);
 
@@ -126,7 +126,7 @@ export async function executePrefix(message: any) {
       collector.stop('completed');
 
       try {
-        await handleAutomodSetupFlow(message, i);
+        await handleAutomodConfigFlow(message, i);
       } catch (err) {
         logger.error('AUTOMOD SETUP ERROR:', err);
 

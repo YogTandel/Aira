@@ -6,7 +6,7 @@ const delay = (ms: number) => new Promise((res) => setTimeout(res, ms));
 /**
  * MAIN FLOW (UI ONLY - JAIL STYLE)
  */
-export async function handleAutomodSetupFlow(interaction: any, i: any) {
+export async function handleAutomodConfigFlow(interaction: any, i: any) {
   const guild = interaction.guild;
 
   /**
