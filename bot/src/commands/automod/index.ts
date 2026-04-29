@@ -42,7 +42,7 @@ export const data = new SlashCommandBuilder()
    */
   .addSubcommandGroup((group) =>
     group
-      .setName('whitelist')
+      .setName('wl')
       .setDescription('Manage automod whitelist')
 
       .addSubcommand((sub) =>
