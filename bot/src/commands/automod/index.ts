@@ -1,10 +1,10 @@
 import { SlashCommandBuilder } from 'discord.js';
 
 import * as help from '@/commands/automod/commands/help';
+import * as whitelist from '@/commands/automod/commands/wl';
 import * as config from '@/commands/automod/commands/config';
 import * as enable from '@/commands/automod/commands/enable';
 import * as disable from '@/commands/automod/commands/disable';
-import * as whitelist from '@/commands/automod/commands/whitelist';
 import * as punishment from '@/commands/automod/commands/punishment';
 
 import { checkAccessAndReply } from '@/commands/customize/utils/checkAccessAndReply';
