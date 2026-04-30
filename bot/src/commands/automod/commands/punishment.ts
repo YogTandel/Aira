@@ -1,5 +1,8 @@
 import { MessageFlags } from 'discord.js';
 import { buildAutomodPunishmentUI, createInactivityManager } from '@/commands/automod/ui/punishment/MainUI';
+import { buildExcludeRolesSuccessUI, buildExcludeRolesErrorUI } from '@/commands/automod/ui/punishment/ExcludeRolesUI';
+import { buildExcludeChannelsSuccessUI, buildExcludeChannelsErrorUI } from '@/commands/automod/ui/punishment/ExcludeChannelsUI';
+import { buildAutomodTimeoutUI } from '@/commands/automod/ui/punishment/TimeoutUI';
 import { db } from '@/db';
 import { automodSettings } from '@/db/schema';
 import { eq } from 'drizzle-orm';
@@ -140,8 +143,8 @@ export async function handleAutomodPunishmentSelect(interaction: any): Promise<b
   // Check if session is timed out
   if (inactivityMgr?.isSessionTimedOut?.()) {
     await interaction.reply({
-      content: `${icons.warn} Your session has timed out. Please use \`/automod punishment\` to make new changes.`,
-      flags: MessageFlags.Ephemeral,
+      components: [buildAutomodTimeoutUI(interaction.client, interaction.user)],
+      flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral,
     });
     return true;
   }
@@ -206,18 +209,14 @@ export async function handleAutomodExcludeRoles(interaction: any): Promise<boole
         .where(eq(automodSettings.id, rule.id));
     }
 
-    const roleList = selectedRoleIds.length > 0 
-      ? `<@&${selectedRoleIds.join('> <@&')}>`
-      : 'None';
-
     await interaction.reply({
-      content: `${icons.tick} Exempt roles updated: ${roleList}`,
-      flags: MessageFlags.Ephemeral,
+      components: [buildExcludeRolesSuccessUI(selectedRoleIds, interaction.client)],
+      flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral,
     });
   } catch (error) {
     await interaction.reply({
-      content: `${icons.cross} Failed to update exempt roles.`,
-      flags: MessageFlags.Ephemeral,
+      components: [buildExcludeRolesErrorUI(interaction.client)],
+      flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral,
     });
   }
 
@@ -254,18 +253,14 @@ export async function handleAutomodExcludeChannels(interaction: any): Promise<bo
         .where(eq(automodSettings.id, rule.id));
     }
 
-    const channelList = selectedChannelIds.length > 0 
-      ? `<#${selectedChannelIds.join('> <#')}>`
-      : 'None';
-
     await interaction.reply({
-      content: `${icons.tick} Exempt channels updated: ${channelList}`,
-      flags: MessageFlags.Ephemeral,
+      components: [buildExcludeChannelsSuccessUI(selectedChannelIds, interaction.client)],
+      flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral,
     });
   } catch (error) {
     await interaction.reply({
-      content: `${icons.cross} Failed to update exempt channels.`,
-      flags: MessageFlags.Ephemeral,
+      components: [buildExcludeChannelsErrorUI(interaction.client)],
+      flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral,
     });
   }
 
