@@ -29,9 +29,6 @@ export function loadCommands(): Collection<string, Command> {
         const imported = require(fullPath);
         const command: Command = imported.default || imported;
 
-        /**
-         * VALIDATION
-         */
         if (!command?.data?.name) {
           logger.warn(`Skipped invalid command: ${fullPath}`);
           continue;
