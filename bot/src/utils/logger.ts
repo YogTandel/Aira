@@ -32,9 +32,8 @@ const PID = process.pid;
 
 function getTimestamp(): string {
   const now = new Date();
-  const time = now.toTimeString().slice(0, 8); // HH:MM:SS
-  const ms = String(now.getMilliseconds()).padStart(3, '0');
-  return `${time}.${ms}`;
+  const time = now.toTimeString().slice(0, 8);
+  return `${time}`;
 }
 
 // ─── Pretty-print meta object (like pino-pretty) ─────────────────────────────
