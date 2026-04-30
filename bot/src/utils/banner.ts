@@ -29,5 +29,5 @@ export function showBanner() {
     align: 'center',
   });
 
-  console.log(box);
+  process.stdout.write(box + '\n');
 }

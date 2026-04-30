@@ -1,5 +1,4 @@
 import { MessageFlags } from 'discord.js';
-
 import { buildWhitelistListUI } from '@/commands/automod/ui/wl/list/ListUI';
 import { buildAutomodWhitelistMainUI } from '@/commands/automod/ui/wl/MainUI';
 import { buildWhitelistEmptyUI } from '@/commands/automod/ui/wl/list/EmptyUI';
@@ -8,29 +7,27 @@ import { buildWhitelistNotFoundUI } from '@/commands/automod/ui/wl/remove/NotFou
 import { buildWhitelistInvalidUsageUI } from '@/commands/automod/ui/wl/InvalidUsageUI';
 import { buildWhitelistRemoveSuccessUI } from '@/commands/automod/ui/wl/remove/SuccessUI';
 import { buildWhitelistAlreadyExistsUI } from '@/commands/automod/ui/wl/add/AlreadyExistsUI';
+import {
+  getAutomodRules,
+  getAutomodWhitelist,
+  isInWhitelist,
+  addToAutomodWhitelist,
+  removeFromAutomodWhitelist,
+  addExemptRoleToAllRules,
+  removeExemptRoleFromAllRules,
+} from '@/commands/automod/db/automodDb';
 
 /**
- * TEMP STORAGE (REPLACE WITH DB LATER)
+ * Sync role exemptions to all Discord AutoMod rules for the guild.
  */
-const whitelistStore: Map<
-  string,
-  {
-    users: Set<string>;
-    roles: Set<string>;
+async function syncExemptRolesToDiscord(guild: any, guildId: string) {
+  const rules = await getAutomodRules(guildId);
+  for (const rule of rules) {
+    if (!rule.discordRuleId) continue;
+    await guild.autoModerationRules
+      .edit(rule.discordRuleId, { exemptRoles: rule.exemptRoles ?? [] })
+      .catch(() => null);
   }
-> = new Map();
-
-/**
- * GET OR CREATE STORE
- */
-function getStore(guildId: string) {
-  if (!whitelistStore.has(guildId)) {
-    whitelistStore.set(guildId, {
-      users: new Set(),
-      roles: new Set(),
-    });
-  }
-  return whitelistStore.get(guildId)!;
 }
 
 /**
@@ -39,15 +36,9 @@ function getStore(guildId: string) {
 export async function execute(interaction: any) {
   const guild = interaction.guild;
   const guildId = guild.id;
-
   const sub = interaction.options.getSubcommand();
-  const group = interaction.options.getSubcommandGroup();
+  const group = interaction.options.getSubcommandGroup(false);
 
-  const store = getStore(guildId);
-
-  /**
-   * MAIN UI (fallback)
-   */
   if (!group) {
     return interaction.reply({
       components: [buildAutomodWhitelistMainUI(interaction.client, guild)],
@@ -55,124 +46,103 @@ export async function execute(interaction: any) {
     });
   }
 
-  /**
-   * USER ADD
-   */
+  /** USER ADD **/
   if (sub === 'user_add') {
     const user = interaction.options.getUser('user');
-
     if (!user) {
       return interaction.reply({
         components: [buildWhitelistInvalidUsageUI(interaction.client, interaction.user)],
         flags: MessageFlags.IsComponentsV2,
       });
     }
-
-    if (store.users.has(user.id)) {
+    if (await isInWhitelist(guildId, 'user', user.id)) {
       return interaction.reply({
         components: [buildWhitelistAlreadyExistsUI(interaction.client, guild, `<@${user.id}>`)],
         flags: MessageFlags.IsComponentsV2,
       });
     }
-
-    store.users.add(user.id);
-
+    await addToAutomodWhitelist(guildId, 'user', user.id);
     return interaction.reply({
       components: [buildWhitelistAddSuccessUI(interaction.client, guild, `<@${user.id}>`, 'user')],
       flags: MessageFlags.IsComponentsV2,
     });
   }
 
-  /**
-   * USER REMOVE
-   */
+  /** USER REMOVE **/
   if (sub === 'user_remove') {
     const user = interaction.options.getUser('user');
-
     if (!user) {
       return interaction.reply({
         components: [buildWhitelistInvalidUsageUI(interaction.client, interaction.user)],
         flags: MessageFlags.IsComponentsV2,
       });
     }
-
-    if (!store.users.has(user.id)) {
+    if (!(await isInWhitelist(guildId, 'user', user.id))) {
       return interaction.reply({
         components: [buildWhitelistNotFoundUI(interaction.client, guild, `<@${user.id}>`)],
         flags: MessageFlags.IsComponentsV2,
       });
     }
-
-    store.users.delete(user.id);
-
+    await removeFromAutomodWhitelist(guildId, 'user', user.id);
     return interaction.reply({
       components: [buildWhitelistRemoveSuccessUI(interaction.client, guild, `<@${user.id}>`)],
       flags: MessageFlags.IsComponentsV2,
     });
   }
 
-  /**
-   * ROLE ADD
-   */
+  /** ROLE ADD **/
   if (sub === 'role_add') {
     const role = interaction.options.getRole('role');
-
     if (!role) {
       return interaction.reply({
         components: [buildWhitelistInvalidUsageUI(interaction.client, interaction.user)],
         flags: MessageFlags.IsComponentsV2,
       });
     }
-
-    if (store.roles.has(role.id)) {
+    if (await isInWhitelist(guildId, 'role', role.id)) {
       return interaction.reply({
         components: [buildWhitelistAlreadyExistsUI(interaction.client, guild, `<@&${role.id}>`)],
         flags: MessageFlags.IsComponentsV2,
       });
     }
-
-    store.roles.add(role.id);
-
+    await addToAutomodWhitelist(guildId, 'role', role.id);
+    await addExemptRoleToAllRules(guildId, role.id);
+    await syncExemptRolesToDiscord(guild, guildId);
     return interaction.reply({
       components: [buildWhitelistAddSuccessUI(interaction.client, guild, `<@&${role.id}>`, 'role')],
       flags: MessageFlags.IsComponentsV2,
     });
   }
 
-  /**
-   * ROLE REMOVE
-   */
+  /** ROLE REMOVE **/
   if (sub === 'role_remove') {
     const role = interaction.options.getRole('role');
-
     if (!role) {
       return interaction.reply({
         components: [buildWhitelistInvalidUsageUI(interaction.client, interaction.user)],
         flags: MessageFlags.IsComponentsV2,
       });
     }
-
-    if (!store.roles.has(role.id)) {
+    if (!(await isInWhitelist(guildId, 'role', role.id))) {
       return interaction.reply({
         components: [buildWhitelistNotFoundUI(interaction.client, guild, `<@&${role.id}>`)],
         flags: MessageFlags.IsComponentsV2,
       });
     }
-
-    store.roles.delete(role.id);
-
+    await removeFromAutomodWhitelist(guildId, 'role', role.id);
+    await removeExemptRoleFromAllRules(guildId, role.id);
+    await syncExemptRolesToDiscord(guild, guildId);
     return interaction.reply({
       components: [buildWhitelistRemoveSuccessUI(interaction.client, guild, `<@&${role.id}>`)],
       flags: MessageFlags.IsComponentsV2,
     });
   }
 
-  /**
-   * LIST
-   */
+  /** LIST **/
   if (sub === 'list') {
-    const users = Array.from(store.users).map((id) => ({ userId: id }));
-    const roles = Array.from(store.roles).map((id) => ({ roleId: id }));
+    const wl = await getAutomodWhitelist(guildId);
+    const users = wl.filter((e) => e.type === 'user').map((e) => ({ userId: e.targetId }));
+    const roles = wl.filter((e) => e.type === 'role').map((e) => ({ roleId: e.targetId }));
 
     if (users.length === 0 && roles.length === 0) {
       return interaction.reply({
@@ -180,7 +150,6 @@ export async function execute(interaction: any) {
         flags: MessageFlags.IsComponentsV2,
       });
     }
-
     return interaction.reply({
       components: [buildWhitelistListUI(interaction.client, guild, users, roles)],
       flags: MessageFlags.IsComponentsV2,
@@ -194,13 +163,8 @@ export async function execute(interaction: any) {
 export async function executePrefix(message: any, args: string[]) {
   const guild = message.guild;
   const guildId = guild.id;
-
   const sub = args.shift()?.toLowerCase();
-  const store = getStore(guildId);
 
-  /**
-   * MAIN UI
-   */
   if (!sub) {
     return message.reply({
       components: [buildAutomodWhitelistMainUI(message.client, guild)],
@@ -208,132 +172,109 @@ export async function executePrefix(message: any, args: string[]) {
     });
   }
 
-  /**
-   * USER ADD
-   */
+  /** USER ADD **/
   if (sub === 'user_add') {
     const user = message.mentions.users.first();
-
     if (!user) {
       return message.reply({
         components: [buildWhitelistInvalidUsageUI(message.client, message.author)],
         flags: MessageFlags.IsComponentsV2,
       });
     }
-
-    if (store.users.has(user.id)) {
+    if (await isInWhitelist(guildId, 'user', user.id)) {
       return message.reply({
         components: [buildWhitelistAlreadyExistsUI(message.client, guild, `<@${user.id}>`)],
         flags: MessageFlags.IsComponentsV2,
       });
     }
-
-    store.users.add(user.id);
-
+    await addToAutomodWhitelist(guildId, 'user', user.id);
     return message.reply({
       components: [buildWhitelistAddSuccessUI(message.client, guild, `<@${user.id}>`, 'user')],
       flags: MessageFlags.IsComponentsV2,
     });
   }
 
-  /**
-   * ROLE ADD
-   */
+  /** ROLE ADD **/
   if (sub === 'role_add') {
     const role = message.mentions.roles.first();
-
     if (!role) {
       return message.reply({
         components: [buildWhitelistInvalidUsageUI(message.client, message.author)],
         flags: MessageFlags.IsComponentsV2,
       });
     }
-
-    if (store.roles.has(role.id)) {
+    if (await isInWhitelist(guildId, 'role', role.id)) {
       return message.reply({
         components: [buildWhitelistAlreadyExistsUI(message.client, guild, `<@&${role.id}>`)],
         flags: MessageFlags.IsComponentsV2,
       });
     }
-
-    store.roles.add(role.id);
-
+    await addToAutomodWhitelist(guildId, 'role', role.id);
+    await addExemptRoleToAllRules(guildId, role.id);
+    await syncExemptRolesToDiscord(guild, guildId);
     return message.reply({
       components: [buildWhitelistAddSuccessUI(message.client, guild, `<@&${role.id}>`, 'role')],
       flags: MessageFlags.IsComponentsV2,
     });
   }
 
-  /**
-   * USER REMOVE
-   */
+  /** USER REMOVE **/
   if (sub === 'user_remove') {
     const user = message.mentions.users.first();
-
     if (!user) {
       return message.reply({
         components: [buildWhitelistInvalidUsageUI(message.client, message.author)],
         flags: MessageFlags.IsComponentsV2,
       });
     }
-
-    if (!store.users.has(user.id)) {
+    if (!(await isInWhitelist(guildId, 'user', user.id))) {
       return message.reply({
         components: [buildWhitelistNotFoundUI(message.client, guild, `<@${user.id}>`)],
         flags: MessageFlags.IsComponentsV2,
       });
     }
-
-    store.users.delete(user.id);
-
+    await removeFromAutomodWhitelist(guildId, 'user', user.id);
     return message.reply({
       components: [buildWhitelistRemoveSuccessUI(message.client, guild, `<@${user.id}>`)],
       flags: MessageFlags.IsComponentsV2,
     });
   }
 
-  /**
-   * ROLE REMOVE
-   */
+  /** ROLE REMOVE **/
   if (sub === 'role_remove') {
     const role = message.mentions.roles.first();
-
     if (!role) {
       return message.reply({
         components: [buildWhitelistInvalidUsageUI(message.client, message.author)],
         flags: MessageFlags.IsComponentsV2,
       });
     }
-
-    if (!store.roles.has(role.id)) {
+    if (!(await isInWhitelist(guildId, 'role', role.id))) {
       return message.reply({
         components: [buildWhitelistNotFoundUI(message.client, guild, `<@&${role.id}>`)],
         flags: MessageFlags.IsComponentsV2,
       });
     }
-
-    store.roles.delete(role.id);
-
+    await removeFromAutomodWhitelist(guildId, 'role', role.id);
+    await removeExemptRoleFromAllRules(guildId, role.id);
+    await syncExemptRolesToDiscord(guild, guildId);
     return message.reply({
       components: [buildWhitelistRemoveSuccessUI(message.client, guild, `<@&${role.id}>`)],
       flags: MessageFlags.IsComponentsV2,
     });
   }
 
-  /**
-   * LIST
-   */
+  /** LIST **/
   if (sub === 'list') {
-    const users = Array.from(store.users).map((id) => ({ userId: id }));
-    const roles = Array.from(store.roles).map((id) => ({ roleId: id }));
-
+    const wl = await getAutomodWhitelist(guildId);
+    const users = wl.filter((e) => e.type === 'user').map((e) => ({ userId: e.targetId }));
+    const roles = wl.filter((e) => e.type === 'role').map((e) => ({ roleId: e.targetId }));
     if (users.length === 0 && roles.length === 0) {
       return message.reply({
         components: [buildWhitelistEmptyUI(message.client, guild)],
         flags: MessageFlags.IsComponentsV2,
       });
     }
-
     return message.reply({
       components: [buildWhitelistListUI(message.client, guild, users, roles)],
       flags: MessageFlags.IsComponentsV2,

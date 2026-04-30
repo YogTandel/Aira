@@ -39,10 +39,9 @@ export function loadCommands(): Collection<string, Command> {
 
         commands.set(command.data.name, command);
 
-        logger.log('success', `Loaded command: ${command.data.name}`);
+        logger.success(`Loaded command: ${command.data.name}`);
       } catch (err) {
-        logger.error(`Failed loading ${fullPath}`);
-        console.error(err);
+        logger.error(`Failed loading ${fullPath}`, err);
       }
     }
   }

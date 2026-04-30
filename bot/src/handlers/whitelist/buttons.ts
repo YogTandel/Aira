@@ -4,6 +4,7 @@ import {
   removeWhitelistCategories,
 } from '@/commands/security/whitelist/utils/whitelistService';
 
+import { logger } from '@/utils/logger';
 import { MessageFlags } from 'discord.js';
 import { buildWhitelistViewUI } from '@/commands/security/whitelist/ui/ViewUI';
 import { buildWhitelistViewResultUI } from '@/commands/security/whitelist/ui/ViewResultUI';
@@ -94,7 +95,7 @@ export async function handleWhitelistInteractions(interaction: any) {
       }
     }
   } catch (err) {
-    console.error('Whitelist interaction error:', err);
+    logger.error('Whitelist interaction error', err);
 
     if (!interaction.replied && !interaction.deferred) {
       return interaction.reply({

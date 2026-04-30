@@ -1,4 +1,5 @@
 import { icons } from '@/utils/icons';
+import { logger } from '@/utils/logger';
 import { MessageFlags } from 'discord.js';
 import buildAntinukeCategoryUI from '@/commands/security/antinuke/ui/CategoryUI';
 
@@ -20,6 +21,6 @@ export async function handleAntinukeCategory(interaction: any, key: string) {
 
     await interaction.update(ui);
   } catch (err) {
-    console.error('Antinuke category error:', err);
+    logger.error('Antinuke category error', err);
   }
 }

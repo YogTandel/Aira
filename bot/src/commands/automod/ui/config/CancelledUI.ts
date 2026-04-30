@@ -1,14 +1,10 @@
+import { ContainerBuilder, TextDisplayBuilder } from 'discord.js';
 import { icons } from '@/utils/icons';
-import { ContainerBuilder, SectionBuilder, TextDisplayBuilder } from 'discord.js';
 
-export function buildAutomodConfigCancelledUI(client: any, guild: any, user: any) {
-  return new ContainerBuilder().addSectionComponents(
-    new SectionBuilder().addTextDisplayComponents(
-      new TextDisplayBuilder().setContent(
-        [`**- ${icons.warn} Setup Cancelled**`, ``, `> Automod setup process was cancelled.`].join(
-          '\n',
-        ),
-      ),
+export function buildAutomodConfigCancelledUI(client: any, user: any) {
+  return new ContainerBuilder().addTextDisplayComponents(
+    new TextDisplayBuilder().setContent(
+      [`**- ${icons.warn} Setup Cancelled**`, ``, `> Automod setup has been cancelled.`].join('\n'),
     ),
   );
 }

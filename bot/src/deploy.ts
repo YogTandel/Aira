@@ -41,14 +41,14 @@ function loadCommands() {
         // 🔥 VALIDATION
         if (!json.name || !json.description) {
           logger.error(`❌ INVALID COMMAND → ${fullPath}`);
-          console.dir(json, { depth: null });
+          logger.debug('Invalid command JSON', json);
           continue;
         }
 
         commands.push(json);
         logger.info(`✅ Loaded: ${json.name}`);
       } catch (err) {
-        console.error(`❌ Failed loading ${fullPath}`, err);
+        logger.error(`Failed loading ${fullPath}`, err);
       }
     }
   }

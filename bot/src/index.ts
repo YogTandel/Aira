@@ -28,6 +28,7 @@ import { loadCommands } from '@/handlers/commandHandler';
 import { handleMention } from '@/handlers/mentionHandler';
 import { buildStatsUI } from '@/commands/stats/ui/buildStatsUI';
 import { handleAntinukeButtons } from '@/handlers/antinuke/buttons';
+import { handleAutomodPunishmentSelect } from '@/commands/automod/commands/punishment';
 import { buildDMUI, buildOnboardingUI } from '@/ui/buildOnboardingUI';
 import { handleWhitelistInteractions } from '@/handlers/whitelist/buttons';
 import { handleWhitelistManage } from '@/handlers/whitelist/whitelistHandler';
@@ -93,7 +94,7 @@ client.once('clientReady', (client) => {
   showBanner();
 
   logger.info(`🌐 Serving ${client.guilds.cache.size} servers`);
-  logger.log('success', `🤖 Logged in as ${client.user.tag}`);
+  logger.success(`🤖 Logged in as ${client.user.tag}`);
 
   connectWS(client);
 
@@ -171,6 +172,11 @@ client.on('interactionCreate', async (interaction) => {
       if (id === 'antinuke_category') {
         const selected = interaction.values[0];
         return handleAntinukeCategory(interaction, selected);
+      }
+
+      if (id.startsWith('automod_punishment_')) {
+        const handled = await handleAutomodPunishmentSelect(interaction);
+        if (handled) return;
       }
 
       if (id.startsWith('antinuke_punishment_')) {

@@ -1,14 +1,30 @@
 import { MessageFlags } from 'discord.js';
-
 import { buildAutomodPunishmentUI } from '@/commands/automod/ui/punishment/MainUI';
-import { buildAutomodPunishmentUpdatedUI } from '@/commands/automod/ui/punishment/UpdatedUI';
+import {
+  getAutomodRules,
+  setAutomodRulePunishment,
+  type AutomodPunishment,
+  type AutomodTriggerType,
+} from '@/commands/automod/db/automodDb';
+
+async function fetchRulesForUI(guildId: string) {
+  const rows = await getAutomodRules(guildId);
+  return rows.map((r) => ({
+    triggerType: r.triggerType,
+    punishment: r.punishment ?? 'warn',
+    enabled: r.enabled ?? true,
+  }));
+}
 
 /**
  * SLASH
  */
 export async function execute(interaction: any) {
+  const rules = await fetchRulesForUI(interaction.guild.id);
   return interaction.reply({
-    components: [buildAutomodPunishmentUI(interaction.client, interaction.guild, interaction.user)],
+    components: [
+      buildAutomodPunishmentUI(interaction.client, interaction.guild, interaction.user, rules),
+    ],
     flags: MessageFlags.IsComponentsV2,
   });
 }
@@ -17,36 +33,40 @@ export async function execute(interaction: any) {
  * PREFIX
  */
 export async function executePrefix(message: any) {
+  const rules = await fetchRulesForUI(message.guild.id);
   return message.reply({
-    components: [buildAutomodPunishmentUI(message.client, message.guild, message.author)],
+    components: [buildAutomodPunishmentUI(message.client, message.guild, message.author, rules)],
     flags: MessageFlags.IsComponentsV2,
   });
 }
 
 /**
- * BUTTON HANDLER
+ * SELECT MENU HANDLER — called from src/index.ts
+ * Handles: automod_punishment_<triggerType>
  */
-export async function handleButtons(interaction: any) {
-  if (!interaction.isButton()) return;
+export async function handleAutomodPunishmentSelect(interaction: any): Promise<boolean> {
+  if (!interaction.isStringSelectMenu()) return false;
 
-  const map: any = {
-    automod_punish_warn: 'warn',
-    automod_punish_timeout: 'timeout',
-    automod_punish_kick: 'kick',
-    automod_punish_ban: 'ban',
-  };
+  const id: string = interaction.customId;
+  if (!id.startsWith('automod_punishment_')) return false;
 
-  const type = map[interaction.customId];
-  if (!type) return;
+  const triggerType = id.replace('automod_punishment_', '') as AutomodTriggerType;
+  const punishment = interaction.values[0] as AutomodPunishment;
+  const guildId = interaction.guild?.id;
 
-  return interaction.update({
+  if (!guildId) return false;
+
+  await setAutomodRulePunishment(guildId, triggerType, punishment);
+
+  const rules = await fetchRulesForUI(guildId);
+
+  await interaction.deferUpdate();
+  await interaction.editReply({
     components: [
-      buildAutomodPunishmentUpdatedUI(
-        interaction.client,
-        interaction.guild,
-        interaction.user,
-        type,
-      ),
+      buildAutomodPunishmentUI(interaction.client, interaction.guild, interaction.user, rules),
     ],
+    flags: MessageFlags.IsComponentsV2,
   });
+
+  return true;
 }

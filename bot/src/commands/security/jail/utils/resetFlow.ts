@@ -1,3 +1,4 @@
+import { logger } from '@/utils/logger';
 import { buildJailResetProgressUI } from '@/commands/security/jail/ui/reset/ProgressUI';
 import { buildJailResetCompleteUI } from '@/commands/security/jail/ui/reset/CompleteUI';
 
@@ -30,7 +31,7 @@ export async function handleJailResetFlow(interaction: any, i: any) {
       await role.delete('Jail reset');
       roleDeleted = true;
     } catch (err) {
-      console.error('Failed to delete role:', err);
+      logger.error('Failed to delete role', err);
     }
   }
 
@@ -50,7 +51,7 @@ export async function handleJailResetFlow(interaction: any, i: any) {
       await channel.delete('Jail reset');
       channelDeleted = true;
     } catch (err) {
-      console.error('Failed to delete channel:', err);
+      logger.error('Failed to delete channel', err);
     }
   }
 
@@ -75,7 +76,7 @@ export async function handleJailResetFlow(interaction: any, i: any) {
 
     dbCleared = true;
   } catch (err) {
-    console.error('DB reset failed:', err);
+    logger.error('DB reset failed', err);
   }
 
   await delay(1200);

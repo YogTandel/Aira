@@ -8,9 +8,10 @@ import {
   ButtonStyle,
 } from 'discord.js';
 import { icons } from '@/utils/icons';
+import { getBotAvatar } from '@/utils/getBotProfile';
 
-export function buildAutomodConfigSetupUI(client: any, guild: any, user: any) {
-  const icon = guild?.iconURL?.({ size: 1024 }) || client.user.displayAvatarURL();
+export function buildAutomodConfigSetupUI(client: any, profile?: any) {
+  const avatar = getBotAvatar(client, profile);
 
   return new ContainerBuilder()
     .addSectionComponents(
@@ -20,24 +21,29 @@ export function buildAutomodConfigSetupUI(client: any, guild: any, user: any) {
             [
               `**- ${icons.others} Automod Setup**`,
               ``,
-              `> Configure automod protections for your server.`,
-              `> This will setup default filters and protections.`,
+              `> This will configure protection systems automatically.`,
+              ``,
+              `> **Includes:**`,
+              `> • Anti Spam`,
+              `> • Mention Spam`,
+              `> • Bad Words Filter`,
+              `> • Anti Links`,
             ].join('\n'),
           ),
         )
-        .setThumbnailAccessory(new ThumbnailBuilder().setURL(icon)),
+        .setThumbnailAccessory(new ThumbnailBuilder().setURL(avatar)),
     )
-    .addSeparatorComponents()
     .addActionRowComponents(
       new ActionRowBuilder<ButtonBuilder>().addComponents(
         new ButtonBuilder()
           .setCustomId('automod_setup_start')
           .setLabel('Start Setup')
           .setStyle(ButtonStyle.Success),
+
         new ButtonBuilder()
           .setCustomId('automod_setup_cancel')
           .setLabel('Cancel')
-          .setStyle(ButtonStyle.Secondary),
+          .setStyle(ButtonStyle.Danger),
       ),
     );
 }

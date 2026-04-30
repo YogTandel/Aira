@@ -2,6 +2,7 @@ import {
   boolean,
   index,
   integer,
+  jsonb,
   pgEnum,
   pgTable,
   text,
@@ -219,46 +220,23 @@ export const automodPunishmentEnum = pgEnum('automod_punishment', [
   'ban',
 ]);
 
-export const automodSettings = pgTable('automod_settings', {
-  guildId: text('guild_id').primaryKey(),
-  enabled: boolean('enabled').default(false),
-  punishment: automodPunishmentEnum('punishment').default('warn'),
-  timeoutDuration: text('timeout_duration'),
-  antiSpam: boolean('anti_spam').default(false),
-  antiLinks: boolean('anti_links').default(false),
-  antiCaps: boolean('anti_caps').default(false),
-  antiInvite: boolean('anti_invite').default(false),
-  antiMentionSpam: boolean('anti_mention_spam').default(false),
-  maxMentions: text('max_mentions'),
-  capsPercentage: text('caps_percentage'),
-  createdAt: timestamp('created_at').defaultNow(),
-  updatedAt: timestamp('updated_at').defaultNow(),
-});
+export const automodTriggerEnum = pgEnum('automod_trigger_type', [
+  'keyword',
+  'spam',
+  'keyword_preset',
+  'mention_spam',
+]);
 
-/**
- * Automod Whitelist Table
- */
+export const automodEventEnum = pgEnum('automod_event_type', ['message_send', 'member_update']);
+
+export const automodSettingsActionEnum = pgEnum('automod_action_type', [
+  'block_message',
+  'send_alert',
+  'timeout',
+]);
+
 export const automodWhitelistTypeEnum = pgEnum('automod_whitelist_type', ['user', 'role']);
 
-export const automodWhitelist = pgTable(
-  'automod_whitelist',
-  {
-    id: uuid('id').defaultRandom().primaryKey(),
-    guildId: text('guild_id').notNull(),
-    type: automodWhitelistTypeEnum('type').notNull(),
-    targetId: text('target_id').notNull(),
-    createdAt: timestamp('created_at').defaultNow(),
-  },
-  (table) => ({
-    uniqueTarget: unique().on(table.guildId, table.targetId),
-    guildIndex: index('automod_wl_guild_idx').on(table.guildId),
-    targetIndex: index('automod_wl_target_idx').on(table.targetId),
-  }),
-);
-
-/**
- * Automod Logs Table
- */
 export const automodActionEnum = pgEnum('automod_action', [
   'warn',
   'timeout',
@@ -267,14 +245,80 @@ export const automodActionEnum = pgEnum('automod_action', [
   'delete',
 ]);
 
+export const automodSettings = pgTable(
+  'automod_settings',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    guildId: text('guild_id').notNull(),
+    discordRuleId: text('discord_rule_id'),
+    name: text('name').notNull(),
+    eventType: automodEventEnum('event_type').default('message_send'),
+    triggerType: automodTriggerEnum('trigger_type').notNull(),
+    triggerMetadata: jsonb('trigger_metadata').$type<{
+      keyword_filter?: string[];
+      regex_patterns?: string[];
+      presets?: number[];
+      mention_total_limit?: number;
+    }>(),
+    actions: jsonb('actions').$type<
+      {
+        type: 'block_message' | 'send_alert' | 'timeout';
+        metadata?: {
+          channel_id?: string;
+          duration_seconds?: number;
+        };
+      }[]
+    >(),
+    exemptRoles: text('exempt_roles').array().default([]),
+    exemptChannels: text('exempt_channels').array().default([]),
+    enabled: boolean('enabled').default(true),
+    punishment: automodPunishmentEnum('punishment').default('warn'),
+    timeoutDuration: text('timeout_duration'),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+    updatedAt: timestamp('updated_at')
+      .defaultNow()
+      .$onUpdate(() => new Date())
+      .notNull(),
+  },
+  (table) => ({
+    guildIndex: index('automod_settings_guild_idx').on(table.guildId),
+    discordRuleUnique: unique().on(table.guildId, table.discordRuleId),
+    enabledIndex: index('automod_settings_enabled_idx').on(table.guildId, table.enabled),
+  }),
+);
+
+/**
+ * Automod Whitelist Table
+ */
+export const automodWhitelist = pgTable(
+  'automod_whitelist',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    guildId: text('guild_id').notNull(),
+    type: automodWhitelistTypeEnum('type').notNull(),
+    targetId: text('target_id').notNull(),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+  },
+  (table) => ({
+    uniqueTarget: unique().on(table.guildId, table.type, table.targetId),
+    guildIndex: index('automod_wl_guild_idx').on(table.guildId),
+    targetIndex: index('automod_wl_target_idx').on(table.targetId),
+  }),
+);
+
+/**
+ * Automod Logs Table
+ */
 export const automodLogs = pgTable(
   'automod_logs',
   {
     id: uuid('id').defaultRandom().primaryKey(),
     guildId: text('guild_id').notNull(),
     userId: text('user_id').notNull(),
-    action: automodActionEnum('action').notNull(),
+    ruleId: uuid('rule_id').references(() => automodSettings.id),
     rule: text('rule'),
+    action: automodActionEnum('action').notNull(),
+    triggerType: automodTriggerEnum('trigger_type'),
     content: text('content'),
     moderatorId: text('moderator_id'),
     createdAt: timestamp('created_at').defaultNow().notNull(),
@@ -283,5 +327,6 @@ export const automodLogs = pgTable(
     guildIndex: index('automod_logs_guild_idx').on(table.guildId),
     userIndex: index('automod_logs_user_idx').on(table.userId),
     actionIndex: index('automod_logs_action_idx').on(table.action),
+    ruleIndex: index('automod_logs_rule_idx').on(table.ruleId),
   }),
 );

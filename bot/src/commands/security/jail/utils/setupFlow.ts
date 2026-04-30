@@ -1,4 +1,5 @@
 import { ChannelType } from 'discord.js';
+import { logger } from '@/utils/logger';
 import { buildJailSetupProgressUI } from '@/commands/security/jail/ui/setup/ProgressUI';
 import { buildJailSetupCompleteUI } from '@/commands/security/jail/ui/setup/CompleteUI';
 
@@ -27,7 +28,7 @@ async function applyJailPermissions(guild: any, role: any, jailChannelId: string
         SendMessages: false,
       });
     } catch (err) {
-      console.error(`Failed to update channel ${ch.id}`, err);
+      logger.error(`Failed to update channel ${ch.id}`, err);
     }
   }
 }
