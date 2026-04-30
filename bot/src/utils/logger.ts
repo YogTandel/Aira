@@ -1,9 +1,7 @@
-// logger.ts
-import chalk, { type ChalkInstance } from 'chalk';
 import pino from 'pino';
+import chalk, { type ChalkInstance } from 'chalk';
 
 // ─── Custom level definitions ────────────────────────────────────────────────
-
 const customLevels = {
   error: 50,
   warn: 40,
@@ -15,7 +13,6 @@ const customLevels = {
 type LogLevel = keyof typeof customLevels;
 
 // ─── Chalk color map ─────────────────────────────────────────────────────────
-
 const colorMap: Record<LogLevel, ChalkInstance> = {
   error: chalk.bold.red,
   warn: chalk.bold.yellow,
@@ -25,11 +22,9 @@ const colorMap: Record<LogLevel, ChalkInstance> = {
 };
 
 // ─── PID (cached once) ───────────────────────────────────────────────────────
-
 const PID = process.pid;
 
 // ─── Timestamp: HH:MM:SS.mmm ─────────────────────────────────────────────────
-
 function getTimestamp(): string {
   const now = new Date();
   const time = now.toTimeString().slice(0, 8);
@@ -39,7 +34,6 @@ function getTimestamp(): string {
 // ─── Pretty-print meta object (like pino-pretty) ─────────────────────────────
 // Renders each top-level key on its own indented line.
 // Nested objects/arrays get JSON-formatted with indentation.
-
 function prettyMeta(obj: object, indent = '    '): string {
   const lines: string[] = [];
 
@@ -72,7 +66,6 @@ function prettyMeta(obj: object, indent = '    '): string {
 }
 
 // ─── Normalize any meta to a plain object ────────────────────────────────────
-
 function normalizeMeta(meta: unknown): object | undefined {
   if (meta === undefined || meta === null) return undefined;
   if (meta instanceof Error) return { err: meta };
@@ -84,18 +77,15 @@ function normalizeMeta(meta: unknown): object | undefined {
 }
 
 // ─── Format the header line ───────────────────────────────────────────────────
-// [HH:MM:SS.mmm] LEVEL (pid): message
-
 function formatHeader(level: LogLevel, message: string): string {
   const color = colorMap[level] ?? chalk.white;
   const timestamp = chalk.gray(`[${getTimestamp()}]`);
-  const levelStr = color(level.toUpperCase().padEnd(7)); // align: SUCCESS is longest
+  const levelStr = color(level.toUpperCase().padEnd(7));
   const pid = chalk.gray(`(${PID})`);
   return `${timestamp} ${levelStr} ${pid}: ${color(message)}`;
 }
 
 // ─── Pino instance (production structured JSON) ──────────────────────────────
-
 const pinoInstance = pino({
   customLevels,
   useOnlyCustomLevels: false,
@@ -103,7 +93,6 @@ const pinoInstance = pino({
 });
 
 // ─── Write handler ───────────────────────────────────────────────────────────
-
 function write(level: LogLevel, message: string, meta?: unknown): void {
   const numericLevel = customLevels[level];
   const thresholdLevel = (process.env.LOG_LEVEL as LogLevel) ?? 'debug';
@@ -129,7 +118,6 @@ function write(level: LogLevel, message: string, meta?: unknown): void {
 }
 
 // ─── Public API ──────────────────────────────────────────────────────────────
-
 export const logger = {
   error: (msg: string, meta?: unknown) => write('error', msg, meta),
   warn: (msg: string, meta?: unknown) => write('warn', msg, meta),
