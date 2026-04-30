@@ -5,6 +5,7 @@ import { MessageFlags, PermissionsBitField } from 'discord.js';
 import { buildJailResetUI } from '@/commands/security/jail/ui/reset/ResetUI';
 import { buildJailResetTimeoutUI } from '@/commands/security/jail/ui/reset/TimeoutUI';
 import { buildJailResetCancelledUI } from '@/commands/security/jail/ui/reset/CancelledUI';
+import { buildErrorReply, buildUnauthorizedUI } from '@/commands/automod/ui/ErrorUI';
 
 import { hasJailAccess } from '@/commands/security/jail/utils/jailPermission';
 import { handleJailResetFlow } from '@/commands/security/jail/utils/resetFlow';
@@ -31,20 +32,16 @@ export async function execute(interaction: any) {
    * USER PERMISSION CHECK
    */
   if (!allowed) {
-    return interaction.reply({
-      content: `${icons.cross} No permission.`,
-      flags: MessageFlags.Ephemeral,
-    });
+    return interaction.reply(buildUnauthorizedUI());
   }
 
   /**
    * BOT PERMISSION CHECK
    */
   if (!hasRequiredPermissions(interaction.guild)) {
-    return interaction.reply({
-      content: `${icons.cross} Missing permissions: Manage Roles / Channels`,
-      flags: MessageFlags.Ephemeral,
-    });
+    return interaction.reply(
+      buildErrorReply('Missing Permissions', 'I need: Manage Roles, Manage Channels'),
+    );
   }
 
   /**
@@ -64,10 +61,9 @@ export async function execute(interaction: any) {
 
   collector.on('collect', async (i: any) => {
     if (i.user.id !== interaction.user.id) {
-      return i.reply({
-        content: `${icons.cross} You cannot use this interaction.`,
-        flags: MessageFlags.Ephemeral,
-      });
+      return i.reply(
+        buildErrorReply('Not Authorized', 'Only the command executor can use this interaction'),
+      );
     }
 
     /**
@@ -82,10 +78,7 @@ export async function execute(interaction: any) {
       } catch (err) {
         logger.error('JAIL RESET ERROR:', err);
 
-        return i.editReply({
-          content: `${icons.cross} Reset failed.`,
-          components: [],
-        });
+        return i.editReply(buildErrorReply('Reset Failed', 'An error occurred while resetting'));
       }
     }
 
@@ -126,14 +119,16 @@ export async function executePrefix(message: any) {
    * USER PERMISSION CHECK
    */
   if (!allowed) {
-    return message.reply(`${icons.cross} No permission.`);
+    return message.reply(buildUnauthorizedUI());
   }
 
   /**
    * BOT PERMISSION CHECK
    */
   if (!hasRequiredPermissions(message.guild)) {
-    return message.reply(`${icons.cross} Missing permissions: Manage Roles / Channels`);
+    return message.reply(
+      buildErrorReply('Missing Permissions', 'I need: Manage Roles, Manage Channels'),
+    );
   }
 
   /**
@@ -152,10 +147,9 @@ export async function executePrefix(message: any) {
 
   collector.on('collect', async (i: any) => {
     if (i.user.id !== message.author.id) {
-      return i.reply({
-        content: `${icons.cross} You cannot use this interaction.`,
-        flags: MessageFlags.Ephemeral,
-      });
+      return i.reply(
+        buildErrorReply('Not Authorized', 'Only the command executor can use this interaction'),
+      );
     }
 
     /**
@@ -170,10 +164,7 @@ export async function executePrefix(message: any) {
       } catch (err) {
         logger.error('JAIL RESET ERROR:', err);
 
-        return i.editReply({
-          content: `${icons.cross} Reset failed.`,
-          components: [],
-        });
+        return i.editReply(buildErrorReply('Reset Failed', 'An error occurred while resetting'));
       }
     }
 

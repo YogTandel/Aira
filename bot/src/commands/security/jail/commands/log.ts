@@ -9,6 +9,7 @@ import { buildJailLogStatusUI } from '@/commands/security/jail/ui/log/StatusUI';
 import { buildJailLogSuccessUI } from '@/commands/security/jail/ui/log/SuccessUI';
 import { buildJailLogDisabledUI } from '@/commands/security/jail/ui/log/DisabledUI';
 import { buildJailLogNotSetupUI } from '@/commands/security/jail/ui/log/NotSetupUI';
+import { buildErrorReply } from '@/commands/automod/ui/ErrorUI';
 
 /**
  * GET SETTINGS
@@ -44,10 +45,7 @@ export async function execute(interaction: any) {
    */
   if (action === 'set') {
     if (!channel || channel.type !== ChannelType.GuildText) {
-      return interaction.reply({
-        content: `${icons.cross} Please select a text channel.`,
-        flags: MessageFlags.Ephemeral,
-      });
+      return interaction.reply(buildErrorReply('Invalid Input', 'Please select a valid text channel'));
     }
 
     await db
@@ -116,7 +114,7 @@ export async function executePrefix(message: any, args: string[]) {
     const channel = message.mentions.channels.first();
 
     if (!channel || channel.type !== ChannelType.GuildText) {
-      return message.reply(`${icons.cross} Mention a valid text channel.`);
+      return message.reply(buildErrorReply('Invalid Input', 'Please mention a valid text channel'));
     }
 
     await db

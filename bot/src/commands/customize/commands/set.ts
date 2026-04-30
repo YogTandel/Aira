@@ -6,6 +6,7 @@ import { enqueueProfileUpdate } from '@/utils/profileQueue';
 import { buildcustomizeContainer } from '@/commands/customize/ui/buildUI';
 import { sendErrorLog, sendSuccessLog } from '@/utils/webhookLogger';
 import { applyGuildProfile } from '@/commands/customize/utils/applyGuildProfile';
+import { buildErrorReply } from '@/commands/automod/ui/ErrorUI';
 
 export async function execute(interaction: any) {
   await interaction.deferReply();
@@ -62,7 +63,9 @@ export async function execute(interaction: any) {
     });
   } catch (err) {
     await sendErrorLog(err, 'Customize Set');
-    return interaction.editReply({ content: `${icons.cross} Failed` });
+    return interaction.editReply(
+      buildErrorReply('Operation Failed', 'An error occurred while updating the bot profile'),
+    );
   }
 }
 
@@ -108,6 +111,8 @@ export async function executePrefix(message: any, args: string[]) {
     });
   } catch (err) {
     await sendErrorLog(err, 'Customize Set Prefix');
-    return message.reply(`${icons.cross} Failed`);
+    return message.reply(
+      buildErrorReply('Operation Failed', 'An error occurred while updating the bot profile'),
+    );
   }
 }

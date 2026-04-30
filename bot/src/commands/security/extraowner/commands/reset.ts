@@ -9,6 +9,7 @@ import { buildExtraOwnerResetEmptyUI } from '@/commands/security/extraowner/ui/r
 import { buildExtraOwnerResetCancelUI } from '@/commands/security/extraowner/ui/reset/CancelUI';
 import { buildExtraOwnerResetConfirmUI } from '@/commands/security/extraowner/ui/reset/ConfirmUI';
 import { buildExtraOwnerResetSuccessUI } from '@/commands/security/extraowner/ui/reset/SuccessUI';
+import { buildErrorReply } from '@/commands/automod/ui/ErrorUI';
 
 /**
  * SLASH
@@ -47,10 +48,7 @@ export async function execute(interaction: any) {
      * ONLY COMMAND USER
      */
     if (i.user.id !== interaction.user.id) {
-      return i.reply({
-        content: `${icons.cross} You cannot use this interaction.`,
-        flags: MessageFlags.Ephemeral,
-      });
+      return i.reply(buildErrorReply('Not Authorized', 'Only the command executor can use this interaction'));
     }
 
     /**
@@ -122,10 +120,7 @@ export async function executePrefix(message: any) {
      * ONLY COMMAND USER
      */
     if (i.user.id !== message.author.id) {
-      return i.reply({
-        content: `${icons.cross} You cannot use this interaction.`,
-        flags: MessageFlags.Ephemeral,
-      });
+      return i.reply(buildErrorReply('Not Authorized', 'Only the command executor can use this interaction'));
     }
 
     /**

@@ -4,6 +4,7 @@ import { MessageFlags } from 'discord.js';
 import { sendErrorLog, sendSuccessLog } from '@/utils/webhookLogger';
 import { buildAntinukeToggleUI } from '@/commands/security/antinuke/ui/ToggleUI';
 import { setAntinukeState } from '@/commands/security/antinuke/services/antinukeService';
+import { buildErrorReply } from '@/commands/automod/ui/ErrorUI';
 
 export async function execute(interaction: any) {
   try {
@@ -25,10 +26,7 @@ export async function execute(interaction: any) {
 
     logger.error(`Failed to enable antinuke in guild ${interaction.guild.id} (slash): ${err}`);
 
-    return interaction.reply({
-      content: `${icons.cross} Failed to enable antinuke`,
-      flags: MessageFlags.Ephemeral,
-    });
+    return interaction.reply(buildErrorReply('Operation Failed', 'Failed to enable antinuke'));
   }
 }
 
@@ -53,6 +51,6 @@ export async function executePrefix(message: any) {
   } catch (err) {
     await sendErrorLog(err, 'antinuke enable (prefix)', message.client);
     logger.error(`Failed to enable antinuke in guild ${message.guild.id} (prefix): ${err}`);
-    return message.reply(`${icons.cross} Failed to enable antinuke`);
+    return message.reply(buildErrorReply('Operation Failed', 'Failed to enable antinuke'));
   }
 }

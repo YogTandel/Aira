@@ -4,6 +4,7 @@ import { buildWhitelistResetUI } from '@/commands/security/whitelist/ui/ResetUI'
 import { buildNoPermissionUI } from '@/commands/security/antinuke/ui/PunishmentUI';
 import { resetWhitelistGuild } from '@/commands/security/whitelist/utils/whitelistService';
 import { hasWhitelistAccess } from '@/commands/security/whitelist/utils/whitelistPermission';
+import { buildErrorReply } from '@/commands/automod/ui/ErrorUI';
 
 /**
  * SLASH COMMAND
@@ -27,9 +28,7 @@ export async function execute(interaction: any) {
   } catch (err) {
     logger.error('RESET ERROR:', err);
 
-    return interaction.editReply({
-      content: '❌ Failed to reset whitelist.',
-    });
+    return interaction.editReply(buildErrorReply('Operation Failed', 'Failed to reset whitelist'));
   }
 }
 
@@ -50,6 +49,6 @@ export async function executePrefix(message: any) {
   } catch (err) {
     logger.error('RESET PREFIX ERROR:', err);
 
-    return message.reply('❌ Failed to reset whitelist.');
+    return message.reply(buildErrorReply('Operation Failed', 'Failed to reset whitelist'));
   }
 }

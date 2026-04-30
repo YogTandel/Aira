@@ -5,6 +5,7 @@ import { buildAutomodConfigTimeoutUI } from '@/commands/automod/ui/config/Timeou
 import { buildAutomodConfigCancelledUI } from '@/commands/automod/ui/config/CancelledUI';
 
 import { handleAutomodConfigFlow } from '@/commands/automod/utils/configFlow';
+import { buildErrorReply } from '@/commands/automod/ui/ErrorUI';
 
 /**
  * SLASH
@@ -22,10 +23,7 @@ export async function execute(interaction: any) {
 
   collector.on('collect', async (i: any) => {
     if (i.user.id !== interaction.user.id) {
-      return i.reply({
-        content: `❌ You cannot use this interaction.`,
-        flags: MessageFlags.Ephemeral,
-      });
+      return i.reply(buildErrorReply('Not Authorized', 'Only the command executor can use this interaction'));
     }
 
     if (i.customId === 'automod_setup_start') {
@@ -72,10 +70,7 @@ export async function executePrefix(message: any) {
 
   collector.on('collect', async (i: any) => {
     if (i.user.id !== message.author.id) {
-      return i.reply({
-        content: `❌ You cannot use this interaction.`,
-        flags: MessageFlags.Ephemeral,
-      });
+      return i.reply(buildErrorReply('Not Authorized', 'Only the command executor can use this interaction'));
     }
 
     if (i.customId === 'automod_setup_start') {

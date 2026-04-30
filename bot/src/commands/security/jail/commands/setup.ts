@@ -6,6 +6,7 @@ import { buildJailSetupUI } from '@/commands/security/jail/ui/setup/SetupUI';
 import { buildJailSetupTimeoutUI } from '@/commands/security/jail/ui/setup/TimeoutUI';
 import { buildJailSetupCancelledUI } from '@/commands/security/jail/ui/setup/CancelledUI';
 import { buildJailSetupAlreadyUI } from '@/commands/security/jail/ui/setup/AlreadySetupUI';
+import { buildErrorReply } from '@/commands/automod/ui/ErrorUI';
 
 import { hasJailAccess } from '@/commands/security/jail/utils/jailPermission';
 import { buildNoPermissionUI } from '@/commands/security/antinuke/ui/PunishmentUI';
@@ -44,10 +45,9 @@ export async function execute(interaction: any) {
   }
 
   if (!hasRequiredPermissions(interaction.guild)) {
-    return interaction.reply({
-      content: `${icons.cross} Missing permissions: Manage Roles / Channels`,
-      flags: MessageFlags.Ephemeral,
-    });
+    return interaction.reply(
+      buildErrorReply('Missing Permissions', 'I need: Manage Roles, Manage Channels'),
+    );
   }
 
   const existing = await db
@@ -84,10 +84,9 @@ export async function execute(interaction: any) {
 
   collector.on('collect', async (i: any) => {
     if (i.user.id !== interaction.user.id) {
-      return i.reply({
-        content: `${icons.cross} You cannot use this interaction.`,
-        flags: MessageFlags.Ephemeral,
-      });
+      return i.reply(
+        buildErrorReply('Not Authorized', 'Only the command executor can use this interaction'),
+      );
     }
 
     if (i.customId === 'jail_setup_continue') {
@@ -99,10 +98,7 @@ export async function execute(interaction: any) {
       } catch (err) {
         logger.error('JAIL SETUP ERROR:', err);
 
-        return i.editReply({
-          content: `${icons.cross} Setup failed.`,
-          components: [],
-        });
+        return i.editReply(buildErrorReply('Setup Failed', 'An error occurred while setting up'));
       }
     }
 
@@ -135,7 +131,9 @@ export async function executePrefix(message: any) {
   if (!allowed) return message.reply(buildNoPermissionUI(message.author));
 
   if (!hasRequiredPermissions(message.guild)) {
-    return message.reply(`${icons.cross} Missing permissions`);
+    return message.reply(
+      buildErrorReply('Missing Permissions', 'I need: Manage Roles, Manage Channels'),
+    );
   }
 
   const existing = await db
@@ -171,10 +169,9 @@ export async function executePrefix(message: any) {
 
   collector.on('collect', async (i: any) => {
     if (i.user.id !== message.author.id) {
-      return i.reply({
-        content: `${icons.cross} You cannot use this interaction.`,
-        flags: MessageFlags.Ephemeral,
-      });
+      return i.reply(
+        buildErrorReply('Not Authorized', 'Only the command executor can use this interaction'),
+      );
     }
 
     if (i.customId === 'jail_setup_continue') {
@@ -186,10 +183,7 @@ export async function executePrefix(message: any) {
       } catch (err) {
         logger.error('JAIL SETUP ERROR:', err);
 
-        return i.editReply({
-          content: `${icons.cross} Setup failed.`,
-          components: [],
-        });
+        return i.editReply(buildErrorReply('Setup Failed', 'An error occurred while setting up'));
       }
     }
 

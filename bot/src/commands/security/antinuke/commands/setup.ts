@@ -2,6 +2,7 @@ import { icons } from '@/utils/icons';
 import { logger } from '@/utils/logger';
 import { MessageFlags } from 'discord.js';
 import { buildAntinukeSetupUI } from '@/commands/security/antinuke/ui/SetupUI';
+import { buildErrorReply } from '@/commands/automod/ui/ErrorUI';
 
 /**
  * ⚡ SLASH
@@ -37,10 +38,7 @@ export async function execute(interaction: any) {
     logger.error('Antinuke setup error:', err);
 
     if (!interaction.replied) {
-      await interaction.reply({
-        content: `${icons.cross} Failed to load setup UI`,
-        flags: MessageFlags.Ephemeral,
-      });
+      await interaction.reply(buildErrorReply('Operation Failed', 'Failed to load setup UI'));
     }
   }
 }
@@ -73,6 +71,6 @@ export async function executePrefix(message: any) {
     }, 120000);
   } catch (err) {
     logger.error('Antinuke setup prefix error:', err);
-    return message.reply(`${icons.cross} Failed to load setup UI`);
+    return message.reply(buildErrorReply('Operation Failed', 'Failed to load setup UI'));
   }
 }

@@ -13,6 +13,7 @@ import { buildMissingTargetUI } from '@/commands/security/whitelist/ui/MissingTa
 
 import { mapWhitelistToKeys } from '@/commands/security/whitelist/utils/whitelistMapper';
 import { hasWhitelistAccess } from '@/commands/security/whitelist/utils/whitelistPermission';
+import { buildErrorReply } from '@/commands/automod/ui/ErrorUI';
 
 /**
  * SLASH
@@ -55,9 +56,7 @@ export async function execute(interaction: any) {
   } catch (err) {
     logger.error('ADD ERROR:', err);
 
-    return interaction.editReply({
-      content: `${icons.cross} Failed to load whitelist.`,
-    });
+    return interaction.editReply(buildErrorReply('Operation Failed', 'Failed to load whitelist'));
   }
 }
 
@@ -94,6 +93,6 @@ export async function executePrefix(message: any) {
   } catch (err) {
     logger.error('ADD PREFIX ERROR:', err);
 
-    return message.reply(`${icons.cross} Failed to load whitelist.`);
+    return message.reply(buildErrorReply('Operation Failed', 'Failed to load whitelist'));
   }
 }
