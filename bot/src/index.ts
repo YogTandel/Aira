@@ -28,7 +28,7 @@ import { loadCommands } from '@/handlers/commandHandler';
 import { handleMention } from '@/handlers/mentionHandler';
 import { buildStatsUI } from '@/commands/stats/ui/buildStatsUI';
 import { handleAntinukeButtons } from '@/handlers/antinuke/buttons';
-import { handleAutomodPunishmentSelect } from '@/commands/automod/commands/punishment';
+import { handleAutomodPunishmentSelect, handleAutomodPunishmentRefresh } from '@/commands/automod/commands/punishment';
 import { buildDMUI, buildOnboardingUI } from '@/ui/buildOnboardingUI';
 import { handleWhitelistInteractions } from '@/handlers/whitelist/buttons';
 import { handleWhitelistManage } from '@/handlers/whitelist/whitelistHandler';
@@ -147,6 +147,12 @@ client.on('interactionCreate', async (interaction) => {
        */
       const handledAntinuke = await handleAntinukeButtons(interaction);
       if (handledAntinuke) return;
+
+      /**
+       * AUTOMOD PUNISHMENT REFRESH BUTTON
+       */
+      const handledAutomodRefresh = await handleAutomodPunishmentRefresh(interaction);
+      if (handledAutomodRefresh) return;
     }
 
     /**

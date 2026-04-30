@@ -1,5 +1,7 @@
 import {
   ActionRowBuilder,
+  ButtonBuilder,
+  ButtonStyle,
   ContainerBuilder,
   SectionBuilder,
   StringSelectMenuBuilder,
@@ -9,6 +11,7 @@ import {
 import { icons } from '@/utils/icons';
 
 const RULE_ORDER = ['spam', 'mention_spam', 'keyword_preset', 'keyword'] as const;
+const INACTIVITY_TIMEOUT = 60000; // 1 minute in milliseconds
 
 const RULE_LABELS: Record<string, string> = {
   spam: 'Anti Spam',
@@ -30,7 +33,13 @@ type RuleRow = {
   enabled: boolean | null;
 };
 
-export function buildAutomodPunishmentUI(client: any, guild: any, user: any, rules: RuleRow[]) {
+export function buildAutomodPunishmentUI(
+  client: any,
+  guild: any,
+  user: any,
+  rules: RuleRow[],
+  isTimedOut: boolean = false,
+) {
   const icon = guild?.iconURL?.({ size: 1024 }) || client.user.displayAvatarURL();
 
   const container = new ContainerBuilder()
@@ -81,6 +90,7 @@ export function buildAutomodPunishmentUI(client: any, guild: any, user: any, rul
           new StringSelectMenuBuilder()
             .setCustomId(`automod_punishment_${rule.triggerType}`)
             .setPlaceholder(`${label}: ${currentLabel}`)
+            .setDisabled(isTimedOut)
             .addOptions([
               {
                 label: 'Warn (Block Message)',
@@ -111,5 +121,66 @@ export function buildAutomodPunishmentUI(client: any, guild: any, user: any, rul
       );
   }
 
+  // Add inactivity timeout warning if timed out
+  if (isTimedOut) {
+    container
+      .addSeparatorComponents()
+      .addSectionComponents(
+        new SectionBuilder()
+          .addTextDisplayComponents(
+            new TextDisplayBuilder().setContent(
+              [
+                `**${icons.warn} Session Inactive**`,
+                ``,
+                `> Your session has been inactive for 1 minute. Dropdowns are now disabled.`,
+                `> Please use \`/automod punishment\` to make new changes.`,
+              ].join('\n'),
+            ),
+          )
+          .setButtonAccessory(
+            new ButtonBuilder()
+              .setCustomId('automod_punishment_refresh')
+              .setLabel('Refresh Session')
+              .setStyle(ButtonStyle.Primary),
+          ),
+      );
+  }
+
   return container;
+}
+
+export function createInactivityManager(eventEmitter?: any) {
+  let inactivityTimer: NodeJS.Timeout | null = null;
+  let isTimedOut = false;
+
+  const resetInactivityTimer = () => {
+    if (inactivityTimer) clearTimeout(inactivityTimer);
+
+    isTimedOut = false;
+
+    inactivityTimer = setTimeout(() => {
+      isTimedOut = true;
+      eventEmitter?.emit?.('timeout', true);
+    }, INACTIVITY_TIMEOUT);
+  };
+
+  const isSessionTimedOut = () => isTimedOut;
+
+  const refreshSession = () => {
+    isTimedOut = false;
+    resetInactivityTimer();
+  };
+
+  const cleanup = () => {
+    if (inactivityTimer) clearTimeout(inactivityTimer);
+  };
+
+  resetInactivityTimer();
+
+  return {
+    resetInactivityTimer,
+    isSessionTimedOut,
+    refreshSession,
+    cleanup,
+  };
 }
