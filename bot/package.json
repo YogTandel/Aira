@@ -18,11 +18,11 @@
     "url": "https://github.com/YogTandel/Aira"
   },
   "dependencies": {
-    "@libsql/client": "^0.17.2",
-    "@sentry/node": "^10.50.0",
+    "@libsql/client": "^0.17.3",
+    "@sentry/node": "^10.51.0",
     "boxen": "^8.0.1",
     "chalk": "^5.6.2",
-    "cloudinary": "^2.9.0",
+    "cloudinary": "^2.10.0",
     "discord.js": "^14.26.3",
     "dotenv": "^17.4.2",
     "drizzle-orm": "^0.45.2",
@@ -32,8 +32,7 @@
     "postgres": "^3.4.9",
     "sharp": "^0.34.5",
     "streamifier": "^0.1.1",
-    "systeminformation": "^5.31.5",
-    "winston": "^3.19.0"
+    "systeminformation": "^5.31.5"
   },
   "scripts": {
     "dev": "nodemon",

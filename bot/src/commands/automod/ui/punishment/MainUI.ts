@@ -5,6 +5,7 @@ import {
   ContainerBuilder,
   RoleSelectMenuBuilder,
   SectionBuilder,
+  SeparatorBuilder,
   StringSelectMenuBuilder,
   ChannelSelectMenuBuilder,
   TextDisplayBuilder,
@@ -14,7 +15,7 @@ import {
 import { icons } from '@/utils/icons';
 
 const RULE_ORDER = ['spam', 'mention_spam', 'keyword_preset', 'keyword'] as const;
-const INACTIVITY_TIMEOUT = 60000; // 1 minute in milliseconds
+const INACTIVITY_TIMEOUT = 60000;
 
 const RULE_LABELS: Record<string, string> = {
   spam: 'Anti Spam',
@@ -43,7 +44,8 @@ export function buildAutomodPunishmentUI(
   rules: RuleRow[],
   isTimedOut: boolean = false,
 ) {
-  const icon = guild?.iconURL?.({ size: 1024 }) || client.user.displayAvatarURL();
+  // Null-safe icon fallback — ThumbnailBuilder.setURL() throws on undefined
+  const icon = guild?.iconURL?.({ size: 1024 }) || client?.user?.displayAvatarURL?.();
 
   const container = new ContainerBuilder()
     .addSectionComponents(
@@ -59,8 +61,9 @@ export function buildAutomodPunishmentUI(
         )
         .setThumbnailAccessory(new ThumbnailBuilder().setURL(icon)),
     )
-    .addSeparatorComponents();
+    .addSeparatorComponents(new SeparatorBuilder());
 
+  // Empty state
   if (rules.length === 0) {
     container.addTextDisplayComponents(
       new TextDisplayBuilder().setContent(
@@ -71,9 +74,7 @@ export function buildAutomodPunishmentUI(
   }
 
   const sorted = [...rules].sort(
-    (a, b) =>
-      RULE_ORDER.indexOf(a.triggerType as (typeof RULE_ORDER)[number]) -
-      RULE_ORDER.indexOf(b.triggerType as (typeof RULE_ORDER)[number]),
+    (a, b) => RULE_ORDER.indexOf(a.triggerType as any) - RULE_ORDER.indexOf(b.triggerType as any),
   );
 
   for (const rule of sorted) {
@@ -98,25 +99,25 @@ export function buildAutomodPunishmentUI(
               {
                 label: 'Warn (Block Message)',
                 value: 'warn',
-                description: 'Block the triggering message only',
+                description: 'Block the message only',
                 default: punishment === 'warn',
               },
               {
                 label: 'Timeout',
                 value: 'timeout',
-                description: 'Temporarily mute the user',
+                description: 'Mute user',
                 default: punishment === 'timeout',
               },
               {
                 label: 'Kick',
                 value: 'kick',
-                description: 'Kick the user from the server',
+                description: 'Kick user',
                 default: punishment === 'kick',
               },
               {
                 label: 'Ban',
                 value: 'ban',
-                description: 'Permanently ban the user',
+                description: 'Ban user',
                 default: punishment === 'ban',
               },
             ]),
@@ -124,20 +125,17 @@ export function buildAutomodPunishmentUI(
       );
   }
 
-  // Add exempt roles & channels section
+  // Exempt roles & channels section
   container
-    .addSeparatorComponents()
-    .addSectionComponents(
-      new SectionBuilder()
-        .addTextDisplayComponents(
-          new TextDisplayBuilder().setContent(
-            [
-              `**${icons.shield} Exclude Roles & Channels**`,
-              ``,
-              `> Select roles and channels to exclude from AutoMod.`,
-            ].join('\n'),
-          ),
-        ),
+    .addSeparatorComponents(new SeparatorBuilder())
+    .addTextDisplayComponents(
+      new TextDisplayBuilder().setContent(
+        [
+          `**${icons.shield} Exclude Roles & Channels**`,
+          ``,
+          `> Select roles and channels to exclude from AutoMod.`,
+        ].join('\n'),
+      ),
     )
     .addActionRowComponents(
       new ActionRowBuilder<RoleSelectMenuBuilder>().addComponents(
@@ -159,35 +157,37 @@ export function buildAutomodPunishmentUI(
       ),
     );
 
-  // Add inactivity timeout warning if timed out
+  // Timeout notice
   if (isTimedOut) {
     container
-      .addSeparatorComponents()
-      .addSectionComponents(
-        new SectionBuilder()
-          .addTextDisplayComponents(
-            new TextDisplayBuilder().setContent(
-              [
-                `**${icons.warn} Session Inactive**`,
-                ``,
-                `> Your session has been inactive for 1 minute. Dropdowns are now disabled.`,
-                `> Please use \`/automod punishment\` to make new changes.`,
-              ].join('\n'),
-            ),
-          )
-          .setButtonAccessory(
-            new ButtonBuilder()
-              .setCustomId('automod_punishment_refresh')
-              .setLabel('Refresh Session')
-              .setStyle(ButtonStyle.Primary),
-          ),
+      .addSeparatorComponents(new SeparatorBuilder())
+      .addTextDisplayComponents(
+        new TextDisplayBuilder().setContent(
+          [
+            `**${icons.warn} Session Inactive**`,
+            ``,
+            `> Session expired (1 min).`,
+            `> Run command again.`,
+          ].join('\n'),
+        ),
+      )
+      .addActionRowComponents(
+        new ActionRowBuilder<ButtonBuilder>().addComponents(
+          new ButtonBuilder()
+            .setCustomId('automod_punishment_refresh')
+            .setLabel('Refresh Session')
+            .setStyle(ButtonStyle.Primary),
+        ),
       );
   }
 
   return container;
 }
 
-export function createInactivityManager(onTimeout?: (messageId: string) => Promise<void>, messageId?: string) {
+export function createInactivityManager(
+  onTimeout?: (messageId: string) => Promise<void>,
+  messageId?: string,
+) {
   let inactivityTimer: NodeJS.Timeout | null = null;
   let isTimedOut = false;
 
