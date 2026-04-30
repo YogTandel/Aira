@@ -173,3 +173,32 @@ export async function removeExemptRoleFromAllRules(guildId: string, roleId: stri
       .where(eq(automodSettings.id, rule.id));
   }
 }
+
+/** Sync Discord AutoMod rule permissions back to database */
+export async function syncDiscordAutomodRulesToDB(guild: any, guildId: string) {
+  try {
+    const discordRules = await guild.autoModerationRules.fetch();
+    const dbRules = await getAutomodRules(guildId);
+
+    for (const dbRule of dbRules) {
+      if (!dbRule.discordRuleId) continue;
+
+      const discordRule = discordRules.get(dbRule.discordRuleId);
+      if (!discordRule) continue;
+
+      // Sync exempt roles from Discord back to database
+      const exemptRoles = discordRule.exemptRoles?.map((r: any) => r.id) ?? [];
+      const exemptChannels = discordRule.exemptChannels?.map((c: any) => c.id) ?? [];
+
+      await db
+        .update(automodSettings)
+        .set({
+          exemptRoles,
+          exemptChannels: exemptChannels.length > 0 ? exemptChannels : null,
+        })
+        .where(eq(automodSettings.id, dbRule.id));
+    }
+  } catch (error) {
+    console.error('Failed to sync Discord AutoMod rules to DB:', error);
+  }
+}

@@ -3,10 +3,13 @@ import {
   ButtonBuilder,
   ButtonStyle,
   ContainerBuilder,
+  RoleSelectMenuBuilder,
   SectionBuilder,
   StringSelectMenuBuilder,
+  ChannelSelectMenuBuilder,
   TextDisplayBuilder,
   ThumbnailBuilder,
+  ChannelType,
 } from 'discord.js';
 import { icons } from '@/utils/icons';
 
@@ -121,6 +124,41 @@ export function buildAutomodPunishmentUI(
       );
   }
 
+  // Add exempt roles & channels section
+  container
+    .addSeparatorComponents()
+    .addSectionComponents(
+      new SectionBuilder()
+        .addTextDisplayComponents(
+          new TextDisplayBuilder().setContent(
+            [
+              `**${icons.shield} Exclude Roles & Channels**`,
+              ``,
+              `> Select roles and channels to exclude from AutoMod.`,
+            ].join('\n'),
+          ),
+        ),
+    )
+    .addActionRowComponents(
+      new ActionRowBuilder<RoleSelectMenuBuilder>().addComponents(
+        new RoleSelectMenuBuilder()
+          .setCustomId('automod_exclude_roles')
+          .setPlaceholder('Select roles to exclude')
+          .setMaxValues(25)
+          .setDisabled(isTimedOut),
+      ),
+    )
+    .addActionRowComponents(
+      new ActionRowBuilder<ChannelSelectMenuBuilder>().addComponents(
+        new ChannelSelectMenuBuilder()
+          .setCustomId('automod_exclude_channels')
+          .setPlaceholder('Select channels to exclude')
+          .addChannelTypes(ChannelType.GuildText, ChannelType.GuildVoice)
+          .setMaxValues(25)
+          .setDisabled(isTimedOut),
+      ),
+    );
+
   // Add inactivity timeout warning if timed out
   if (isTimedOut) {
     container
@@ -149,7 +187,7 @@ export function buildAutomodPunishmentUI(
   return container;
 }
 
-export function createInactivityManager(eventEmitter?: any) {
+export function createInactivityManager(onTimeout?: (messageId: string) => Promise<void>, messageId?: string) {
   let inactivityTimer: NodeJS.Timeout | null = null;
   let isTimedOut = false;
 
@@ -158,9 +196,11 @@ export function createInactivityManager(eventEmitter?: any) {
 
     isTimedOut = false;
 
-    inactivityTimer = setTimeout(() => {
+    inactivityTimer = setTimeout(async () => {
       isTimedOut = true;
-      eventEmitter?.emit?.('timeout', true);
+      if (onTimeout && messageId) {
+        await onTimeout(messageId);
+      }
     }, INACTIVITY_TIMEOUT);
   };
 

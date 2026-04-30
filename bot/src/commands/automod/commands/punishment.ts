@@ -1,5 +1,9 @@
 import { MessageFlags } from 'discord.js';
 import { buildAutomodPunishmentUI, createInactivityManager } from '@/commands/automod/ui/punishment/MainUI';
+import { db } from '@/db';
+import { automodSettings } from '@/db/schema';
+import { eq } from 'drizzle-orm';
+import { icons } from '@/utils/icons';
 import {
   getAutomodRules,
   setAutomodRulePunishment,
@@ -7,8 +11,17 @@ import {
   type AutomodTriggerType,
 } from '@/commands/automod/db/automodDb';
 
-// Store inactivity managers per message/interaction ID
-const inactivityManagers = new Map<string, ReturnType<typeof createInactivityManager>>();
+// Store inactivity managers and interaction context per message/interaction ID
+const inactivityManagers = new Map<
+  string,
+  {
+    manager: ReturnType<typeof createInactivityManager>;
+    interaction: any;
+    client: any;
+    guild: any;
+    user: any;
+  }
+>();
 
 async function fetchRulesForUI(guildId: string) {
   const rows = await getAutomodRules(guildId);
@@ -19,15 +32,49 @@ async function fetchRulesForUI(guildId: string) {
   }));
 }
 
+async function updateUIOnTimeout(messageId: string) {
+  const context = inactivityManagers.get(messageId);
+  if (!context) return;
+
+  try {
+    const rules = await fetchRulesForUI(context.guild.id);
+    const interactionToUpdate = context.interaction;
+
+    await interactionToUpdate.editReply({
+      components: [
+        buildAutomodPunishmentUI(
+          context.client,
+          context.guild,
+          context.user,
+          rules,
+          true, // Mark as timed out
+        ),
+      ],
+      flags: MessageFlags.IsComponentsV2,
+    });
+  } catch (error) {
+    console.error('Failed to update UI on timeout:', error);
+  }
+}
+
 /**
  * SLASH
  */
 export async function execute(interaction: any) {
   const rules = await fetchRulesForUI(interaction.guild.id);
-  const inactivityMgr = createInactivityManager();
   const messageId = interaction.id;
   
-  inactivityManagers.set(messageId, inactivityMgr);
+  // Create manager with timeout callback
+  const manager = createInactivityManager(updateUIOnTimeout, messageId);
+  const inactivityMgr = manager;
+
+  inactivityManagers.set(messageId, {
+    manager: inactivityMgr,
+    interaction,
+    client: interaction.client,
+    guild: interaction.guild,
+    user: interaction.user,
+  });
 
   return interaction.reply({
     components: [
@@ -48,10 +95,19 @@ export async function execute(interaction: any) {
  */
 export async function executePrefix(message: any) {
   const rules = await fetchRulesForUI(message.guild.id);
-  const inactivityMgr = createInactivityManager();
   const messageId = message.id;
-  
-  inactivityManagers.set(messageId, inactivityMgr);
+
+  // Create manager with timeout callback
+  const manager = createInactivityManager(updateUIOnTimeout, messageId);
+  const inactivityMgr = manager;
+
+  inactivityManagers.set(messageId, {
+    manager: inactivityMgr,
+    interaction: { editReply: (opts: any) => message.edit(opts) },
+    client: message.client,
+    guild: message.guild,
+    user: message.author,
+  });
 
   return message.reply({
     components: [
@@ -78,12 +134,13 @@ export async function handleAutomodPunishmentSelect(interaction: any): Promise<b
   if (!id.startsWith('automod_punishment_')) return false;
 
   const messageId = interaction.message.id;
-  const inactivityMgr = inactivityManagers.get(messageId);
+  const context = inactivityManagers.get(messageId);
+  const inactivityMgr = context?.manager;
 
   // Check if session is timed out
   if (inactivityMgr?.isSessionTimedOut?.()) {
     await interaction.reply({
-      content: 'Your session has timed out. Please use `/automod punishment` to make new changes.',
+      content: `${icons.warn} Your session has timed out. Please use \`/automod punishment\` to make new changes.`,
       flags: MessageFlags.Ephemeral,
     });
     return true;
@@ -120,9 +177,100 @@ export async function handleAutomodPunishmentSelect(interaction: any): Promise<b
 }
 
 /**
- * BUTTON HANDLER — Refresh Session Button
- * Handles: automod_punishment_refresh
+ * ROLE SELECT HANDLER — Exclude roles from AutoMod
+ * Handles: automod_exclude_roles
  */
+export async function handleAutomodExcludeRoles(interaction: any): Promise<boolean> {
+  if (!interaction.isRoleSelectMenu()) return false;
+
+  const id: string = interaction.customId;
+  if (id !== 'automod_exclude_roles') return false;
+
+  const selectedRoleIds = interaction.values;
+  const guildId = interaction.guild.id;
+
+  try {
+    // Update all AutoMod rules with exempt roles
+    const rules = await getAutomodRules(guildId);
+    for (const rule of rules) {
+      if (!rule.discordRuleId) continue;
+
+      await interaction.guild.autoModerationRules
+        .edit(rule.discordRuleId, { exemptRoles: selectedRoleIds })
+        .catch(() => null);
+
+      // Also update database
+      await db
+        .update(automodSettings)
+        .set({ exemptRoles: selectedRoleIds })
+        .where(eq(automodSettings.id, rule.id));
+    }
+
+    const roleList = selectedRoleIds.length > 0 
+      ? `<@&${selectedRoleIds.join('> <@&')}>`
+      : 'None';
+
+    await interaction.reply({
+      content: `${icons.tick} Exempt roles updated: ${roleList}`,
+      flags: MessageFlags.Ephemeral,
+    });
+  } catch (error) {
+    await interaction.reply({
+      content: `${icons.cross} Failed to update exempt roles.`,
+      flags: MessageFlags.Ephemeral,
+    });
+  }
+
+  return true;
+}
+
+/**
+ * CHANNEL SELECT HANDLER — Exclude channels from AutoMod
+ * Handles: automod_exclude_channels
+ */
+export async function handleAutomodExcludeChannels(interaction: any): Promise<boolean> {
+  if (!interaction.isChannelSelectMenu()) return false;
+
+  const id: string = interaction.customId;
+  if (id !== 'automod_exclude_channels') return false;
+
+  const selectedChannelIds = interaction.values;
+  const guildId = interaction.guild.id;
+
+  try {
+    // Update all AutoMod rules with exempt channels
+    const rules = await getAutomodRules(guildId);
+    for (const rule of rules) {
+      if (!rule.discordRuleId) continue;
+
+      await interaction.guild.autoModerationRules
+        .edit(rule.discordRuleId, { exemptChannels: selectedChannelIds })
+        .catch(() => null);
+
+      // Also update database
+      await db
+        .update(automodSettings)
+        .set({ exemptChannels: selectedChannelIds.length > 0 ? selectedChannelIds : null })
+        .where(eq(automodSettings.id, rule.id));
+    }
+
+    const channelList = selectedChannelIds.length > 0 
+      ? `<#${selectedChannelIds.join('> <#')}>`
+      : 'None';
+
+    await interaction.reply({
+      content: `${icons.tick} Exempt channels updated: ${channelList}`,
+      flags: MessageFlags.Ephemeral,
+    });
+  } catch (error) {
+    await interaction.reply({
+      content: `${icons.cross} Failed to update exempt channels.`,
+      flags: MessageFlags.Ephemeral,
+    });
+  }
+
+  return true;
+}
 export async function handleAutomodPunishmentRefresh(interaction: any): Promise<boolean> {
   if (!interaction.isButton()) return false;
 
@@ -130,7 +278,8 @@ export async function handleAutomodPunishmentRefresh(interaction: any): Promise<
   if (id !== 'automod_punishment_refresh') return false;
 
   const messageId = interaction.message.id;
-  const inactivityMgr = inactivityManagers.get(messageId);
+  const context = inactivityManagers.get(messageId);
+  const inactivityMgr = context?.manager;
 
   // Refresh the session
   inactivityMgr?.refreshSession?.();

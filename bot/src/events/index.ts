@@ -14,6 +14,7 @@ import guildUpdateHandler from '@/events/guild/guildUpdate';
 import channelDeleteHandler from '@/events/guild/channelDelete';
 import webhookUpdateHandler from '@/events/guild/webhookUpdate';
 import channelCreateHandler from '@/events/guild/channelCreate';
+import automodActionHandler from '@/events/guild/automodAction';
 import { logger } from '@/utils/logger';
 
 export function registerEvents(client: any) {
@@ -61,6 +62,9 @@ export function registerEvents(client: any) {
   client.on('guildScheduledEventCreate', eventHandler);
   client.on('guildScheduledEventDelete', eventHandler);
   client.on('guildScheduledEventUpdate', eventHandler);
+
+  // AUTOMOD ACTION
+  client.on('autoModerationActionExecution', automodActionHandler);
 
   logger.info('✅ Antinuke events registered');
 }

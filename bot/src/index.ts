@@ -13,6 +13,12 @@ import {
   MessageFlags,
   PermissionsBitField,
 } from 'discord.js';
+import {
+  handleAutomodPunishmentSelect,
+  handleAutomodPunishmentRefresh,
+  handleAutomodExcludeRoles,
+  handleAutomodExcludeChannels,
+} from '@/commands/automod/commands/punishment';
 import 'dotenv/config';
 import { db } from '@/db';
 import { env } from '@/config/env';
@@ -28,7 +34,6 @@ import { loadCommands } from '@/handlers/commandHandler';
 import { handleMention } from '@/handlers/mentionHandler';
 import { buildStatsUI } from '@/commands/stats/ui/buildStatsUI';
 import { handleAntinukeButtons } from '@/handlers/antinuke/buttons';
-import { handleAutomodPunishmentSelect, handleAutomodPunishmentRefresh } from '@/commands/automod/commands/punishment';
 import { buildDMUI, buildOnboardingUI } from '@/ui/buildOnboardingUI';
 import { handleWhitelistInteractions } from '@/handlers/whitelist/buttons';
 import { handleWhitelistManage } from '@/handlers/whitelist/whitelistHandler';
@@ -182,6 +187,16 @@ client.on('interactionCreate', async (interaction) => {
 
       if (id.startsWith('automod_punishment_')) {
         const handled = await handleAutomodPunishmentSelect(interaction);
+        if (handled) return;
+      }
+
+      if (id === 'automod_exclude_roles') {
+        const handled = await handleAutomodExcludeRoles(interaction);
+        if (handled) return;
+      }
+
+      if (id === 'automod_exclude_channels') {
+        const handled = await handleAutomodExcludeChannels(interaction);
         if (handled) return;
       }
 
