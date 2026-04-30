@@ -6,7 +6,7 @@ import { enqueueProfileUpdate } from '@/utils/profileQueue';
 import { buildcustomizeContainer } from '@/commands/customize/ui/buildUI';
 import { sendErrorLog, sendSuccessLog } from '@/utils/webhookLogger';
 import { applyGuildProfile } from '@/commands/customize/utils/applyGuildProfile';
-import { buildErrorReply } from '@/commands/automod/ui/ErrorUI';
+import { buildErrorReply } from '@/ui/ErrorUI';
 
 export async function execute(interaction: any) {
   await interaction.deferReply();

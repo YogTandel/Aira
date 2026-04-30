@@ -4,7 +4,7 @@ import { buildWhitelistResetUI } from '@/commands/security/whitelist/ui/ResetUI'
 import { buildNoPermissionUI } from '@/commands/security/antinuke/ui/PunishmentUI';
 import { resetWhitelistGuild } from '@/commands/security/whitelist/utils/whitelistService';
 import { hasWhitelistAccess } from '@/commands/security/whitelist/utils/whitelistPermission';
-import { buildErrorReply } from '@/commands/automod/ui/ErrorUI';
+import { buildErrorReply } from '@/ui/ErrorUI';
 
 /**
  * SLASH COMMAND

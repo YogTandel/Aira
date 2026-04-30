@@ -4,7 +4,7 @@ import { MessageFlags } from 'discord.js';
 import { sendErrorLog, sendSuccessLog } from '@/utils/webhookLogger';
 import { buildAntinukeToggleUI } from '@/commands/security/antinuke/ui/ToggleUI';
 import { setAntinukeState } from '@/commands/security/antinuke/services/antinukeService';
-import { buildErrorReply } from '@/commands/automod/ui/ErrorUI';
+import { buildErrorReply } from '@/ui/ErrorUI';
 
 export async function execute(interaction: any) {
   try {

@@ -19,7 +19,7 @@ import { buildJailExtraOwnerUI } from '@/commands/security/jail/ui/add/ExtraOwne
 import { buildAlreadyJailedUI } from '@/commands/security/jail/ui/add/AlreadyJailedUI';
 import { buildJailInvalidUsageUI } from '@/commands/security/jail/ui/add/InvalidUsageUI';
 import { buildJailRoleHierarchyUI } from '@/commands/security/jail/ui/add/RoleHierarchyUI';
-import { buildErrorReply } from '@/commands/automod/ui/ErrorUI';
+import { buildErrorReply } from '@/ui/ErrorUI';
 
 /**
  * ROLE HIERARCHY CHECK
@@ -199,7 +199,9 @@ export async function execute(interaction: any) {
 
   collector.on('collect', async (i: any) => {
     if (i.user.id !== interaction.user.id) {
-      return i.reply(buildErrorReply('Not Authorized', 'Only the command executor can use this interaction'));
+      return i.reply(
+        buildErrorReply('Not Authorized', 'Only the command executor can use this interaction'),
+      );
     }
 
     /**
@@ -305,7 +307,9 @@ export async function executePrefix(message: any) {
 
   collector.on('collect', async (i: any) => {
     if (i.user.id !== message.author.id) {
-      return i.reply(buildErrorReply('Not Authorized', 'Only the command executor can use this interaction'));
+      return i.reply(
+        buildErrorReply('Not Authorized', 'Only the command executor can use this interaction'),
+      );
     }
 
     if (i.customId === 'confirm_jail') {

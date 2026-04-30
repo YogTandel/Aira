@@ -5,7 +5,7 @@ import { MessageFlags, PermissionsBitField } from 'discord.js';
 import { buildJailResetUI } from '@/commands/security/jail/ui/reset/ResetUI';
 import { buildJailResetTimeoutUI } from '@/commands/security/jail/ui/reset/TimeoutUI';
 import { buildJailResetCancelledUI } from '@/commands/security/jail/ui/reset/CancelledUI';
-import { buildErrorReply, buildUnauthorizedUI } from '@/commands/automod/ui/ErrorUI';
+import { buildErrorReply, buildUnauthorizedUI } from '@/ui/ErrorUI';
 
 import { hasJailAccess } from '@/commands/security/jail/utils/jailPermission';
 import { handleJailResetFlow } from '@/commands/security/jail/utils/resetFlow';

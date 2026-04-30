@@ -13,7 +13,7 @@ import { buildMissingTargetUI } from '@/commands/security/whitelist/ui/MissingTa
 
 import { mapWhitelistToKeys } from '@/commands/security/whitelist/utils/whitelistMapper';
 import { hasWhitelistAccess } from '@/commands/security/whitelist/utils/whitelistPermission';
-import { buildErrorReply } from '@/commands/automod/ui/ErrorUI';
+import { buildErrorReply } from '@/ui/ErrorUI';
 
 /**
  * SLASH
