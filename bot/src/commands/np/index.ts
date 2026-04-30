@@ -1,10 +1,11 @@
-import { SlashCommandBuilder, MessageFlags } from 'discord.js';
 import { icons } from '@/utils/icons';
 import { logger } from '@/utils/logger';
 import { sendErrorLog } from '@/utils/webhookLogger';
+import { SlashCommandBuilder, MessageFlags } from 'discord.js';
 
-import * as add from './commands/add';
-import * as remove from './commands/remove';
+import * as add from '@/commands/np/commands/add';
+import * as remove from '@/commands/np/commands/remove';
+
 import { isDev } from '@/commands/np/utils/isDev';
 import { getBotProfile } from '@/utils/getBotProfile';
 import { buildNPContainer } from '@/commands/np/ui/ui';
