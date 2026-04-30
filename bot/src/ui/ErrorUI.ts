@@ -1,12 +1,5 @@
-import {
-  ContainerBuilder,
-  SectionBuilder,
-  SeparatorBuilder,
-  SeparatorSpacingSize,
-  TextDisplayBuilder,
-  MessageFlags,
-} from 'discord.js';
 import { icons } from '@/utils/icons';
+import { ContainerBuilder, SectionBuilder, TextDisplayBuilder, MessageFlags } from 'discord.js';
 
 /**
  * Generic error UI for operation failures
