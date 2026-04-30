@@ -4,12 +4,11 @@ import { db } from '@/db';
 import { eq } from 'drizzle-orm';
 import { extraOwners } from '@/db/schema';
 
-import { icons } from '@/utils/icons';
+import { buildErrorReply } from '@/commands/automod/ui/ErrorUI';
 import { buildExtraOwnerResetEmptyUI } from '@/commands/security/extraowner/ui/reset/EmptyUI';
 import { buildExtraOwnerResetCancelUI } from '@/commands/security/extraowner/ui/reset/CancelUI';
 import { buildExtraOwnerResetConfirmUI } from '@/commands/security/extraowner/ui/reset/ConfirmUI';
 import { buildExtraOwnerResetSuccessUI } from '@/commands/security/extraowner/ui/reset/SuccessUI';
-import { buildErrorReply } from '@/ui/ErrorUI';
 
 /**
  * SLASH

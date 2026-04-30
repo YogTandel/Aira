@@ -1,8 +1,6 @@
-import { icons } from '@/utils/icons';
 import { logger } from '@/utils/logger';
-import { MessageFlags } from 'discord.js';
+import { buildErrorReply } from '@/commands/automod/ui/ErrorUI';
 import { buildAntinukeSetupUI } from '@/commands/security/antinuke/ui/SetupUI';
-import { buildErrorReply } from '@/ui/ErrorUI';
 
 /**
  * ⚡ SLASH

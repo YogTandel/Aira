@@ -3,7 +3,6 @@ import {
   upsertWhitelist,
 } from '@/commands/security/whitelist/utils/whitelistService';
 
-import { icons } from '@/utils/icons';
 import { logger } from '@/utils/logger';
 import { MessageFlags } from 'discord.js';
 
@@ -11,9 +10,9 @@ import { buildWhitelistManageUI } from '@/commands/security/whitelist/ui/ManageU
 import { buildNoPermissionUI } from '@/commands/security/antinuke/ui/PunishmentUI';
 import { buildMissingTargetUI } from '@/commands/security/whitelist/ui/MissingTargetUI';
 
+import { buildErrorReply } from '@/commands/automod/ui/ErrorUI';
 import { mapWhitelistToKeys } from '@/commands/security/whitelist/utils/whitelistMapper';
 import { hasWhitelistAccess } from '@/commands/security/whitelist/utils/whitelistPermission';
-import { buildErrorReply } from '@/ui/ErrorUI';
 
 /**
  * SLASH

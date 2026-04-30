@@ -1,12 +1,11 @@
-import { icons } from '@/utils/icons';
 import { logger } from '@/utils/logger';
 import { MessageFlags, PermissionsBitField } from 'discord.js';
 
+import { buildErrorReply } from '@/commands/automod/ui/ErrorUI';
 import { buildJailSetupUI } from '@/commands/security/jail/ui/setup/SetupUI';
 import { buildJailSetupTimeoutUI } from '@/commands/security/jail/ui/setup/TimeoutUI';
 import { buildJailSetupCancelledUI } from '@/commands/security/jail/ui/setup/CancelledUI';
 import { buildJailSetupAlreadyUI } from '@/commands/security/jail/ui/setup/AlreadySetupUI';
-import { buildErrorReply } from '@/ui/ErrorUI';
 
 import { hasJailAccess } from '@/commands/security/jail/utils/jailPermission';
 import { buildNoPermissionUI } from '@/commands/security/antinuke/ui/PunishmentUI';

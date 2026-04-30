@@ -1,4 +1,3 @@
-import { icons } from '@/utils/icons';
 import { logger } from '@/utils/logger';
 import { MessageFlags } from 'discord.js';
 
@@ -9,6 +8,7 @@ import { extraOwners, jailedUsers, jailLogs } from '@/db/schema';
 import { sendJailLog } from '@/commands/security/jail/utils/sendJailLog';
 import { getJailSetup } from '@/commands/security/jail/utils/getJailSetup';
 
+import { buildErrorReply } from '@/commands/automod/ui/ErrorUI';
 import { buildJailSuccessUI } from '@/commands/security/jail/ui/add/SuccessUI';
 import { buildJailConfirmUI } from '@/commands/security/jail/ui/add/ConfirmUI';
 import { buildJailTimeoutUI } from '@/commands/security/jail/ui/add/TimeoutUI';
@@ -19,7 +19,6 @@ import { buildJailExtraOwnerUI } from '@/commands/security/jail/ui/add/ExtraOwne
 import { buildAlreadyJailedUI } from '@/commands/security/jail/ui/add/AlreadyJailedUI';
 import { buildJailInvalidUsageUI } from '@/commands/security/jail/ui/add/InvalidUsageUI';
 import { buildJailRoleHierarchyUI } from '@/commands/security/jail/ui/add/RoleHierarchyUI';
-import { buildErrorReply } from '@/ui/ErrorUI';
 
 /**
  * ROLE HIERARCHY CHECK

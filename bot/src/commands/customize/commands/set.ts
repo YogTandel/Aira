@@ -3,10 +3,10 @@ import { icons } from '@/utils/icons';
 import { MessageFlags } from 'discord.js';
 import { botProfiles } from '@/db/schema';
 import { enqueueProfileUpdate } from '@/utils/profileQueue';
-import { buildcustomizeContainer } from '@/commands/customize/ui/buildUI';
+import { buildErrorReply } from '@/commands/automod/ui/ErrorUI';
 import { sendErrorLog, sendSuccessLog } from '@/utils/webhookLogger';
+import { buildcustomizeContainer } from '@/commands/customize/ui/buildUI';
 import { applyGuildProfile } from '@/commands/customize/utils/applyGuildProfile';
-import { buildErrorReply } from '@/ui/ErrorUI';
 
 export async function execute(interaction: any) {
   await interaction.deferReply();

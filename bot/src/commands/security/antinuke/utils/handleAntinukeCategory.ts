@@ -1,8 +1,6 @@
-import { icons } from '@/utils/icons';
 import { logger } from '@/utils/logger';
-import { MessageFlags } from 'discord.js';
+import { buildErrorReply } from '@/commands/automod/ui/ErrorUI';
 import buildAntinukeCategoryUI from '@/commands/security/antinuke/ui/CategoryUI';
-import { buildErrorReply } from '@/ui/ErrorUI';
 
 export async function handleAntinukeCategory(interaction: any, key: string) {
   try {

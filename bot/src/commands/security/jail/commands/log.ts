@@ -1,15 +1,14 @@
-import { icons } from '@/utils/icons';
 import { MessageFlags, ChannelType } from 'discord.js';
 
 import { db } from '@/db';
 import { eq } from 'drizzle-orm';
 import { jailSettings } from '@/db/schema';
 
+import { buildErrorReply } from '@/commands/automod/ui/ErrorUI';
 import { buildJailLogStatusUI } from '@/commands/security/jail/ui/log/StatusUI';
 import { buildJailLogSuccessUI } from '@/commands/security/jail/ui/log/SuccessUI';
 import { buildJailLogDisabledUI } from '@/commands/security/jail/ui/log/DisabledUI';
 import { buildJailLogNotSetupUI } from '@/commands/security/jail/ui/log/NotSetupUI';
-import { buildErrorReply } from '@/ui/ErrorUI';
 
 /**
  * GET SETTINGS

@@ -4,8 +4,8 @@ import { buildAutomodConfigSetupUI } from '@/commands/automod/ui/config/SetupUI'
 import { buildAutomodConfigTimeoutUI } from '@/commands/automod/ui/config/TimeoutUI';
 import { buildAutomodConfigCancelledUI } from '@/commands/automod/ui/config/CancelledUI';
 
+import { buildErrorReply } from '@/commands/automod/ui/ErrorUI';
 import { handleAutomodConfigFlow } from '@/commands/automod/utils/configFlow';
-import { buildErrorReply } from '@/ui/ErrorUI';
 
 /**
  * SLASH
