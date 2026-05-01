@@ -1,7 +1,7 @@
+import { logger } from '@/utils/logger';
 import { getBotProfile } from '@/utils/getBotProfile';
 import { buildHelpContainer } from '@/commands/help/ui/ui';
 import { MessageFlags, SlashCommandBuilder } from 'discord.js';
-import { logger } from '@/utils/logger';
 
 export const data = new SlashCommandBuilder()
   .setName('help')
