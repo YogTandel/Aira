@@ -1,9 +1,9 @@
 import fs from 'fs';
 import path from 'path';
 import 'dotenv/config';
-import { REST, Routes } from 'discord.js';
 import { env } from '@/config/env';
-import { logger } from './utils/logger';
+import { logger } from '@/utils/logger';
+import { REST, Routes } from 'discord.js';
 
 const commands: any[] = [];
 
@@ -17,39 +17,43 @@ function loadCommands() {
       const fullPath = path.join(dir, item);
       const stat = fs.statSync(fullPath);
 
-      // 📁 if folder → go deeper
+      // 📁 if folder → check for index.ts
       if (stat.isDirectory()) {
-        readDir(fullPath);
+        const indexPath = path.join(fullPath, 'index.ts');
+
+        // Check if index.ts exists in this folder
+        if (fs.existsSync(indexPath)) {
+          try {
+            delete require.cache[require.resolve(indexPath)];
+            const command = require(indexPath);
+
+            if (!command?.data) {
+              logger.warn(`⚠️ Skipping ${indexPath} (no data)`);
+            } else {
+              const json = command.data.toJSON();
+
+              // 🔥 VALIDATION
+              if (!json.name || !json.description) {
+                logger.error(`❌ INVALID COMMAND → ${indexPath}`);
+                logger.debug('Invalid command JSON', json);
+              } else {
+                commands.push(json);
+                logger.info(`✅ Loaded: ${json.name}`);
+              }
+            }
+          } catch (err) {
+            logger.error(`Failed loading ${indexPath}`, err);
+          }
+        } else {
+          // No index.ts in this folder → recurse into subdirectories
+          readDir(fullPath);
+        }
         continue;
       }
 
-      // 📄 only load index.ts
+      // Skip all files (index.ts should only be loaded from folders)
       if (item !== 'index.ts') continue;
-
-      try {
-        delete require.cache[require.resolve(fullPath)];
-
-        const command = require(fullPath);
-
-        if (!command?.data) {
-          logger.warn(`⚠️ Skipping ${fullPath} (no data)`);
-          continue;
-        }
-
-        const json = command.data.toJSON();
-
-        // 🔥 VALIDATION
-        if (!json.name || !json.description) {
-          logger.error(`❌ INVALID COMMAND → ${fullPath}`);
-          logger.debug('Invalid command JSON', json);
-          continue;
-        }
-
-        commands.push(json);
-        logger.info(`✅ Loaded: ${json.name}`);
-      } catch (err) {
-        logger.error(`Failed loading ${fullPath}`, err);
-      }
+      logger.debug(`⏭️  Skipping ${fullPath}`);
     }
   }
 
