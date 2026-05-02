@@ -16,6 +16,7 @@ import {
   type AutomodPunishment,
   type AutomodTriggerType,
 } from '@/commands/automod/db/automodDb';
+import { getPunishmentActionType } from '@/commands/automod/utils/punishmentMapping';
 
 import { db } from '@/db';
 import { eq } from 'drizzle-orm';
@@ -189,23 +190,44 @@ export async function handleAutomodPunishmentSelect(interaction: any): Promise<b
 
   if (!guildId) return false;
 
-  await setAutomodRulePunishment(guildId, triggerType, punishment);
+  try {
+    // Update database
+    await setAutomodRulePunishment(guildId, triggerType, punishment);
 
-  const rules = await fetchRulesForUI(guildId);
+    // Get the Discord rule and update it
+    const rules = await getAutomodRules(guildId);
+    const rule = rules.find((r) => r.triggerType === triggerType);
 
-  await interaction.deferUpdate();
-  await interaction.editReply({
-    components: [
-      buildAutomodPunishmentUI(
-        interaction.client,
-        interaction.guild,
-        interaction.user,
-        rules,
-        inactivityMgr?.isSessionTimedOut?.() ?? false,
-      ),
-    ],
-    flags: MessageFlags.IsComponentsV2,
-  });
+    if (rule?.discordRuleId) {
+      const actionType = getPunishmentActionType(punishment);
+      if (actionType) {
+        logger.info(
+          `[Punishment] Updating Discord rule ${rule.discordRuleId} action to ${actionType}`,
+        );
+        await interaction.guild.autoModerationRules
+          .edit(rule.discordRuleId, { actions: [{ type: actionType }] })
+          .catch((err: any) => logger.error('[Punishment] Failed to update Discord rule:', err));
+      }
+    }
+
+    const allRules = await getAutomodRules(guildId);
+
+    await interaction.deferUpdate();
+    await interaction.editReply({
+      components: [
+        buildAutomodPunishmentUI(
+          interaction.client,
+          interaction.guild,
+          interaction.user,
+          allRules,
+          inactivityMgr?.isSessionTimedOut?.() ?? false,
+        ),
+      ],
+      flags: MessageFlags.IsComponentsV2,
+    });
+  } catch (error) {
+    logger.error('[Punishment] Failed to update punishment:', error);
+  }
 
   return true;
 }

@@ -13,6 +13,7 @@ import {
   ChannelType,
 } from 'discord.js';
 import { icons } from '@/utils/icons';
+import { getAvailablePunishments } from '@/commands/automod/utils/punishmentMapping';
 
 const RULE_ORDER = ['spam', 'mention_spam', 'keyword_preset', 'keyword'] as const;
 const INACTIVITY_TIMEOUT = 60000;
@@ -27,8 +28,6 @@ const RULE_LABELS: Record<string, string> = {
 const PUNISHMENT_LABELS: Record<string, string> = {
   warn: 'Warn (Block Message)',
   timeout: 'Timeout',
-  kick: 'Kick',
-  ban: 'Ban',
 };
 
 type RuleRow = {
@@ -83,6 +82,29 @@ export function buildAutomodPunishmentUI(
     const currentLabel = PUNISHMENT_LABELS[punishment] ?? punishment;
     const status = rule.enabled ? `${icons.tick} Enabled` : `${icons.cross} Disabled`;
 
+    // Get available punishments for this rule type
+    const availablePunishments = getAvailablePunishments(rule.triggerType);
+
+    const allOptions = [
+      {
+        label: 'Warn (Block Message)',
+        value: 'warn',
+        description: 'Block the message only',
+        default: punishment === 'warn',
+      },
+      {
+        label: 'Timeout',
+        value: 'timeout',
+        description: 'Mute user',
+        default: punishment === 'timeout',
+      },
+    ];
+
+    // Filter to only show available punishments
+    const filteredOptions = allOptions.filter((opt) =>
+      availablePunishments.includes(opt.value as any),
+    );
+
     container
       .addTextDisplayComponents(
         new TextDisplayBuilder().setContent(
@@ -95,32 +117,7 @@ export function buildAutomodPunishmentUI(
             .setCustomId(`automod_punishment_${rule.triggerType}`)
             .setPlaceholder(`${label}: ${currentLabel}`)
             .setDisabled(isTimedOut)
-            .addOptions([
-              {
-                label: 'Warn (Block Message)',
-                value: 'warn',
-                description: 'Block the message only',
-                default: punishment === 'warn',
-              },
-              {
-                label: 'Timeout',
-                value: 'timeout',
-                description: 'Mute user',
-                default: punishment === 'timeout',
-              },
-              {
-                label: 'Kick',
-                value: 'kick',
-                description: 'Kick user',
-                default: punishment === 'kick',
-              },
-              {
-                label: 'Ban',
-                value: 'ban',
-                description: 'Ban user',
-                default: punishment === 'ban',
-              },
-            ]),
+            .addOptions(filteredOptions),
         ),
       );
   }

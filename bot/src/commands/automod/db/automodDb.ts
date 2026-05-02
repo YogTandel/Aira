@@ -3,7 +3,7 @@ import { automodSettings, automodWhitelist } from '@/db/schema';
 import { and, eq } from 'drizzle-orm';
 
 export type AutomodTriggerType = 'keyword' | 'spam' | 'keyword_preset' | 'mention_spam';
-export type AutomodPunishment = 'warn' | 'timeout' | 'kick' | 'ban';
+export type AutomodPunishment = 'warn' | 'timeout';
 
 type AutomodAction = {
   type: 'block_message' | 'send_alert' | 'timeout';
@@ -44,6 +44,30 @@ export async function saveAutomodRule(data: {
 
 export async function deleteAutomodRules(guildId: string) {
   await db.delete(automodSettings).where(eq(automodSettings.guildId, guildId));
+}
+
+export async function createAutomodRule(guildId: string, triggerType: AutomodTriggerType) {
+  const ruleName = {
+    spam: 'Anti Spam',
+    mention_spam: 'Mention Spam',
+    keyword_preset: 'Bad Words Filter',
+    keyword: 'Anti Links',
+  }[triggerType];
+
+  await db.insert(automodSettings).values({
+    guildId,
+    discordRuleId: null,
+    name: ruleName || triggerType,
+    triggerType,
+    triggerMetadata: null,
+    actions: [{ type: 'block_message' }],
+    enabled: true,
+    punishment: 'warn',
+  });
+}
+
+export async function deleteAutomodRule(id: string) {
+  await db.delete(automodSettings).where(eq(automodSettings.id, id));
 }
 
 export async function setAutomodEnabled(guildId: string, enabled: boolean) {

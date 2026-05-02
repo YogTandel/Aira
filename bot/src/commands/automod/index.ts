@@ -1,4 +1,5 @@
 import { SlashCommandBuilder } from 'discord.js';
+import { logger } from '@/utils/logger';
 
 import * as logs from '@/commands/automod/commands/log';
 import * as help from '@/commands/automod/commands/help';
@@ -7,6 +8,9 @@ import * as config from '@/commands/automod/commands/config';
 import * as enable from '@/commands/automod/commands/enable';
 import * as disable from '@/commands/automod/commands/disable';
 import * as punishment from '@/commands/automod/commands/punishment';
+import * as add from '@/commands/automod/commands/add';
+import * as remove from '@/commands/automod/commands/remove';
+import * as reset from '@/commands/automod/commands/reset';
 
 import { checkAccessAndReply } from '@/commands/customize/utils/checkAccessAndReply';
 
@@ -37,6 +41,49 @@ export const data = new SlashCommandBuilder()
    * PUNISHMENT
    */
   .addSubcommand((sub) => sub.setName('punishment').setDescription('Set automod punishment type'))
+
+  /**
+   * ADD/REMOVE RULES
+   */
+  .addSubcommand((sub) =>
+    sub
+      .setName('add')
+      .setDescription('Add a specific automod rule')
+      .addStringOption((opt) =>
+        opt
+          .setName('rule_type')
+          .setDescription('Rule type to add')
+          .setRequired(true)
+          .addChoices(
+            { name: 'Anti Spam', value: 'spam' },
+            { name: 'Mention Spam', value: 'mention_spam' },
+            { name: 'Bad Words Filter', value: 'keyword_preset' },
+            { name: 'Anti Links', value: 'keyword' },
+          ),
+      ),
+  )
+  .addSubcommand((sub) =>
+    sub
+      .setName('remove')
+      .setDescription('Remove a specific automod rule')
+      .addStringOption((opt) =>
+        opt
+          .setName('rule_type')
+          .setDescription('Rule type to remove')
+          .setRequired(true)
+          .addChoices(
+            { name: 'Anti Spam', value: 'spam' },
+            { name: 'Mention Spam', value: 'mention_spam' },
+            { name: 'Bad Words Filter', value: 'keyword_preset' },
+            { name: 'Anti Links', value: 'keyword' },
+          ),
+      ),
+  )
+
+  /**
+   * RESET
+   */
+  .addSubcommand((sub) => sub.setName('reset').setDescription('Remove all automod rules'))
 
   /**
    * LOG
@@ -99,43 +146,58 @@ export const data = new SlashCommandBuilder()
  * SLASH EXECUTE
  */
 export async function execute(interaction: any) {
-  const sub = interaction.options.getSubcommand();
-  const group = interaction.options.getSubcommandGroup(false);
+  try {
+    const sub = interaction.options.getSubcommand();
+    const group = interaction.options.getSubcommandGroup(false);
 
-  /**
-   * HELP (public)
-   */
-  if (sub === 'help') {
-    return help.execute(interaction);
-  }
+    /**
+     * HELP (public)
+     */
+    if (sub === 'help') {
+      return help.execute(interaction);
+    }
 
-  /**
-   * PERMISSION CHECK
-   */
-  if (!(await checkAccessAndReply(interaction))) return;
+    /**
+     * PERMISSION CHECK
+     */
+    if (!(await checkAccessAndReply(interaction))) return;
 
-  /**
-   * ROOT COMMANDS
-   */
-  if (!group) {
-    if (sub === 'enable') return enable.execute(interaction);
-    if (sub === 'disable') return disable.execute(interaction);
-    if (sub === 'config') return config.execute(interaction);
-    if (sub === 'punishment') return punishment.execute(interaction);
-  }
+    /**
+     * ROOT COMMANDS
+     */
+    if (!group) {
+      if (sub === 'enable') return enable.execute(interaction);
+      if (sub === 'disable') return disable.execute(interaction);
+      if (sub === 'config') return config.execute(interaction);
+      if (sub === 'punishment') return punishment.execute(interaction);
+      if (sub === 'add') return add.execute(interaction);
+      if (sub === 'remove') return remove.execute(interaction);
+      if (sub === 'reset') return reset.execute(interaction);
+    }
 
-  /**
-   * WHITELIST GROUP
-   */
-  if (group === 'wl') {
-    return whitelist.execute(interaction);
-  }
+    /**
+     * WHITELIST GROUP
+     */
+    if (group === 'wl') {
+      return whitelist.execute(interaction);
+    }
 
-  /**
-   * LOGS
-   */
-  if (group === 'logs') {
-    return logs.execute(interaction);
+    /**
+     * LOGS
+     */
+    if (group === 'logs') {
+      return logs.execute(interaction);
+    }
+  } catch (error) {
+    logger.error('[Automod] Unhandled error in execute:', error);
+    try {
+      return interaction.reply({
+        content: '❌ An unexpected error occurred',
+        flags: 64,
+      });
+    } catch (replyError) {
+      logger.error('[Automod] Failed to send error reply:', replyError);
+    }
   }
 }
 
@@ -164,6 +226,9 @@ export async function executePrefix(message: any, args: string[]) {
   if (sub === 'disable') return disable.executePrefix(message);
   if (sub === 'config') return config.executePrefix(message);
   if (sub === 'punishment') return punishment.executePrefix(message);
+  if (sub === 'add') return add.executePrefix(message, args);
+  if (sub === 'remove') return remove.executePrefix(message, args);
+  if (sub === 'reset') return reset.executePrefix(message, args);
 
   /**
    * WHITELIST

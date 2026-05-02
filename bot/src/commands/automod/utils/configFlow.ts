@@ -110,7 +110,26 @@ export async function handleAutomodConfigFlow(interaction: any, i: any) {
         createOptions.triggerMetadata = ruleDef.triggerMetadata;
       }
 
-      const discordRule = await guild.autoModerationRules.create(createOptions);
+      let discordRule;
+      try {
+        discordRule = await guild.autoModerationRules.create(createOptions);
+      } catch (createErr: any) {
+        // If rule already exists (MAX_RULES_OF_TYPE_EXCEEDED), fetch it instead
+        if (createErr?.message?.includes('AUTO_MODERATION_MAX_RULES_OF_TYPE_EXCEEDED')) {
+          logger.info(`[Automod] Rule "${ruleDef.name}" already exists on Discord, fetching existing rule...`);
+          const existingRules = await guild.autoModerationRules.fetch();
+          const existingRule = existingRules.find((r: any) => r.triggerType === ruleDef.triggerType);
+          
+          if (existingRule) {
+            logger.info(`[Automod] Found existing Discord rule for "${ruleDef.name}" (ID: ${existingRule.id})`);
+            discordRule = existingRule;
+          } else {
+            throw createErr;
+          }
+        } else {
+          throw createErr;
+        }
+      }
 
       await saveAutomodRule({
         guildId,

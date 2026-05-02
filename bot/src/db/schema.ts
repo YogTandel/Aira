@@ -216,8 +216,6 @@ export const jailLogs = pgTable(
 export const automodPunishmentEnum = pgEnum('automod_punishment', [
   'warn',
   'timeout',
-  'kick',
-  'ban',
 ]);
 
 export const automodTriggerEnum = pgEnum('automod_trigger_type', [
@@ -240,9 +238,6 @@ export const automodWhitelistTypeEnum = pgEnum('automod_whitelist_type', ['user'
 export const automodActionEnum = pgEnum('automod_action', [
   'warn',
   'timeout',
-  'kick',
-  'ban',
-  'delete',
 ]);
 
 export const automodSettings = pgTable(
