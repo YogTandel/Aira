@@ -12,7 +12,7 @@ export function buildBanDMUI(guild: any, moderator: any, reason?: string) {
             `> **Reason:** ${reason || 'No reason provided'}`,
             `> **Moderator:** ${moderator.username}`,
             ``,
-            `-# Contact the server owner if you believe this is a mistake`,
+            `-# Contact the server owner, admin or mod if you believe this is a mistake`,
           ].join('\n'),
         ),
       )
