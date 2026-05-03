@@ -126,6 +126,18 @@ export async function execute(interaction: any) {
   });
 
   /**
+   * DM
+   */
+  try {
+    await target.send({
+      components: [buildBanDMUI(guild, interaction.user, reason)],
+      flags: MessageFlags.IsComponentsV2,
+    });
+  } catch {
+    logger.error(`[Ban Command] Failed to send DM to ${target.tag} (${target.id})`);
+  }
+
+  /**
    * SUCCESS UI
    */
   return interaction.reply({
