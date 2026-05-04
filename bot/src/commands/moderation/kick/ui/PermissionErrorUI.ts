@@ -11,7 +11,7 @@ export function buildPermissionErrorUI(client: any, guild: any) {
           [
             `${icons.warn} **Permission Error**`,
             ``,
-            `> I don't have permission to ban that user.`,
+            `> I don't have permission to kick that user.`,
             ``,
             `-# Check my role hierarchy`,
           ].join('\n'),
