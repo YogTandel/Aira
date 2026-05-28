@@ -25,6 +25,19 @@ export const botProfiles = pgTable('bot_profiles', {
 });
 
 /**
+ * Bot Presence (global)
+ */
+export const botPresence = pgTable('bot_presence', {
+  id: text('id').primaryKey(),
+  onlineStatus: text('online_status').default('online').notNull(),
+  activityType: text('activity_type'),
+  activityText: text('activity_text'),
+  customStatus: text('custom_status'),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+  updatedAt: timestamp('updated_at').defaultNow().notNull(),
+});
+
+/**
  *  No Prefix Users Table
  */
 export const noPrefixUsers = pgTable('no_prefix_users', {
@@ -213,10 +226,7 @@ export const jailLogs = pgTable(
 /**
  * Automod Settings Table
  */
-export const automodPunishmentEnum = pgEnum('automod_punishment', [
-  'warn',
-  'timeout',
-]);
+export const automodPunishmentEnum = pgEnum('automod_punishment', ['warn', 'timeout']);
 
 export const automodTriggerEnum = pgEnum('automod_trigger_type', [
   'keyword',
@@ -235,10 +245,7 @@ export const automodSettingsActionEnum = pgEnum('automod_action_type', [
 
 export const automodWhitelistTypeEnum = pgEnum('automod_whitelist_type', ['user', 'role']);
 
-export const automodActionEnum = pgEnum('automod_action', [
-  'warn',
-  'timeout',
-]);
+export const automodActionEnum = pgEnum('automod_action', ['warn', 'timeout']);
 
 export const automodSettings = pgTable(
   'automod_settings',

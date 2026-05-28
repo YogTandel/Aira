@@ -1,5 +1,4 @@
 import {
-  ActivityType,
   ContainerBuilder,
   MessageFlags,
   SectionBuilder,
@@ -8,6 +7,10 @@ import {
 } from 'discord.js';
 import { env } from '@/config/env';
 import { icons } from '@/utils/icons';
+import {
+  applyStoredPresence,
+  savePresenceSettings,
+} from '@/commands/customize/utils/presenceSettings';
 
 function buildStatusUI(client: any, title: string, description: string) {
   const icon = client.user.displayAvatarURL({ size: 1024 });
@@ -15,9 +18,7 @@ function buildStatusUI(client: any, title: string, description: string) {
   return new ContainerBuilder().addSectionComponents(
     new SectionBuilder()
       .addTextDisplayComponents(
-        new TextDisplayBuilder().setContent(
-          [`## ${title}`, ``, description].join('\n'),
-        ),
+        new TextDisplayBuilder().setContent([`## ${title}`, ``, description].join('\n')),
       )
       .setThumbnailAccessory(new ThumbnailBuilder().setURL(icon)),
   );
@@ -32,16 +33,8 @@ function normalizeStatus(text: string | null | undefined) {
 }
 
 async function setBotStatus(client: any, text: string) {
-  client.user.setPresence({
-    status: 'online',
-    activities: [
-      {
-        name: text,
-        state: text,
-        type: ActivityType.Custom,
-      },
-    ],
-  });
+  await savePresenceSettings({ customStatus: text });
+  await applyStoredPresence(client);
 }
 
 export async function execute(interaction: any) {

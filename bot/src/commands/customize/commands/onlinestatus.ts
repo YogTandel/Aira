@@ -8,6 +8,10 @@ import {
 } from 'discord.js';
 import { env } from '@/config/env';
 import { icons } from '@/utils/icons';
+import {
+  applyStoredPresence,
+  savePresenceSettings,
+} from '@/commands/customize/utils/presenceSettings';
 
 const ONLINE_STATUSES: Record<string, PresenceStatusData> = {
   online: 'online',
@@ -44,10 +48,8 @@ function normalizeStatus(status: string | null | undefined) {
 }
 
 async function setOnlineStatus(client: any, status: PresenceStatusData) {
-  client.user.setPresence({
-    status,
-    activities: client.user.presence?.activities ?? [],
-  });
+  await savePresenceSettings({ onlineStatus: status });
+  await applyStoredPresence(client);
 }
 
 export async function execute(interaction: any) {

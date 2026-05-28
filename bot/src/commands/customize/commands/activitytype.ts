@@ -1,5 +1,4 @@
 import {
-  ActivityType,
   ContainerBuilder,
   MessageFlags,
   SectionBuilder,
@@ -8,13 +7,14 @@ import {
 } from 'discord.js';
 import { env } from '@/config/env';
 import { icons } from '@/utils/icons';
+import {
+  ACTIVITY_TYPE_VALUES,
+  applyStoredPresence,
+  savePresenceSettings,
+  type StoredActivityType,
+} from '@/commands/customize/utils/presenceSettings';
 
-const ACTIVITY_TYPES: Record<string, ActivityType.Playing | ActivityType.Watching | ActivityType.Listening | ActivityType.Competing> = {
-  playing: ActivityType.Playing,
-  watching: ActivityType.Watching,
-  listening: ActivityType.Listening,
-  competing: ActivityType.Competing,
-};
+const ACTIVITY_TYPES = ACTIVITY_TYPE_VALUES;
 
 function buildActivityTypeUI(client: any, title: string, description: string) {
   const icon = client.user.displayAvatarURL({ size: 1024 });
@@ -44,16 +44,9 @@ function getTypeLabel(type: string) {
   return type.charAt(0).toUpperCase() + type.slice(1);
 }
 
-async function setBotActivity(client: any, type: keyof typeof ACTIVITY_TYPES, text: string) {
-  client.user.setPresence({
-    status: 'online',
-    activities: [
-      {
-        name: text,
-        type: ACTIVITY_TYPES[type],
-      },
-    ],
-  });
+async function setBotActivity(client: any, type: StoredActivityType, text: string) {
+  await savePresenceSettings({ activityType: type, activityText: text });
+  await applyStoredPresence(client);
 }
 
 export async function execute(interaction: any) {
@@ -86,7 +79,7 @@ export async function execute(interaction: any) {
     });
   }
 
-  await setBotActivity(interaction.client, type as keyof typeof ACTIVITY_TYPES, text);
+  await setBotActivity(interaction.client, type as StoredActivityType, text);
 
   return interaction.reply({
     components: [
@@ -133,7 +126,7 @@ export async function executePrefix(message: any, args: string[]) {
     });
   }
 
-  await setBotActivity(message.client, type as keyof typeof ACTIVITY_TYPES, text);
+  await setBotActivity(message.client, type as StoredActivityType, text);
 
   return message.reply({
     components: [
