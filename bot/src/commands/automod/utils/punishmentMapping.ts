@@ -1,7 +1,7 @@
 /**
  * Discord AutoMod Action Types:
  * 1 = BLOCK_MESSAGE: blocks a member's message
- * 2 = SEND_ALERT_MESSAGE: logs user content to a specified channel  
+ * 2 = SEND_ALERT_MESSAGE: logs user content to a specified channel
  * 3 = TIMEOUT: timeout user (ONLY for KEYWORD and MENTION_SPAM trigger types)
  * 4 = BLOCK_MEMBER_INTERACTION: prevents a member from using text/voice/interactions
  */
@@ -67,7 +67,10 @@ export function getPunishmentActionType(punishment: AutomodPunishment): number {
 /**
  * Check if a trigger type supports a specific punishment
  */
-export function triggerSupportsPunishment(triggerType: string, punishment: AutomodPunishment): boolean {
+export function triggerSupportsPunishment(
+  triggerType: string,
+  punishment: AutomodPunishment,
+): boolean {
   const action = PUNISHMENT_TO_DISCORD_ACTION[punishment];
   const supportedActions = TRIGGER_SUPPORTED_ACTIONS[triggerType] || [1, 2];
   return supportedActions.includes(action);

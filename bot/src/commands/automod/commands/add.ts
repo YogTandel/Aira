@@ -1,8 +1,12 @@
-import { MessageFlags } from 'discord.js';
-import { buildErrorReply, buildSuccessReply, buildErrorReplyForPrefix, buildSuccessReplyForPrefix } from '@/commands/automod/ui/ErrorUI';
-import { icons } from '@/utils/icons';
-import { getAutomodRules, createAutomodRule } from '@/commands/automod/db/automodDb';
+import {
+  buildErrorReply,
+  buildSuccessReply,
+  buildErrorReplyForPrefix,
+  buildSuccessReplyForPrefix,
+} from '@/commands/automod/ui/ErrorUI';
+
 import { logger } from '@/utils/logger';
+import { getAutomodRules, createAutomodRule } from '@/commands/automod/db/automodDb';
 
 const VALID_RULES = ['spam', 'mention_spam', 'keyword_preset', 'keyword'];
 const RULE_NAMES: Record<string, string> = {
@@ -42,11 +46,17 @@ export async function execute(interaction: any) {
 
     // Create the rule
     logger.info(`[Add] Creating rule type: ${ruleType}`);
-    await createAutomodRule(guildId, ruleType as 'spam' | 'mention_spam' | 'keyword_preset' | 'keyword');
+    await createAutomodRule(
+      guildId,
+      ruleType as 'spam' | 'mention_spam' | 'keyword_preset' | 'keyword',
+    );
     logger.info(`[Add] Successfully created rule type: ${ruleType}`);
 
     return interaction.reply(
-      buildSuccessReply(`${RULE_NAMES[ruleType]} Added`, 'This rule has been successfully added to your server.'),
+      buildSuccessReply(
+        `${RULE_NAMES[ruleType]} Added`,
+        'This rule has been successfully added to your server.',
+      ),
     );
   } catch (error) {
     logger.error('[Add] Error occurred:', error);
@@ -85,10 +95,16 @@ export async function executePrefix(message: any, args: string[]) {
     }
 
     // Create the rule
-    await createAutomodRule(guildId, ruleType as 'spam' | 'mention_spam' | 'keyword_preset' | 'keyword');
+    await createAutomodRule(
+      guildId,
+      ruleType as 'spam' | 'mention_spam' | 'keyword_preset' | 'keyword',
+    );
 
     return message.reply(
-      buildSuccessReplyForPrefix(`${RULE_NAMES[ruleType]} Added`, 'This rule has been successfully added to your server.'),
+      buildSuccessReplyForPrefix(
+        `${RULE_NAMES[ruleType]} Added`,
+        'This rule has been successfully added to your server.',
+      ),
     );
   } catch (error) {
     logger.error('Failed to add automod rule (prefix):', error);

@@ -1,11 +1,12 @@
+import { logger } from '@/utils/logger';
 import { MessageFlags } from 'discord.js';
+
+import { buildErrorReply } from '@/commands/automod/ui/ErrorUI';
+import { buildAutomodResetTimeoutUI } from '@/commands/automod/ui/reset/TimeoutUI';
 import { buildAutomodResetConfirmUI } from '@/commands/automod/ui/reset/ConfirmUI';
+import { getAutomodRules, deleteAutomodRule } from '@/commands/automod/db/automodDb';
 import { buildAutomodResetCancelledUI } from '@/commands/automod/ui/reset/CancelledUI';
 import { buildAutomodResetCompletedUI } from '@/commands/automod/ui/reset/CompletedUI';
-import { buildAutomodResetTimeoutUI } from '@/commands/automod/ui/reset/TimeoutUI';
-import { buildErrorReply } from '@/commands/automod/ui/ErrorUI';
-import { getAutomodRules, deleteAutomodRule } from '@/commands/automod/db/automodDb';
-import { logger } from '@/utils/logger';
 
 const RULE_NAMES: Record<string, string> = {
   spam: 'Anti Spam',
@@ -36,7 +37,10 @@ async function performReset(interaction: any, guildId: string) {
             await interaction.guild.autoModerationRules.delete(rule.discordRuleId);
             logger.info(`[Reset] Successfully deleted Discord rule`);
           } catch (discordError) {
-            logger.error(`[Reset] Failed to delete Discord rule ${rule.discordRuleId}:`, discordError);
+            logger.error(
+              `[Reset] Failed to delete Discord rule ${rule.discordRuleId}:`,
+              discordError,
+            );
           }
         }
 
@@ -99,7 +103,9 @@ export async function execute(interaction: any) {
           });
         } catch (error) {
           logger.error('[Reset] Error during confirm:', error);
-          return i.reply(buildErrorReply('Failed to Reset', 'An error occurred while resetting rules'));
+          return i.reply(
+            buildErrorReply('Failed to Reset', 'An error occurred while resetting rules'),
+          );
         }
       }
 
@@ -168,7 +174,9 @@ export async function executePrefix(message: any, args: string[]) {
           });
         } catch (error) {
           logger.error('[Reset PREFIX] Error during confirm:', error);
-          return i.reply(buildErrorReply('Failed to Reset', 'An error occurred while resetting rules'));
+          return i.reply(
+            buildErrorReply('Failed to Reset', 'An error occurred while resetting rules'),
+          );
         }
       }
 
