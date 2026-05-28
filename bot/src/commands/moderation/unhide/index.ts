@@ -1,14 +1,14 @@
 import { ChannelType, MessageFlags, PermissionFlagsBits, SlashCommandBuilder } from 'discord.js';
 
-import { buildCancelUI } from '@/commands/moderation/unhide/ui/CancelUI';
-import { buildUnhideSuccessUI } from '@/commands/moderation/unhide/ui/MainUI';
-import { buildHideSuccessUI } from '@/commands/moderation/unhide/ui/HideSuccessUI';
-import { buildInvalidChannelUI } from '@/commands/moderation/unhide/ui/InvalidChannelUI';
-import { buildNotHiddenUI } from '@/commands/moderation/unhide/ui/NotHiddenUI';
 import {
   checkChannelModerationAccess,
   replyChannelModerationAccessError,
 } from '@/commands/moderation/utils/channelCommandAccess';
+import { buildCancelUI } from '@/commands/moderation/unhide/ui/CancelUI';
+import { buildUnhideSuccessUI } from '@/commands/moderation/unhide/ui/MainUI';
+import { buildNotHiddenUI } from '@/commands/moderation/unhide/ui/NotHiddenUI';
+import { buildHideSuccessUI } from '@/commands/moderation/unhide/ui/HideSuccessUI';
+import { buildInvalidChannelUI } from '@/commands/moderation/unhide/ui/InvalidChannelUI';
 
 const INACTIVITY_TIMEOUT = 60_000;
 const inactivityTimers = new Map<string, ReturnType<typeof setTimeout>>();
