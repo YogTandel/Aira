@@ -39,6 +39,8 @@ import { handleWhitelistInteractions } from '@/handlers/whitelist/buttons';
 import { handleWhitelistManage } from '@/handlers/whitelist/whitelistHandler';
 import buildAntinukeCategoryUI from '@/commands/security/antinuke/ui/CategoryUI';
 import { handleAntinukeCategory } from '@/commands/security/antinuke/utils/handleAntinukeCategory';
+import { handleButton as handleHideButton } from '@/commands/moderation/hide';
+import { handleButton as handleUnhideButton } from '@/commands/moderation/unhide';
 
 initSentry();
 
@@ -158,6 +160,22 @@ client.on('interactionCreate', async (interaction) => {
        */
       const handledAutomodRefresh = await handleAutomodPunishmentRefresh(interaction);
       if (handledAutomodRefresh) return;
+
+      /**
+       * HIDE BUTTONS
+       */
+      if (id.startsWith('hide_toggle:') || id === 'delete_message') {
+        await handleHideButton(interaction);
+        return;
+      }
+
+      /**
+       * UNHIDE BUTTONS
+       */
+      if (id.startsWith('unhide_toggle:') || id === 'unhide_delete_message') {
+        await handleUnhideButton(interaction);
+        return;
+      }
     }
 
     /**
