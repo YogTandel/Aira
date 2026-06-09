@@ -2,11 +2,11 @@ import { logger } from '@/utils/logger';
 import { SlashCommandBuilder, MessageFlags, PermissionFlagsBits } from 'discord.js';
 
 import { buildClearHelpUI } from '@/commands/moderation/clear/ui/HelpUI';
-import { buildNoPermissionUI } from '@/commands/moderation/clear/ui/NoPermissionUI';
-import { buildClearSuccessUI } from '@/commands/moderation/clear/ui/SuccessUI';
-import { buildChannelSuccessUI } from '@/commands/moderation/clear/ui/ChannelUI';
-import { buildUserClearSuccessUI } from '@/commands/moderation/clear/ui/UserUI';
 import { buildClearErrorUI } from '@/commands/moderation/clear/ui/ErrorUI';
+import { buildClearSuccessUI } from '@/commands/moderation/clear/ui/SuccessUI';
+import { buildUserClearSuccessUI } from '@/commands/moderation/clear/ui/UserUI';
+import { buildChannelSuccessUI } from '@/commands/moderation/clear/ui/ChannelUI';
+import { buildNoPermissionUI } from '@/commands/moderation/clear/ui/NoPermissionUI';
 
 const MAX_BULK = 100;
 const MAX_TOTAL = 1000;

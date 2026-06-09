@@ -8,11 +8,7 @@ export function buildClearErrorUI(client: any, guild: any, title: string, descri
     new SectionBuilder()
       .addTextDisplayComponents(
         new TextDisplayBuilder().setContent(
-          [
-            `${icons.cross} **${title}**`,
-            ``,
-            `> ${description}`,
-          ].join('\n'),
+          [`${icons.cross} **${title}**`, ``, `> ${description}`].join('\n'),
         ),
       )
       .setThumbnailAccessory(new ThumbnailBuilder().setURL(icon)),
