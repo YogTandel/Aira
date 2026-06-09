@@ -4,11 +4,11 @@
   "private": true,
   "devDependencies": {
     "@types/bun": "latest",
-    "@types/node": "^25.9.1",
+    "@types/node": "^25.9.2",
     "@types/streamifier": "^0.1.2",
     "drizzle-kit": "^0.31.10",
     "nodemon": "^3.1.14",
-    "tsx": "^4.22.3"
+    "tsx": "^4.22.4"
   },
   "peerDependencies": {
     "typescript": "^6.0.2"
@@ -19,7 +19,7 @@
   },
   "dependencies": {
     "@libsql/client": "^0.17.3",
-    "@sentry/node": "^10.55.0",
+    "@sentry/node": "^10.57.0",
     "boxen": "^8.0.1",
     "chalk": "^5.6.2",
     "cloudinary": "^2.10.0",
@@ -32,7 +32,7 @@
     "postgres": "^3.4.9",
     "sharp": "^0.34.5",
     "streamifier": "^0.1.1",
-    "systeminformation": "^5.31.6"
+    "systeminformation": "^5.31.7"
   },
   "scripts": {
     "dev": "nodemon",
