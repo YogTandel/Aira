@@ -202,7 +202,7 @@ export async function executePrefix(message: any) {
       await member.roles.remove(setup.role.id);
     }
   } catch (err) {
-    logger.error(err);
+    logger.error(String(err));
   }
 
   if (jailData.previousRoles?.length) {
@@ -235,7 +235,7 @@ export async function executePrefix(message: any) {
       });
     }
   } catch (err) {
-    logger.error(err);
+    logger.error(String(err));
   }
 
   return message.reply({

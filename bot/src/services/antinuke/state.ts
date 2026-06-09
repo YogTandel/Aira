@@ -12,7 +12,7 @@ export async function setAntinukeState(guildId: string, enabled: boolean) {
       target: antinuke.guildId,
       set: {
         enabled,
-        updatedAt: new Date(),
+        updatedAt: new Date().toISOString(),
       },
     });
 }

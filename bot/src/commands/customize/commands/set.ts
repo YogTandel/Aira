@@ -30,7 +30,7 @@ export async function execute(interaction: any) {
       .values({ guildId, ...finalData })
       .onConflictDoUpdate({
         target: botProfiles.guildId,
-        set: { ...finalData, updatedAt: new Date() },
+        set: { ...finalData, updatedAt: new Date().toISOString() },
       });
 
     enqueueProfileUpdate({
@@ -90,7 +90,7 @@ export async function executePrefix(message: any, args: string[]) {
       .values({ guildId, ...finalData })
       .onConflictDoUpdate({
         target: botProfiles.guildId,
-        set: { ...finalData, updatedAt: new Date() },
+        set: { ...finalData, updatedAt: new Date().toISOString() },
       });
 
     enqueueProfileUpdate({ client, guildId, name, avatarUrl, bannerUrl });

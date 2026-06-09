@@ -32,7 +32,7 @@ export async function execute(interaction: any) {
       target: antinuke.guildId,
       set: {
         logChannelId: channel.id,
-        updatedAt: new Date(),
+        updatedAt: new Date().toISOString(),
       },
     });
 
@@ -69,7 +69,7 @@ export async function executePrefix(message: any, args: string[]) {
       target: antinuke.guildId,
       set: {
         logChannelId: channel.id,
-        updatedAt: new Date(),
+        updatedAt: new Date().toISOString(),
       },
     });
 

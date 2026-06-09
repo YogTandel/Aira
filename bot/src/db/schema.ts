@@ -1,93 +1,147 @@
+import { sql } from 'drizzle-orm';
 import {
-  boolean,
-  index,
-  integer,
-  jsonb,
-  pgEnum,
-  pgTable,
+  sqliteTable,
   text,
-  timestamp,
-  unique,
-  uuid,
-  varchar,
-} from 'drizzle-orm/pg-core';
+  integer,
+  uniqueIndex,
+  index,
+  customType,
+} from 'drizzle-orm/sqlite-core';
+
+/* ── CUSTOM TYPES ────────────────────────────────────────────────────────── */
+
+/**
+ * JSON object stored as text in SQLite, auto‑serialized/parsed.
+ */
+function jsonField<T>() {
+  return customType<{ data: T; driverData: string }>({
+    dataType() {
+      return 'text';
+    },
+    toDriver(value: T): string {
+      return JSON.stringify(value);
+    },
+    fromDriver(value: string): T {
+      return JSON.parse(value) as T;
+    },
+  });
+}
+
+/**
+ * String array stored as JSON text in SQLite, auto‑serialized/parsed.
+ */
+function textArray() {
+  return customType<{ data: string[]; driverData: string }>({
+    dataType() {
+      return 'text';
+    },
+    toDriver(value: string[]): string {
+      return JSON.stringify(value);
+    },
+    fromDriver(value: string): string[] {
+      return JSON.parse(value) as string[];
+    },
+  });
+}
+
+/* ── TABLES ──────────────────────────────────────────────────────────────── */
 
 /**
  * Bot Profile (per server)
  */
-export const botProfiles = pgTable('bot_profiles', {
+export const botProfiles = sqliteTable('bot_profiles', {
   guildId: text('guild_id').primaryKey(),
   botName: text('bot_name'),
   avatarUrl: text('avatar_url'),
   bannerUrl: text('banner_url'),
-  createdAt: timestamp('created_at').defaultNow().notNull(),
-  updatedAt: timestamp('updated_at').defaultNow().notNull(),
+  createdAt: text('created_at')
+    .default(sql`(CURRENT_TIMESTAMP)`)
+    .notNull(),
+  updatedAt: text('updated_at')
+    .default(sql`(CURRENT_TIMESTAMP)`)
+    .notNull(),
 });
 
 /**
  * Bot Presence (global)
  */
-export const botPresence = pgTable('bot_presence', {
+export const botPresence = sqliteTable('bot_presence', {
   id: text('id').primaryKey(),
   onlineStatus: text('online_status').default('online').notNull(),
   activityType: text('activity_type'),
   activityText: text('activity_text'),
   customStatus: text('custom_status'),
-  createdAt: timestamp('created_at').defaultNow().notNull(),
-  updatedAt: timestamp('updated_at').defaultNow().notNull(),
+  createdAt: text('created_at')
+    .default(sql`(CURRENT_TIMESTAMP)`)
+    .notNull(),
+  updatedAt: text('updated_at')
+    .default(sql`(CURRENT_TIMESTAMP)`)
+    .notNull(),
 });
 
 /**
  *  No Prefix Users Table
  */
-export const noPrefixUsers = pgTable('no_prefix_users', {
-  id: varchar('id', { length: 255 }).primaryKey(),
-  username: varchar('username', { length: 255 }).notNull(),
-  enabled: boolean('enabled').notNull().default(true),
-  createdAt: timestamp('created_at').defaultNow().notNull(),
-  updatedAt: timestamp('updated_at')
-    .defaultNow()
-    .$onUpdate(() => new Date()),
+export const noPrefixUsers = sqliteTable('no_prefix_users', {
+  id: text('id').primaryKey(),
+  username: text('username').notNull(),
+  enabled: integer('enabled', { mode: 'boolean' }).notNull().default(true),
+  createdAt: text('created_at')
+    .default(sql`(CURRENT_TIMESTAMP)`)
+    .notNull(),
+  updatedAt: text('updated_at')
+    .default(sql`(CURRENT_TIMESTAMP)`)
+    .notNull(),
 });
 
 /**
  * Anti Nuke Table
  */
-export const antinuke = pgTable('antinuke', {
-  id: uuid('id').defaultRandom().primaryKey(),
+export const antinuke = sqliteTable('antinuke', {
+  id: text('id')
+    .primaryKey()
+    .$defaultFn(() => crypto.randomUUID()),
   guildId: text('guild_id').notNull().unique(),
-  enabled: boolean('enabled').default(false).notNull(),
+  enabled: integer('enabled', { mode: 'boolean' }).default(false).notNull(),
   logChannelId: text('log_channel_id'),
-  createdAt: timestamp('created_at').defaultNow().notNull(),
-  updatedAt: timestamp('updated_at').defaultNow().notNull(),
+  createdAt: text('created_at')
+    .default(sql`(CURRENT_TIMESTAMP)`)
+    .notNull(),
+  updatedAt: text('updated_at')
+    .default(sql`(CURRENT_TIMESTAMP)`)
+    .notNull(),
 });
-
-/**
- * ENUM
- */
-export const punishmentEnum = pgEnum('antinuke_punishment', ['ban', 'kick', 'timeout']);
 
 /**
  * Anti Nuke Protections
  */
-export const antinukeProtections = pgTable(
+export const antinukeProtections = sqliteTable(
   'antinuke_protections',
   {
-    id: uuid('id').defaultRandom().primaryKey(),
+    id: text('id')
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
     guildId: text('guild_id')
       .notNull()
       .references(() => antinuke.guildId, {
         onDelete: 'cascade',
       }),
     key: text('key').notNull(),
-    enabled: boolean('enabled').default(true).notNull(),
+    enabled: integer('enabled', { mode: 'boolean' }).default(true).notNull(),
     limit: integer('limit').default(0).notNull(),
-    punishment: punishmentEnum('punishment').default('ban').notNull(),
-    createdAt: timestamp('created_at').defaultNow().notNull(),
-    updatedAt: timestamp('updated_at').defaultNow().notNull(),
+    punishment: text('punishment').default('ban').notNull(),
+    createdAt: text('created_at')
+      .default(sql`(CURRENT_TIMESTAMP)`)
+      .notNull(),
+    updatedAt: text('updated_at')
+      .default(sql`(CURRENT_TIMESTAMP)`)
+      .notNull(),
   },
   (table) => ({
-    guildKeyUnique: unique().on(table.guildId, table.key),
+    guildKeyUnique: uniqueIndex('antinuke_protections_guild_key_unique').on(
+      table.guildId,
+      table.key,
+    ),
     guildIndex: index('antinuke_protections_guild_idx').on(table.guildId),
   }),
 );
@@ -95,39 +149,46 @@ export const antinukeProtections = pgTable(
 /**
  * Whitelist Table
  */
-export const whitelistTypeEnum = pgEnum('whitelist_type', ['user', 'role']);
-
-export const whitelist = pgTable(
+export const whitelist = sqliteTable(
   'whitelist',
   {
-    id: uuid('id').defaultRandom().primaryKey(),
+    id: text('id')
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
     guildId: text('guild_id')
       .notNull()
       .references(() => antinuke.guildId, {
         onDelete: 'cascade',
       }),
     targetId: text('target_id').notNull(),
-    type: whitelistTypeEnum('type').notNull(),
+    type: text('type').notNull(),
     name: text('name'),
-    all: boolean('all').default(false),
-    ban: boolean('ban').default(false),
-    unban: boolean('unban').default(false),
-    kick: boolean('kick').default(false),
-    prune: boolean('prune').default(false),
-    botAdd: boolean('bot_add').default(false),
-    channel: boolean('channel').default(false),
-    role: boolean('role').default(false),
-    roleMembers: boolean('role_members').default(false),
-    mention: boolean('mention').default(false),
-    webhook: boolean('webhook').default(false),
-    emojiSticker: boolean('emoji_sticker').default(false),
-    event: boolean('event').default(false),
-    server: boolean('server').default(false),
-    createdAt: timestamp('created_at').defaultNow().notNull(),
-    updatedAt: timestamp('updated_at').defaultNow().notNull(),
+    all: integer('all', { mode: 'boolean' }).default(false),
+    ban: integer('ban', { mode: 'boolean' }).default(false),
+    unban: integer('unban', { mode: 'boolean' }).default(false),
+    kick: integer('kick', { mode: 'boolean' }).default(false),
+    prune: integer('prune', { mode: 'boolean' }).default(false),
+    botAdd: integer('bot_add', { mode: 'boolean' }).default(false),
+    channel: integer('channel', { mode: 'boolean' }).default(false),
+    role: integer('role', { mode: 'boolean' }).default(false),
+    roleMembers: integer('role_members', { mode: 'boolean' }).default(false),
+    mention: integer('mention', { mode: 'boolean' }).default(false),
+    webhook: integer('webhook', { mode: 'boolean' }).default(false),
+    emojiSticker: integer('emoji_sticker', { mode: 'boolean' }).default(false),
+    event: integer('event', { mode: 'boolean' }).default(false),
+    server: integer('server', { mode: 'boolean' }).default(false),
+    createdAt: text('created_at')
+      .default(sql`(CURRENT_TIMESTAMP)`)
+      .notNull(),
+    updatedAt: text('updated_at')
+      .default(sql`(CURRENT_TIMESTAMP)`)
+      .notNull(),
   },
   (table) => ({
-    uniqueTargetGuild: unique().on(table.guildId, table.targetId),
+    uniqueTargetGuild: uniqueIndex('whitelist_guild_target_unique').on(
+      table.guildId,
+      table.targetId,
+    ),
     guildIndex: index('whitelist_guild_idx').on(table.guildId),
     targetIndex: index('whitelist_target_idx').on(table.targetId),
   }),
@@ -136,21 +197,27 @@ export const whitelist = pgTable(
 /**
  * Extra Owners Table
  */
-export const extraOwners = pgTable(
+export const extraOwners = sqliteTable(
   'extra_owners',
   {
-    id: uuid('id').defaultRandom().primaryKey(),
+    id: text('id')
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
     guildId: text('guild_id')
       .notNull()
       .references(() => antinuke.guildId, {
         onDelete: 'cascade',
       }),
     userId: text('user_id').notNull(),
-    createdAt: timestamp('created_at').defaultNow().notNull(),
-    updatedAt: timestamp('updated_at').defaultNow().notNull(),
+    createdAt: text('created_at')
+      .default(sql`(CURRENT_TIMESTAMP)`)
+      .notNull(),
+    updatedAt: text('updated_at')
+      .default(sql`(CURRENT_TIMESTAMP)`)
+      .notNull(),
   },
   (table) => ({
-    uniqueOwner: unique().on(table.guildId, table.userId),
+    uniqueOwner: uniqueIndex('extraowners_guild_user_unique').on(table.guildId, table.userId),
     guildIndex: index('extraowners_guild_idx').on(table.guildId),
   }),
 );
@@ -158,41 +225,49 @@ export const extraOwners = pgTable(
 /**
  * Jail Settings Table
  */
-export const jailSettings = pgTable('jail_settings', {
+export const jailSettings = sqliteTable('jail_settings', {
   guildId: text('guild_id').primaryKey(),
-  enabled: boolean('enabled').default(true).notNull(),
+  enabled: integer('enabled', { mode: 'boolean' }).default(true).notNull(),
   jailRoleId: text('jail_role_id'),
   jailChannelId: text('jail_channel_id'),
   logChannelId: text('log_channel_id'),
-  createdAt: timestamp('created_at').defaultNow().notNull(),
-  updatedAt: timestamp('updated_at')
-    .defaultNow()
-    .$onUpdate(() => new Date()),
+  createdAt: text('created_at')
+    .default(sql`(CURRENT_TIMESTAMP)`)
+    .notNull(),
+  updatedAt: text('updated_at')
+    .default(sql`(CURRENT_TIMESTAMP)`)
+    .notNull(),
 });
 
 /**
  * Jailed Users Table
  */
-export const jailedUsers = pgTable(
+export const jailedUsers = sqliteTable(
   'jailed_users',
   {
-    id: uuid('id').defaultRandom().primaryKey(),
+    id: text('id')
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
     guildId: text('guild_id').notNull(),
     userId: text('user_id').notNull(),
     jailedBy: text('jailed_by').notNull(),
     reason: text('reason').default('No reason'),
-    previousRoles: text('previous_roles').array().notNull(),
-    jailedAt: timestamp('jailed_at').defaultNow().notNull(),
-    releaseAt: timestamp('release_at'),
-    releasedAt: timestamp('released_at'),
-    active: boolean('active').default(true).notNull(),
-    createdAt: timestamp('created_at').defaultNow().notNull(),
-    updatedAt: timestamp('updated_at')
-      .defaultNow()
-      .$onUpdate(() => new Date()),
+    previousRoles: textArray()('previous_roles').notNull(),
+    jailedAt: text('jailed_at')
+      .default(sql`(CURRENT_TIMESTAMP)`)
+      .notNull(),
+    releaseAt: text('release_at'),
+    releasedAt: text('released_at'),
+    active: integer('active', { mode: 'boolean' }).default(true).notNull(),
+    createdAt: text('created_at')
+      .default(sql`(CURRENT_TIMESTAMP)`)
+      .notNull(),
+    updatedAt: text('updated_at')
+      .default(sql`(CURRENT_TIMESTAMP)`)
+      .notNull(),
   },
   (table) => ({
-    uniqueJail: unique().on(table.guildId, table.userId),
+    uniqueJail: uniqueIndex('jailed_users_guild_user_unique').on(table.guildId, table.userId),
     guildIndex: index('jailed_users_guild_idx').on(table.guildId),
     userIndex: index('jailed_users_user_idx').on(table.userId),
     activeIndex: index('jailed_users_active_idx').on(table.guildId, table.active),
@@ -202,21 +277,23 @@ export const jailedUsers = pgTable(
 /**
  * Jail Logs Table
  */
-export const jailActionEnum = pgEnum('jail_action', ['jail', 'unjail']);
-
-export const jailLogs = pgTable(
+export const jailLogs = sqliteTable(
   'jail_logs',
   {
-    id: uuid('id').defaultRandom().primaryKey(),
+    id: text('id')
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
     guildId: text('guild_id').notNull(),
     userId: text('user_id').notNull(),
-    action: jailActionEnum('action').notNull(),
+    action: text('action').notNull(),
     moderatorId: text('moderator_id').notNull(),
     reason: text('reason'),
-    createdAt: timestamp('created_at').defaultNow().notNull(),
-    updatedAt: timestamp('updated_at')
-      .defaultNow()
-      .$onUpdate(() => new Date()),
+    createdAt: text('created_at')
+      .default(sql`(CURRENT_TIMESTAMP)`)
+      .notNull(),
+    updatedAt: text('updated_at')
+      .default(sql`(CURRENT_TIMESTAMP)`)
+      .notNull(),
   },
   (table) => ({
     guildIndex: index('jail_logs_guild_idx').on(table.guildId),
@@ -226,43 +303,24 @@ export const jailLogs = pgTable(
 /**
  * Automod Settings Table
  */
-export const automodPunishmentEnum = pgEnum('automod_punishment', ['warn', 'timeout']);
-
-export const automodTriggerEnum = pgEnum('automod_trigger_type', [
-  'keyword',
-  'spam',
-  'keyword_preset',
-  'mention_spam',
-]);
-
-export const automodEventEnum = pgEnum('automod_event_type', ['message_send', 'member_update']);
-
-export const automodSettingsActionEnum = pgEnum('automod_action_type', [
-  'block_message',
-  'send_alert',
-  'timeout',
-]);
-
-export const automodWhitelistTypeEnum = pgEnum('automod_whitelist_type', ['user', 'role']);
-
-export const automodActionEnum = pgEnum('automod_action', ['warn', 'timeout']);
-
-export const automodSettings = pgTable(
+export const automodSettings = sqliteTable(
   'automod_settings',
   {
-    id: uuid('id').defaultRandom().primaryKey(),
+    id: text('id')
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
     guildId: text('guild_id').notNull(),
     discordRuleId: text('discord_rule_id'),
     name: text('name').notNull(),
-    eventType: automodEventEnum('event_type').default('message_send'),
-    triggerType: automodTriggerEnum('trigger_type').notNull(),
-    triggerMetadata: jsonb('trigger_metadata').$type<{
+    eventType: text('event_type').default('message_send'),
+    triggerType: text('trigger_type').notNull(),
+    triggerMetadata: jsonField<{
       keyword_filter?: string[];
       regex_patterns?: string[];
       presets?: number[];
       mention_total_limit?: number;
-    }>(),
-    actions: jsonb('actions').$type<
+    }>()('trigger_metadata'),
+    actions: jsonField<
       {
         type: 'block_message' | 'send_alert' | 'timeout';
         metadata?: {
@@ -270,21 +328,25 @@ export const automodSettings = pgTable(
           duration_seconds?: number;
         };
       }[]
-    >(),
-    exemptRoles: text('exempt_roles').array().default([]),
-    exemptChannels: text('exempt_channels').array().default([]),
-    enabled: boolean('enabled').default(true),
-    punishment: automodPunishmentEnum('punishment').default('warn'),
+    >()('actions'),
+    exemptRoles: textArray()('exempt_roles').default([]),
+    exemptChannels: textArray()('exempt_channels').default([]),
+    enabled: integer('enabled', { mode: 'boolean' }).default(true),
+    punishment: text('punishment').default('warn'),
     timeoutDuration: text('timeout_duration'),
-    createdAt: timestamp('created_at').defaultNow().notNull(),
-    updatedAt: timestamp('updated_at')
-      .defaultNow()
-      .$onUpdate(() => new Date())
+    createdAt: text('created_at')
+      .default(sql`(CURRENT_TIMESTAMP)`)
+      .notNull(),
+    updatedAt: text('updated_at')
+      .default(sql`(CURRENT_TIMESTAMP)`)
       .notNull(),
   },
   (table) => ({
     guildIndex: index('automod_settings_guild_idx').on(table.guildId),
-    discordRuleUnique: unique().on(table.guildId, table.discordRuleId),
+    discordRuleUnique: uniqueIndex('automod_settings_discord_rule_unique').on(
+      table.guildId,
+      table.discordRuleId,
+    ),
     enabledIndex: index('automod_settings_enabled_idx').on(table.guildId, table.enabled),
   }),
 );
@@ -292,17 +354,25 @@ export const automodSettings = pgTable(
 /**
  * Automod Whitelist Table
  */
-export const automodWhitelist = pgTable(
+export const automodWhitelist = sqliteTable(
   'automod_whitelist',
   {
-    id: uuid('id').defaultRandom().primaryKey(),
+    id: text('id')
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
     guildId: text('guild_id').notNull(),
-    type: automodWhitelistTypeEnum('type').notNull(),
+    type: text('type').notNull(),
     targetId: text('target_id').notNull(),
-    createdAt: timestamp('created_at').defaultNow().notNull(),
+    createdAt: text('created_at')
+      .default(sql`(CURRENT_TIMESTAMP)`)
+      .notNull(),
   },
   (table) => ({
-    uniqueTarget: unique().on(table.guildId, table.type, table.targetId),
+    uniqueTarget: uniqueIndex('automod_wl_guild_type_target_unique').on(
+      table.guildId,
+      table.type,
+      table.targetId,
+    ),
     guildIndex: index('automod_wl_guild_idx').on(table.guildId),
     targetIndex: index('automod_wl_target_idx').on(table.targetId),
   }),
@@ -311,19 +381,23 @@ export const automodWhitelist = pgTable(
 /**
  * Automod Logs Table
  */
-export const automodLogs = pgTable(
+export const automodLogs = sqliteTable(
   'automod_logs',
   {
-    id: uuid('id').defaultRandom().primaryKey(),
+    id: text('id')
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
     guildId: text('guild_id').notNull(),
     userId: text('user_id').notNull(),
-    ruleId: uuid('rule_id').references(() => automodSettings.id),
+    ruleId: text('rule_id').references(() => automodSettings.id),
     rule: text('rule'),
-    action: automodActionEnum('action').notNull(),
-    triggerType: automodTriggerEnum('trigger_type'),
+    action: text('action').notNull(),
+    triggerType: text('trigger_type'),
     content: text('content'),
     moderatorId: text('moderator_id'),
-    createdAt: timestamp('created_at').defaultNow().notNull(),
+    createdAt: text('created_at')
+      .default(sql`(CURRENT_TIMESTAMP)`)
+      .notNull(),
   },
   (table) => ({
     guildIndex: index('automod_logs_guild_idx').on(table.guildId),

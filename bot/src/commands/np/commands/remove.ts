@@ -6,7 +6,7 @@ import { sendSuccessLog } from '@/utils/webhookLogger';
 export async function execute(interaction: any, target: any) {
   await db
     .update(noPrefixUsers)
-    .set({ enabled: false, updatedAt: new Date() })
+    .set({ enabled: false, updatedAt: new Date().toISOString() })
     .where(eq(noPrefixUsers.id, target.id));
 
   await sendSuccessLog({
@@ -21,7 +21,7 @@ export async function execute(interaction: any, target: any) {
 export async function executePrefix(message: any, user: any) {
   await db
     .update(noPrefixUsers)
-    .set({ enabled: false, updatedAt: new Date() })
+    .set({ enabled: false, updatedAt: new Date().toISOString() })
     .where(eq(noPrefixUsers.id, user.id));
 
   await sendSuccessLog({

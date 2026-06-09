@@ -73,7 +73,7 @@ export async function addWhitelistCategories(guildId: string, target: any, keys:
     .set({
       ...updates,
       all: false,
-      updatedAt: new Date(),
+      updatedAt: new Date().toISOString(),
     })
     .where(and(eq(whitelist.guildId, guildId), eq(whitelist.targetId, target.id)));
 }
@@ -98,7 +98,7 @@ export async function removeWhitelistCategories(guildId: string, targetId: strin
     .set({
       ...updates,
       all: false,
-      updatedAt: new Date(),
+      updatedAt: new Date().toISOString(),
     })
     .where(and(eq(whitelist.guildId, guildId), eq(whitelist.targetId, targetId)));
 }
@@ -120,7 +120,7 @@ export async function enableAllWhitelist(guildId: string, target: any) {
     .set({
       ...updates,
       all: true,
-      updatedAt: new Date(),
+      updatedAt: new Date().toISOString(),
     })
     .where(and(eq(whitelist.guildId, guildId), eq(whitelist.targetId, target.id)));
 }
@@ -140,7 +140,7 @@ export async function removeAllWhitelist(guildId: string, targetId: string) {
     .set({
       ...updates,
       all: false,
-      updatedAt: new Date(),
+      updatedAt: new Date().toISOString(),
     })
     .where(and(eq(whitelist.guildId, guildId), eq(whitelist.targetId, targetId)));
 }
@@ -168,7 +168,7 @@ export async function resetWhitelistGuild(guildId: string) {
     .set({
       ...updates,
       all: false,
-      updatedAt: new Date(),
+      updatedAt: new Date().toISOString(),
     })
     .where(eq(whitelist.guildId, guildId));
 

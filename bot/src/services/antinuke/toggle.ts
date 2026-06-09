@@ -25,7 +25,7 @@ export async function toggleCategory(interaction: any, key: string) {
       target: [antinukeProtections.guildId, antinukeProtections.key],
       set: {
         enabled: !current,
-        updatedAt: new Date(),
+        updatedAt: new Date().toISOString(),
       },
     });
 

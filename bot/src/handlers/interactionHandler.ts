@@ -107,7 +107,7 @@ async function handleSelectMenuInteraction(interaction: any) {
         target: [antinukeProtections.guildId, antinukeProtections.key],
         set: {
           punishment: value,
-          updatedAt: new Date(),
+          updatedAt: new Date().toISOString(),
         },
       });
 
@@ -155,7 +155,7 @@ async function handleModalSubmit(interaction: any) {
       target: [antinukeProtections.guildId, antinukeProtections.key],
       set: {
         limit: parsed,
-        updatedAt: new Date(),
+        updatedAt: new Date().toISOString(),
       },
     });
 

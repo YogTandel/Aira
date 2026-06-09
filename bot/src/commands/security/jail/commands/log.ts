@@ -53,7 +53,7 @@ export async function execute(interaction: any) {
       .update(jailSettings)
       .set({
         logChannelId: channel.id,
-        updatedAt: new Date(),
+        updatedAt: new Date().toISOString(),
       })
       .where(eq(jailSettings.guildId, guildId));
 
@@ -71,7 +71,7 @@ export async function execute(interaction: any) {
       .update(jailSettings)
       .set({
         logChannelId: null,
-        updatedAt: new Date(),
+        updatedAt: new Date().toISOString(),
       })
       .where(eq(jailSettings.guildId, guildId));
 
@@ -122,7 +122,7 @@ export async function executePrefix(message: any, args: string[]) {
       .update(jailSettings)
       .set({
         logChannelId: channel.id,
-        updatedAt: new Date(),
+        updatedAt: new Date().toISOString(),
       })
       .where(eq(jailSettings.guildId, guildId));
 
@@ -140,7 +140,7 @@ export async function executePrefix(message: any, args: string[]) {
       .update(jailSettings)
       .set({
         logChannelId: null,
-        updatedAt: new Date(),
+        updatedAt: new Date().toISOString(),
       })
       .where(eq(jailSettings.guildId, guildId));
 

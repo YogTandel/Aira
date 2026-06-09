@@ -35,13 +35,13 @@ export async function savePresenceSettings(patch: PresencePatch) {
       activityType: patch.activityType,
       activityText: patch.activityText,
       customStatus: patch.customStatus,
-      updatedAt: new Date(),
+      updatedAt: new Date().toISOString(),
     })
     .onConflictDoUpdate({
       target: botPresence.id,
       set: {
         ...patch,
-        updatedAt: new Date(),
+        updatedAt: new Date().toISOString(),
       },
     });
 }

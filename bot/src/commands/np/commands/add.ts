@@ -15,7 +15,7 @@ export async function execute(interaction: any, target: any) {
       set: {
         enabled: true,
         username: target.username,
-        updatedAt: new Date(),
+        updatedAt: new Date().toISOString(),
       },
     });
 
@@ -41,7 +41,7 @@ export async function executePrefix(message: any, user: any) {
       set: {
         enabled: true,
         username: user.username,
-        updatedAt: new Date(),
+        updatedAt: new Date().toISOString(),
       },
     });
 

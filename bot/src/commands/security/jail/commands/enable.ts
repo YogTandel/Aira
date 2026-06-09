@@ -62,7 +62,7 @@ export async function execute(interaction: any) {
     .update(jailSettings)
     .set({
       enabled: true,
-      updatedAt: new Date(),
+      updatedAt: new Date().toISOString(),
     })
     .where(eq(jailSettings.guildId, guildId));
 
@@ -111,7 +111,7 @@ export async function executePrefix(message: any) {
     .update(jailSettings)
     .set({
       enabled: true,
-      updatedAt: new Date(),
+      updatedAt: new Date().toISOString(),
     })
     .where(eq(jailSettings.guildId, guildId));
 

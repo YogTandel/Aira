@@ -39,8 +39,9 @@ export const env = {
   NODE_ENV: process.env.NODE_ENV || 'development',
   VERSION: process.env.VERSION || '1.0.0',
 
-  // Database (Supabase / Drizzle)
-  DATABASE_URL: required('DATABASE_URL', process.env.DATABASE_URL),
+  // Database (Turso / libSQL)
+  TURSO_DATABASE_URL: required('TURSO_DATABASE_URL', process.env.TURSO_DATABASE_URL),
+  TURSO_AUTH_TOKEN: required('TURSO_AUTH_TOKEN', process.env.TURSO_AUTH_TOKEN),
 
   // Logs (your multi-channel system)
   COMMAND_LOG_CHANNEL_ID: process.env.COMMAND_LOG_CHANNEL_ID || '',

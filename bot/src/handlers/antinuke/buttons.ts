@@ -87,7 +87,7 @@ export async function handleAntinukeButtons(interaction: any) {
             limit: 3,
             punishment: 'ban',
             enabled: true,
-            updatedAt: new Date(),
+            updatedAt: new Date().toISOString(),
           },
         });
     }

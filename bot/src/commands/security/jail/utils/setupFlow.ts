@@ -119,7 +119,7 @@ export async function handleJailSetupFlow(interaction: any, i: any) {
         jailRoleId: role.id,
         jailChannelId: channel.id,
         logChannelId: existing?.logChannelId ?? null,
-        updatedAt: new Date(),
+        updatedAt: new Date().toISOString(),
       },
     });
 

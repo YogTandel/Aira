@@ -4,7 +4,7 @@ export async function measureDB(): Promise<number> {
   const start = Date.now();
 
   try {
-    await db.execute('SELECT 1');
+    await db.run('SELECT 1');
     return Date.now() - start;
   } catch {
     return -1;

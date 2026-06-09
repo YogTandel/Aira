@@ -13,7 +13,7 @@ async function isTrusted(guildId: string, userId: string) {
   const wl = await db
     .select()
     .from(whitelist)
-    .where(and(eq(whitelist.guildId, guildId), eq(whitelist.userId, userId)))
+    .where(and(eq(whitelist.guildId, guildId), eq(whitelist.targetId, userId)))
     .limit(1);
 
   if (wl[0]?.all) return true;
