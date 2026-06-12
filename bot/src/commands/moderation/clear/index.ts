@@ -279,19 +279,22 @@ export async function executePrefix(message: any, args: string[]) {
     });
   }
 
-  const sub = args[0]?.toLowerCase();
-
   /**
    * HELP
    */
-  if (!sub || sub === 'help') {
+  if (args[0] === 'help') {
     return message.reply({
       components: [buildClearHelpUI(message.client, guild)],
       flags: MessageFlags.IsComponentsV2,
     });
   }
 
-  const channel = message.channel;
+  /**
+   * RESOLVE TARGETS
+   */
+  const targetUser = message.mentions.users.first();
+  const targetChannel = message.mentions.channels.first();
+  const channel = targetChannel || message.channel;
 
   if (!channel.isTextBased()) {
     return message.reply({
@@ -300,67 +303,33 @@ export async function executePrefix(message: any, args: string[]) {
           message.client,
           guild,
           'Invalid Channel',
-          'This channel is not a text channel.',
+          'That channel is not a text channel.',
         ),
       ],
       flags: MessageFlags.IsComponentsV2,
     });
   }
 
+  /**
+   * RESOLVE AMOUNT — find the first parseable number in args
+   */
+  let amount = targetUser ? 100 : MAX_TOTAL; // default: 100 for user, MAX_TOTAL otherwise
+  for (const arg of args) {
+    const n = parseInt(arg, 10);
+    if (!isNaN(n) && n > 0) {
+      amount = Math.min(n, MAX_TOTAL);
+      break;
+    }
+  }
+
   try {
     /**
-     * CHAT
+     * USER — delete messages from a specific user
      */
-    if (sub === 'chat') {
-      const targetChannel = message.mentions.channels.first() || channel;
-
-      if (!targetChannel.isTextBased()) {
-        return message.reply({
-          components: [
-            buildClearErrorUI(
-              message.client,
-              guild,
-              'Invalid Channel',
-              'That channel is not a text channel.',
-            ),
-          ],
-          flags: MessageFlags.IsComponentsV2,
-        });
-      }
-
-      const deletedCount = await bulkDeleteWithFallback(targetChannel, MAX_TOTAL);
-
-      return channel.send({
-        components: [buildChannelSuccessUI(message.client, guild, targetChannel, deletedCount)],
-        flags: MessageFlags.IsComponentsV2,
-        allowedMentions: { parse: [] },
-      });
-    }
-
-    /**
-     * USER
-     */
-    if (sub === 'user') {
-      const targetUser = message.mentions.users.first();
-      const amount = parseInt(args[2], 10) || 100;
-
-      if (!targetUser) {
-        return message.reply({
-          components: [
-            buildClearErrorUI(
-              message.client,
-              guild,
-              'Missing User',
-              'Please mention a user. Usage: `clear user @user [amount]`',
-            ),
-          ],
-          flags: MessageFlags.IsComponentsV2,
-        });
-      }
-
+    if (targetUser) {
       const deletedCount = await bulkDeleteWithFallback(
         channel,
-        Math.min(amount, MAX_TOTAL),
+        amount,
         (msg) => msg.author.id === targetUser.id,
       );
 
@@ -372,33 +341,33 @@ export async function executePrefix(message: any, args: string[]) {
     }
 
     /**
-     * MESSAGES
+     * CHANNEL — clear a specific channel
      */
-    if (sub === 'messages') {
-      const amount = parseInt(args[1], 10);
-
-      if (!amount || amount < 1) {
-        return message.reply({
-          components: [
-            buildClearErrorUI(
-              message.client,
-              guild,
-              'Invalid Amount',
-              'Please provide a valid amount. Usage: `clear messages <amount>`',
-            ),
-          ],
-          flags: MessageFlags.IsComponentsV2,
-        });
-      }
-
-      const deletedCount = await bulkDeleteWithFallback(channel, Math.min(amount, MAX_TOTAL));
+    if (targetChannel) {
+      const deletedCount = await bulkDeleteWithFallback(targetChannel, amount);
 
       return channel.send({
-        components: [buildClearSuccessUI(message.client, guild, deletedCount)],
+        components: [buildChannelSuccessUI(message.client, guild, targetChannel, deletedCount)],
         flags: MessageFlags.IsComponentsV2,
         allowedMentions: { parse: [] },
       });
     }
+
+    /**
+     * DEFAULT — clear current channel
+     */
+    const deletedCount = await bulkDeleteWithFallback(channel, amount);
+
+    const ui =
+      amount === MAX_TOTAL
+        ? buildChannelSuccessUI(message.client, guild, channel, deletedCount)
+        : buildClearSuccessUI(message.client, guild, deletedCount);
+
+    return channel.send({
+      components: [ui],
+      flags: MessageFlags.IsComponentsV2,
+      allowedMentions: { parse: [] },
+    });
   } catch (err) {
     logger.error(`[Clear Prefix] ${(err as Error).message}`);
     return channel.send({
@@ -408,12 +377,4 @@ export async function executePrefix(message: any, args: string[]) {
       flags: MessageFlags.IsComponentsV2,
     });
   }
-
-  /**
-   * UNKNOWN SUBCOMMAND → show help
-   */
-  return message.reply({
-    components: [buildClearHelpUI(message.client, guild)],
-    flags: MessageFlags.IsComponentsV2,
-  });
 }
