@@ -1,20 +1,46 @@
 import WebSocket from 'ws';
+import { env } from '@/config/env';
 import { Client } from 'discord.js';
 import { logger } from '@/utils/logger';
 
 let ws: WebSocket | null = null;
 let lastPing = 0;
 let latency = -1;
-let interval: NodeJS.Timeout | null = null;
+let pingInterval: NodeJS.Timeout | null = null;
+let reconnectTimeout: NodeJS.Timeout | null = null;
+let connectedOnce = false;
 
-let enabled = false; // 🔥 track connection state
+function clearTimers() {
+  if (pingInterval) clearInterval(pingInterval);
+  if (reconnectTimeout) clearTimeout(reconnectTimeout);
+
+  pingInterval = null;
+  reconnectTimeout = null;
+}
+
+function scheduleReconnect(client: Client) {
+  if (!env.WS_URL || reconnectTimeout) return;
+
+  reconnectTimeout = setTimeout(() => {
+    reconnectTimeout = null;
+    connectWS(client);
+  }, 10000);
+}
 
 export function connectWS(client: Client) {
-  ws = new WebSocket('ws://localhost:3001');
+  if (!env.WS_URL) {
+    logger.info('🌐 WS disabled: WS_URL is not configured');
+    return;
+  }
+
+  if (ws?.readyState === WebSocket.OPEN || ws?.readyState === WebSocket.CONNECTING) return;
+
+  ws = new WebSocket(env.WS_URL);
 
   ws.on('open', () => {
-    enabled = true;
-    logger.info('🌐 WS connected');
+    connectedOnce = true;
+    latency = -1;
+    logger.info(`🌐 WS connected: ${env.WS_URL}`);
 
     ws?.send(
       JSON.stringify({
@@ -24,11 +50,10 @@ export function connectWS(client: Client) {
       }),
     );
 
-    interval = setInterval(() => {
+    pingInterval = setInterval(() => {
       if (!ws || ws.readyState !== WebSocket.OPEN) return;
 
       lastPing = Date.now();
-
       ws.send(JSON.stringify({ type: 'PING' }));
     }, 5000);
   });
@@ -44,21 +69,18 @@ export function connectWS(client: Client) {
   });
 
   ws.on('close', () => {
-    if (enabled) {
+    if (connectedOnce) {
       logger.warn('⚠️ WS disconnected');
     }
 
-    enabled = false;
+    ws = null;
     latency = -1;
-
-    if (interval) clearInterval(interval);
-
-    setTimeout(() => connectWS(client), 10000); // slower retry
+    clearTimers();
+    scheduleReconnect(client);
   });
 
   ws.on('error', () => {
-    // 🔥 SILENT FAIL (IMPORTANT)
-    // no spam logs
+    latency = -1;
   });
 }
 

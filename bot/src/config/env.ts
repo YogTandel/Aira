@@ -38,6 +38,7 @@ export const env = {
   // App
   NODE_ENV: process.env.NODE_ENV || 'development',
   VERSION: process.env.VERSION || '1.0.0',
+  WS_URL: process.env.WS_URL || '',
 
   // Database (Turso / libSQL)
   TURSO_DATABASE_URL: required('TURSO_DATABASE_URL', process.env.TURSO_DATABASE_URL),

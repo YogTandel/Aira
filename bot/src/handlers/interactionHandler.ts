@@ -1,30 +1,49 @@
-import { Client, MessageFlags } from 'discord.js';
-import { db } from '@/db';
-import { icons } from '@/utils/icons';
-import { logger } from '@/utils/logger';
-import { Sentry } from '@/lib/sentry';
-import { antinukeProtections } from '@/db/schema';
-import { sendCommandLog, sendErrorLog } from '@/utils/webhookLogger';
-import { buildStatsUI } from '@/commands/stats/ui/buildStatsUI';
-import { handleAntinukeButtons } from '@/handlers/antinuke/buttons';
-import { handleWhitelistInteractions } from '@/handlers/whitelist/buttons';
-import { handleWhitelistManage } from '@/handlers/whitelist/whitelistHandler';
-import buildAntinukeCategoryUI from '@/commands/security/antinuke/ui/CategoryUI';
-import { handleAntinukeCategory } from '@/commands/security/antinuke/utils/handleAntinukeCategory';
-import { handleButton as handleHideButton } from '@/commands/moderation/hide';
-import { handleButton as handleUnhideButton } from '@/commands/moderation/unhide';
 import {
   handleAutomodExcludeChannels,
   handleAutomodExcludeRoles,
   handleAutomodPunishmentRefresh,
   handleAutomodPunishmentSelect,
 } from '@/commands/automod/commands/punishment';
+import { db } from '@/db';
+import { icons } from '@/utils/icons';
+import { Sentry } from '@/lib/sentry';
+import { logger } from '@/utils/logger';
+import { antinukeProtections } from '@/db/schema';
+import { Client, ContainerBuilder, MessageFlags, TextDisplayBuilder } from 'discord.js';
+import { canUseStats } from '@/commands/stats/handler';
+import { buildStatsUI } from '@/commands/stats/ui/buildStatsUI';
+import { handleAntinukeButtons } from '@/handlers/antinuke/buttons';
+import { sendCommandLog, sendErrorLog } from '@/utils/webhookLogger';
+import { handleWhitelistInteractions } from '@/handlers/whitelist/buttons';
+import { handleWhitelistManage } from '@/handlers/whitelist/whitelistHandler';
+import { handleButton as handleHideButton } from '@/commands/moderation/hide';
+import buildAntinukeCategoryUI from '@/commands/security/antinuke/ui/CategoryUI';
+import { handleButton as handleUnhideButton } from '@/commands/moderation/unhide';
+import { handleAntinukeCategory } from '@/commands/security/antinuke/utils/handleAntinukeCategory';
 
 async function handleStatsButton(interaction: any) {
   const id = interaction.customId;
 
   if (id !== 'dev_page' && id !== 'stats_page' && id !== 'system_page' && id !== 'perf_page') {
     return false;
+  }
+
+  if (!canUseStats(interaction.user.id)) {
+    await interaction.reply({
+      components: [
+        new ContainerBuilder().addTextDisplayComponents(
+          new TextDisplayBuilder().setContent(
+            [
+              `**- ${icons.cross} Developer Only**`,
+              ``,
+              `> Only bot developers can use this menu.`,
+            ].join('\n'),
+          ),
+        ),
+      ],
+      flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral,
+    });
+    return true;
   }
 
   let page = 'stats';
