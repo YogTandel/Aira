@@ -9,4 +9,4 @@ RUN bun install --frozen-lockfile --production
 
 COPY . .
 
-CMD ["bun", "run", "start"]
+CMD ["sh", "-c", "bun run cmd && bun run start"]
