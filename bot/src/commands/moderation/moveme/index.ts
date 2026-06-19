@@ -1,0 +1,343 @@
+import { ChannelType, MessageFlags, PermissionFlagsBits, SlashCommandBuilder } from 'discord.js';
+
+import { logger } from '@/utils/logger';
+import { buildMoveMeHelpUI } from '@/commands/moderation/moveme/ui/HelpUI';
+import { buildMoveMeErrorUI } from '@/commands/moderation/moveme/ui/ErrorUI';
+import { buildMoveMeSuccessUI } from '@/commands/moderation/moveme/ui/SuccessUI';
+import { buildMoveMeNoPermissionUI } from '@/commands/moderation/moveme/ui/NoPermissionUI';
+
+/* ── HELPERS ─────────────────────────────────────────────────────────────── */
+
+function canMoveMembers(guild: any, member: any): boolean {
+  const isOwner = member.id === guild.ownerId;
+  const canMove = member.permissions.has(PermissionFlagsBits.MoveMembers);
+  const isAdmin = member.permissions.has(PermissionFlagsBits.Administrator);
+  return isOwner || isAdmin || canMove;
+}
+
+function isVoiceChannel(channel: any): boolean {
+  return channel?.type === ChannelType.GuildVoice || channel?.type === ChannelType.GuildStageVoice;
+}
+
+async function resolveMember(guild: any, userOrId: any) {
+  const id = typeof userOrId === 'string' ? userOrId : userOrId?.id;
+  if (!id) return null;
+
+  return guild.members.fetch(id).catch(() => null);
+}
+
+async function resolvePrefixChannel(message: any, args: string[]) {
+  const mentionedChannel = message.mentions.channels.first();
+  if (mentionedChannel) return mentionedChannel;
+
+  for (const arg of args) {
+    if (!/^\d{17,20}$/.test(arg)) continue;
+
+    const channel = await message.guild.channels.fetch(arg).catch(() => null);
+    if (channel) return channel;
+  }
+
+  return null;
+}
+
+async function resolvePrefixDestination(message: any, args: string[]) {
+  const channel = await resolvePrefixChannel(message, args);
+  if (channel) return channel;
+
+  const targetVoiceUser = message.mentions.users.first();
+  if (!targetVoiceUser) return null;
+
+  const targetVoiceMember = await resolveMember(message.guild, targetVoiceUser.id);
+  return targetVoiceMember?.voice?.channel ?? null;
+}
+
+async function moveMember(member: any, channel: any, reason: string) {
+  await member.voice.setChannel(channel, reason);
+}
+
+/* ── COMMAND DATA ────────────────────────────────────────────────────────── */
+
+export const data = new SlashCommandBuilder()
+  .setName('moveme')
+  .setDescription('Move yourself to another voice channel')
+  .setDefaultMemberPermissions(PermissionFlagsBits.MoveMembers)
+  .addChannelOption((opt) =>
+    opt
+      .setName('channel')
+      .setDescription('The channel you want to move yourself to')
+      .addChannelTypes(ChannelType.GuildVoice, ChannelType.GuildStageVoice),
+  )
+  .addUserOption((opt) =>
+    opt
+      .setName('target_user')
+      .setDescription("Move yourself to this member's current voice channel"),
+  )
+  .addBooleanOption((opt) => opt.setName('help').setDescription('Show help information'));
+
+/* ── SLASH EXECUTE ───────────────────────────────────────────────────────── */
+
+export async function execute(interaction: any) {
+  const guild = interaction.guild;
+  const member = await guild.members.fetch(interaction.user.id);
+  const targetVoiceUser = interaction.options.getUser('target_user');
+  const showHelp = interaction.options.getBoolean('help');
+  const targetChannel = interaction.options.getChannel('channel');
+
+  /**
+   * PERMISSION CHECK (Move Members or Admin)
+   */
+  if (!canMoveMembers(guild, member)) {
+    return interaction.reply({
+      components: [buildMoveMeNoPermissionUI(interaction.client, guild)],
+      flags: MessageFlags.IsComponentsV2,
+      allowedMentions: { parse: [] },
+    });
+  }
+
+  /**
+   * HELP
+   */
+  if (showHelp) {
+    return interaction.reply({
+      components: [buildMoveMeHelpUI(interaction.client, guild)],
+      flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral,
+      allowedMentions: { parse: [] },
+    });
+  }
+
+  await interaction.deferReply({
+    flags: MessageFlags.Ephemeral,
+  });
+
+  try {
+    if (!member.voice?.channel) {
+      return interaction.editReply({
+        components: [
+          buildMoveMeErrorUI(
+            interaction.client,
+            guild,
+            'Member Not Connected',
+            'You are not connected to a voice channel.',
+          ),
+        ],
+        flags: MessageFlags.IsComponentsV2,
+      });
+    }
+
+    let destination = targetChannel;
+
+    if (!destination && targetVoiceUser) {
+      const targetVoiceMember = await resolveMember(guild, targetVoiceUser);
+      destination = targetVoiceMember?.voice?.channel ?? null;
+    }
+
+    if (!destination) {
+      return interaction.editReply({
+        components: [
+          buildMoveMeErrorUI(
+            interaction.client,
+            guild,
+            'Missing Destination',
+            'Please provide a voice channel or a target user connected to voice.',
+          ),
+        ],
+        flags: MessageFlags.IsComponentsV2,
+      });
+    }
+
+    if (!isVoiceChannel(destination)) {
+      return interaction.editReply({
+        components: [
+          buildMoveMeErrorUI(
+            interaction.client,
+            guild,
+            'Invalid Channel',
+            'Destination must be a voice or stage channel.',
+          ),
+        ],
+        flags: MessageFlags.IsComponentsV2,
+      });
+    }
+
+    if (member.voice.channelId === destination.id) {
+      return interaction.editReply({
+        components: [
+          buildMoveMeErrorUI(
+            interaction.client,
+            guild,
+            'Already In Channel',
+            'You are already in that mentioned voice channel.',
+          ),
+        ],
+        flags: MessageFlags.IsComponentsV2,
+      });
+    }
+
+    const botMember = await guild.members.fetchMe();
+    if (!canMoveMembers(guild, botMember)) {
+      return interaction.editReply({
+        components: [
+          buildMoveMeErrorUI(
+            interaction.client,
+            guild,
+            'Bot Missing Permission',
+            'I need the `Move Members` permission to move you.',
+          ),
+        ],
+        flags: MessageFlags.IsComponentsV2,
+      });
+    }
+
+    await moveMember(member, destination, `Moved by ${interaction.user.tag}`);
+
+    return interaction.editReply({
+      components: [buildMoveMeSuccessUI(interaction.client, guild, interaction.user, destination)],
+      flags: MessageFlags.IsComponentsV2,
+      allowedMentions: { parse: [] },
+    });
+  } catch (err) {
+    logger.error(`[MoveMe Command] ${(err as Error).message}`);
+    return interaction.editReply({
+      components: [
+        buildMoveMeErrorUI(
+          interaction.client,
+          guild,
+          'Move Failed',
+          'Failed to move you. Check my voice permissions and channel access.',
+        ),
+      ],
+      flags: MessageFlags.IsComponentsV2,
+    });
+  }
+}
+
+/* ── PREFIX EXECUTE ──────────────────────────────────────────────────────── */
+
+export async function executePrefix(message: any, args: string[]) {
+  const guild = message.guild;
+  const member = await guild.members.fetch(message.author.id);
+
+  /**
+   * PERMISSION CHECK
+   */
+  if (!canMoveMembers(guild, member)) {
+    return message.reply({
+      components: [buildMoveMeNoPermissionUI(message.client, guild)],
+      flags: MessageFlags.IsComponentsV2,
+      allowedMentions: { parse: [] },
+    });
+  }
+
+  /**
+   * HELP
+   */
+  if (args[0] === 'help' || args.length === 0) {
+    return message.reply({
+      components: [buildMoveMeHelpUI(message.client, guild)],
+      flags: MessageFlags.IsComponentsV2,
+      allowedMentions: { parse: [] },
+    });
+  }
+
+  try {
+    if (!member.voice?.channel) {
+      return message.reply({
+        components: [
+          buildMoveMeErrorUI(
+            message.client,
+            guild,
+            'Member Not Connected',
+            'You are not connected to a voice channel.',
+          ),
+        ],
+        flags: MessageFlags.IsComponentsV2,
+        allowedMentions: { parse: [] },
+      });
+    }
+
+    const destination = await resolvePrefixDestination(message, args);
+
+    if (!destination) {
+      return message.reply({
+        components: [
+          buildMoveMeErrorUI(
+            message.client,
+            guild,
+            'Missing Destination',
+            'Mention a voice channel, provide a voice channel ID, or mention another user in voice.',
+          ),
+        ],
+        flags: MessageFlags.IsComponentsV2,
+        allowedMentions: { parse: [] },
+      });
+    }
+
+    if (!isVoiceChannel(destination)) {
+      return message.reply({
+        components: [
+          buildMoveMeErrorUI(
+            message.client,
+            guild,
+            'Invalid Channel',
+            'Destination must be a voice or stage channel.',
+          ),
+        ],
+        flags: MessageFlags.IsComponentsV2,
+        allowedMentions: { parse: [] },
+      });
+    }
+
+    if (member.voice.channelId === destination.id) {
+      return message.reply({
+        components: [
+          buildMoveMeErrorUI(
+            message.client,
+            guild,
+            'Already In Channel',
+            'You are already in that mentioned voice channel.',
+          ),
+        ],
+        flags: MessageFlags.IsComponentsV2,
+        allowedMentions: { parse: [] },
+      });
+    }
+
+    const botMember = await guild.members.fetchMe();
+    if (!canMoveMembers(guild, botMember)) {
+      return message.reply({
+        components: [
+          buildMoveMeErrorUI(
+            message.client,
+            guild,
+            'Bot Missing Permission',
+            'I need the `Move Members` permission to move you.',
+          ),
+        ],
+        flags: MessageFlags.IsComponentsV2,
+        allowedMentions: { parse: [] },
+      });
+    }
+
+    await moveMember(member, destination, `Moved by ${message.author.tag}`);
+
+    return message.reply({
+      components: [buildMoveMeSuccessUI(message.client, guild, message.author, destination)],
+      flags: MessageFlags.IsComponentsV2,
+      allowedMentions: { parse: [] },
+    });
+  } catch (err) {
+    logger.error(`[MoveMe Prefix] ${(err as Error).message}`);
+    return message.reply({
+      components: [
+        buildMoveMeErrorUI(
+          message.client,
+          guild,
+          'Move Failed',
+          'Failed to move you. Check my voice permissions and channel access.',
+        ),
+      ],
+      flags: MessageFlags.IsComponentsV2,
+      allowedMentions: { parse: [] },
+    });
+  }
+}

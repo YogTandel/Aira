@@ -1,7 +1,7 @@
 import { icons } from '@/utils/icons';
 import { ContainerBuilder, SectionBuilder, TextDisplayBuilder, ThumbnailBuilder } from 'discord.js';
 
-export function buildClearHelpUI(client: any, guild: any) {
+export function buildMoveHelpUI(client: any, guild: any) {
   const icon = guild?.iconURL?.({ size: 1024 }) || client.user.displayAvatarURL({ size: 1024 });
 
   return new ContainerBuilder().addSectionComponents(
@@ -21,7 +21,7 @@ export function buildClearHelpUI(client: any, guild: any) {
             `> \`/move user:@user target_user:@user\``,
             `> Move a user to the voice channel of another user.`,
             ``,
-            `> \`/move help:true user:@user\``,
+            `> \`/move help:true\``,
             `> Show this help menu.`,
             ``,
             `**Examples:**`,
@@ -31,6 +31,11 @@ export function buildClearHelpUI(client: any, guild: any) {
             ``,
             `> \`/move user:@Aryan target_user:@John\``,
             `> Moves Aryan to the voice channel where John is connected.`,
+            ``,
+            `**Prefix Usage:**`,
+            ``,
+            `> \`move @user #voice-channel\``,
+            `> \`move @user @target-user\``,
             ``,
             `**Notes:**`,
             ``,
