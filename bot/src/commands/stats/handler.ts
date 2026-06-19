@@ -1,7 +1,7 @@
 import { env } from '@/config/env';
 import { icons } from '@/utils/icons';
-import { ContainerBuilder, MessageFlags, TextDisplayBuilder } from 'discord.js';
 import { buildStatsUI } from '@/commands/stats/ui/buildStatsUI';
+import { ContainerBuilder, MessageFlags, TextDisplayBuilder } from 'discord.js';
 
 export function canUseStats(userId: string) {
   return env.DEVS_IDS.includes(userId);
