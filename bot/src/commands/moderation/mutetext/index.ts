@@ -74,7 +74,7 @@ async function findOrCreateTextMuteRole(guild: any): Promise<{ role: any; create
 
   role = await guild.roles.create({
     name: MUTE_ROLE_NAME,
-    colors: ['#81848e'],
+    colors: { primaryColor: 0x81848e },
     reason: 'Text Mute role created by bot for muting members in text channels',
     permissions: [],
   });
@@ -279,6 +279,23 @@ export async function execute(interaction: any) {
     const { role: muteRole, created: roleCreated } = await findOrCreateTextMuteRole(guild);
 
     /**
+     * CHECK TEXT MUTE ROLE POSITION
+     */
+    if (muteRole.position >= botMember.roles.highest.position) {
+      return interaction.editReply({
+        components: [
+          buildMuteTextErrorUI(
+            interaction.client,
+            guild,
+            'Role Position Error',
+            `The \`${MUTE_ROLE_NAME}\` role is positioned above my highest role. Move it below my highest role in the server settings.`,
+          ),
+        ],
+        flags: MessageFlags.IsComponentsV2,
+      });
+    }
+
+    /**
      * CHECK IF ALREADY MUTED
      */
     if (targetMember.roles.cache.has(muteRole.id)) {
@@ -293,7 +310,22 @@ export async function execute(interaction: any) {
     /**
      * APPLY MUTE ROLE
      */
-    await targetMember.roles.add(muteRole, reason || `Text muted by ${interaction.user.tag}`);
+    try {
+      await targetMember.roles.add(muteRole, reason || `Text muted by ${interaction.user.tag}`);
+    } catch (addErr) {
+      logger.error(`[MuteText] Failed to add role: ${(addErr as Error).message}`);
+      return interaction.editReply({
+        components: [
+          buildMuteTextErrorUI(
+            interaction.client,
+            guild,
+            'Failed to Assign Role',
+            `Could not assign the \`${MUTE_ROLE_NAME}\` role. Ensure my role is above the \`${MUTE_ROLE_NAME}\` role and I have \`Manage Roles\` permission.`,
+          ),
+        ],
+        flags: MessageFlags.IsComponentsV2,
+      });
+    }
 
     /**
      * DM USER
@@ -347,7 +379,7 @@ export async function execute(interaction: any) {
       }, time * 1000);
     }
   } catch (err) {
-    logger.error(`[MuteText Command] ${(err as Error).message}`);
+    logger.error(`[MuteText Command] ${(err as Error).message}`, err);
     return interaction.editReply({
       components: [
         buildMuteTextErrorUI(
@@ -550,6 +582,24 @@ export async function executePrefix(message: any, args: string[]) {
     const { role: muteRole, created: roleCreated } = await findOrCreateTextMuteRole(guild);
 
     /**
+     * CHECK TEXT MUTE ROLE POSITION
+     */
+    if (muteRole.position >= botMember.roles.highest.position) {
+      return message.reply({
+        components: [
+          buildMuteTextErrorUI(
+            message.client,
+            guild,
+            'Role Position Error',
+            `The \`${MUTE_ROLE_NAME}\` role is positioned above my highest role. Move it below my highest role in the server settings.`,
+          ),
+        ],
+        flags: MessageFlags.IsComponentsV2,
+        allowedMentions: { parse: [] },
+      });
+    }
+
+    /**
      * CHECK IF ALREADY MUTED
      */
     if (targetMember.roles.cache.has(muteRole.id)) {
@@ -565,7 +615,23 @@ export async function executePrefix(message: any, args: string[]) {
     /**
      * APPLY MUTE ROLE
      */
-    await targetMember.roles.add(muteRole, reason || `Text muted by ${message.author.tag}`);
+    try {
+      await targetMember.roles.add(muteRole, reason || `Text muted by ${message.author.tag}`);
+    } catch (addErr) {
+      logger.error(`[MuteText Prefix] Failed to add role: ${(addErr as Error).message}`);
+      return message.reply({
+        components: [
+          buildMuteTextErrorUI(
+            message.client,
+            guild,
+            'Failed to Assign Role',
+            `Could not assign the \`${MUTE_ROLE_NAME}\` role. Ensure my role is above the \`${MUTE_ROLE_NAME}\` role and I have \`Manage Roles\` permission.`,
+          ),
+        ],
+        flags: MessageFlags.IsComponentsV2,
+        allowedMentions: { parse: [] },
+      });
+    }
 
     /**
      * DM USER
@@ -617,7 +683,7 @@ export async function executePrefix(message: any, args: string[]) {
       }, time * 1000);
     }
   } catch (err) {
-    logger.error(`[MuteText Prefix] ${(err as Error).message}`);
+    logger.error(`[MuteText Prefix] ${(err as Error).message}`, err);
     return message.reply({
       components: [
         buildMuteTextErrorUI(

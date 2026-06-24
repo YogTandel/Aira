@@ -1,9 +1,11 @@
+import { logger } from '@/utils/logger';
 import kickHandler from '@/events/guild/kick';
 import pruneHandler from '@/events/guild/prune';
 import eventHandler from '@/events/guild/event';
 import botAddHandler from '@/events/guild/botAdd';
 import banAddHandler from '@/events/guild/banAdd';
 import mentionHandler from '@/events/guild/mention';
+import voiceMuteHandler from '@/events/guild/voiceMute';
 import banRemoveHandler from '@/events/guild/banRemove';
 import roleCreateHandler from '@/events/guild/roleCreate';
 import roleDeleteHandler from '@/events/guild/roleDelete';
@@ -15,7 +17,6 @@ import channelDeleteHandler from '@/events/guild/channelDelete';
 import webhookUpdateHandler from '@/events/guild/webhookUpdate';
 import channelCreateHandler from '@/events/guild/channelCreate';
 import automodActionHandler from '@/events/guild/automodAction';
-import { logger } from '@/utils/logger';
 
 export function registerEvents(client: any) {
   // CHANNEL
@@ -65,6 +66,9 @@ export function registerEvents(client: any) {
 
   // AUTOMOD ACTION
   client.on('autoModerationActionExecution', automodActionHandler);
+
+  // VOICE MUTE
+  client.on('voiceStateUpdate', voiceMuteHandler);
 
   logger.info('✅ Antinuke events registered');
 }
