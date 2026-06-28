@@ -20,19 +20,43 @@ function plainBanner(): string {
 }
 
 export async function showBanner() {
+  // ── Build content (no ANSI, plain text for log compatibility) ────────
+  const title = `
+      █████╗ ██╗██████╗  █████╗
+     ██╔══██╗██║██╔══██╗██╔══██╗
+     ███████║██║██████╔╝███████║
+     ██╔══██║██║██╔══██╗██╔══██║
+     ██║  ██║██║██║  ██║██║  ██║
+     ╚═╝  ╚═╝╚═╝╚═╝  ╚═╝╚═╝  ╚═╝
+       `;
+
+  const content = `
+🚀 Aira Bot
+Developer: sm0kii
+Website: https://your-site.com
+Discord: https://discord.gg/DgVYYukE83
+  `.trim();
+
+  const box = boxen(`${title}\n${content}`, {
+    padding: 1,
+    margin: 1,
+    borderStyle: 'round',
+    borderColor: 'magenta',
+    align: 'center',
+  });
+
+  // ── Production: send boxen banner via logger so Better Stack sees it ─
   if (env.NODE_ENV === 'production') {
-    // Plain text — renders properly in Better Stack / Logtail
-    logger.info(`\n${plainBanner()}\n`);
+    logger.info(`\n${box}\n`);
     return;
   }
 
-  // ── Dev: fancy boxed banner with colors ──────────────────────────────
+  // ── Dev: fancy banner with gradient colors ───────────────────────────
   try {
-    // Dynamic import to avoid ESM-only module crash in some environments
     const { default: gradient } = await import('gradient-string');
     const titleGradient = gradient(['#ff00cc', '#3333ff']);
 
-    const title = titleGradient.multiline(`
+    const gradientTitle = titleGradient.multiline(`
         █████╗ ██╗██████╗  █████╗
        ██╔══██╗██║██╔══██╗██╔══██╗
        ███████║██║██████╔╝███████║
@@ -41,14 +65,14 @@ export async function showBanner() {
        ╚═╝  ╚═╝╚═╝╚═╝  ╚═╝╚═╝  ╚═╝
        `);
 
-    const content = [
+    const coloredContent = [
       chalk.bold.white('🚀 Aira Bot'),
       chalk.gray('Developer: ') + chalk.white('sm0kii'),
       chalk.gray('Website: ') + chalk.cyan('https://your-site.com'),
       chalk.gray('Discord: ') + chalk.blue('https://discord.gg/DgVYYukE83'),
     ].join('\n');
 
-    const box = boxen(`${title}\n${content}`, {
+    const devBox = boxen(`${gradientTitle}\n${coloredContent}`, {
       padding: 1,
       margin: 1,
       borderStyle: 'round',
@@ -56,9 +80,9 @@ export async function showBanner() {
       align: 'center',
     });
 
-    process.stdout.write(box + '\n');
+    process.stdout.write(devBox + '\n');
   } catch {
     // Graceful fallback if gradient-string fails
-    process.stdout.write(chalk.magenta(plainBanner()) + '\n');
+    process.stdout.write(chalk.magenta(box) + '\n');
   }
 }
