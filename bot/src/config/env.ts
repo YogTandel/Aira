@@ -1,5 +1,5 @@
-import { Sentry } from '@/lib/sentry';
 import 'dotenv/config';
+import { Sentry } from '@/lib/sentry';
 
 /**
  * INIT SENTRY EARLY (before anything else)
@@ -60,4 +60,8 @@ export const env = {
 
   // Sentry
   SENTRY_DSN: required('SENTRY_DSN', process.env.SENTRY_DSN || ''),
+
+  // Better Stack (Logtail) - production logging
+  LOGTAIL_SOURCE_TOKEN: process.env.LOGTAIL_SOURCE_TOKEN || '',
+  LOGTAIL_INGESTION_HOST: process.env.LOGTAIL_INGESTION_HOST || '',
 };
