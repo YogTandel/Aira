@@ -1,10 +1,35 @@
-import boxen from 'boxen';
-import chalk from 'chalk';
-import gradient from 'gradient-string';
+import { env } from '@/config/env';
+import { logger } from '@/utils/logger';
 
-const titleGradient = gradient(['#ff00cc', '#3333ff']);
+function plainBanner(): string {
+  return [
+    '  █████╗ ██╗██████╗  █████╗',
+    ' ██╔══██╗██║██╔══██╗██╔══██╗',
+    ' ███████║██║██████╔╝███████║',
+    ' ██╔══██║██║██╔══██╗██╔══██║',
+    ' ██║  ██║██║██║  ██║██║  ██║',
+    ' ╚═╝  ╚═╝╚═╝╚═╝  ╚═╝╚═╝  ╚═╝',
+    '',
+    '  🚀 Aira Bot',
+    '  Developer: sm0kii',
+    '  Website: https://your-site.com',
+    '  Discord: https://discord.gg/DgVYYukE83',
+  ].join('\n');
+}
 
 export function showBanner() {
+  if (env.NODE_ENV === 'production') {
+    // Plain text — renders properly in Better Stack / Logtail
+    logger.info(`\n${plainBanner()}\n`);
+    return;
+  }
+
+  // ── Dev: fancy boxed banner with colors ──────────────────────────────
+  const boxen = require('boxen');
+  const chalk = require('chalk');
+  const gradient = require('gradient-string');
+
+  const titleGradient = gradient(['#ff00cc', '#3333ff']);
   const title = titleGradient.multiline(`
       █████╗ ██╗██████╗  █████╗
      ██╔══██╗██║██╔══██╗██╔══██╗
