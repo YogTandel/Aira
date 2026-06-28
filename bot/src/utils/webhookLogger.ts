@@ -156,24 +156,26 @@ export async function sendErrorLog(error: any, context?: string, client?: any) {
 export async function sendShutdownLog(client: any, signal?: string) {
   const timestamp = Math.floor(Date.now() / 1000);
 
+  const section = new SectionBuilder().addTextDisplayComponents(
+    new TextDisplayBuilder().setContent(
+      [
+        `## ${icons.warn} Bot Shutting Down`,
+        `**Reason:** ${signal || 'Manual'}`,
+        `**Servers:** ${client.guilds.cache.size}`,
+        `**Bot:** ${client.user?.tag ?? 'Unknown'}`,
+      ].join('\n'),
+    ),
+  );
+
+  if (client.user) {
+    section.setThumbnailAccessory(
+      new ThumbnailBuilder().setURL(client.user.displayAvatarURL({ size: 256 })),
+    );
+  }
+
   const container = new ContainerBuilder()
     .setAccentColor(0xfee75c)
-    .addSectionComponents(
-      new SectionBuilder()
-        .addTextDisplayComponents(
-          new TextDisplayBuilder().setContent(
-            [
-              `## ${icons.warn} Bot Shutting Down`,
-              `**Reason:** ${signal || 'Manual'}`,
-              `**Servers:** ${client.guilds.cache.size}`,
-              `**Bot:** ${client.user.tag}`,
-            ].join('\n'),
-          ),
-        )
-        .setThumbnailAccessory(
-          new ThumbnailBuilder().setURL(client.user.displayAvatarURL({ size: 256 })),
-        ),
-    )
+    .addSectionComponents(section)
     .addSeparatorComponents(
       new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small),
     )
