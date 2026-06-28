@@ -8,6 +8,7 @@ import {
 } from 'discord.js';
 import { env } from '@/config/env';
 import { icons } from '@/utils/icons';
+import { getGuildPrefix } from '@/utils/getGuildPrefix';
 import {
   applyStoredPresence,
   savePresenceSettings,
@@ -110,6 +111,7 @@ export async function executePrefix(message: any, args: string[]) {
   }
 
   const status = normalizeStatus(args[0]);
+  const prefix = await getGuildPrefix(message.guildId);
 
   if (!status || !(status in ONLINE_STATUSES)) {
     return message.reply({
@@ -118,8 +120,8 @@ export async function executePrefix(message: any, args: string[]) {
           message.client,
           `${icons.cross} Invalid Usage`,
           [
-            `> Usage: \`${env.PREFIX}customize onlinestatus <online|idle|dnd|invisible>\``,
-            `> Example: \`${env.PREFIX}customize onlinestatus idle\``,
+            `> Usage: \`${prefix}customize onlinestatus <online|idle|dnd|invisible>\``,
+            `> Example: \`${prefix}customize onlinestatus idle\``,
           ].join('\n'),
         ),
       ],

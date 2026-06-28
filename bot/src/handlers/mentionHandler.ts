@@ -1,6 +1,7 @@
 import { logger } from '@/utils/logger';
 import { MessageFlags } from 'discord.js';
 import { buildMentionUI } from '@/ui/buildMentionUI';
+import { getGuildPrefix } from '@/utils/getGuildPrefix';
 
 export async function handleMention(message: any, client: any) {
   if (!message.guild) return;
@@ -11,8 +12,9 @@ export async function handleMention(message: any, client: any) {
   if (!mentionRegex.test(message.content.trim())) return;
 
   try {
+    const prefix = await getGuildPrefix(message.guild.id);
     await message.reply({
-      components: [buildMentionUI(client, message)],
+      components: [buildMentionUI(client, message, prefix)],
       flags: MessageFlags.IsComponentsV2,
       allowedMentions: {
         repliedUser: true,

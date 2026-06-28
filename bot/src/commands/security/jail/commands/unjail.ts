@@ -9,6 +9,7 @@ import { buildJailNotSetupUI } from '@/commands/security/jail/ui/remove/NotSetup
 import { buildJailRemoveSuccessUI } from '@/commands/security/jail/ui/remove/SuccessUI';
 import { buildUnjailInvalidUsageUI } from '@/commands/security/jail/ui/remove/InvalidUsageUI';
 import { buildJailChannelReleaseUI } from '@/commands/security/jail/ui/remove/JailChannelReleaseUI';
+import { getGuildPrefix } from '@/utils/getGuildPrefix';
 
 import { db } from '@/db';
 import { eq, and } from 'drizzle-orm';
@@ -46,10 +47,11 @@ async function restoreRoles(member: any, guild: any, setup: any, previousRoles: 
  */
 export async function execute(interaction: any) {
   const target = interaction.options.getUser('user');
+  const prefix = await getGuildPrefix(interaction.guildId);
 
   if (!target) {
     return interaction.reply({
-      components: [buildUnjailInvalidUsageUI(interaction.user)],
+      components: [buildUnjailInvalidUsageUI(interaction.user, prefix)],
       flags: MessageFlags.IsComponentsV2,
     });
   }
@@ -163,10 +165,11 @@ export async function execute(interaction: any) {
  */
 export async function executePrefix(message: any) {
   const target = message.mentions.users.first();
+  const prefix = await getGuildPrefix(message.guildId);
 
   if (!target) {
     return message.reply({
-      components: [buildUnjailInvalidUsageUI(message.author)],
+      components: [buildUnjailInvalidUsageUI(message.author, prefix)],
       flags: MessageFlags.IsComponentsV2,
     });
   }

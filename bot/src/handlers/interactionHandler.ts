@@ -8,7 +8,9 @@ import { db } from '@/db';
 import { icons } from '@/utils/icons';
 import { Sentry } from '@/lib/sentry';
 import { logger } from '@/utils/logger';
-import { antinukeProtections } from '@/db/schema';
+import { antinukeProtections, guildPrefixes } from '@/db/schema';
+import { eq } from 'drizzle-orm';
+import { env } from '@/config/env';
 import { Client, ContainerBuilder, MessageFlags, TextDisplayBuilder } from 'discord.js';
 import { canUseStats } from '@/commands/stats/handler';
 import { buildStatsUI } from '@/commands/stats/ui/buildStatsUI';
@@ -86,6 +88,56 @@ async function handleButtonInteraction(interaction: any) {
 
 async function handleSelectMenuInteraction(interaction: any) {
   const id = interaction.customId;
+
+  if (id === 'change-prefix') {
+    if (!interaction.guild) return true;
+
+    const selected = interaction.values[0];
+
+    try {
+      await db
+        .insert(guildPrefixes)
+        .values({
+          guildId: interaction.guild.id,
+          prefix: selected,
+          updatedAt: new Date().toISOString(),
+        })
+        .onConflictDoUpdate({
+          target: guildPrefixes.guildId,
+          set: { prefix: selected, updatedAt: new Date().toISOString() },
+        });
+
+      await interaction.reply({
+        components: [
+          new ContainerBuilder().addTextDisplayComponents(
+            new TextDisplayBuilder().setContent(
+              [
+                `${icons.tick} **Prefix Updated**`,
+                ``,
+                `> Prefix changed to \`${selected}\``,
+                `> Use \`${selected}help\` to see all commands.`,
+              ].join('\n'),
+            ),
+          ),
+        ],
+        flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral,
+      });
+    } catch (err) {
+      logger.error(`[Onboarding Prefix] ${(err as Error).message}`);
+      await interaction.reply({
+        components: [
+          new ContainerBuilder().addTextDisplayComponents(
+            new TextDisplayBuilder().setContent(
+              `${icons.cross} Failed to update prefix. Please try again.`,
+            ),
+          ),
+        ],
+        flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral,
+      });
+    }
+
+    return true;
+  }
 
   if (id === 'antinuke_category') {
     const selected = interaction.values[0];

@@ -4,7 +4,22 @@ import { sendCommandLog, sendErrorLog } from '@/utils/webhookLogger';
 
 import { db } from '@/db';
 import { eq } from 'drizzle-orm';
-import { noPrefixUsers } from '@/db/schema';
+import { noPrefixUsers, guildPrefixes } from '@/db/schema';
+
+/**
+ * Get the prefix for a specific guild.
+ * Falls back to the env default if no per-guild prefix is set.
+ */
+async function getGuildPrefix(guildId: string): Promise<string> {
+  try {
+    const [row] = await db.select().from(guildPrefixes).where(eq(guildPrefixes.guildId, guildId));
+
+    if (row?.prefix) return row.prefix;
+  } catch {
+    // DB error — fall through to default
+  }
+  return env.PREFIX;
+}
 
 export async function handlePrefix(message: any, commands: any, client: any) {
   try {
@@ -13,7 +28,8 @@ export async function handlePrefix(message: any, commands: any, client: any) {
     const content = message.content.trim();
     if (!content.length) return;
 
-    const prefix = env.PREFIX;
+    const guildId = message.guild?.id;
+    const prefix = guildId ? await getGuildPrefix(guildId) : env.PREFIX;
 
     let isNoPrefixUser = false;
 

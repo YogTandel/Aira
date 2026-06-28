@@ -1,8 +1,7 @@
-import { env } from '@/config/env';
 import { icons } from '@/utils/icons';
 import { ContainerBuilder, SectionBuilder, TextDisplayBuilder, ThumbnailBuilder } from 'discord.js';
 
-export function buildJailInvalidUsageUI(client: any, user: any) {
+export function buildJailInvalidUsageUI(client: any, user: any, prefix: string) {
   return new ContainerBuilder()
     .addSectionComponents(
       new SectionBuilder()
@@ -25,9 +24,9 @@ export function buildJailInvalidUsageUI(client: any, user: any) {
       new TextDisplayBuilder().setContent(
         [
           `**- Usage Examples:**`,
-          `> \`${env.PREFIX}jail @user\` → Basic jail`,
-          `> \`${env.PREFIX}jail @user Spamming\` → With reason`,
-          `> \`${env.PREFIX}jail @user Breaking rules\` → Multi-word reason`,
+          `> \`${prefix}jail @user\` → Basic jail`,
+          `> \`${prefix}jail @user Spamming\` → With reason`,
+          `> \`${prefix}jail @user Breaking rules\` → Multi-word reason`,
           ``,
           `**- Aliases:**`,
           `> \`quarantine\`, \`q\``,

@@ -1,8 +1,7 @@
-import { env } from '@/config/env';
 import { icons } from '@/utils/icons';
 import { ContainerBuilder, SectionBuilder, TextDisplayBuilder, ThumbnailBuilder } from 'discord.js';
 
-export function buildUnjailInvalidUsageUI(user: any) {
+export function buildUnjailInvalidUsageUI(user: any, prefix: string) {
   return new ContainerBuilder()
     .addSectionComponents(
       new SectionBuilder()
@@ -25,8 +24,8 @@ export function buildUnjailInvalidUsageUI(user: any) {
       new TextDisplayBuilder().setContent(
         [
           `**- Usage Examples:**`,
-          `> \`${env.PREFIX}unjail @user\` → Release user`,
-          `> \`${env.PREFIX}unjail @user\` → Removes quarantine role`,
+          `> \`${prefix}unjail @user\` → Release user`,
+          `> \`${prefix}unjail @user\` → Removes quarantine role`,
           ``,
           `**- Aliases:**`,
           `> \`unjail\`, \`unquarantine\`, \`uq\``,

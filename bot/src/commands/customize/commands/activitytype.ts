@@ -7,6 +7,7 @@ import {
 } from 'discord.js';
 import { env } from '@/config/env';
 import { icons } from '@/utils/icons';
+import { getGuildPrefix } from '@/utils/getGuildPrefix';
 import {
   ACTIVITY_TYPE_VALUES,
   applyStoredPresence,
@@ -109,6 +110,7 @@ export async function executePrefix(message: any, args: string[]) {
 
   const type = normalizeType(args.shift());
   const text = normalizeText(args.join(' '));
+  const prefix = await getGuildPrefix(message.guildId);
 
   if (!type || !(type in ACTIVITY_TYPES) || !text) {
     return message.reply({
@@ -117,8 +119,8 @@ export async function executePrefix(message: any, args: string[]) {
           message.client,
           `${icons.cross} Invalid Usage`,
           [
-            `> Usage: \`${env.PREFIX}customize activitytype <playing|watching|listening|competing> <text>\``,
-            `> Example: \`${env.PREFIX}customize activitytype watching over servers\``,
+            `> Usage: \`${prefix}customize activitytype <playing|watching|listening|competing> <text>\``,
+            `> Example: \`${prefix}customize activitytype watching over servers\``,
           ].join('\n'),
         ),
       ],

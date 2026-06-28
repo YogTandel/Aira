@@ -10,7 +10,6 @@ import {
   TextDisplayBuilder,
   ThumbnailBuilder,
 } from 'discord.js';
-import { env } from '@/config/env';
 import { icons } from '@/utils/icons';
 import { getBotAvatar } from '@/utils/getBotProfile';
 
@@ -21,6 +20,7 @@ export function buildHelpContainer(
     totalSubcommands: number;
     totalAll: number;
   },
+  prefix: string,
   profile?: any,
 ) {
   const avatar = getBotAvatar(client, profile);
@@ -34,7 +34,7 @@ export function buildHelpContainer(
 
           new TextDisplayBuilder().setContent(
             [
-              `> My prefix for this server is \`${env.PREFIX}\``,
+              `> My prefix for this server is \`${prefix}\``,
               `> Categories: \`${stats.totalCommands}\``,
               `> Commands: \`${stats.totalSubcommands}\``,
               `> Total: \`${stats.totalAll}\``,

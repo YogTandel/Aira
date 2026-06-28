@@ -7,6 +7,7 @@ import {
 } from 'discord.js';
 import { env } from '@/config/env';
 import { icons } from '@/utils/icons';
+import { getGuildPrefix } from '@/utils/getGuildPrefix';
 import {
   applyStoredPresence,
   savePresenceSettings,
@@ -95,6 +96,7 @@ export async function executePrefix(message: any, args: string[]) {
   }
 
   const text = normalizeStatus(args.join(' '));
+  const prefix = await getGuildPrefix(message.guildId);
 
   if (!text) {
     return message.reply({
@@ -102,7 +104,7 @@ export async function executePrefix(message: any, args: string[]) {
         buildStatusUI(
           message.client,
           `${icons.cross} Invalid Usage`,
-          `> Usage: \`${env.PREFIX}customize status <status text>\``,
+          `> Usage: \`${prefix}customize status <status text>\``,
         ),
       ],
       flags: MessageFlags.IsComponentsV2,

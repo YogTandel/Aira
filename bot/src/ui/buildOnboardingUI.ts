@@ -11,9 +11,8 @@ import {
   ActionRowBuilder,
   StringSelectMenuBuilder,
 } from 'discord.js';
-import { env } from '@/config/env';
 
-export function buildOnboardingUI(client: any, guild: any) {
+export function buildOnboardingUI(client: any, guild: any, prefix: string, disabled = false) {
   const container = new ContainerBuilder()
     .addMediaGalleryComponents(
       new MediaGalleryBuilder().addItems({
@@ -63,7 +62,7 @@ export function buildOnboardingUI(client: any, guild: any) {
     .addTextDisplayComponents(
       new TextDisplayBuilder().setContent(`## 🌐 Language & Prefix`),
       new TextDisplayBuilder().setContent(
-        `-# Customize how bot responds in your server.\nCurrent: \`${env.PREFIX}\``,
+        `-# Customize how bot responds in your server.\nCurrent: \`${prefix}\``,
       ),
     )
     .addActionRowComponents(
@@ -71,6 +70,7 @@ export function buildOnboardingUI(client: any, guild: any) {
         new StringSelectMenuBuilder()
           .setCustomId('change-language')
           .setPlaceholder('Available languages')
+          .setDisabled(disabled)
           .addOptions([
             { label: 'English', value: 'en', emoji: '🇺🇸' },
             { label: 'Français', value: 'fr', emoji: '🇫🇷' },
@@ -82,11 +82,13 @@ export function buildOnboardingUI(client: any, guild: any) {
         new StringSelectMenuBuilder()
           .setCustomId('change-prefix')
           .setPlaceholder('Select a prefix…')
+          .setDisabled(disabled)
           .addOptions([
             { label: '!', value: '!' },
             { label: '?', value: '?' },
             { label: '.', value: '.' },
-            { label: '$', value: '$' },
+            { label: '+', value: '+' },
+            { label: '-', value: '-' },
           ]),
       ),
     )
@@ -110,16 +112,16 @@ export function buildOnboardingUI(client: any, guild: any) {
   return [container, outsideRow];
 }
 
-export function buildDMUI(client: any, guild: any) {
+export function buildDMUI(client: any, guild: any, prefix: string) {
   const container = new ContainerBuilder()
     .addSectionComponents(
       new SectionBuilder()
         .addTextDisplayComponents(
           new TextDisplayBuilder().setContent(
             `### - Hey **${guild.name}**!\n` +
-              `> My prefix here is \`${env.PREFIX}\`\n` +
+              `> My prefix here is \`${prefix}\`\n` +
               `> Server ID: \`${guild.id}\`\n\n` +
-              `Type \`${env.PREFIX}help\` to get started`,
+              `Type \`${prefix}help\` to get started`,
           ),
         )
         .setThumbnailAccessory(

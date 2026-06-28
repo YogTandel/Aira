@@ -19,6 +19,7 @@ import { buildJailExtraOwnerUI } from '@/commands/security/jail/ui/add/ExtraOwne
 import { buildAlreadyJailedUI } from '@/commands/security/jail/ui/add/AlreadyJailedUI';
 import { buildJailInvalidUsageUI } from '@/commands/security/jail/ui/add/InvalidUsageUI';
 import { buildJailRoleHierarchyUI } from '@/commands/security/jail/ui/add/RoleHierarchyUI';
+import { getGuildPrefix } from '@/utils/getGuildPrefix';
 
 /**
  * ROLE HIERARCHY CHECK
@@ -126,10 +127,11 @@ async function performJail(
 export async function execute(interaction: any) {
   const target = interaction.options.getUser('user');
   const reason = interaction.options.getString('reason') || 'No reason';
+  const prefix = await getGuildPrefix(interaction.guildId);
 
   if (!target) {
     return interaction.reply({
-      components: [buildJailInvalidUsageUI(interaction.client, interaction.user)],
+      components: [buildJailInvalidUsageUI(interaction.client, interaction.user, prefix)],
       flags: MessageFlags.IsComponentsV2,
     });
   }
@@ -261,10 +263,11 @@ export async function execute(interaction: any) {
  */
 export async function executePrefix(message: any) {
   const target = message.mentions.users.first();
+  const prefix = await getGuildPrefix(message.guildId);
 
   if (!target) {
     return message.reply({
-      components: [buildJailInvalidUsageUI(message.client, message.author)],
+      components: [buildJailInvalidUsageUI(message.client, message.author, prefix)],
       flags: MessageFlags.IsComponentsV2,
     });
   }

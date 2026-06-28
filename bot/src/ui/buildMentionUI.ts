@@ -8,13 +8,10 @@ import {
   ButtonBuilder,
   ButtonStyle,
 } from 'discord.js';
-import { env } from '@/config/env';
 
-export function buildMentionUI(client: any, message: any) {
+export function buildMentionUI(client: any, message: any, prefix: string) {
   const user = message.author;
   const guild = message.guild;
-
-  const prefix = env.PREFIX;
 
   return (
     new ContainerBuilder()

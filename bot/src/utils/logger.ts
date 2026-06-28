@@ -130,6 +130,11 @@ function write(level: LogLevel, message: string, meta?: unknown): void {
           debug: (m, c) => logtail.debug(m, c),
         };
         logtailMap[level]?.(message, ctx);
+
+        // Flush immediately for error and warn so they show up in Better Stack ASAP
+        if (level === 'error' || level === 'warn') {
+          logtail.flush().catch(() => {});
+        }
       } catch {
         // Logtail errors are non-fatal
       }

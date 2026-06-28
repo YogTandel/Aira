@@ -1,11 +1,25 @@
 import { ChannelType, Client, MessageFlags, PermissionsBitField } from 'discord.js';
 import { Sentry } from '@/lib/sentry';
 import { logger } from '@/utils/logger';
+import { db } from '@/db';
+import { guildPrefixes } from '@/db/schema';
+import { env } from '@/config/env';
 import { buildDMUI, buildOnboardingUI } from '@/ui/buildOnboardingUI';
+import { getGuildPrefix } from '@/utils/getGuildPrefix';
 import { sendErrorLog, sendGuildJoinLog, sendGuildLeaveLog } from '@/utils/webhookLogger';
 
 export async function handleGuildCreate(client: Client, guild: any) {
   try {
+    // ── Ensure a prefix row exists for this guild ──────────────────────
+    await db
+      .insert(guildPrefixes)
+      .values({
+        guildId: guild.id,
+        prefix: env.PREFIX,
+        updatedAt: new Date().toISOString(),
+      })
+      .onConflictDoNothing();
+
     const owner = await guild.fetchOwner().catch(() => null);
     let inviter: any = null;
 
@@ -31,12 +45,26 @@ export async function handleGuildCreate(client: Client, guild: any) {
         return perms?.has(PermissionsBitField.Flags.SendMessages);
       });
 
+    const prefix = await getGuildPrefix(guild.id);
+
     if (channel && channel.isTextBased()) {
       try {
-        await channel.send({
-          components: buildOnboardingUI(client, guild),
+        const onboardingMsg = await channel.send({
+          components: buildOnboardingUI(client, guild, prefix),
           flags: MessageFlags.IsComponentsV2,
         });
+
+        // Disable dropdowns after 2 minutes
+        setTimeout(async () => {
+          try {
+            await onboardingMsg.edit({
+              components: buildOnboardingUI(client, guild, prefix, true),
+              flags: MessageFlags.IsComponentsV2,
+            });
+          } catch {
+            // Message might have been deleted
+          }
+        }, 120_000);
       } catch (err: any) {
         logger.error('Onboarding send failed:', err?.rawError || err);
         await sendErrorLog(err, 'Onboarding Message Send Failed', client);
@@ -46,7 +74,7 @@ export async function handleGuildCreate(client: Client, guild: any) {
     if (owner) {
       await owner
         .send({
-          components: buildDMUI(client, guild),
+          components: buildDMUI(client, guild, prefix),
           flags: MessageFlags.IsComponentsV2,
         })
         .catch(() => {});
@@ -55,7 +83,7 @@ export async function handleGuildCreate(client: Client, guild: any) {
     if (inviter && inviter.id !== owner?.id) {
       await inviter
         .send({
-          components: buildDMUI(client, guild),
+          components: buildDMUI(client, guild, prefix),
           flags: MessageFlags.IsComponentsV2,
         })
         .catch(() => {});

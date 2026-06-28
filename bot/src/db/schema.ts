@@ -80,6 +80,20 @@ export const botPresence = sqliteTable('bot_presence', {
 });
 
 /**
+ * Guild Prefixes Table
+ */
+export const guildPrefixes = sqliteTable('guild_prefixes', {
+  guildId: text('guild_id').primaryKey(),
+  prefix: text('prefix').notNull(),
+  createdAt: text('created_at')
+    .default(sql`(CURRENT_TIMESTAMP)`)
+    .notNull(),
+  updatedAt: text('updated_at')
+    .default(sql`(CURRENT_TIMESTAMP)`)
+    .notNull(),
+});
+
+/**
  *  No Prefix Users Table
  */
 export const noPrefixUsers = sqliteTable('no_prefix_users', {
