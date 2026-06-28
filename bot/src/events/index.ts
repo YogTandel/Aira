@@ -17,6 +17,8 @@ import channelDeleteHandler from '@/events/guild/channelDelete';
 import webhookUpdateHandler from '@/events/guild/webhookUpdate';
 import channelCreateHandler from '@/events/guild/channelCreate';
 import automodActionHandler from '@/events/guild/automodAction';
+import messageDeleteHandler from '@/events/guild/messageDeleteHandler';
+import messageDeleteBulkHandler from '@/events/guild/messageDeleteBulkHandler';
 
 export function registerEvents(client: any) {
   // CHANNEL
@@ -66,6 +68,10 @@ export function registerEvents(client: any) {
 
   // AUTOMOD ACTION
   client.on('autoModerationActionExecution', automodActionHandler);
+
+  // MESSAGE DELETE (SNIPE CACHE)
+  client.on('messageDelete', messageDeleteHandler);
+  client.on('messageDeleteBulk', messageDeleteBulkHandler);
 
   // VOICE MUTE
   client.on('voiceStateUpdate', voiceMuteHandler);

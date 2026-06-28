@@ -45,9 +45,9 @@ Discord: https://discord.gg/DgVYYukE83
     align: 'center',
   });
 
-  // ── Production: send boxen banner via logger so Better Stack sees it ─
+  // ── Production: send plain-text banner via logger so Better Stack sees it ─
   if (env.NODE_ENV === 'production') {
-    logger.info(`\n${box}\n`);
+    logger.info('\n' + plainBanner());
     return;
   }
 
