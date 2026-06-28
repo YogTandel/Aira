@@ -1,11 +1,11 @@
-import { ChannelType, Client, MessageFlags, PermissionsBitField } from 'discord.js';
+import { db } from '@/db';
+import { env } from '@/config/env';
 import { Sentry } from '@/lib/sentry';
 import { logger } from '@/utils/logger';
-import { db } from '@/db';
 import { guildPrefixes } from '@/db/schema';
-import { env } from '@/config/env';
-import { buildDMUI, buildOnboardingUI } from '@/ui/buildOnboardingUI';
 import { getGuildPrefix } from '@/utils/getGuildPrefix';
+import { buildDMUI, buildOnboardingUI } from '@/ui/buildOnboardingUI';
+import { ChannelType, Client, MessageFlags, PermissionsBitField } from 'discord.js';
 import { sendErrorLog, sendGuildJoinLog, sendGuildLeaveLog } from '@/utils/webhookLogger';
 
 export async function handleGuildCreate(client: Client, guild: any) {

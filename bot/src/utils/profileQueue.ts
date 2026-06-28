@@ -1,6 +1,6 @@
+import sharp from 'sharp';
 import { Client } from 'discord.js';
 import { logger } from '@/utils/logger';
-import sharp from 'sharp';
 
 interface Job {
   client: Client;
@@ -13,10 +13,10 @@ interface Job {
 const queue: Job[] = [];
 let running = false;
 
-// 🔥 prevent duplicate updates
+// prevent duplicate updates
 const lastApplied = new Map<string, Job>();
 
-// 🔥 prevent infinite retry loops
+// prevent infinite retry loops
 const retryCount = new Map<string, number>();
 
 export function enqueueProfileUpdate(job: Job) {
@@ -38,7 +38,7 @@ async function processQueue() {
 }
 
 /**
- * 🔥 SAFE FETCH → BUFFER (FIXES TS ERROR)
+ * SAFE FETCH → BUFFER (FIXES TS ERROR)
  */
 async function fetchBuffer(url: string): Promise<Buffer> {
   const res = await fetch(url, {
@@ -52,7 +52,7 @@ async function fetchBuffer(url: string): Promise<Buffer> {
 }
 
 /**
- * 🔥 MAIN EXECUTION
+ * MAIN EXECUTION
  */
 async function executeJob(job: Job) {
   try {
@@ -78,7 +78,7 @@ async function executeJob(job: Job) {
     if (job.name !== undefined) body.nick = job.name;
 
     /**
-     * 🔥 AVATAR
+     * AVATAR
      */
     if (job.avatarUrl !== undefined) {
       if (job.avatarUrl === null) {
@@ -110,7 +110,7 @@ async function executeJob(job: Job) {
     }
 
     /**
-     * 🔥 BANNER
+     * BANNER
      */
     if (job.bannerUrl !== undefined) {
       if (job.bannerUrl === null) {
@@ -136,7 +136,7 @@ async function executeJob(job: Job) {
     }
 
     /**
-     * 🔥 APPLY
+     * APPLY
      */
     await job.client.rest.patch(`/guilds/${job.guildId}/members/@me`, {
       body,

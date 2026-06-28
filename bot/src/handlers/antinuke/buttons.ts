@@ -1,5 +1,4 @@
 import { db } from '@/db';
-import { eq } from 'drizzle-orm';
 import { icons } from '@/utils/icons';
 import { MessageFlags } from 'discord.js';
 import { antinukeProtections } from '@/db/schema';

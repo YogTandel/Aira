@@ -1,6 +1,6 @@
-import { isInWhitelist } from '@/commands/automod/db/automodDb';
 import { icons } from '@/utils/icons';
 import { logger } from '@/utils/logger';
+import { isInWhitelist } from '@/commands/automod/db/automodDb';
 
 /**
  * Handle Discord AutoMod actions - check if user/role is whitelisted

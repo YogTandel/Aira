@@ -1,5 +1,5 @@
-import { createClient } from '@libsql/client';
 import { env } from '@/config/env';
+import { createClient } from '@libsql/client';
 import { drizzle } from 'drizzle-orm/libsql';
 
 const client = createClient({

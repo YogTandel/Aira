@@ -1,4 +1,3 @@
-import { sql } from 'drizzle-orm';
 import {
   sqliteTable,
   text,
@@ -7,6 +6,7 @@ import {
   index,
   customType,
 } from 'drizzle-orm/sqlite-core';
+import { sql } from 'drizzle-orm';
 
 /* ── CUSTOM TYPES ────────────────────────────────────────────────────────── */
 

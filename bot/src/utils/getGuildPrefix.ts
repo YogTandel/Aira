@@ -1,7 +1,7 @@
 import { db } from '@/db';
 import { eq } from 'drizzle-orm';
-import { guildPrefixes } from '@/db/schema';
 import { env } from '@/config/env';
+import { guildPrefixes } from '@/db/schema';
 
 /**
  * Get the custom prefix for a guild, or fall back to `env.PREFIX`.

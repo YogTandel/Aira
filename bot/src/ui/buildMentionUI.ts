@@ -1,12 +1,12 @@
 import {
-  ContainerBuilder,
-  SectionBuilder,
-  SeparatorBuilder,
-  SeparatorSpacingSize,
-  TextDisplayBuilder,
-  ThumbnailBuilder,
-  ButtonBuilder,
   ButtonStyle,
+  ButtonBuilder,
+  SectionBuilder,
+  ContainerBuilder,
+  ThumbnailBuilder,
+  SeparatorBuilder,
+  TextDisplayBuilder,
+  SeparatorSpacingSize,
 } from 'discord.js';
 
 export function buildMentionUI(client: any, message: any, prefix: string) {

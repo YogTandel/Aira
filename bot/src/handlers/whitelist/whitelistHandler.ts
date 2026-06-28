@@ -2,8 +2,8 @@ import {
   getWhitelist,
   enableAllWhitelist,
   removeAllWhitelist,
-  removeWhitelistCategories,
   addWhitelistCategories,
+  removeWhitelistCategories,
 } from '@/commands/security/whitelist/utils/whitelistService';
 
 import { logger } from '@/utils/logger';

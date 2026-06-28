@@ -1,10 +1,10 @@
+import { db } from '@/db';
+import { env } from '@/config/env';
 import { Client } from 'discord.js';
+import { logger } from '@/utils/logger';
 import { connectWS } from '@/services/ws';
 import { showBanner } from '@/utils/banner';
-import { logger } from '@/utils/logger';
-import { db } from '@/db';
 import { guildPrefixes } from '@/db/schema';
-import { env } from '@/config/env';
 import { sendStartupLog } from '@/utils/webhookLogger';
 import { applyStoredPresence } from '@/commands/customize/utils/presenceSettings';
 

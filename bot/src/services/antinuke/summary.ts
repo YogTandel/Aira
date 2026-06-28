@@ -10,8 +10,8 @@ export async function getAntinukeSummary(guildId: string) {
   ]);
 
   return {
+    owners: owners.length,
     protections: protections.length,
     whitelist: whitelistData.length,
-    owners: owners.length,
   };
 }
