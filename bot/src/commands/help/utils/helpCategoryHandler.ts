@@ -1,0 +1,227 @@
+import {
+  ContainerBuilder,
+  SectionBuilder,
+  TextDisplayBuilder,
+  ThumbnailBuilder,
+  SeparatorBuilder,
+  SeparatorSpacingSize,
+  ActionRowBuilder,
+  StringSelectMenuBuilder,
+  ButtonBuilder,
+  ButtonStyle,
+} from 'discord.js';
+import { icons } from '@/utils/icons';
+import { getBotAvatar } from '@/utils/getBotProfile';
+
+/**
+ * Map of category values (from the help dropdown) to their display names.
+ */
+const CATEGORY_LABELS: Record<string, string> = {
+  home: 'Home',
+  security: 'Security',
+  automod: 'Automod',
+  moderation: 'Moderation',
+  customize: 'Customize',
+  utility: 'Utility',
+  np: 'No Prefix',
+};
+
+const CATEGORY_ICONS: Record<string, string> = {
+  home: icons.helphome,
+  security: icons.antinuke,
+  automod: icons.automod,
+  moderation: icons.mod,
+  customize: icons.paintbrush,
+  utility: icons.utility,
+  np: icons.np,
+};
+
+/**
+ * Map category values to command names that belong to that category.
+ * These are matched against loaded command names (cmd.data.name).
+ */
+const CATEGORY_COMMANDS: Record<string, string[]> = {
+  security: ['antinuke', 'extraowner', 'jail', 'whitelist'],
+  automod: ['automod'],
+  moderation: [
+    'moderation',
+    'ban',
+    'unban',
+    'kick',
+    'clear',
+    'hide',
+    'unhide',
+    'lock',
+    'unlock',
+    'move',
+    'moveme',
+    'mutetext',
+    'unmutetext',
+    'mutevoice',
+    'unmutevoice',
+    'nick',
+    'timeout',
+    'untimeout',
+    'nuke',
+    'prefix',
+    'prison',
+    'role',
+    'rolelist',
+    'roleinfo',
+    'snipe',
+    'steal',
+    'temprole',
+    'vckick',
+    'vcban',
+    'warn',
+  ],
+  customize: ['customize'],
+  utility: ['help', 'ping', 'stats'],
+  np: ['np'],
+};
+
+/**
+ * Build a category command list UI.
+ */
+export function buildCategoryCommandListUI(
+  client: any,
+  commands: any,
+  category: string,
+  prefix: string,
+  profile?: any,
+) {
+  const commandNames = CATEGORY_COMMANDS[category] ?? [];
+  const avatar = getBotAvatar(client, profile);
+  const label = CATEGORY_LABELS[category] ?? category;
+
+  // Build the command list
+  const lines: string[] = [];
+
+  if (commandNames.length === 0) {
+    lines.push(`**${label}**`, ``, `> No commands available in this category yet.`);
+  } else {
+    const icon = CATEGORY_ICONS[category] ?? '';
+    lines.push(`${icon} **: ${label}**`, ``);
+
+    for (const name of commandNames) {
+      const cmd = commands.get(name);
+      if (cmd?.data?.description) {
+        if (cmd.data.description.length > 80) {
+          lines.push(`> \`${prefix}${name}\` — ${cmd.data.description.slice(0, 80)}…`);
+        } else {
+          lines.push(`> \`${prefix}${name}\` — ${cmd.data.description}`);
+        }
+      } else if (cmd) {
+        lines.push(`> \`${prefix}${name}\``);
+      }
+      // Skip if command not loaded
+    }
+
+    // Count loaded vs total
+    const loaded = commandNames.filter((n) => commands.has(n)).length;
+    lines.push(``, `-# Showing ${loaded}/${commandNames.length} commands in this category`);
+  }
+
+  // Build select menu (same as main help but without the selected category)
+  const selectMenu = new StringSelectMenuBuilder()
+    .setCustomId('help_category')
+    .setPlaceholder('Choose a category')
+    .addOptions([
+      {
+        label: 'Home',
+        value: 'home',
+        description: 'Go back to main help page',
+        emoji: { id: '1496478229043875912', name: 'home' },
+      },
+      {
+        label: 'Security',
+        value: 'security',
+        description: 'Show all Security commands',
+        emoji: { id: '1496507959109484574', name: 'antinuke' },
+      },
+      {
+        label: 'Automod',
+        value: 'automod',
+        description: 'Show all Automod commands',
+        emoji: { id: '1496465364270448721', name: 'automod' },
+      },
+      {
+        label: 'Moderation',
+        value: 'moderation',
+        description: 'Show all Moderation commands',
+        emoji: { id: '1496508981546582056', name: 'mod' },
+      },
+      {
+        label: 'Customize',
+        value: 'customize',
+        description: 'Show all Customize commands',
+        emoji: { id: '1496508015757758617', name: 'customize' },
+      },
+      {
+        label: 'Utility',
+        value: 'utility',
+        description: 'Show all Utility commands',
+        emoji: { id: '1496508597381628115', name: 'utility' },
+      },
+      {
+        label: 'No Prefix',
+        value: 'np',
+        description: 'Show all No Prefix commands',
+        emoji: { id: '1496507931779268688', name: 'np' },
+      },
+    ]);
+
+  const container = new ContainerBuilder()
+    .addSectionComponents(
+      new SectionBuilder()
+        .addTextDisplayComponents(new TextDisplayBuilder().setContent(lines.join('\n')))
+        .setThumbnailAccessory(new ThumbnailBuilder().setURL(avatar)),
+    )
+    .addSeparatorComponents(
+      new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small),
+    )
+    .addActionRowComponents(
+      new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(selectMenu),
+    )
+    .addActionRowComponents(
+      new ActionRowBuilder<ButtonBuilder>().addComponents(
+        new ButtonBuilder()
+          .setCustomId('help_search_command')
+          .setLabel('Find Command')
+          .setEmoji({ id: '1494745209483956335', name: 'search' })
+          .setStyle(ButtonStyle.Secondary),
+        new ButtonBuilder()
+          .setCustomId('help_search_module')
+          .setLabel('Find Module')
+          .setEmoji({ id: '1494745209483956335', name: 'search' })
+          .setStyle(ButtonStyle.Secondary),
+        new ButtonBuilder()
+          .setCustomId('help_close')
+          .setStyle(ButtonStyle.Danger)
+          .setEmoji({ id: '1494743902220189706', name: 'delete' }),
+      ),
+    );
+
+  const outsideRow = new ActionRowBuilder<ButtonBuilder>().addComponents(
+    new ButtonBuilder()
+      .setLabel('Invite Me')
+      .setStyle(ButtonStyle.Link)
+      .setEmoji({ id: '1478443926120697906', name: 'Bot' })
+      .setURL(
+        `https://discord.com/oauth2/authorize?client_id=${client.user.id}&permissions=8&scope=bot`,
+      ),
+    new ButtonBuilder()
+      .setLabel('Support Server')
+      .setStyle(ButtonStyle.Link)
+      .setEmoji({ id: '1494922150627381339', name: 'server' })
+      .setURL(`https://discord.gg/DgVYYukE83t`),
+    new ButtonBuilder()
+      .setDisabled(true)
+      .setLabel('Comming Soon: Website')
+      .setStyle(ButtonStyle.Link)
+      .setEmoji({ id: '1494922376734052393', name: 'website' })
+      .setURL(`https://your-site.com`),
+  );
+
+  return [container, outsideRow];
+}

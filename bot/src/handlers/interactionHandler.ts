@@ -22,6 +22,10 @@ import { handleButton as handleHideButton } from '@/commands/moderation/hide';
 import buildAntinukeCategoryUI from '@/commands/security/antinuke/ui/CategoryUI';
 import { handleButton as handleUnhideButton } from '@/commands/moderation/unhide';
 import { handleAntinukeCategory } from '@/commands/security/antinuke/utils/handleAntinukeCategory';
+import { getGuildPrefix } from '@/utils/getGuildPrefix';
+import { buildHelpContainer } from '@/commands/help/ui/ui';
+import { buildCategoryCommandListUI } from '@/commands/help/utils/helpCategoryHandler';
+import { getBotProfile } from '@/utils/getBotProfile';
 
 async function handleStatsButton(interaction: any) {
   const id = interaction.customId;
@@ -136,6 +140,57 @@ async function handleSelectMenuInteraction(interaction: any) {
       });
     }
 
+    return true;
+  }
+
+  if (id === 'help_category') {
+    if (!interaction.guild) return true;
+
+    const selected = interaction.values[0];
+    const commands = interaction.client.commands;
+    const profile = await getBotProfile(interaction.guildId);
+    const prefix = await getGuildPrefix(interaction.guildId);
+
+    // Home — show main help page
+    if (selected === 'home') {
+      // Compute stats inline
+      const totalCommands = commands?.size || 0;
+      let totalSubcommands = 0;
+      if (commands) {
+        for (const cmd of commands.values()) {
+          const json = cmd.data?.toJSON?.();
+          const options = (json?.options ?? []) as any[];
+          for (const opt of options) {
+            if (opt.type === 1) totalSubcommands++;
+            if (opt.type === 2 && opt.options) {
+              for (const sub of opt.options) {
+                if (sub.type === 1) totalSubcommands++;
+              }
+            }
+          }
+        }
+      }
+      const stats = {
+        totalCommands,
+        totalSubcommands,
+        totalAll: totalCommands + totalSubcommands,
+      };
+
+      await interaction.update({
+        components: buildHelpContainer(interaction.client, stats, prefix, profile),
+      });
+      return true;
+    }
+
+    await interaction.update({
+      components: buildCategoryCommandListUI(
+        interaction.client,
+        commands,
+        selected,
+        prefix,
+        profile,
+      ),
+    });
     return true;
   }
 
