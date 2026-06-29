@@ -6,6 +6,13 @@ import {
 } from 'discord.js';
 
 import { logger } from '@/utils/logger';
+import {
+  prefixReply,
+  prefixEdit,
+  prefixSend,
+  buildPrefixPayload,
+  containerToText,
+} from '@/utils/prefixReply';
 import { buildRoleHelpUI } from '@/commands/moderation/role/ui/HelpUI';
 import { buildRoleErrorUI } from '@/commands/moderation/role/ui/ErrorUI';
 import { buildRoleNoPermissionUI } from '@/commands/moderation/role/ui/NoPermissionUI';
@@ -271,7 +278,7 @@ export async function execute(interaction: any) {
       });
     }
 
-    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+    await interaction.deferReply({ flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral });
 
     // Send progress
     const memberCount =
@@ -361,7 +368,7 @@ export async function execute(interaction: any) {
       });
     }
 
-    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+    await interaction.deferReply({ flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral });
 
     const humans = guild.members.cache.filter((m: any) => !m.user.bot);
     await interaction.editReply({
@@ -450,7 +457,7 @@ export async function execute(interaction: any) {
       });
     }
 
-    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+    await interaction.deferReply({ flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral });
 
     const bots = guild.members.cache.filter((m: any) => m.user.bot);
     await interaction.editReply({
@@ -525,7 +532,7 @@ export async function execute(interaction: any) {
       });
     }
 
-    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+    await interaction.deferReply({ flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral });
 
     try {
       const created = await guild.roles.create({
@@ -772,22 +779,14 @@ export async function executePrefix(message: any, args: string[]) {
    * HELP
    */
   if (!args[0] || args[0] === 'help') {
-    return message.reply({
-      components: [buildRoleHelpUI(message.client, guild)],
-      flags: MessageFlags.IsComponentsV2,
-      allowedMentions: { parse: [] },
-    });
+    return prefixReply(message, buildRoleHelpUI(message.client, guild));
   }
 
   /**
    * PERMISSION CHECK
    */
   if (!canManageRoles(guild, member)) {
-    return message.reply({
-      components: [buildRoleNoPermissionUI(message.client, guild)],
-      flags: MessageFlags.IsComponentsV2,
-      allowedMentions: { parse: [] },
-    });
+    return prefixReply(message, buildRoleNoPermissionUI(message.client, guild));
   }
 
   /**
@@ -795,17 +794,15 @@ export async function executePrefix(message: any, args: string[]) {
    */
   const botMember = await guild.members.fetchMe();
   if (!canManageRoles(guild, botMember)) {
-    return message.reply({
-      components: [
-        buildRoleErrorUI(
-          message.client,
-          guild,
-          'Bot Missing Permission',
-          'I need the `Manage Roles` permission to manage roles.',
-        ),
-      ],
-      flags: MessageFlags.IsComponentsV2,
-    });
+    return prefixReply(
+      message,
+      buildRoleErrorUI(
+        message.client,
+        guild,
+        'Bot Missing Permission',
+        'I need the `Manage Roles` permission to manage roles.',
+      ),
+    );
   }
 
   const subcommand = args[0].toLowerCase();
@@ -821,64 +818,54 @@ export async function executePrefix(message: any, args: string[]) {
     const filter = args[3]?.toLowerCase();
 
     if (!action || !['add', 'remove'].includes(action)) {
-      return message.reply({
-        components: [
-          buildRoleErrorUI(
-            message.client,
-            guild,
-            'Invalid Action',
-            'Usage: `role all <add|remove> <role> <all|users|bots>`',
-          ),
-        ],
-        flags: MessageFlags.IsComponentsV2,
-      });
+      return prefixReply(
+        message,
+        buildRoleErrorUI(
+          message.client,
+          guild,
+          'Invalid Action',
+          'Usage: `role all <add|remove> <role> <all|users|bots>`',
+        ),
+      );
     }
 
     if (!roleInput) {
-      return message.reply({
-        components: [
-          buildRoleErrorUI(message.client, guild, 'Missing Role', 'Please specify a role.'),
-        ],
-        flags: MessageFlags.IsComponentsV2,
-      });
+      return prefixReply(
+        message,
+        buildRoleErrorUI(message.client, guild, 'Missing Role', 'Please specify a role.'),
+      );
     }
 
     const targetRole = resolveRoleFromString(guild, roleInput);
     if (!targetRole) {
-      return message.reply({
-        components: [
-          buildRoleErrorUI(message.client, guild, 'Invalid Role', 'Could not find that role.'),
-        ],
-        flags: MessageFlags.IsComponentsV2,
-      });
+      return prefixReply(
+        message,
+        buildRoleErrorUI(message.client, guild, 'Invalid Role', 'Could not find that role.'),
+      );
     }
 
     const validFilter = filter && ['all', 'users', 'bots'].includes(filter) ? filter : 'all';
 
     if (targetRole.position >= botMember.roles.highest.position) {
-      return message.reply({
-        components: [
-          buildRoleErrorUI(
-            message.client,
-            guild,
-            'Role Position',
-            `The role \`${targetRole.name}\` is above my highest role.`,
-          ),
-        ],
-        flags: MessageFlags.IsComponentsV2,
-      });
+      return prefixReply(
+        message,
+        buildRoleErrorUI(
+          message.client,
+          guild,
+          'Role Position',
+          `The role \`${targetRole.name}\` is above my highest role.`,
+        ),
+      );
     }
 
-    const msg = await message.reply({
-      components: [
-        buildRoleProgressUI(
-          action === 'add' ? 'Adding' : 'Removing',
-          targetRole.name,
-          guild.memberCount,
-        ),
-      ],
-      flags: MessageFlags.IsComponentsV2,
-    });
+    const msg = await prefixReply(
+      message,
+      buildRoleProgressUI(
+        action === 'add' ? 'Adding' : 'Removing',
+        targetRole.name,
+        guild.memberCount,
+      ),
+    );
 
     try {
       const { success, failed } = await applyRoleToMembers(
@@ -891,21 +878,21 @@ export async function executePrefix(message: any, args: string[]) {
 
       const actionLabel = action === 'add' ? 'Added' : 'Removed';
 
-      await msg.edit({
-        components: [
-          buildRoleSuccessUI(
-            message.client,
-            guild,
-            `${actionLabel} \`${targetRole.name}\``,
-            `> **Action:** ${actionLabel}\n> **Role:** ${targetRole}\n> **Target:** ${validFilter}\n> **Success:** ${success}\n> **Failed:** ${failed}`,
-          ),
-        ],
-      });
+      await prefixEdit(
+        msg,
+        buildRoleSuccessUI(
+          message.client,
+          guild,
+          `${actionLabel} \`${targetRole.name}\``,
+          `> **Action:** ${actionLabel}\n> **Role:** ${targetRole}\n> **Target:** ${validFilter}\n> **Success:** ${success}\n> **Failed:** ${failed}`,
+        ),
+      );
     } catch (err) {
       logger.error(`[Role All Prefix] ${(err as Error).message}`);
-      await msg.edit({
-        components: [buildRoleErrorUI(message.client, guild, 'Failed', 'An error occurred.')],
-      });
+      await prefixEdit(
+        msg,
+        buildRoleErrorUI(message.client, guild, 'Failed', 'An error occurred.'),
+      );
     }
     return;
   }
@@ -927,33 +914,29 @@ export async function executePrefix(message: any, args: string[]) {
 
     const targetRole = resolveRoleFromString(guild, roleInput);
     if (!targetRole) {
-      return message.reply({
-        components: [
-          buildRoleErrorUI(message.client, guild, 'Invalid Role', 'Could not find that role.'),
-        ],
-        flags: MessageFlags.IsComponentsV2,
-      });
+      return prefixReply(
+        message,
+        buildRoleErrorUI(message.client, guild, 'Invalid Role', 'Could not find that role.'),
+      );
     }
 
     if (targetRole.position >= botMember.roles.highest.position) {
-      return message.reply({
-        components: [
-          buildRoleErrorUI(
-            message.client,
-            guild,
-            'Role Position',
-            `The role \`${targetRole.name}\` is above my highest role.`,
-          ),
-        ],
-        flags: MessageFlags.IsComponentsV2,
-      });
+      return prefixReply(
+        message,
+        buildRoleErrorUI(
+          message.client,
+          guild,
+          'Role Position',
+          `The role \`${targetRole.name}\` is above my highest role.`,
+        ),
+      );
     }
 
     const humans = guild.members.cache.filter((m: any) => !m.user.bot);
-    const progressMsg = await message.reply({
-      components: [buildRoleProgressUI('Adding', targetRole.name, humans.size)],
-      flags: MessageFlags.IsComponentsV2,
-    });
+    const progressMsg = await prefixReply(
+      message,
+      buildRoleProgressUI('Adding', targetRole.name, humans.size),
+    );
 
     try {
       let success = 0;
@@ -974,21 +957,21 @@ export async function executePrefix(message: any, args: string[]) {
         }
       }
 
-      await progressMsg.edit({
-        components: [
-          buildRoleSuccessUI(
-            message.client,
-            guild,
-            `Added \`${targetRole.name}\` to Humans`,
-            `> **Role:** ${targetRole}\n> **Success:** ${success}\n> **Failed:** ${failed}`,
-          ),
-        ],
-      });
+      await prefixEdit(
+        progressMsg,
+        buildRoleSuccessUI(
+          message.client,
+          guild,
+          `Added \`${targetRole.name}\` to Humans`,
+          `> **Role:** ${targetRole}\n> **Success:** ${success}\n> **Failed:** ${failed}`,
+        ),
+      );
     } catch (err) {
       logger.error(`[Role Human Prefix] ${(err as Error).message}`);
-      await progressMsg.edit({
-        components: [buildRoleErrorUI(message.client, guild, 'Failed', 'An error occurred.')],
-      });
+      await prefixEdit(
+        progressMsg,
+        buildRoleErrorUI(message.client, guild, 'Failed', 'An error occurred.'),
+      );
     }
     return;
   }
@@ -1000,43 +983,37 @@ export async function executePrefix(message: any, args: string[]) {
   if (subcommand === 'bot') {
     const roleInput = args[1];
     if (!roleInput) {
-      return message.reply({
-        components: [
-          buildRoleErrorUI(message.client, guild, 'Missing Role', 'Usage: `role bot <role>`'),
-        ],
-        flags: MessageFlags.IsComponentsV2,
-      });
+      return prefixReply(
+        message,
+        buildRoleErrorUI(message.client, guild, 'Missing Role', 'Usage: `role bot <role>`'),
+      );
     }
 
     const targetRole = resolveRoleFromString(guild, roleInput);
     if (!targetRole) {
-      return message.reply({
-        components: [
-          buildRoleErrorUI(message.client, guild, 'Invalid Role', 'Could not find that role.'),
-        ],
-        flags: MessageFlags.IsComponentsV2,
-      });
+      return prefixReply(
+        message,
+        buildRoleErrorUI(message.client, guild, 'Invalid Role', 'Could not find that role.'),
+      );
     }
 
     if (targetRole.position >= botMember.roles.highest.position) {
-      return message.reply({
-        components: [
-          buildRoleErrorUI(
-            message.client,
-            guild,
-            'Role Position',
-            `The role \`${targetRole.name}\` is above my highest role.`,
-          ),
-        ],
-        flags: MessageFlags.IsComponentsV2,
-      });
+      return prefixReply(
+        message,
+        buildRoleErrorUI(
+          message.client,
+          guild,
+          'Role Position',
+          `The role \`${targetRole.name}\` is above my highest role.`,
+        ),
+      );
     }
 
     const bots = guild.members.cache.filter((m: any) => m.user.bot);
-    const progressMsg = await message.reply({
-      components: [buildRoleProgressUI('Adding', targetRole.name, bots.size)],
-      flags: MessageFlags.IsComponentsV2,
-    });
+    const progressMsg = await prefixReply(
+      message,
+      buildRoleProgressUI('Adding', targetRole.name, bots.size),
+    );
 
     try {
       let success = 0;
@@ -1057,21 +1034,21 @@ export async function executePrefix(message: any, args: string[]) {
         }
       }
 
-      await progressMsg.edit({
-        components: [
-          buildRoleSuccessUI(
-            message.client,
-            guild,
-            `Added \`${targetRole.name}\` to Bots`,
-            `> **Role:** ${targetRole}\n> **Success:** ${success}\n> **Failed:** ${failed}`,
-          ),
-        ],
-      });
+      await prefixEdit(
+        progressMsg,
+        buildRoleSuccessUI(
+          message.client,
+          guild,
+          `Added \`${targetRole.name}\` to Bots`,
+          `> **Role:** ${targetRole}\n> **Success:** ${success}\n> **Failed:** ${failed}`,
+        ),
+      );
     } catch (err) {
       logger.error(`[Role Bot Prefix] ${(err as Error).message}`);
-      await progressMsg.edit({
-        components: [buildRoleErrorUI(message.client, guild, 'Failed', 'An error occurred.')],
-      });
+      await prefixEdit(
+        progressMsg,
+        buildRoleErrorUI(message.client, guild, 'Failed', 'An error occurred.'),
+      );
     }
     return;
   }
@@ -1083,17 +1060,15 @@ export async function executePrefix(message: any, args: string[]) {
   if (subcommand === 'create') {
     const roleName = args.slice(1).join(' ');
     if (!roleName || roleName.length > 100) {
-      return message.reply({
-        components: [
-          buildRoleErrorUI(
-            message.client,
-            guild,
-            'Invalid Name',
-            'Usage: `role create <name>` (max 100 characters)',
-          ),
-        ],
-        flags: MessageFlags.IsComponentsV2,
-      });
+      return prefixReply(
+        message,
+        buildRoleErrorUI(
+          message.client,
+          guild,
+          'Invalid Name',
+          'Usage: `role create <name>` (max 100 characters)',
+        ),
+      );
     }
 
     try {
@@ -1103,26 +1078,21 @@ export async function executePrefix(message: any, args: string[]) {
         permissions: [],
       });
 
-      return message.reply({
-        components: [
-          buildRoleSuccessUI(
-            message.client,
-            guild,
-            'Role Created',
-            `> **Name:** ${roleName}\n> **Role:** ${created}\n> **ID:** \`${created.id}\``,
-          ),
-        ],
-        flags: MessageFlags.IsComponentsV2,
-        allowedMentions: { parse: [] },
-      });
+      return prefixReply(
+        message,
+        buildRoleSuccessUI(
+          message.client,
+          guild,
+          'Role Created',
+          `> **Name:** ${roleName}\n> **Role:** ${created}\n> **ID:** \`${created.id}\``,
+        ),
+      );
     } catch (err) {
       logger.error(`[Role Create Prefix] ${(err as Error).message}`);
-      return message.reply({
-        components: [
-          buildRoleErrorUI(message.client, guild, 'Failed', 'Could not create the role.'),
-        ],
-        flags: MessageFlags.IsComponentsV2,
-      });
+      return prefixReply(
+        message,
+        buildRoleErrorUI(message.client, guild, 'Failed', 'Could not create the role.'),
+      );
     }
   }
 
@@ -1173,10 +1143,11 @@ export async function executePrefix(message: any, args: string[]) {
       userId: message.author.id,
     });
 
-    const msg = await message.reply({
-      components: [buildRoleConfigUI(message.client, guild, targetRole, 0, sessionId)],
-      flags: MessageFlags.IsComponentsV2,
-    });
+    // For prefix, extract action rows from the container (Messages API can't use type 17)
+    const configPayload = buildPrefixPayload(
+      buildRoleConfigUI(message.client, guild, targetRole, 0, sessionId),
+    );
+    const msg = await message.reply(configPayload);
 
     let finished = false;
 
@@ -1275,6 +1246,7 @@ export async function executePrefix(message: any, args: string[]) {
             ),
           ],
         });
+        // Note: i.update uses the Interaction API, so ContainerBuilders work here
       }
 
       if (newPage !== session.page) {
@@ -1297,11 +1269,10 @@ export async function executePrefix(message: any, args: string[]) {
         try {
           const lastRole = savedRoleId ? guild.roles.cache.get(savedRoleId) : null;
           if (lastRole) {
-            await msg.edit({
-              components: [
-                buildRoleConfigUI(message.client, guild, lastRole, savedPage, sessionId, true),
-              ],
-            });
+            await prefixEdit(
+              msg,
+              buildRoleConfigUI(message.client, guild, lastRole, savedPage, sessionId, true),
+            );
           }
         } catch {
           // Message might have been deleted
@@ -1312,9 +1283,5 @@ export async function executePrefix(message: any, args: string[]) {
   }
 
   // Unknown subcommand
-  return message.reply({
-    components: [buildRoleHelpUI(message.client, guild)],
-    flags: MessageFlags.IsComponentsV2,
-    allowedMentions: { parse: [] },
-  });
+  return prefixReply(message, buildRoleHelpUI(message.client, guild));
 }

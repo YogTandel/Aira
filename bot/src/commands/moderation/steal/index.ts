@@ -288,19 +288,28 @@ export async function executePrefix(message: any, args: string[]) {
 /* ── SHARED LOGIC ─────────────────────────────────────────────────────────── */
 
 /**
- * Helper to call .reply() on either a Message or Interaction,
- * preserving the correct `this` binding.
+ * Helper to reply on either a Message (prefix) or Interaction (slash).
+ * Uses channel.send for Message objects to avoid 'this.channel' being
+ * undefined in Message.reply (which can happen with partial caches).
  */
 function contextReply(context: any, options: any) {
-  // Message (prefix) — call .reply() with the message as this
-  if (context.channel) {
-    return context.reply(options);
+  // Message (prefix) — use channel.send with reply reference
+  if (context?.channel?.send) {
+    return context.channel.send({
+      ...options,
+      reply: { messageReference: context.id },
+    });
   }
-  // Interaction (slash) — handle both reply and editReply
-  if (context.replied || context.deferred) {
+  // Interaction (slash) — already replied/deferred
+  if (context?.replied || context?.deferred) {
     return context.editReply(options);
   }
-  return context.reply(options);
+  // Interaction that hasn't been replied to yet
+  if (context?.reply) {
+    return context.reply(options);
+  }
+  // Last resort
+  throw new Error('Cannot reply: unknown context type');
 }
 
 async function stealFromMessage(context: any, targetMessage: any) {

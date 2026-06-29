@@ -1,12 +1,12 @@
-import { addSnipe, type SnipeData } from '@/utils/snipeCache';
+import { addSnipe, promoteSentToSnipe, type SnipeData } from '@/utils/snipeCache';
 
 /**
  * Handler for messageDeleteBulk event.
  * Caches each deleted message for the snipe command.
  *
- * NOTE: Only works for messages that were cached in memory.
- * After a bot restart, previously-sent messages won't be in cache,
- * and their delete events won't carry full data.
+ * For fully-cached messages, we capture all the data directly.
+ * For uncached messages (not in discord.js memory), we fall back
+ * to our own messageSentCache populated by messageCreate.
  */
 export default async function messageDeleteBulkHandler(messages: any, channel: any) {
   try {
@@ -17,8 +17,14 @@ export default async function messageDeleteBulkHandler(messages: any, channel: a
 
     for (const message of messageList) {
       try {
-        // Only process cached messages with full author data
-        if (!message.author) continue;
+        // Uncached message — try our sent cache
+        if (!message.author) {
+          if (channel.id) {
+            promoteSentToSnipe(channel.id, message.id);
+          }
+          continue;
+        }
+
         if (message.author.bot) continue;
 
         const hasContent = message.content?.length > 0;
@@ -28,6 +34,7 @@ export default async function messageDeleteBulkHandler(messages: any, channel: a
         if (!hasContent && !hasAttachments && !hasStickers) continue;
 
         const data: SnipeData = {
+          messageId: message.id,
           content: message.content || '',
           authorId: message.author.id,
           authorTag: message.author.tag,

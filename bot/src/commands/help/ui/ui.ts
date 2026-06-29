@@ -133,11 +133,11 @@ export function buildHelpContainer(
             },
             {
               label: 'Customize',
-              value: 'Customize',
+              value: 'customize',
               description: 'Show all Customize commands',
               emoji: {
                 id: '1496508015757758617',
-                name: 'Customize',
+                name: 'customize',
               },
             },
             {
@@ -169,7 +169,7 @@ export function buildHelpContainer(
             },
             {
               label: 'F1',
-              value: 'F1',
+              value: 'f1',
               description: 'Show all F1 commands',
               emoji: {
                 id: '1498679824171008118',
@@ -178,11 +178,11 @@ export function buildHelpContainer(
             },
             {
               label: 'Temp Voice',
-              value: 'Temp Voice',
+              value: 'temp_voice',
               description: 'Show all Temp Voice commands',
               emoji: {
                 id: '1496515107218395197',
-                name: 'Temp Voice',
+                name: 'temp_voice',
               },
             },
             {
@@ -205,101 +205,101 @@ export function buildHelpContainer(
             },
             {
               label: 'Others',
-              value: 'Others',
-              description: 'Show all AutoResponder commands',
+              value: 'others',
+              description: 'Show all auto-responder commands',
               emoji: {
                 id: '1496509468651950211',
-                name: 'Others',
+                name: 'others',
               },
             },
             {
               label: 'No Prefix',
-              value: 'No Prefix',
+              value: 'np',
               description: 'Show all No Prefix commands',
               emoji: {
                 id: '1496507931779268688',
-                name: 'No Prefix',
+                name: 'np',
               },
             },
             {
               label: 'Voice',
-              value: 'Voice',
+              value: 'voice',
               description: 'Show all Voice commands',
               emoji: {
                 id: '1496509907816677426',
-                name: 'Voice',
+                name: 'voice',
               },
             },
             {
               label: 'Custom Roles',
-              value: 'Custom Roles',
+              value: 'custom_roles',
               description: 'Show all Roles commands',
               emoji: {
                 id: '1496511049103310968',
-                name: 'Custom Roles',
+                name: 'custom_roles',
               },
             },
             {
               label: 'Greeting',
-              value: 'Greeting',
+              value: 'greeting',
               description: 'Show all Greeting and event system commands',
               emoji: {
                 id: '1496512938079424643',
-                name: 'Greeting',
+                name: 'greeting',
               },
             },
             {
               label: 'Fun',
-              value: 'Fun',
+              value: 'fun',
               description: 'Show all Fun commands',
               emoji: {
                 id: '1496531716272029898',
-                name: 'Fun',
+                name: 'fun',
               },
             },
             {
               label: 'YouTube',
-              value: 'YouTube',
+              value: 'youtube',
               description: 'Show all YouTube integration commands',
               emoji: {
                 id: '1496479436156047553',
-                name: 'YouTube',
+                name: 'youtube',
               },
             },
             {
               label: 'Twitch',
-              value: 'Twitch',
+              value: 'twitch',
               description: 'Show all Twitch integration commands',
               emoji: {
                 id: '1496480336131915837',
-                name: 'Twitch',
+                name: 'twitch',
               },
             },
             {
               label: 'Rank',
-              value: 'Rank',
+              value: 'rank',
               description: 'Show all Rank system commands',
               emoji: {
                 id: '1496532132779262123',
-                name: 'Rank',
+                name: 'rank',
               },
             },
             {
               label: 'Minecraft',
-              value: 'Minecraft',
+              value: 'minecraft',
               description: 'Show all Minecraft commands',
               emoji: {
                 id: '1496533988511059999',
-                name: 'Minecraft',
+                name: 'minecraft',
               },
             },
             {
               label: 'Valorant',
-              value: 'Valorant',
+              value: 'valorant',
               description: 'Show all Valorant commands',
               emoji: {
                 id: '1496533985688420552',
-                name: 'Valorant',
+                name: 'valorant',
               },
             },
           ]),

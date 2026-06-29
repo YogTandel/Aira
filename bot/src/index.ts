@@ -11,6 +11,8 @@ import { handlePrefix } from '@/handlers/prefixHandler';
 import { loadCommands } from '@/handlers/commandHandler';
 import { createShutdownHandler } from '@/utils/shutdown';
 import { handleMention } from '@/handlers/mentionHandler';
+import { handleAfkMessage } from '@/handlers/afkHandler';
+import { cacheSentMessage } from '@/utils/snipeCache';
 import { createInteractionHandler } from '@/handlers/interactionHandler';
 import { handleGuildCreate, handleGuildDelete } from '@/handlers/guildLifecycleHandler';
 
@@ -74,6 +76,31 @@ client.on('interactionCreate', createInteractionHandler(commands, client));
 client.on('messageCreate', async (message) => {
   handlePrefix(message, commands, client);
   handleMention(message, client);
+  handleAfkMessage(message);
+
+  // Cache every non-bot guild message for the snipe command
+  // (handles uncached deletes — messages deleted before discord.js cached them)
+  if (!message.author?.bot && message.guild) {
+    const hasContent = message.content?.length > 0;
+    const hasAttachments = message.attachments?.size > 0;
+    const hasStickers = message.stickers?.size > 0;
+    if (hasContent || hasAttachments || hasStickers) {
+      cacheSentMessage({
+        messageId: message.id,
+        content: message.content || '',
+        authorId: message.author.id,
+        authorTag: message.author.tag,
+        authorAvatar: message.author.displayAvatarURL({ size: 128 }),
+        timestamp: Date.now(),
+        channelId: message.channel.id,
+        guildId: message.guild.id,
+        attachments: message.attachments.map((att: any) => ({
+          url: att.url,
+          name: att.name || 'file',
+        })),
+      });
+    }
+  }
 });
 
 client.on('guildCreate', (guild) => handleGuildCreate(client, guild));

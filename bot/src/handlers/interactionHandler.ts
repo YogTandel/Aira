@@ -21,6 +21,7 @@ import { handleWhitelistManage } from '@/handlers/whitelist/whitelistHandler';
 import { handleButton as handleHideButton } from '@/commands/moderation/hide';
 import buildAntinukeCategoryUI from '@/commands/security/antinuke/ui/CategoryUI';
 import { handleButton as handleUnhideButton } from '@/commands/moderation/unhide';
+import { handleScopeConfirm } from '@/commands/utility/afk/index';
 import { buildCategoryCommandListUI } from '@/commands/help/utils/helpCategoryHandler';
 import { Client, ContainerBuilder, MessageFlags, TextDisplayBuilder } from 'discord.js';
 import { handleAntinukeCategory } from '@/commands/security/antinuke/utils/handleAntinukeCategory';
@@ -67,6 +68,30 @@ async function handleStatsButton(interaction: any) {
 async function handleButtonInteraction(interaction: any) {
   const id = interaction.customId;
 
+  // ── Help buttons ────────────────────────────────────────────────────────
+  if (id === 'help_close') {
+    try {
+      await interaction.message.delete();
+    } catch {
+      // Message might already be deleted
+    }
+    return true;
+  }
+
+  if (id === 'help_search_command' || id === 'help_search_module') {
+    await interaction.reply({
+      components: [
+        new ContainerBuilder().addTextDisplayComponents(
+          new TextDisplayBuilder().setContent(
+            `${icons.info} **Search**\n\n> This feature is coming soon. Use the dropdown to browse categories.`,
+          ),
+        ),
+      ],
+      flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral,
+    });
+    return true;
+  }
+
   if (await handleStatsButton(interaction)) return true;
 
   const handledAntinuke = await handleAntinukeButtons(interaction);
@@ -82,6 +107,24 @@ async function handleButtonInteraction(interaction: any) {
 
   if (id.startsWith('unhide_toggle:') || id === 'unhide_delete_message') {
     await handleUnhideButton(interaction);
+    return true;
+  }
+
+  // ── AFK scope buttons ────────────────────────────────────────────────────
+  if (id === 'afk_close') {
+    await interaction.deferUpdate();
+    try {
+      await interaction.message.delete();
+    } catch {
+      // Message might already be deleted
+    }
+    return true;
+  }
+
+  if (id === 'afk_scope_server' || id === 'afk_scope_global') {
+    const scope = id === 'afk_scope_server' ? 'server' : 'global';
+
+    await handleScopeConfirm(interaction, scope);
     return true;
   }
 
@@ -144,7 +187,27 @@ async function handleSelectMenuInteraction(interaction: any) {
   if (id === 'help_category') {
     if (!interaction.guild) return true;
 
-    const selected = interaction.values[0];
+    // Normalize the selected value to match CATEGORY_COMMANDS keys
+    const raw = interaction.values[0];
+    const normalizeMap: Record<string, string> = {
+      home: 'home',
+      Customize: 'customize',
+      'No Prefix': 'np',
+      Others: 'others',
+      'Temp Voice': 'temp_voice',
+      'Custom Roles': 'custom_roles',
+      Voice: 'voice',
+      Greeting: 'greeting',
+      Fun: 'fun',
+      YouTube: 'youtube',
+      Twitch: 'twitch',
+      Rank: 'rank',
+      Minecraft: 'minecraft',
+      Valorant: 'valorant',
+      F1: 'f1',
+    };
+    const selected = normalizeMap[raw] ?? raw.toLowerCase();
+
     const commands = interaction.client.commands;
     const profile = await getBotProfile(interaction.guildId);
     const prefix = await getGuildPrefix(interaction.guildId);
@@ -176,6 +239,7 @@ async function handleSelectMenuInteraction(interaction: any) {
 
       await interaction.update({
         components: buildHelpContainer(interaction.client, stats, prefix, profile),
+        flags: MessageFlags.IsComponentsV2,
       });
       return true;
     }
@@ -188,6 +252,7 @@ async function handleSelectMenuInteraction(interaction: any) {
         prefix,
         profile,
       ),
+      flags: MessageFlags.IsComponentsV2,
     });
     return true;
   }

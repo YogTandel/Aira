@@ -1,4 +1,4 @@
-import { addSnipe, type SnipeData } from '@/utils/snipeCache';
+import { addSnipe, promoteSentToSnipe, type SnipeData } from '@/utils/snipeCache';
 
 /**
  * Handler for messageDelete event.
@@ -8,11 +8,23 @@ import { addSnipe, type SnipeData } from '@/utils/snipeCache';
  * NOTE: Only works for messages that were cached in memory.
  * After a bot restart, previously-sent messages won't be in cache,
  * and their delete events won't carry full data.
+ *
+ * We also check our own `messageSentCache` (populated by messageCreate)
+ * so even if Discord.js didn't cache the message, we still have its content.
  */
 export default async function messageDeleteHandler(message: any) {
   try {
-    // Only process cached messages with full author data
-    if (!message.author || !message.guild) return;
+    // Handle partial/uncached messages — promote from sent cache
+    if (!message.author || !message.guild) {
+      // Try to find the message in our sent cache
+      if (message.channel?.id) {
+        promoteSentToSnipe(message.channel.id, message.id);
+      }
+      return;
+    }
+
+    // Only process guild messages
+    if (!message.guild) return;
 
     // Ignore bot messages
     if (message.author.bot) return;
@@ -25,6 +37,7 @@ export default async function messageDeleteHandler(message: any) {
     if (!hasContent && !hasAttachments && !hasStickers) return;
 
     const data: SnipeData = {
+      messageId: message.id,
       content: message.content || '',
       authorId: message.author.id,
       authorTag: message.author.tag,
