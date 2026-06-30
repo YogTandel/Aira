@@ -80,6 +80,7 @@ const CATEGORY_COMMANDS: Record<string, string[]> = {
     'unban',
     'kick',
     'clear',
+    'purge',
     'hide',
     'unhide',
     'lock',
