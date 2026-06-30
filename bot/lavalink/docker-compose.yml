@@ -19,5 +19,11 @@ services:
       _JAVA_OPTIONS: -Xmx1G
     volumes:
       - ./application.yml:/opt/Lavalink/application.yml:ro
-      - ./plugins:/opt/Lavalink/plugins
-      - ./logs:/opt/Lavalink/logs
+      # Named volumes — bind-mounting ./plugins fails with "Permission denied"
+      # because the image runs as user lavalink, not root.
+      - lavalink-plugins:/opt/Lavalink/plugins
+      - lavalink-logs:/opt/Lavalink/logs
+
+volumes:
+  lavalink-plugins:
+  lavalink-logs:
