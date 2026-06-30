@@ -46,6 +46,11 @@ export async function deleteAutomodRules(guildId: string) {
   await db.delete(automodSettings).where(eq(automodSettings.guildId, guildId));
 }
 
+export async function setAutomodRuleDiscordId(id: string, discordRuleId: string) {
+  await db.update(automodSettings).set({ discordRuleId }).where(eq(automodSettings.id, id));
+}
+
+/** @deprecated Use provisionAutomodRule — creates Discord API rules required for AutoMod badge */
 export async function createAutomodRule(guildId: string, triggerType: AutomodTriggerType) {
   const ruleName = {
     spam: 'Anti Spam',

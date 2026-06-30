@@ -7,6 +7,7 @@ import { showBanner } from '@/utils/banner';
 import { guildPrefixes } from '@/db/schema';
 import { sendStartupLog } from '@/utils/webhookLogger';
 import { applyStoredPresence } from '@/commands/customize/utils/presenceSettings';
+import { countDiscordAutomodRules } from '@/commands/automod/utils/automodRuleDefs';
 
 /**
  * Ensure every guild the bot is in has a row in the guild_prefixes table.
@@ -57,6 +58,12 @@ export async function handleReady(client: Client<true>) {
 
   // Backfill guild prefixes in the background (don't block startup)
   backfillGuildPrefixes(client).catch(() => {});
+
+  countDiscordAutomodRules(client)
+    .then((total) => {
+      logger.info(`🛡️ Discord AutoMod rules across all servers: ${total}/100 (badge threshold)`);
+    })
+    .catch(() => {});
 
   connectWS(client);
   await applyStoredPresence(client).catch(() => {});

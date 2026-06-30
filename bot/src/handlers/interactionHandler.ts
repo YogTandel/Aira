@@ -191,7 +191,7 @@ async function handleSelectMenuInteraction(interaction: any) {
     return true;
   }
 
-  if (id === 'help_category') {
+  if (id === 'help_category' || id === 'help_category_b') {
     if (!interaction.guild) return true;
 
     // Normalize the selected value to match CATEGORY_COMMANDS keys

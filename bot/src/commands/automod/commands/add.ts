@@ -6,7 +6,11 @@ import {
 } from '@/commands/automod/ui/ErrorUI';
 
 import { logger } from '@/utils/logger';
-import { getAutomodRules, createAutomodRule } from '@/commands/automod/db/automodDb';
+import { getAutomodRules } from '@/commands/automod/db/automodDb';
+import {
+  getAutomodCreateErrorMessage,
+  provisionAutomodRule,
+} from '@/commands/automod/utils/automodRuleDefs';
 
 const VALID_RULES = ['spam', 'mention_spam', 'keyword_preset', 'keyword'];
 const RULE_NAMES: Record<string, string> = {
@@ -29,13 +33,10 @@ export async function execute(interaction: any) {
       );
     }
 
-    // Check if rule already exists
     const existingRules = await getAutomodRules(guildId);
-    logger.info(`[Add] Found ${existingRules.length} existing rules for guild`);
     const ruleExists = existingRules.some((r) => r.triggerType === ruleType);
 
     if (ruleExists) {
-      logger.warn(`[Add] Rule type ${ruleType} already exists for guild ${guildId}`);
       return interaction.reply(
         buildErrorReply(
           `${RULE_NAMES[ruleType]} Already Exists`,
@@ -44,31 +45,25 @@ export async function execute(interaction: any) {
       );
     }
 
-    // Create the rule
-    logger.info(`[Add] Creating rule type: ${ruleType}`);
-    await createAutomodRule(
-      guildId,
+    await provisionAutomodRule(
+      interaction.guild,
       ruleType as 'spam' | 'mention_spam' | 'keyword_preset' | 'keyword',
     );
-    logger.info(`[Add] Successfully created rule type: ${ruleType}`);
 
     return interaction.reply(
       buildSuccessReply(
         `${RULE_NAMES[ruleType]} Added`,
-        'This rule has been successfully added to your server.',
+        'This rule was created on Discord AutoMod and is now active.',
       ),
     );
   } catch (error) {
     logger.error('[Add] Error occurred:', error);
     return interaction.reply(
-      buildErrorReply('Failed to Add Rule', 'An error occurred while adding the rule'),
+      buildErrorReply('Failed to Add Rule', getAutomodCreateErrorMessage(error)),
     );
   }
 }
 
-/**
- * PREFIX
- */
 export async function executePrefix(message: any, args: string[]) {
   try {
     const ruleType = args[0]?.toLowerCase();
@@ -80,8 +75,6 @@ export async function executePrefix(message: any, args: string[]) {
     }
 
     const guildId = message.guild.id;
-
-    // Check if rule already exists
     const existingRules = await getAutomodRules(guildId);
     const ruleExists = existingRules.some((r) => r.triggerType === ruleType);
 
@@ -94,20 +87,21 @@ export async function executePrefix(message: any, args: string[]) {
       );
     }
 
-    // Create the rule
-    await createAutomodRule(
-      guildId,
+    await provisionAutomodRule(
+      message.guild,
       ruleType as 'spam' | 'mention_spam' | 'keyword_preset' | 'keyword',
     );
 
     return message.reply(
       buildSuccessReplyForPrefix(
         `${RULE_NAMES[ruleType]} Added`,
-        'This rule has been successfully added to your server.',
+        'This rule was created on Discord AutoMod and is now active.',
       ),
     );
   } catch (error) {
     logger.error('Failed to add automod rule (prefix):', error);
-    return message.reply(buildErrorReplyForPrefix('Failed to Add Rule', 'An error occurred'));
+    return message.reply(
+      buildErrorReplyForPrefix('Failed to Add Rule', getAutomodCreateErrorMessage(error)),
+    );
   }
 }

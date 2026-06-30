@@ -3,6 +3,7 @@ import { buildAutomodEnabledUI } from '@/commands/automod/ui/enable/EnabledUI';
 import { buildAutomodAlreadyEnabledUI } from '@/commands/automod/ui/enable/AlreadyEnabledUI';
 import { buildAutomodNotConfiguredUI } from '@/commands/automod/ui/config/NotConfiguredUI';
 import { getAutomodRules, setAutomodEnabled } from '@/commands/automod/db/automodDb';
+import { repairMissingDiscordRules } from '@/commands/automod/utils/automodRuleDefs';
 
 async function handleEnable(source: any, guild: any, user: any, client: any) {
   const guildId = guild.id;
@@ -23,8 +24,12 @@ async function handleEnable(source: any, guild: any, user: any, client: any) {
     });
   }
 
-  // Enable each Discord AutoMod rule
-  for (const rule of rules) {
+  // Repair any DB-only rules from older versions, then enable on Discord
+  await repairMissingDiscordRules(guild);
+
+  const refreshedRules = await getAutomodRules(guildId);
+
+  for (const rule of refreshedRules) {
     if (!rule.discordRuleId) continue;
     await guild.autoModerationRules.edit(rule.discordRuleId, { enabled: true }).catch(() => null);
   }
