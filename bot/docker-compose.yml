@@ -16,11 +16,13 @@ services:
     environment:
       SENTRY_DSN: ''
       SENTRY_ENVIRONMENT: ''
-      _JAVA_OPTIONS: -Xmx1G
+      _JAVA_OPTIONS: '-Xms128m -Xmx384m -XX:+UseSerialGC'
     volumes:
       - ./lavalink/application.yml:/opt/Lavalink/application.yml:ro
     networks:
       - aira
+    mem_limit: 512m
+    cpus: 0.75
     healthcheck:
       test:
         [
@@ -48,6 +50,8 @@ services:
       LAVALINK_HOST: aira-lavalink
     networks:
       - aira
+    mem_limit: 320m
+    cpus: 0.5
 
 networks:
   aira:
