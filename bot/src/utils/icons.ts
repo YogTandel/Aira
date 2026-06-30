@@ -7,7 +7,7 @@ export const icons = {
   arrow: '<:arrow_1:1497454067344216134>',
   bot: '<:owbot:1478443926120697906>',
   user: '<:user:1496478219451371600>',
-  channel: '<:channel:123456789012345678>',
+  channel: '<:channelicon:1521493233782231131>',
   server: '<a:discord:1493867839076044890>',
   time: '<a:time:1493856517009703033>',
   save: '<:save:1496540853072564434>',
