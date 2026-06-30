@@ -8,6 +8,7 @@ import {
   MessageFlags,
 } from 'discord.js';
 import { env } from '@/config/env';
+import { LAVALINK_DEFAULT_SEARCH, lavalinkNodes } from '@/config/lavalink';
 import { icons } from '@/utils/icons';
 import { logger } from '@/utils/logger';
 
@@ -99,6 +100,7 @@ export async function sendStartupLog(client: any) {
               `**Tag:** ${client.user.tag}`,
               `**Servers:** ${client.guilds.cache.size}`,
               `**Version:** ${env.VERSION}`,
+              `**Lavalink:** ${lavalinkNodes.length} node(s) configured`,
             ].join('\n'),
           ),
         )
@@ -114,6 +116,101 @@ export async function sendStartupLog(client: any) {
     );
 
   await send(client, container, CHANNELS.status);
+}
+
+type LavalinkNodeInfo = {
+  name: string;
+  host: string;
+  port: number;
+  secure?: boolean;
+};
+
+type LavalinkStatusLogData = {
+  client: any;
+  event: 'connect' | 'reconnect' | 'disconnect' | 'error';
+  node: LavalinkNodeInfo;
+  connectedCount: number;
+  totalCount: number;
+  reason?: string;
+  error?: string;
+};
+
+function formatNodeEndpoint(node: LavalinkNodeInfo) {
+  const scheme = node.secure ? 'https' : 'http';
+  return `${scheme}://${node.host}:${node.port}`;
+}
+
+/**
+ * LAVALINK STATUS LOG
+ */
+export async function sendLavalinkStatusLog(data: LavalinkStatusLogData) {
+  const timestamp = Math.floor(Date.now() / 1000);
+  const endpoint = formatNodeEndpoint(data.node);
+  const nodesOnline = `${data.connectedCount}/${data.totalCount}`;
+
+  const eventMeta = {
+    connect: {
+      color: 0x57f287,
+      title: `${icons.music} Lavalink Online`,
+      lines: [
+        `**Node:** \`${data.node.name}\``,
+        `**Endpoint:** \`${endpoint}\``,
+        `**Nodes online:** ${nodesOnline}`,
+        `**Search:** \`${process.env.LAVALINK_SEARCH_PLATFORM || LAVALINK_DEFAULT_SEARCH}\``,
+      ],
+    },
+    reconnect: {
+      color: 0x57f287,
+      title: `${icons.tick} Lavalink Reconnected`,
+      lines: [
+        `**Node:** \`${data.node.name}\``,
+        `**Endpoint:** \`${endpoint}\``,
+        `**Nodes online:** ${nodesOnline}`,
+      ],
+    },
+    disconnect: {
+      color: 0xfee75c,
+      title: `${icons.warn} Lavalink Disconnected`,
+      lines: [
+        `**Node:** \`${data.node.name}\``,
+        `**Endpoint:** \`${endpoint}\``,
+        `**Reason:** ${data.reason || 'Unknown'}`,
+        `**Nodes online:** ${nodesOnline}`,
+      ],
+    },
+    error: {
+      color: 0xed4245,
+      title: `${icons.cross} Lavalink Error`,
+      lines: [
+        `**Node:** \`${data.node.name}\``,
+        `**Endpoint:** \`${endpoint}\``,
+        `**Error:** ${data.error || 'Unknown error'}`,
+        `**Nodes online:** ${nodesOnline}`,
+      ],
+    },
+  }[data.event];
+
+  const container = new ContainerBuilder()
+    .setAccentColor(eventMeta.color)
+    .addSectionComponents(
+      new SectionBuilder()
+        .addTextDisplayComponents(
+          new TextDisplayBuilder().setContent(
+            [`## ${eventMeta.title}`, '', ...eventMeta.lines].join('\n'),
+          ),
+        )
+        .setThumbnailAccessory(
+          new ThumbnailBuilder().setURL(data.client.user.displayAvatarURL({ size: 256 })),
+        ),
+    )
+    .addSeparatorComponents(
+      new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small),
+    )
+    .addTextDisplayComponents(
+      new TextDisplayBuilder().setContent(`-# <t:${timestamp}:F> • <t:${timestamp}:R>`),
+    );
+
+  await send(data.client, container, CHANNELS.status);
 }
 
 /**

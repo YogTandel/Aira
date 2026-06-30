@@ -1,5 +1,5 @@
 import { logger } from '@/utils/logger';
-import { MessageFlags, SlashCommandBuilder } from 'discord.js';
+import { InteractionContextType, MessageFlags, SlashCommandBuilder } from 'discord.js';
 
 import { icons } from '@/utils/icons';
 import { buildSimpleReply } from '@/ui/SimpleUI';
@@ -9,7 +9,7 @@ import { getServerInfo } from '@/commands/utility/serverinfo/utils/getServerInfo
 export const data = new SlashCommandBuilder()
   .setName('serverinfo')
   .setDescription('View information about this server')
-  .setDMPermission(false);
+  .setContexts(InteractionContextType.Guild);
 
 function buildPayload(guild: any, info: any, user: any, mentionUser: boolean) {
   return {

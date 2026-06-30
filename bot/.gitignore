@@ -34,6 +34,11 @@ report.[0-9]_.[0-9]_.[0-9]_.[0-9]_.json
 .DS_Store
 drizzle
 
+# Lavalink runtime files
+bot/lavalink/Lavalink.jar
+bot/lavalink/plugins/
+bot/lavalink/logs/
+
 Myriot.txt
 Automod.md
 .fallow

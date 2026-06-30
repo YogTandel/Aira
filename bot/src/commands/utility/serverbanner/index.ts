@@ -1,4 +1,4 @@
-import { SlashCommandBuilder } from 'discord.js';
+import { InteractionContextType, SlashCommandBuilder } from 'discord.js';
 
 import { icons } from '@/utils/icons';
 import { buildSimpleReply } from '@/ui/SimpleUI';
@@ -7,7 +7,7 @@ import { buildServerMediaUI } from '@/commands/utility/shared/buildServerMediaUI
 export const data = new SlashCommandBuilder()
   .setName('serverbanner')
   .setDescription("View this server's banner")
-  .setDMPermission(false);
+  .setContexts(InteractionContextType.Guild);
 
 async function sendServerBanner(source: any) {
   const guild = source.guild;

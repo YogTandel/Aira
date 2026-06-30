@@ -1,0 +1,104 @@
+import {
+  buildActiveMusicControlRows,
+  buildDisabledMusicControlRows,
+  type DisabledControlLabel,
+} from '@/music/ui/buildMusicControls';
+import {
+  getPlayerControlState,
+  type MusicPlayerControlState,
+} from '@/music/playerControls';
+
+export type NowPlayingControls =
+  | { kind: 'active'; state?: MusicPlayerControlState }
+  | { kind: 'disabled'; label: DisabledControlLabel };
+
+function resolveActiveState(controls: NowPlayingControls, paused = false) {
+  if (controls.kind === 'active' && controls.state) {
+    return controls.state;
+  }
+
+  return {
+    paused,
+    volume: 100,
+    loop: 'none' as const,
+    isAutoplay: false,
+    activeFilter: null,
+  };
+}
+
+function buildControlRows(controls: NowPlayingControls, paused = false) {
+  if (controls.kind === 'disabled') {
+    return buildDisabledMusicControlRows(controls.label);
+  }
+
+  return buildActiveMusicControlRows(resolveActiveState(controls, paused));
+}
+
+/** riffy-music-bot style: image attachment + control rows (no Components V2 container). */
+export function buildNowPlayingPayload(
+  musicard: Buffer,
+  playerOrPaused: any | boolean = false,
+) {
+  const state =
+    typeof playerOrPaused === 'boolean'
+      ? {
+          paused: playerOrPaused,
+          volume: 100,
+          loop: 'none' as const,
+          isAutoplay: false,
+          activeFilter: null,
+        }
+      : getPlayerControlState(playerOrPaused);
+
+  return {
+    files: [{ attachment: musicard, name: 'nowplaying.png' }],
+    components: buildActiveMusicControlRows(state),
+  };
+}
+
+export function buildNowPlayingEditPayload(
+  musicard: Buffer,
+  playerOrPaused: any | boolean = false,
+  controls?: NowPlayingControls,
+) {
+  const paused =
+    typeof playerOrPaused === 'boolean'
+      ? playerOrPaused
+      : Boolean(playerOrPaused?.paused);
+
+  const rows = controls
+    ? buildControlRows(controls, paused)
+    : buildActiveMusicControlRows(
+        typeof playerOrPaused === 'boolean'
+          ? resolveActiveState({ kind: 'active' }, playerOrPaused)
+          : getPlayerControlState(playerOrPaused),
+      );
+
+  return {
+    files: [{ attachment: musicard, name: 'nowplaying.png' }],
+    components: rows,
+  };
+}
+
+export function buildNowPlayingStatePayload(
+  musicard: Buffer,
+  controls: NowPlayingControls,
+) {
+  const paused = controls.kind === 'active' ? (controls.state?.paused ?? false) : false;
+  return buildNowPlayingEditPayload(musicard, paused, controls);
+}
+
+/** Swap controls only — keep the existing attachment. */
+export function buildNowPlayingControlsOnly(
+  controls: NowPlayingControls,
+  player?: any,
+) {
+  const rows =
+    controls.kind === 'disabled'
+      ? buildControlRows(controls)
+      : buildActiveMusicControlRows(
+          controls.state ?? (player ? getPlayerControlState(player) : resolveActiveState(controls)),
+        );
+
+  return { components: rows };
+}

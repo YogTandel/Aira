@@ -420,3 +420,15 @@ export const automodLogs = sqliteTable(
     ruleIndex: index('automod_logs_rule_idx').on(table.ruleId),
   }),
 );
+
+/**
+ * Per-server music settings (musicard theme, etc.)
+ */
+export const musicSettings = sqliteTable('music_settings', {
+  guildId: text('guild_id').primaryKey(),
+  theme: text('theme').default('melt').notNull(),
+  mode: text('mode').default('dark').notNull(),
+  updatedAt: text('updated_at')
+    .default(sql`(CURRENT_TIMESTAMP)`)
+    .notNull(),
+});

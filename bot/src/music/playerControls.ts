@@ -1,0 +1,108 @@
+export type LoopMode = 'none' | 'track' | 'queue';
+
+export type MusicFilterId =
+  | 'none'
+  | 'bassboost'
+  | 'nightcore'
+  | 'vaporwave'
+  | '8d'
+  | 'karaoke'
+  | 'slowmode';
+
+export type MusicPlayerControlState = {
+  paused: boolean;
+  volume: number;
+  loop: LoopMode;
+  isAutoplay: boolean;
+  activeFilter: MusicFilterId | null;
+};
+
+const LOOP_CYCLE: LoopMode[] = ['none', 'track', 'queue'];
+
+const FILTER_LABELS: Record<MusicFilterId, string> = {
+  none: 'No filter',
+  bassboost: 'Bassboost',
+  nightcore: 'Nightcore',
+  vaporwave: 'Vaporwave',
+  '8d': '8D Audio',
+  karaoke: 'Karaoke',
+  slowmode: 'Slowmode',
+};
+
+export function getFilterLabel(id: MusicFilterId | null) {
+  if (!id || id === 'none') return FILTER_LABELS.none;
+  return FILTER_LABELS[id] ?? id;
+}
+
+export function getLoopLabel(loop: LoopMode) {
+  if (loop === 'track') return 'Track';
+  if (loop === 'queue') return 'Queue';
+  return 'Off';
+}
+
+export function getPlayerControlState(player: any): MusicPlayerControlState {
+  return {
+    paused: Boolean(player?.paused),
+    volume: player?.volume ?? 100,
+    loop: (player?.loop ?? 'none') as LoopMode,
+    isAutoplay: Boolean(player?.isAutoplay),
+    activeFilter: (player?.activeFilter ?? null) as MusicFilterId | null,
+  };
+}
+
+export function cycleLoop(player: any): LoopMode {
+  const current = (player.loop ?? 'none') as LoopMode;
+  const index = LOOP_CYCLE.indexOf(current);
+  const next = LOOP_CYCLE[(index + 1) % LOOP_CYCLE.length];
+  player.setLoop(next);
+  return next;
+}
+
+export function toggleAutoplay(player: any) {
+  player.isAutoplay = !player.isAutoplay;
+  return player.isAutoplay;
+}
+
+export function adjustVolume(player: any, delta: number) {
+  const next = Math.max(0, Math.min(100, (player.volume ?? 100) + delta));
+  player.setVolume(next);
+  return next;
+}
+
+export function applyMusicFilter(player: any, filterId: MusicFilterId) {
+  if (!player?.filters) return filterId;
+
+  player.filters.clearFilters();
+
+  if (filterId === 'none') {
+    player.activeFilter = null;
+    return filterId;
+  }
+
+  switch (filterId) {
+    case 'bassboost':
+      player.filters.setBassboost(true, { value: 3 });
+      break;
+    case 'nightcore':
+      player.filters.setNightcore(true);
+      break;
+    case 'vaporwave':
+      player.filters.setVaporwave(true);
+      break;
+    case '8d':
+      player.filters.set8D(true);
+      break;
+    case 'karaoke':
+      player.filters.setKaraoke(true);
+      break;
+    case 'slowmode':
+      player.filters.setSlowmode(true);
+      break;
+    default:
+      player.activeFilter = null;
+      return 'none';
+  }
+
+  player.activeFilter = filterId;
+  return filterId;
+}

@@ -23,6 +23,8 @@ import buildAntinukeCategoryUI from '@/commands/security/antinuke/ui/CategoryUI'
 import { handleButton as handleUnhideButton } from '@/commands/moderation/unhide';
 import { handleScopeConfirm } from '@/commands/utility/afk/index';
 import { handleProfileMediaButton } from '@/commands/utility/shared/handleProfileMediaButton';
+import { handleMusicButton } from '@/music/handlers/buttons';
+import { handleMusicSelect } from '@/music/handlers/selects';
 import { buildCategoryCommandListUI } from '@/commands/help/utils/helpCategoryHandler';
 import { Client, ContainerBuilder, MessageFlags, TextDisplayBuilder } from 'discord.js';
 import { buildSimpleReply } from '@/ui/SimpleUI';
@@ -69,6 +71,8 @@ async function handleStatsButton(interaction: any) {
 
 async function handleButtonInteraction(interaction: any) {
   const id = interaction.customId;
+
+  if (await handleMusicButton(interaction)) return true;
 
   // ── Help buttons ────────────────────────────────────────────────────────
   if (id === 'help_close') {
@@ -417,11 +421,23 @@ export function createInteractionHandler(commands: any, client: Client) {
         await handleWhitelistManage(interaction);
       }
 
+      if (interaction.isStringSelectMenu() && (await handleMusicSelect(interaction))) {
+        return;
+      }
+
       if (interaction.isStringSelectMenu() && (await handleSelectMenuInteraction(interaction))) {
         return;
       }
 
       if (interaction.isModalSubmit() && (await handleModalSubmit(interaction))) return;
+
+      if (interaction.isAutocomplete()) {
+        const command = commands.get(interaction.commandName);
+        if (command?.autocomplete) {
+          await command.autocomplete(interaction);
+        }
+        return;
+      }
 
       if (!interaction.isChatInputCommand()) return;
       await handleChatInputCommand(interaction, commands, client);

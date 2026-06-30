@@ -1,0 +1,36 @@
+import { icons } from '@/utils/icons';
+import { buildSimpleReply } from '@/ui/SimpleUI';
+import { assertPlayer, assertSameVoice, assertVoice } from '@/music/utils';
+
+export async function run(source: any, amount: number) {
+  const member = source.member ?? source.guild?.members?.cache?.get(source.user?.id ?? source.author?.id);
+  const guildId = source.guild.id;
+
+  const voice = assertVoice(member);
+  if (!voice.ok) return source.reply(voice.error);
+
+  const playerResult = assertPlayer(source.client, guildId);
+  if (!playerResult.ok) return source.reply(playerResult.error);
+
+  const same = assertSameVoice(member, playerResult.player);
+  if (!same.ok) return source.reply(same.error);
+
+  playerResult.player.setVolume(amount);
+
+  return source.reply(
+    buildSimpleReply(`${icons.music} Volume set to **${amount}%**.`, false),
+  );
+}
+
+export async function execute(interaction: any) {
+  const amount = interaction.options.getInteger('amount', true);
+  return run(interaction, amount);
+}
+
+export async function executePrefix(message: any, args: string[]) {
+  const amount = parseInt(args[0] ?? '', 10);
+  if (Number.isNaN(amount) || amount < 0 || amount > 100) {
+    return message.reply(buildSimpleReply(`${icons.cross} Volume must be between 0 and 100.`, false));
+  }
+  return run(message, amount);
+}

@@ -1,5 +1,5 @@
 import 'dotenv/config';
-import { Client, GatewayIntentBits } from 'discord.js';
+import { Client, GatewayDispatchEvents, GatewayIntentBits } from 'discord.js';
 
 import { env } from '@/config/env';
 import { logger } from '@/utils/logger';
@@ -15,6 +15,9 @@ import { handleAfkMessage } from '@/handlers/afkHandler';
 import { cacheSentMessage } from '@/utils/snipeCache';
 import { createInteractionHandler } from '@/handlers/interactionHandler';
 import { handleGuildCreate, handleGuildDelete } from '@/handlers/guildLifecycleHandler';
+import { setupRiffy } from '@/music/riffyClient';
+import { registerMusicEvents } from '@/music/events';
+import { initMusicard } from '@/music/musicardRender';
 
 initSentry();
 
@@ -38,6 +41,10 @@ const client = new Client({
     GatewayIntentBits.AutoModerationExecution,
   ],
 });
+
+initMusicard();
+setupRiffy(client);
+registerMusicEvents(client);
 
 const commands = loadCommands();
 (client as any).commands = commands;
@@ -107,6 +114,18 @@ client.on('messageCreate', async (message) => {
 
 client.on('guildCreate', (guild) => handleGuildCreate(client, guild));
 client.on('guildDelete', (guild) => handleGuildDelete(client, guild));
+
+client.on('raw', (packet) => {
+  if (
+    ![GatewayDispatchEvents.VoiceStateUpdate, GatewayDispatchEvents.VoiceServerUpdate].includes(
+      packet.t as GatewayDispatchEvents,
+    )
+  ) {
+    return;
+  }
+
+  (client as any).riffy?.updateVoiceState(packet);
+});
 
 const shutdown = createShutdownHandler(client);
 

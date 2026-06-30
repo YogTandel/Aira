@@ -1,0 +1,23 @@
+services:
+  lavalink:
+    image: ghcr.io/lavalink-devs/lavalink:4.2.2
+    container_name: aira-lavalink
+    restart: unless-stopped
+    ports:
+      - '${LAVALINK_PORT:-2333}:${LAVALINK_PORT:-2333}'
+    env_file:
+      - ../.env
+    environment:
+      LAVALINK_PASSWORD: ${LAVALINK_PASSWORD:-youshallnotpass}
+      LAVALINK_PORT: ${LAVALINK_PORT:-2333}
+      SPOTIFY_CLIENT_ID: ${SPOTIFY_CLIENT_ID:-}
+      SPOTIFY_CLIENT_SECRET: ${SPOTIFY_CLIENT_SECRET:-}
+      SPOTIFY_COUNTRY_CODE: ${SPOTIFY_COUNTRY_CODE:-US}
+      YOUTUBE_OAUTH_REFRESH_TOKEN: ${YOUTUBE_OAUTH_REFRESH_TOKEN:-}
+      SENTRY_DSN: ''
+      SENTRY_ENVIRONMENT: ''
+      _JAVA_OPTIONS: -Xmx1G
+    volumes:
+      - ./application.yml:/opt/Lavalink/application.yml:ro
+      - ./plugins:/opt/Lavalink/plugins
+      - ./logs:/opt/Lavalink/logs

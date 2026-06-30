@@ -1,0 +1,326 @@
+import { LAVALINK_DEFAULT_SEARCH } from '@/config/lavalink';
+import { extractSpotifyTrackId, fetchSpotifyTrackMeta } from '@/music/spotifyApi';
+import { formatDurationLabel } from '@/music/utils';
+import { logger } from '@/utils/logger';
+
+const SPOTIFY_URL = /(?:https?:\/\/)?(?:open\.)?spotify\.com\//i;
+const SPOTIFY_SHORT = /(?:https?:\/\/)?spotify\.link\//i;
+const SPOTIFY_URI = /^spotify:/i;
+const YOUTUBE_URL =
+  /(?:https?:\/\/)?(?:www\.)?(?:youtube\.com\/|youtu\.be\/|music\.youtube\.com\/)/i;
+
+const URL_PREFIX = /^https?:\/\//i;
+
+/** Domains users paste without https:// */
+const BARE_LINK =
+  /^(www\.)?(youtube\.com|youtu\.be|music\.youtube\.com|open\.spotify\.com|spotify\.link|soundcloud\.com|on\.soundcloud\.com|deezer\.com|music\.apple\.com|twitch\.tv|vimeo\.com|bandcamp\.com)\//i;
+
+const TEXT_SEARCH_FALLBACK: SearchPlatform = 'ytmsearch';
+
+type SearchPlatform = 'spsearch' | 'ytmsearch' | 'ytsearch' | 'scsearch';
+
+export function isSpotifyUrl(query: string) {
+  return SPOTIFY_URL.test(query) || SPOTIFY_SHORT.test(query) || SPOTIFY_URI.test(query);
+}
+
+export function isYouTubeUrl(query: string) {
+  return YOUTUBE_URL.test(query);
+}
+
+export function isMusicUrl(query: string) {
+  const normalized = normalizeMusicQuery(query);
+  return URL_PREFIX.test(normalized) || SPOTIFY_URI.test(normalized);
+}
+
+function canonicalAutocompleteUrl(query: string) {
+  const normalized = normalizeMusicQuery(query);
+
+  const spotifyTrackId = extractSpotifyTrackId(normalized);
+  if (spotifyTrackId) {
+    return `https://open.spotify.com/track/${spotifyTrackId}`;
+  }
+
+  try {
+    const url = new URL(normalized);
+    return `${url.origin}${url.pathname}`.slice(0, 100);
+  } catch {
+    return normalized.slice(0, 100);
+  }
+}
+
+function buildAutocompleteChoice(name: string, url: string) {
+  const label = name.length > 100 ? `${name.substring(0, 97)}...` : name;
+  return {
+    name: label,
+    value: canonicalAutocompleteUrl(url),
+  };
+}
+
+function isLikelyCompleteMusicUrl(query: string) {
+  const normalized = normalizeMusicQuery(query);
+  if (!isMusicUrl(normalized)) return false;
+
+  if (isSpotifyUrl(normalized)) {
+    if (/\/track\//i.test(normalized)) return Boolean(extractSpotifyTrackId(normalized));
+    if (/\/(album|playlist)\/[A-Za-z0-9]{22}/i.test(normalized)) return true;
+    return false;
+  }
+
+  if (isYouTubeUrl(normalized)) {
+    return (
+      /youtu\.be\/[\w-]{11}/i.test(normalized) ||
+      /[?&]v=[\w-]{11}/i.test(normalized) ||
+      /youtube\.com\/shorts\/[\w-]{11}/i.test(normalized) ||
+      /music\.youtube\.com\/watch\?v=[\w-]{11}/i.test(normalized)
+    );
+  }
+
+  try {
+    const url = new URL(normalized);
+    return url.pathname.length > 1;
+  } catch {
+    return false;
+  }
+}
+
+async function resolveUrlMusicSuggestions(riffy: any, query: string, requester: any) {
+  const normalized = normalizeMusicQuery(query);
+  if (!isLikelyCompleteMusicUrl(normalized)) return [];
+
+  const spotifyTrackId = extractSpotifyTrackId(normalized);
+  if (spotifyTrackId) {
+    const meta = await fetchSpotifyTrackMeta(spotifyTrackId);
+    if (meta) {
+      const duration = meta.durationMs > 0 ? ` · ${formatDurationLabel(meta.durationMs)}` : '';
+      return [
+        buildAutocompleteChoice(
+          `${meta.title} — ${meta.artist}${duration}`,
+          normalized,
+        ),
+      ];
+    }
+  }
+
+  try {
+    const resolved = (await riffy.resolve({ query: normalized, requester })) as any;
+    const { loadType, tracks, playlistInfo } = resolved;
+
+    if (!isResolvableLoadType(loadType) || !tracks?.length) return [];
+
+    if (isPlaylistLoadType(loadType)) {
+      const name = playlistInfo?.name ?? 'Playlist';
+      return [
+        buildAutocompleteChoice(
+          `📋 ${name} — ${tracks.length} tracks`,
+          normalized,
+        ),
+      ];
+    }
+
+    const track = tracks[0];
+    const title = track.info.title ?? 'Unknown';
+    const author = track.info.author ? ` — ${track.info.author}` : '';
+    const lengthMs = track.info.length ?? 0;
+    const duration = lengthMs > 0 ? ` · ${formatDurationLabel(lengthMs)}` : '';
+
+    return [buildAutocompleteChoice(`${title}${author}${duration}`, normalized)];
+  } catch {
+    return [];
+  }
+}
+
+export function normalizeMusicQuery(query: string) {
+  const trimmed = query.trim();
+  if (!trimmed) return trimmed;
+
+  if (URL_PREFIX.test(trimmed)) return trimmed;
+
+  if (BARE_LINK.test(trimmed) || trimmed.startsWith('www.')) {
+    return `https://${trimmed}`;
+  }
+
+  return trimmed;
+}
+
+export function isResolvableLoadType(loadType: string | null | undefined) {
+  return (
+    loadType === 'track' ||
+    loadType === 'search' ||
+    loadType === 'playlist' ||
+    loadType === 'TRACK_LOADED' ||
+    loadType === 'SEARCH_RESULT' ||
+    loadType === 'PLAYLIST_LOADED'
+  );
+}
+
+export function isPlaylistLoadType(loadType: string | null | undefined) {
+  return loadType === 'playlist' || loadType === 'PLAYLIST_LOADED';
+}
+
+function isPlainTextQuery(query: string) {
+  return query.length > 0 && !URL_PREFIX.test(query) && !SPOTIFY_URI.test(query);
+}
+
+async function resolveQuery(riffy: any, query: string, requester: any) {
+  const primary = await riffy.resolve({ query, requester });
+
+  if (isResolvableLoadType(primary.loadType) && primary.tracks?.length) {
+    return primary;
+  }
+
+  if (!isPlainTextQuery(query) || isYouTubeUrl(query)) {
+    return primary;
+  }
+
+  if (LAVALINK_DEFAULT_SEARCH === TEXT_SEARCH_FALLBACK) {
+    return primary;
+  }
+
+  const fallback = await riffy.resolve({
+    query,
+    source: TEXT_SEARCH_FALLBACK,
+    requester,
+  });
+
+  if (isResolvableLoadType(fallback.loadType) && fallback.tracks?.length) {
+    return fallback;
+  }
+
+  return primary;
+}
+
+type EnqueueResult =
+  | { ok: true; type: 'playlist'; count: number; name: string }
+  | { ok: true; type: 'track'; title: string }
+  | { ok: false; reason: 'empty' | 'spotify_api' | 'error' };
+
+export type ResolveMusicResult =
+  | { ok: true; resolve: any; query: string }
+  | { ok: false; reason: 'empty' | 'spotify_api' | 'error' };
+
+function classifyResolveFailure(query: string, loadType: string | null | undefined) {
+  if (isSpotifyUrl(query) || loadType === 'error' || loadType === 'LOAD_FAILED') {
+    return 'spotify_api' as const;
+  }
+
+  if (isPlainTextQuery(query) && LAVALINK_DEFAULT_SEARCH === 'spsearch') {
+    return 'spotify_api' as const;
+  }
+
+  return 'empty' as const;
+}
+
+export async function resolveMusicQuery(
+  riffy: any,
+  rawQuery: string,
+  requester: any,
+): Promise<ResolveMusicResult> {
+  const query = normalizeMusicQuery(rawQuery);
+  if (!query) return { ok: false, reason: 'empty' };
+
+  let resolve;
+  try {
+    resolve = await resolveQuery(riffy, query, requester);
+  } catch (err: any) {
+    logger.error(`[Music] resolve failed for "${query}": ${err?.message ?? err}`);
+    return { ok: false, reason: 'error' };
+  }
+
+  const { loadType, tracks } = resolve;
+
+  if (!isResolvableLoadType(loadType) || !tracks?.length) {
+    return { ok: false, reason: classifyResolveFailure(query, loadType) };
+  }
+
+  return { ok: true, resolve, query };
+}
+
+export async function enqueueResolvedMusic(
+  player: any,
+  resolve: any,
+  requester: any,
+): Promise<EnqueueResult> {
+  const { loadType, tracks, playlistInfo } = resolve;
+
+  if (!isResolvableLoadType(loadType) || !tracks?.length) {
+    return { ok: false, reason: 'empty' };
+  }
+
+  if (isPlaylistLoadType(loadType)) {
+    for (const track of resolve.tracks) {
+      track.info.requester = requester;
+      player.queue.add(track);
+    }
+
+    return {
+      ok: true,
+      type: 'playlist',
+      count: tracks.length,
+      name: playlistInfo?.name ?? 'playlist',
+    };
+  }
+
+  const track = tracks[0];
+  track.info.requester = requester;
+  player.queue.add(track);
+
+  return { ok: true, type: 'track', title: track.info.title ?? 'Unknown' };
+}
+
+export async function enqueueMusicQuery(
+  riffy: any,
+  player: any,
+  rawQuery: string,
+  requester: any,
+): Promise<EnqueueResult> {
+  const resolved = await resolveMusicQuery(riffy, rawQuery, requester);
+  if (!resolved.ok) return resolved;
+
+  return enqueueResolvedMusic(player, resolved.resolve, requester);
+}
+
+/** Live search suggestions for /play autocomplete. */
+export async function searchMusicSuggestions(riffy: any, query: string, requester: any) {
+  const normalized = normalizeMusicQuery(query);
+  if (!normalized) return [];
+
+  if (isMusicUrl(normalized)) {
+    return resolveUrlMusicSuggestions(riffy, normalized, requester);
+  }
+
+  if (normalized.length < 2) return [];
+
+  const platforms: SearchPlatform[] =
+    LAVALINK_DEFAULT_SEARCH === 'spsearch'
+      ? ['spsearch', 'ytmsearch']
+      : [LAVALINK_DEFAULT_SEARCH, 'spsearch'];
+
+  for (const platform of platforms) {
+    try {
+      const resolve = await riffy.resolve({
+        query: normalized,
+        source: platform,
+        requester,
+      });
+      const { loadType, tracks } = resolve;
+
+      if (!isResolvableLoadType(loadType) || !tracks?.length) continue;
+
+      return tracks.slice(0, 25).map((track: any) => {
+        const title = track.info.title ?? 'Unknown';
+        const author = track.info.author ? ` — ${track.info.author}` : '';
+        const lengthMs = track.info.length ?? 0;
+        const duration = lengthMs > 0 ? ` · ${formatDurationLabel(lengthMs)}` : '';
+        const label = `${title}${author}${duration}`;
+        return {
+          name: label.length > 100 ? `${label.substring(0, 97)}...` : label,
+          value: (track.info.uri ?? title).slice(0, 100),
+        };
+      });
+    } catch {
+      continue;
+    }
+  }
+
+  return [];
+}

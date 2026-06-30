@@ -8,6 +8,8 @@ import { guildPrefixes } from '@/db/schema';
 import { sendStartupLog } from '@/utils/webhookLogger';
 import { applyStoredPresence } from '@/commands/customize/utils/presenceSettings';
 import { countDiscordAutomodRules } from '@/commands/automod/utils/automodRuleDefs';
+import { initRiffy, getConnectedLavalinkNodes } from '@/music/riffyClient';
+import { getLavalinkNodeSummary, lavalinkNodes } from '@/config/lavalink';
 
 /**
  * Ensure every guild the bot is in has a row in the guild_prefixes table.
@@ -55,6 +57,13 @@ export async function handleReady(client: Client<true>) {
 
   logger.info(`🌐 Serving ${client.guilds.cache.size} servers`);
   logger.success(`🤖 Logged in as ${client.user.tag}`);
+
+  initRiffy(client);
+
+  const connected = getConnectedLavalinkNodes(client);
+  logger.info(
+    `🎵 Lavalink nodes configured: ${getLavalinkNodeSummary().join(', ')} (${connected.length} connected)`,
+  );
 
   // Backfill guild prefixes in the background (don't block startup)
   backfillGuildPrefixes(client).catch(() => {});
