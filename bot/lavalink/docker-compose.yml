@@ -18,12 +18,6 @@ services:
       SENTRY_ENVIRONMENT: ''
       _JAVA_OPTIONS: -Xmx1G
     volumes:
+      # Only mount config. Do NOT mount plugins/ or logs/ — any volume at
+      # /opt/Lavalink/plugins is created root-owned and blocks the lavalink user.
       - ./application.yml:/opt/Lavalink/application.yml:ro
-      # Named volumes — bind-mounting ./plugins fails with "Permission denied"
-      # because the image runs as user lavalink, not root.
-      - lavalink-plugins:/opt/Lavalink/plugins
-      - lavalink-logs:/opt/Lavalink/logs
-
-volumes:
-  lavalink-plugins:
-  lavalink-logs:
