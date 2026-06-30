@@ -107,7 +107,7 @@ const CATEGORY_COMMANDS: Record<string, string[]> = {
     'moderation',
   ],
   customize: ['customize'],
-  utility: ['help', 'ping', 'stats'],
+  utility: ['help', 'ping', 'stats', 'afk', 'avatar', 'banner'],
   np: ['np'],
   voice: [],
   custom_roles: [],

@@ -22,6 +22,7 @@ import { handleButton as handleHideButton } from '@/commands/moderation/hide';
 import buildAntinukeCategoryUI from '@/commands/security/antinuke/ui/CategoryUI';
 import { handleButton as handleUnhideButton } from '@/commands/moderation/unhide';
 import { handleScopeConfirm } from '@/commands/utility/afk/index';
+import { handleProfileMediaButton } from '@/commands/utility/shared/handleProfileMediaButton';
 import { buildCategoryCommandListUI } from '@/commands/help/utils/helpCategoryHandler';
 import { Client, ContainerBuilder, MessageFlags, TextDisplayBuilder } from 'discord.js';
 import { buildSimpleReply } from '@/ui/SimpleUI';
@@ -126,6 +127,11 @@ async function handleButtonInteraction(interaction: any) {
     const scope = id === 'afk_scope_server' ? 'server' : 'global';
 
     await handleScopeConfirm(interaction, scope);
+    return true;
+  }
+
+  if (id.startsWith('profile_media:')) {
+    await handleProfileMediaButton(interaction);
     return true;
   }
 
