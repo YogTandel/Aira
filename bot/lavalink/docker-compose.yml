@@ -8,12 +8,8 @@ services:
     env_file:
       - ../.env
     environment:
-      LAVALINK_PASSWORD: ${LAVALINK_PASSWORD:-youshallnotpass}
-      LAVALINK_PORT: ${LAVALINK_PORT:-2333}
-      SPOTIFY_CLIENT_ID: ${SPOTIFY_CLIENT_ID:-}
-      SPOTIFY_CLIENT_SECRET: ${SPOTIFY_CLIENT_SECRET:-}
-      SPOTIFY_COUNTRY_CODE: ${SPOTIFY_COUNTRY_CODE:-US}
-      YOUTUBE_OAUTH_REFRESH_TOKEN: ${YOUTUBE_OAUTH_REFRESH_TOKEN:-}
+      # Do not set LAVALINK_* here — compose interpolates from lavalink/.env only
+      # and would override ../.env with defaults (password mismatch → WebSocket 401).
       SENTRY_DSN: ''
       SENTRY_ENVIRONMENT: ''
       _JAVA_OPTIONS: -Xmx1G
