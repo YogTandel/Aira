@@ -13,3 +13,14 @@ out
 coverage
 .cache
 *.tsbuildinfo
+
+# Lavalink runs in its own container (~100MB of JARs/plugins)
+lavalink
+
+# Dev-only
+scripts
+nodemon.json
+drizzle.config.ts
+*.md
+.vscode
+.cursor
