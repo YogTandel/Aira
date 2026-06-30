@@ -1,20 +1,47 @@
 services:
+  lavalink:
+    image: ghcr.io/lavalink-devs/lavalink:4.2.2
+    container_name: aira-lavalink
+    restart: unless-stopped
+    ports:
+      - '${LAVALINK_PORT:-2333}:${LAVALINK_PORT:-2333}'
+    env_file:
+      - .env
+    environment:
+      SENTRY_DSN: ''
+      SENTRY_ENVIRONMENT: ''
+      _JAVA_OPTIONS: -Xmx1G
+    volumes:
+      - ./lavalink/application.yml:/opt/Lavalink/application.yml:ro
+    networks:
+      - aira
+    healthcheck:
+      test:
+        [
+          'CMD-SHELL',
+          'curl -sf "http://127.0.0.1:$${LAVALINK_PORT:-2333}/version" >/dev/null || exit 1',
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 18
+      start_period: 120s
+
   aira-bot:
     build:
       context: .
       dockerfile: Dockerfile
     container_name: aira-bot
     restart: unless-stopped
+    depends_on:
+      - lavalink
     env_file:
       - .env
     environment:
       NODE_ENV: production
-      # Bot container cannot use localhost — Lavalink is a separate container.
       LAVALINK_HOST: aira-lavalink
     networks:
       - aira
 
 networks:
   aira:
-    name: aira
-    external: true
+    driver: bridge

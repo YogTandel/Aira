@@ -1,3 +1,7 @@
+# Prefer running from the bot root so both services share one network:
+#   cd .. && docker compose up -d
+#
+# Standalone Lavalink only (e.g. local dev):
 services:
   lavalink:
     image: ghcr.io/lavalink-devs/lavalink:4.2.2
@@ -8,19 +12,8 @@ services:
     env_file:
       - ../.env
     environment:
-      # Do not set LAVALINK_* here — compose interpolates from lavalink/.env only
-      # and would override ../.env with defaults (password mismatch → WebSocket 401).
       SENTRY_DSN: ''
       SENTRY_ENVIRONMENT: ''
       _JAVA_OPTIONS: -Xmx1G
     volumes:
-      # Only mount config. Do NOT mount plugins/ or logs/ — any volume at
-      # /opt/Lavalink/plugins is created root-owned and blocks the lavalink user.
       - ./application.yml:/opt/Lavalink/application.yml:ro
-    networks:
-      - aira
-
-networks:
-  aira:
-    name: aira
-    driver: bridge
