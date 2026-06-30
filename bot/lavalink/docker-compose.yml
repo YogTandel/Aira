@@ -21,3 +21,10 @@ services:
       # Only mount config. Do NOT mount plugins/ or logs/ — any volume at
       # /opt/Lavalink/plugins is created root-owned and blocks the lavalink user.
       - ./application.yml:/opt/Lavalink/application.yml:ro
+    networks:
+      - aira
+
+networks:
+  aira:
+    name: aira
+    driver: bridge
