@@ -1,0 +1,34 @@
+# Lavalink only — use on a stronger server (e.g. 24 GB Clipwave box).
+# Open port 2333 only to your bot VPS IP in the firewall.
+#
+#   docker compose -f docker-compose.lavalink.yml up -d
+#
+# Copy .env here (or symlink) with LAVALINK_PASSWORD, SPOTIFY_*, YOUTUBE_OAUTH_*.
+
+name: aira-lavalink
+
+services:
+  lavalink:
+    image: ghcr.io/lavalink-devs/lavalink:4.2.2
+    container_name: aira-lavalink
+    restart: unless-stopped
+    ports:
+      - '${LAVALINK_PORT:-2333}:2333'
+    env_file:
+      - .env
+    environment:
+      SENTRY_DSN: ''
+      SENTRY_ENVIRONMENT: ''
+      _JAVA_OPTIONS: '-Xms512m -Xmx2g'
+    volumes:
+      - ./lavalink/application.yml:/opt/Lavalink/application.yml:ro
+    healthcheck:
+      test:
+        [
+          'CMD-SHELL',
+          'bash -c "exec 3<>/dev/tcp/127.0.0.1/2333"',
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 18
+      start_period: 120s
