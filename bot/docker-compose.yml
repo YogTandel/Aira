@@ -1,3 +1,9 @@
+# VPS deploy (from this folder):
+#   git pull && docker compose up -d --build
+# Do NOT run lavalink/docker-compose.yml on the server — use this file only.
+
+name: aira
+
 services:
   lavalink:
     image: ghcr.io/lavalink-devs/lavalink:4.2.2
@@ -19,7 +25,7 @@ services:
       test:
         [
           'CMD-SHELL',
-          'curl -sf "http://127.0.0.1:$${LAVALINK_PORT:-2333}/version" >/dev/null || exit 1',
+          'bash -c "exec 3<>/dev/tcp/127.0.0.1/$${LAVALINK_PORT:-2333}"',
         ]
       interval: 10s
       timeout: 5s
@@ -33,7 +39,8 @@ services:
     container_name: aira-bot
     restart: unless-stopped
     depends_on:
-      - lavalink
+      lavalink:
+        condition: service_healthy
     env_file:
       - .env
     environment:
@@ -44,4 +51,5 @@ services:
 
 networks:
   aira:
+    name: aira
     driver: bridge

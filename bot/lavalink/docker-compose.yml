@@ -1,7 +1,8 @@
-# Prefer running from the bot root so both services share one network:
-#   cd .. && docker compose up -d
+# Standalone Lavalink for local dev only.
+# On VPS use the parent compose: cd .. && docker compose up -d
 #
-# Standalone Lavalink only (e.g. local dev):
+#   docker compose --env-file ../.env up -d
+
 services:
   lavalink:
     image: ghcr.io/lavalink-devs/lavalink:4.2.2
