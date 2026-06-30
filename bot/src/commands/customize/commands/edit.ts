@@ -7,6 +7,7 @@ import { enqueueProfileUpdate } from '@/utils/profileQueue';
 import { buildcustomizeContainer } from '@/commands/customize/ui/buildUI';
 import { sendErrorLog, sendSuccessLog } from '@/utils/webhookLogger';
 import { applyGuildProfile } from '@/commands/customize/utils/applyGuildProfile';
+import { buildSimpleReply } from '@/ui/SimpleUI';
 
 export async function execute(interaction: any) {
   await interaction.deferReply();
@@ -69,7 +70,7 @@ export async function execute(interaction: any) {
     });
   } catch (err) {
     await sendErrorLog(err, 'Customize Edit');
-    return interaction.editReply({ content: `${icons.cross} Failed` });
+    return interaction.editReply(buildSimpleReply(`${icons.cross} Failed`));
   }
 }
 

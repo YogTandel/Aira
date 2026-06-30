@@ -1,4 +1,5 @@
 import { MessageFlags, SlashCommandBuilder } from 'discord.js';
+import { buildSimpleReply } from '@/ui/SimpleUI';
 
 import { setAfk, getAfk } from '@/utils/afkCache';
 import type { AfkEntry } from '@/utils/afkCache';
@@ -32,10 +33,9 @@ export const data = new SlashCommandBuilder()
 export async function execute(interaction: any) {
   const guild = interaction.guild;
   if (!guild) {
-    return interaction.reply({
-      content: 'This command can only be used in a server.',
-      flags: MessageFlags.Ephemeral,
-    });
+    return interaction.reply(
+      buildSimpleReply('This command can only be used in a server.', true),
+    );
   }
 
   // Check if already AFK
@@ -130,28 +130,25 @@ export async function handleScopeConfirm(interaction: any, scope: 'server' | 'gl
   // Derive guild ID safely
   const guildId = interaction.guildId ?? interaction.guild?.id;
   if (!guildId) {
-    return interaction.reply({
-      content: 'Could not determine server. Please try again.',
-      flags: MessageFlags.Ephemeral,
-    });
+    return interaction.reply(
+      buildSimpleReply('Could not determine server. Please try again.', true),
+    );
   }
 
   // Consume the pending session (get + delete atomically)
   const pending = consumePendingAfk(guildId, interaction.user.id);
 
   if (!pending) {
-    return interaction.reply({
-      content: 'This session has expired. Please run the command again.',
-      flags: MessageFlags.Ephemeral,
-    });
+    return interaction.reply(
+      buildSimpleReply('This session has expired. Please run the command again.', true),
+    );
   }
 
   // Only the session owner may choose the scope (extra safety check)
   if (interaction.user.id !== pending.userId) {
-    return interaction.reply({
-      content: 'Only the command executor can choose the scope.',
-      flags: MessageFlags.Ephemeral,
-    });
+    return interaction.reply(
+      buildSimpleReply('Only the command executor can choose the scope.', true),
+    );
   }
 
   const entry: AfkEntry = {

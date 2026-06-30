@@ -48,10 +48,7 @@ export async function execute(interaction: any) {
 
     const ui = buildWhitelistManageUI(interaction.user, target, current, 'remove');
 
-    return interaction.editReply({
-      embeds: ui.embeds,
-      components: ui.components,
-    });
+    return interaction.editReply(ui);
   } catch (err) {
     logger.error('REMOVE ERROR:', err);
 
@@ -85,10 +82,7 @@ export async function executePrefix(message: any) {
 
     const ui = buildWhitelistManageUI(message.author, target, current, 'remove');
 
-    return message.reply({
-      embeds: ui.embeds,
-      components: ui.components,
-    });
+    return message.reply(ui);
   } catch (err) {
     logger.error('REMOVE PREFIX ERROR:', err);
 

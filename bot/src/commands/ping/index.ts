@@ -11,6 +11,7 @@ import {
 import { icons } from '@/utils/icons';
 import { getMetrics } from '@/services/getMetrics';
 import { getBotAvatar, getBotProfile } from '@/utils/getBotProfile';
+import { buildSimpleUI } from '@/ui/SimpleUI';
 
 /**
  *  UI BUILDER
@@ -84,7 +85,8 @@ export async function execute(interaction: any) {
   const start = Date.now();
 
   await interaction.reply({
-    content: `${icons.loading} Calculating...`,
+    components: [buildSimpleUI(`${icons.loading} Calculating...`)],
+    flags: MessageFlags.IsComponentsV2,
   });
 
   const metrics = await getMetrics(interaction.client, start);
@@ -92,7 +94,6 @@ export async function execute(interaction: any) {
   const profile = await getBotProfile(interaction.guildId);
 
   await interaction.editReply({
-    content: '',
     components: [buildPingUI(interaction.client, metrics, profile)],
     flags: MessageFlags.IsComponentsV2,
   });
@@ -104,14 +105,16 @@ export async function execute(interaction: any) {
 export async function executePrefix(message: any) {
   const start = Date.now();
 
-  const msg = await message.reply(`${icons.loading} Calculating...`);
+  const msg = await message.reply({
+    components: [buildSimpleUI(`${icons.loading} Calculating...`)],
+    flags: MessageFlags.IsComponentsV2,
+  });
 
   const metrics = await getMetrics(message.client, start);
 
   const profile = await getBotProfile(message.guildId);
 
   await msg.edit({
-    content: '',
     components: [buildPingUI(message.client, metrics, profile)],
     flags: MessageFlags.IsComponentsV2,
   });

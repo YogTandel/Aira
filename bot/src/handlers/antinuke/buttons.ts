@@ -1,11 +1,11 @@
 import { db } from '@/db';
 import { icons } from '@/utils/icons';
-import { MessageFlags } from 'discord.js';
 import { antinukeProtections } from '@/db/schema';
 import { toggleCategory } from '@/services/antinuke/toggle';
 import { setAntinukeState } from '@/services/antinuke/state';
 import { handleSave } from '@/handlers/antinuke/services/save';
 import { buildResetSuccessEmbed } from '@/ui/antinuke/resetSuccessUI';
+import { buildSimpleReply } from '@/ui/SimpleUI';
 import { buildAntinukeFixUI } from '@/commands/security/antinuke/ui/FixUI';
 import { PROTECTIONS } from '@/commands/security/antinuke/data/protections';
 import { buildAntinukeSetupUI } from '@/commands/security/antinuke/ui/SetupUI';
@@ -53,10 +53,7 @@ export async function handleAntinukeButtons(interaction: any) {
   if (id === 'antinuke_disable') {
     await setAntinukeState(interaction.guild.id, false);
 
-    return interaction.reply({
-      content: `${icons.tick} Antinuke disabled`,
-      flags: MessageFlags.Ephemeral,
-    });
+    return interaction.reply(buildSimpleReply(`${icons.tick} Antinuke disabled`, true));
   }
 
   /**
@@ -94,23 +91,17 @@ export async function handleAntinukeButtons(interaction: any) {
     /**
      * BUILD RESET SUMMARY
      */
-    const embed = buildResetSuccessEmbed(interaction.user, {
+    const successUI = buildResetSuccessEmbed(interaction.user, {
       protections: PROTECTIONS.length,
     });
 
     await interaction.deferUpdate();
 
-    /**
-     * SHOW DASHBOARD + SUCCESS
-     */
     const ui = await buildAntinukeSetupUI(interaction.client, interaction.user, guildId);
 
     await interaction.editReply(ui);
 
-    return interaction.followUp({
-      embeds: [embed],
-      flags: MessageFlags.Ephemeral,
-    });
+    return interaction.followUp(successUI);
   }
 
   /**
@@ -133,10 +124,12 @@ export async function handleAntinukeButtons(interaction: any) {
   }
 
   if (id === 'antinuke_perm_info') {
-    return interaction.reply({
-      content: `${icons.bot} Bot cannot moderate users with higher roles due to Discord limitations.`,
-      flags: MessageFlags.Ephemeral,
-    });
+    return interaction.reply(
+      buildSimpleReply(
+        `${icons.bot} Bot cannot moderate users with higher roles due to Discord limitations.`,
+        true,
+      ),
+    );
   }
 
   return true;

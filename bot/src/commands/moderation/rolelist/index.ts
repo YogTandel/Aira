@@ -1,4 +1,5 @@
 import { MessageFlags, SlashCommandBuilder } from 'discord.js';
+import { buildSimpleReply } from '@/ui/SimpleUI';
 
 import { logger } from '@/utils/logger';
 import { buildRoleListUI } from '@/commands/moderation/rolelist/ui/RoleListUI';
@@ -49,10 +50,7 @@ export async function execute(interaction: any) {
   collector.on('collect', async (i: any) => {
     // Only the original user
     if (i.user.id !== interaction.user.id) {
-      return i.reply({
-        content: 'Only the command executor can navigate this list.',
-        flags: MessageFlags.Ephemeral,
-      });
+      return i.reply(buildSimpleReply('Only the command executor can navigate this list.', true));
     }
 
     const session = sessions.get(sessionId);
@@ -133,10 +131,7 @@ export async function executePrefix(message: any) {
 
   collector.on('collect', async (i: any) => {
     if (i.user.id !== message.author.id) {
-      return i.reply({
-        content: 'Only the command executor can navigate this list.',
-        flags: MessageFlags.Ephemeral,
-      });
+      return i.reply(buildSimpleReply('Only the command executor can navigate this list.', true));
     }
 
     const session = sessions.get(sessionId);

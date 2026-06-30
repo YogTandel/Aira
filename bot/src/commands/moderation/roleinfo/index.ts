@@ -7,6 +7,7 @@ import {
 
 import { icons } from '@/utils/icons';
 import { logger } from '@/utils/logger';
+import { buildSimpleReply } from '@/ui/SimpleUI';
 import { buildRoleInfoUI } from '@/commands/moderation/roleinfo/ui/RoleInfoUI';
 
 /* ── COMMAND DATA ──────────────────────────────────────────────────────────── */
@@ -25,10 +26,9 @@ export async function execute(interaction: any) {
   const role = interaction.options.getRole('role');
 
   if (!role) {
-    return interaction.reply({
-      content: `${icons.cross} Invalid role specified.`,
-      flags: MessageFlags.Ephemeral,
-    });
+    return interaction.reply(
+      buildSimpleReply(`${icons.cross} Invalid role specified.`, true),
+    );
   }
 
   return interaction.reply({

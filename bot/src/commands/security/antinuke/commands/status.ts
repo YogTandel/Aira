@@ -1,6 +1,7 @@
 import { icons } from '@/utils/icons';
 import { logger } from '@/utils/logger';
 import { sendErrorLog } from '@/utils/webhookLogger';
+import { buildSimpleReply } from '@/ui/SimpleUI';
 import { buildAntinukeStatusUI } from '@/commands/security/antinuke/ui/StatusUI';
 import { getAntinukeState } from '@/commands/security/antinuke/services/antinukeService';
 
@@ -18,10 +19,9 @@ export async function execute(interaction: any) {
       `Failed to fetch antinuke status in guild ${interaction.guild.id} (slash): ${err}`,
     );
 
-    return interaction.reply({
-      content: `${icons.cross} Failed to fetch antinuke status`,
-      ephemeral: true,
-    });
+    return interaction.reply(
+      buildSimpleReply(`${icons.cross} Failed to fetch antinuke status`, true),
+    );
   }
 }
 
@@ -40,6 +40,6 @@ export async function executePrefix(message: any) {
 
     logger.error(`Failed to fetch antinuke status in guild ${message.guild.id} (prefix): ${err}`);
 
-    return message.reply(`${icons.cross} Failed to fetch antinuke status`);
+    return message.reply(buildSimpleReply(`${icons.cross} Failed to fetch antinuke status`));
   }
 }

@@ -6,6 +6,7 @@ import {
 
 import { logger } from '@/utils/logger';
 import { MessageFlags } from 'discord.js';
+import { buildSimpleReply } from '@/ui/SimpleUI';
 import { buildWhitelistViewUI } from '@/commands/security/whitelist/ui/ViewUI';
 import { buildWhitelistViewResultUI } from '@/commands/security/whitelist/ui/ViewResultUI';
 
@@ -56,10 +57,7 @@ export async function handleWhitelistInteractions(interaction: any) {
         const selected = interaction.values;
 
         if (selected.includes('none')) {
-          return interaction.reply({
-            content: 'Nothing to remove.',
-            flags: MessageFlags.Ephemeral,
-          });
+          return interaction.reply(buildSimpleReply('Nothing to remove.', true));
         }
 
         await interaction.deferReply({ flags: MessageFlags.Ephemeral });
@@ -72,12 +70,12 @@ export async function handleWhitelistInteractions(interaction: any) {
           }
         }
 
-        return interaction.followUp({
-          content: `✅ Removed ${selected.length} entr${
-            selected.length > 1 ? 'ies' : 'y'
-          } from ${category}`,
-          flags: MessageFlags.Ephemeral,
-        });
+        return interaction.followUp(
+          buildSimpleReply(
+            `✅ Removed ${selected.length} entr${selected.length > 1 ? 'ies' : 'y'} from ${category}`,
+            true,
+          ),
+        );
       }
     }
 
@@ -98,10 +96,7 @@ export async function handleWhitelistInteractions(interaction: any) {
     logger.error('Whitelist interaction error', err);
 
     if (!interaction.replied && !interaction.deferred) {
-      return interaction.reply({
-        content: '❌ Something went wrong.',
-        flags: MessageFlags.Ephemeral,
-      });
+      return interaction.reply(buildSimpleReply('❌ Something went wrong.', true));
     }
   }
 }

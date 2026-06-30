@@ -7,6 +7,8 @@ import {
 } from '@/commands/security/whitelist/utils/whitelistService';
 
 import { logger } from '@/utils/logger';
+import { MessageFlags } from 'discord.js';
+import { buildSimpleReply } from '@/ui/SimpleUI';
 import { buildWhitelistManageUI } from '@/commands/security/whitelist/ui/ManageUI';
 import { mapWhitelistToKeys } from '@/commands/security/whitelist/utils/whitelistMapper';
 
@@ -77,10 +79,7 @@ export async function handleWhitelistManage(interaction: any) {
           mode === 'remove' ? 'remove' : 'add',
         );
 
-        return interaction.update({
-          embeds: ui.embeds,
-          components: ui.components,
-        });
+        return interaction.update(ui);
       }
     }
 
@@ -117,10 +116,7 @@ export async function handleWhitelistManage(interaction: any) {
 
         const ui = buildWhitelistManageUI(interaction.user, target, current, 'add');
 
-        return interaction.update({
-          embeds: ui.embeds,
-          components: ui.components,
-        });
+        return interaction.update(ui);
       }
 
       /**
@@ -145,20 +141,14 @@ export async function handleWhitelistManage(interaction: any) {
 
         const ui = buildWhitelistManageUI(interaction.user, target, current, 'remove');
 
-        return interaction.update({
-          embeds: ui.embeds,
-          components: ui.components,
-        });
+        return interaction.update(ui);
       }
     }
   } catch (err) {
     logger.error('WHITELIST HANDLER ERROR:', err);
 
     if (!interaction.replied && !interaction.deferred) {
-      return interaction.reply({
-        content: '❌ Something went wrong.',
-        flags: 64,
-      });
+      return interaction.reply(buildSimpleReply('❌ Something went wrong.', true));
     }
   }
 }

@@ -9,6 +9,7 @@ import * as remove from '@/commands/np/commands/remove';
 import { isDev } from '@/commands/np/utils/isDev';
 import { getBotProfile } from '@/utils/getBotProfile';
 import { buildNPContainer } from '@/commands/np/ui/ui';
+import { buildSimpleReply } from '@/ui/SimpleUI';
 
 export const data = new SlashCommandBuilder()
   .setName('np')
@@ -35,10 +36,7 @@ export async function execute(interaction: any) {
   const profile = await getBotProfile(interaction.guildId);
 
   if (!isDev(interaction.user.id)) {
-    return interaction.reply({
-      content: `${icons.cross} Not allowed`,
-      flags: MessageFlags.Ephemeral,
-    });
+    return interaction.reply(buildSimpleReply(`${icons.cross} Not allowed`, true));
   }
 
   await interaction.deferReply();
@@ -83,9 +81,7 @@ export async function execute(interaction: any) {
     logger.error(`NP Slash Error: ${(err as Error).message}`);
     await sendErrorLog(err, 'NP Slash', interaction.client);
 
-    return interaction.editReply({
-      content: `${icons.cross} Failed`,
-    });
+    return interaction.editReply(buildSimpleReply(`${icons.cross} Failed`));
   }
 }
 

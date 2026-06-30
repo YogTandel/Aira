@@ -1,24 +1,45 @@
 import { icons } from '@/utils/icons';
-import { EmbedBuilder } from 'discord.js';
+import {
+  ContainerBuilder,
+  MessageFlags,
+  SectionBuilder,
+  SeparatorBuilder,
+  SeparatorSpacingSize,
+  TextDisplayBuilder,
+  ThumbnailBuilder,
+} from 'discord.js';
 
 export function buildMissingTargetUI(user: any) {
-  return {
-    embeds: [
-      new EmbedBuilder()
-        .setTitle(`${icons.cross} Missing Target`)
-        .setDescription(
-          'You must provide a **user or role** to continue.\n\n' +
-            '- `/whitelist add user:@user`\n' +
-            '- `/whitelist add role:@role`\n\n' +
-            'Or mention in prefix:\n' +
-            '`wl @user` / `wl @role`',
+  const container = new ContainerBuilder()
+    .addSectionComponents(
+      new SectionBuilder()
+        .addTextDisplayComponents(
+          new TextDisplayBuilder().setContent(`${icons.cross} **Missing Target**`),
+          new TextDisplayBuilder().setContent(
+            [
+              'You must provide a **user or role** to continue.',
+              '',
+              '- `/whitelist add user:@user`',
+              '- `/whitelist add role:@role`',
+              '',
+              'Or mention in prefix:',
+              '`wl @user` / `wl @role`',
+            ].join('\n'),
+          ),
         )
-        .setColor('#ef4444')
-        .setFooter({
-          text: `Requested by ${user.username}`,
-          iconURL: user.displayAvatarURL(),
-        })
-        .setTimestamp(),
-    ],
+        .setThumbnailAccessory(
+          new ThumbnailBuilder().setURL(user.displayAvatarURL({ size: 512 })),
+        ),
+    )
+    .addSeparatorComponents(
+      new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small),
+    )
+    .addTextDisplayComponents(
+      new TextDisplayBuilder().setContent(`-# Requested by <@${user.id}>`),
+    );
+
+  return {
+    components: [container],
+    flags: MessageFlags.IsComponentsV2,
   };
 }

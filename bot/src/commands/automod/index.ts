@@ -1,5 +1,6 @@
-import { SlashCommandBuilder } from 'discord.js';
+import { SlashCommandBuilder, MessageFlags } from 'discord.js';
 import { logger } from '@/utils/logger';
+import { buildSimpleReply } from '@/ui/SimpleUI';
 
 import * as logs from '@/commands/automod/commands/log';
 import * as help from '@/commands/automod/commands/help';
@@ -191,10 +192,7 @@ export async function execute(interaction: any) {
   } catch (error) {
     logger.error('[Automod] Unhandled error in execute:', error);
     try {
-      return interaction.reply({
-        content: '❌ An unexpected error occurred',
-        flags: 64,
-      });
+      return interaction.reply(buildSimpleReply('❌ An unexpected error occurred', true));
     } catch (replyError) {
       logger.error('[Automod] Failed to send error reply:', replyError);
     }

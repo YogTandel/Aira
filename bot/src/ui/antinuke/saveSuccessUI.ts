@@ -1,31 +1,57 @@
 import { icons } from '@/utils/icons';
-import { EmbedBuilder } from 'discord.js';
+import {
+  ContainerBuilder,
+  MessageFlags,
+  SectionBuilder,
+  SeparatorBuilder,
+  SeparatorSpacingSize,
+  TextDisplayBuilder,
+  ThumbnailBuilder,
+} from 'discord.js';
 
 export function buildSaveSuccessEmbed(user: any, data: any) {
-  return new EmbedBuilder()
-    .setTitle(`${icons.shield} Settings Saved Successfully`)
-    .setDescription(`${icons.tick} All antinuke settings are now active.`)
-    .setColor(0x1f2937)
-    .addFields(
-      {
-        name: 'Configuration Summary',
-        value:
-          `**Active Protections:** ${data.protections}/13\n` +
-          `**System Status:** Enabled\n` +
-          `**Extra Owners:** ${data.owners}\n` +
-          `**Total Whitelisted:** ${data.whitelist}`,
-      },
-      {
-        name: 'Next Steps',
-        value:
-          '• Your server is now protected\n' +
-          '• Use `whitelist` to manage access\n' +
-          '• Use `antinuke setup` anytime to edit',
-      },
+  const container = new ContainerBuilder()
+    .addSectionComponents(
+      new SectionBuilder()
+        .addTextDisplayComponents(
+          new TextDisplayBuilder().setContent(`${icons.shield} **Settings Saved Successfully**`),
+          new TextDisplayBuilder().setContent(`${icons.tick} All antinuke settings are now active.`),
+        )
+        .setThumbnailAccessory(
+          new ThumbnailBuilder().setURL(user.displayAvatarURL({ size: 512 })),
+        ),
     )
-    .setFooter({
-      text: `Configured by ${user.username}`,
-      iconURL: user.displayAvatarURL(),
-    })
-    .setTimestamp();
+    .addSeparatorComponents(
+      new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small),
+    )
+    .addTextDisplayComponents(
+      new TextDisplayBuilder().setContent(
+        [
+          '- **Configuration Summary:**',
+          `**Active Protections:** ${data.protections}/13`,
+          '**System Status:** Enabled',
+          `**Extra Owners:** ${data.owners}`,
+          `**Total Whitelisted:** ${data.whitelist}`,
+        ].join('\n'),
+      ),
+      new TextDisplayBuilder().setContent(
+        [
+          '- **Next Steps:**',
+          '• Your server is now protected',
+          '• Use `whitelist` to manage access',
+          '• Use `antinuke setup` anytime to edit',
+        ].join('\n'),
+      ),
+    )
+    .addSeparatorComponents(
+      new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small),
+    )
+    .addTextDisplayComponents(
+      new TextDisplayBuilder().setContent(`-# Configured by <@${user.id}>`),
+    );
+
+  return {
+    components: [container],
+    flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral,
+  };
 }

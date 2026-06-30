@@ -6,24 +6,11 @@ import { setAntinukeState } from '@/commands/security/antinuke/services/antinuke
 export async function handleSave(interaction: any) {
   const guildId = interaction.guild.id;
 
-  /**
-   * ENABLE SYSTEM
-   */
   await setAntinukeState(guildId, true);
 
-  /**
-   * SUMMARY
-   */
   const summary = await getAntinukeSummary(guildId);
+  const successUI = buildSaveSuccessEmbed(interaction.user, summary);
 
-  /**
-   * EMBED
-   */
-  const embed = buildSaveSuccessEmbed(interaction.user, summary);
-
-  /**
-   * DISABLED UI
-   */
   const disabledUI = await buildAntinukeSetupUI(
     interaction.client,
     interaction.user,
@@ -33,8 +20,7 @@ export async function handleSave(interaction: any) {
 
   await interaction.deferUpdate();
 
-  return interaction.editReply({
-    embeds: [embed],
-    components: disabledUI.components,
-  });
+  await interaction.editReply(disabledUI);
+
+  return interaction.followUp(successUI);
 }

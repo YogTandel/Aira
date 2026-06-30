@@ -1,4 +1,5 @@
 import { MessageFlags, PermissionFlagsBits, SlashCommandBuilder } from 'discord.js';
+import { buildSimpleReply } from '@/ui/SimpleUI';
 
 import { env } from '@/config/env';
 import { logger } from '@/utils/logger';
@@ -172,11 +173,7 @@ export async function execute(interaction: any) {
    * DISCORD LIMIT (28 days)
    */
   if (durationMs > 28 * 24 * 60 * 60 * 1000) {
-    return interaction.reply({
-      content: 'Timeout cannot exceed 28 days.',
-      flags: MessageFlags.Ephemeral,
-      allowedMentions: { parse: [] },
-    });
+    return interaction.reply(buildSimpleReply('Timeout cannot exceed 28 days.', true));
   }
 
   const expiresAt = Math.floor(Date.now() / 1000 + durationMs / 1000);

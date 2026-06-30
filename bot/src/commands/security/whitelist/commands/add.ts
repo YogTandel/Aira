@@ -48,10 +48,7 @@ export async function execute(interaction: any) {
 
     const ui = buildWhitelistManageUI(interaction.user, target, current, 'add');
 
-    return interaction.editReply({
-      embeds: ui.embeds,
-      components: ui.components,
-    });
+    return interaction.editReply(ui);
   } catch (err) {
     logger.error('ADD ERROR:', err);
 
@@ -85,10 +82,7 @@ export async function executePrefix(message: any) {
 
     const ui = buildWhitelistManageUI(message.author, target, current, 'add');
 
-    return message.reply({
-      embeds: ui.embeds,
-      components: ui.components,
-    });
+    return message.reply(ui);
   } catch (err) {
     logger.error('ADD PREFIX ERROR:', err);
 

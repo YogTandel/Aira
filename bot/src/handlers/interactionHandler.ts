@@ -24,6 +24,7 @@ import { handleButton as handleUnhideButton } from '@/commands/moderation/unhide
 import { handleScopeConfirm } from '@/commands/utility/afk/index';
 import { buildCategoryCommandListUI } from '@/commands/help/utils/helpCategoryHandler';
 import { Client, ContainerBuilder, MessageFlags, TextDisplayBuilder } from 'discord.js';
+import { buildSimpleReply } from '@/ui/SimpleUI';
 import { handleAntinukeCategory } from '@/commands/security/antinuke/utils/handleAntinukeCategory';
 
 async function handleStatsButton(interaction: any) {
@@ -326,10 +327,9 @@ async function handleModalSubmit(interaction: any) {
   const parsed = parseInt(value);
 
   if (isNaN(parsed) || parsed < 0 || parsed > 5) {
-    await interaction.reply({
-      content: `${icons.cross} Limit must be between 0 and 5`,
-      flags: MessageFlags.Ephemeral,
-    });
+    await interaction.reply(
+      buildSimpleReply(`${icons.cross} Limit must be between 0 and 5`, true),
+    );
     return true;
   }
 
@@ -361,10 +361,9 @@ async function handleModalSubmit(interaction: any) {
     await interaction.message.edit(ui);
   }
 
-  await interaction.followUp({
-    content: `${icons.tick} Limit updated → ${parsed}`,
-    flags: MessageFlags.Ephemeral,
-  });
+  await interaction.followUp(
+    buildSimpleReply(`${icons.tick} Limit updated → ${parsed}`, true),
+  );
 
   return true;
 }

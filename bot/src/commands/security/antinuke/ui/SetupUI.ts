@@ -2,8 +2,14 @@ import {
   ActionRowBuilder,
   ButtonBuilder,
   ButtonStyle,
+  ContainerBuilder,
+  MessageFlags,
+  SectionBuilder,
+  SeparatorBuilder,
+  SeparatorSpacingSize,
   StringSelectMenuBuilder,
-  EmbedBuilder,
+  TextDisplayBuilder,
+  ThumbnailBuilder,
 } from 'discord.js';
 import { db } from '@/db';
 import { eq } from 'drizzle-orm';
@@ -33,86 +39,86 @@ export async function buildAntinukeSetupUI(
     return `${icons.tick} **${p.label}** - Limit: ${limit}, Punishment: ${punishment}`;
   }).join('\n');
 
-  /**
-   *  EMBED (THIS IS WHAT YOUR JSON USES)
-   */
-  const embed = new EmbedBuilder()
-    .setTitle(`${icons.shield} Antinuke Interactive Setup`)
-    .setDescription(`Configure your server's antinuke protection settings using the menu below.`)
-    .setColor('#673ED7')
-    .addFields(
-      {
-        name: 'System Status',
-        value: `${icons.tick} Enabled`,
-        inline: true,
-      },
-      {
-        name: 'Active Protections',
-        value: `${PROTECTIONS.length}/13 categories`,
-        inline: true,
-      },
-      {
-        name: 'Category Overview',
-        value: overview,
-      },
-      {
-        name: 'Instructions',
-        value:
-          '• Select a category from the dropdown to configure its settings\n' +
-          '• Use the buttons below for quick actions\n' +
-          '• Each category has its own limit and punishment setting\n' +
-          '• **Limit 0**: Unlimited actions for whitelist users only\n' +
-          '• **Limit 1-5**: Action limit applies to all users (including whitelist)',
-      },
+  const container = new ContainerBuilder()
+    .addSectionComponents(
+      new SectionBuilder()
+        .addTextDisplayComponents(
+          new TextDisplayBuilder().setContent(`${icons.shield} **Antinuke Interactive Setup**`),
+          new TextDisplayBuilder().setContent(
+            `> Configure your server's antinuke protection settings using the menu below.`,
+          ),
+        )
+        .setThumbnailAccessory(
+          new ThumbnailBuilder().setURL(user.displayAvatarURL({ size: 512 })),
+        ),
     )
-    .setFooter({
-      text: `Requested by ${user.username}`,
-      iconURL: user.displayAvatarURL(),
-    })
-    .setTimestamp();
-
-  /**
-   *  DROPDOWN
-   */
-  const dropdown = new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(
-    new StringSelectMenuBuilder()
-      .setCustomId('antinuke_category')
-      .setPlaceholder('Select a category to configure...')
-      .setDisabled(disabled)
-      .addOptions(
-        PROTECTIONS.map((p) => ({
-          label: `${p.label} Protection`,
-          value: p.key,
-          description: p.description,
-        })),
+    .addSeparatorComponents(
+      new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small),
+    )
+    .addTextDisplayComponents(
+      new TextDisplayBuilder().setContent(
+        [
+          `- **System Status:** ${icons.tick} Enabled`,
+          `- **Active Protections:** ${PROTECTIONS.length}/13 categories`,
+        ].join('\n'),
       ),
-  );
+      new TextDisplayBuilder().setContent(`- **Category Overview:**\n${overview}`),
+      new TextDisplayBuilder().setContent(
+        [
+          '- **Instructions:**',
+          '• Select a category from the dropdown to configure its settings',
+          '• Use the buttons below for quick actions',
+          '• Each category has its own limit and punishment setting',
+          '• **Limit 0**: Unlimited actions for whitelist users only',
+          '• **Limit 1-5**: Action limit applies to all users (including whitelist)',
+        ].join('\n'),
+      ),
+    )
+    .addSeparatorComponents(
+      new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small),
+    )
+    .addTextDisplayComponents(
+      new TextDisplayBuilder().setContent(`-# Requested by <@${user.id}>`),
+    )
+    .addActionRowComponents(
+      new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(
+        new StringSelectMenuBuilder()
+          .setCustomId('antinuke_category')
+          .setPlaceholder('Select a category to configure...')
+          .setDisabled(disabled)
+          .addOptions(
+            PROTECTIONS.map((p) => ({
+              label: `${p.label} Protection`,
+              value: p.key,
+              description: p.description,
+            })),
+          ),
+      ),
+    )
+    .addActionRowComponents(
+      new ActionRowBuilder<ButtonBuilder>().addComponents(
+        new ButtonBuilder()
+          .setCustomId('antinuke_disable')
+          .setLabel('Disable Antinuke')
+          .setStyle(ButtonStyle.Danger)
+          .setDisabled(disabled),
 
-  /**
-   *  BUTTONS
-   */
-  const buttons = new ActionRowBuilder<ButtonBuilder>().addComponents(
-    new ButtonBuilder()
-      .setCustomId('antinuke_disable')
-      .setLabel('Disable Antinuke')
-      .setStyle(ButtonStyle.Danger)
-      .setDisabled(disabled),
+        new ButtonBuilder()
+          .setCustomId('antinuke_save')
+          .setLabel('Save Settings')
+          .setStyle(ButtonStyle.Success)
+          .setDisabled(disabled),
 
-    new ButtonBuilder()
-      .setCustomId('antinuke_save')
-      .setLabel('Save Settings')
-      .setStyle(ButtonStyle.Success)
-      .setDisabled(disabled),
-
-    new ButtonBuilder()
-      .setCustomId('antinuke_reset')
-      .setLabel('Reset Settings')
-      .setStyle(ButtonStyle.Secondary)
-      .setDisabled(disabled),
-  );
+        new ButtonBuilder()
+          .setCustomId('antinuke_reset')
+          .setLabel('Reset Settings')
+          .setStyle(ButtonStyle.Secondary)
+          .setDisabled(disabled),
+      ),
+    );
 
   return {
-    embeds: [embed],
-    components: [dropdown, buttons],
+    components: [container],
+    flags: MessageFlags.IsComponentsV2,
   };
 }

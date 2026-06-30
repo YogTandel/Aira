@@ -1,11 +1,16 @@
-import { EmbedBuilder } from 'discord.js';
 import { icons } from '@/utils/icons';
 import { PROTECTIONS } from '@/commands/security/antinuke/data/protections';
+import {
+  ContainerBuilder,
+  MessageFlags,
+  SectionBuilder,
+  SeparatorBuilder,
+  SeparatorSpacingSize,
+  TextDisplayBuilder,
+  ThumbnailBuilder,
+} from 'discord.js';
 
 export function buildWhitelistResetUI(user: any, totalUsers = 0) {
-  /**
-   * FORMAT CATEGORIES (2 per line for cleaner UI)
-   */
   const categories = PROTECTIONS.map((p) => p.label);
 
   const formattedCategories = [];
@@ -15,37 +20,43 @@ export function buildWhitelistResetUI(user: any, totalUsers = 0) {
     );
   }
 
-  /**
-   * EMBED
-   */
-  const embed = new EmbedBuilder()
-    .setTitle(`${icons.shield} Whitelist Reset`)
-    .setDescription(
-      `${icons.tick} **Reset Completed Successfully**\n\n` +
-        `All whitelist data has been cleared across all protection categories.`,
+  const container = new ContainerBuilder()
+    .addSectionComponents(
+      new SectionBuilder()
+        .addTextDisplayComponents(
+          new TextDisplayBuilder().setContent(`${icons.shield} **Whitelist Reset**`),
+          new TextDisplayBuilder().setContent(
+            `${icons.tick} **Reset Completed Successfully**\n\nAll whitelist data has been cleared across all protection categories.`,
+          ),
+        )
+        .setThumbnailAccessory(
+          new ThumbnailBuilder().setURL(user.displayAvatarURL({ size: 512 })),
+        ),
     )
-    .setColor('#1f2937')
-    .addFields(
-      {
-        name: 'Summary',
-        value:
-          `- Removed Users/Roles: **${totalUsers}**\n` +
+    .addSeparatorComponents(
+      new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small),
+    )
+    .addTextDisplayComponents(
+      new TextDisplayBuilder().setContent(
+        [
+          '- **Summary:**',
+          `- Removed Users/Roles: **${totalUsers}**`,
           `- Categories Cleared: **${PROTECTIONS.length}**`,
-        inline: false,
-      },
-      {
-        name: 'Affected Categories',
-        value: formattedCategories.join('\n'),
-        inline: false,
-      },
+        ].join('\n'),
+      ),
+      new TextDisplayBuilder().setContent(
+        `- **Affected Categories:**\n${formattedCategories.join('\n')}`,
+      ),
     )
-    .setFooter({
-      text: `Requested by ${user.username}`,
-      iconURL: user.displayAvatarURL(),
-    })
-    .setTimestamp();
+    .addSeparatorComponents(
+      new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small),
+    )
+    .addTextDisplayComponents(
+      new TextDisplayBuilder().setContent(`-# Requested by <@${user.id}>`),
+    );
 
   return {
-    embeds: [embed],
+    components: [container],
+    flags: MessageFlags.IsComponentsV2,
   };
 }

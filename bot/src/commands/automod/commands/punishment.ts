@@ -25,6 +25,7 @@ import { MessageFlags } from 'discord.js';
 
 import { automodSettings } from '@/db/schema';
 import { buildErrorReply } from '@/commands/automod/ui/ErrorUI';
+import { buildSimpleReply } from '@/ui/SimpleUI';
 import { buildAutomodTimeoutUI } from '@/commands/automod/ui/punishment/TimeoutUI';
 
 // Store inactivity managers and interaction context per message/interaction ID
@@ -73,10 +74,9 @@ export async function execute(interaction: any) {
   try {
     // Guard: must be in a guild
     if (!interaction.guild) {
-      return interaction.reply({
-        content: 'This command can only be used in a server.',
-        flags: MessageFlags.Ephemeral,
-      });
+      return interaction.reply(
+        buildSimpleReply('This command can only be used in a server.', true),
+      );
     }
 
     const rules = await fetchRulesForUI(interaction.guild.id);

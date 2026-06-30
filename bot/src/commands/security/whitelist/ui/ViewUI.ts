@@ -1,36 +1,18 @@
 import { icons } from '@/utils/icons';
 import { PROTECTIONS } from '@/commands/security/antinuke/data/protections';
-import { ActionRowBuilder, StringSelectMenuBuilder, EmbedBuilder } from 'discord.js';
+import {
+  ActionRowBuilder,
+  ContainerBuilder,
+  MessageFlags,
+  SectionBuilder,
+  SeparatorBuilder,
+  SeparatorSpacingSize,
+  StringSelectMenuBuilder,
+  TextDisplayBuilder,
+  ThumbnailBuilder,
+} from 'discord.js';
 
 export function buildWhitelistViewUI(user: any) {
-  /**
-   * EMBED
-   */
-  const embed = new EmbedBuilder()
-    .setTitle(`${icons.shield} Whitelisted Users / Roles`)
-    .setDescription(
-      `Select a category from the dropdown below to view whitelisted users and roles.`,
-    )
-    .setColor('#1f2937')
-    .addFields({
-      name: 'Instructions',
-      value: [
-        '- Select **All Categories** to view everything',
-        '- Select a specific category to filter',
-        '- Use future controls to remove entries',
-        '- Pagination will appear automatically',
-        '- This panel may timeout after inactivity',
-      ].join('\n'),
-    })
-    .setFooter({
-      text: `Requested by ${user.username}`,
-      iconURL: user.displayAvatarURL(),
-    })
-    .setTimestamp();
-
-  /**
-   * DROPDOWN OPTIONS
-   */
   const options = [
     {
       label: 'All Categories',
@@ -46,20 +28,53 @@ export function buildWhitelistViewUI(user: any) {
     })),
   ];
 
-  /**
-   * SELECT MENU
-   */
-  const select = new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(
-    new StringSelectMenuBuilder()
-      .setCustomId('whitelist_view_select')
-      .setPlaceholder('Select a category...')
-      .setMinValues(1)
-      .setMaxValues(1)
-      .addOptions(options),
-  );
+  const container = new ContainerBuilder()
+    .addSectionComponents(
+      new SectionBuilder()
+        .addTextDisplayComponents(
+          new TextDisplayBuilder().setContent(`${icons.shield} **Whitelisted Users / Roles**`),
+          new TextDisplayBuilder().setContent(
+            `> Select a category from the dropdown below to view whitelisted users and roles.`,
+          ),
+        )
+        .setThumbnailAccessory(
+          new ThumbnailBuilder().setURL(user.displayAvatarURL({ size: 512 })),
+        ),
+    )
+    .addSeparatorComponents(
+      new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small),
+    )
+    .addTextDisplayComponents(
+      new TextDisplayBuilder().setContent(
+        [
+          '- **Instructions:**',
+          '- Select **All Categories** to view everything',
+          '- Select a specific category to filter',
+          '- Use future controls to remove entries',
+          '- Pagination will appear automatically',
+          '- This panel may timeout after inactivity',
+        ].join('\n'),
+      ),
+    )
+    .addSeparatorComponents(
+      new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small),
+    )
+    .addTextDisplayComponents(
+      new TextDisplayBuilder().setContent(`-# Requested by <@${user.id}>`),
+    )
+    .addActionRowComponents(
+      new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(
+        new StringSelectMenuBuilder()
+          .setCustomId('whitelist_view_select')
+          .setPlaceholder('Select a category...')
+          .setMinValues(1)
+          .setMaxValues(1)
+          .addOptions(options),
+      ),
+    );
 
   return {
-    embeds: [embed],
-    components: [select],
+    components: [container],
+    flags: MessageFlags.IsComponentsV2,
   };
 }

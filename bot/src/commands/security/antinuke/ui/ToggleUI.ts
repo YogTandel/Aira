@@ -1,37 +1,54 @@
 import { icons } from '@/utils/icons';
-import { EmbedBuilder } from 'discord.js';
+import {
+  ContainerBuilder,
+  MessageFlags,
+  SectionBuilder,
+  SeparatorBuilder,
+  SeparatorSpacingSize,
+  TextDisplayBuilder,
+  ThumbnailBuilder,
+} from 'discord.js';
 
 export function buildAntinukeToggleUI(user: any, enabled: boolean) {
   const statusText = enabled ? `${icons.tick} Enabled` : `${icons.nothing} Disabled`;
 
-  return {
-    embeds: [
-      new EmbedBuilder()
-        .setTitle(`${icons.shield} Antinuke System`)
-        .setDescription(`Protect your server from nukes and raids`)
-        .setColor(enabled ? 0x22c55e : 0xef4444)
-        .addFields(
-          {
-            name: 'Status',
-            value: statusText,
-          },
-          {
-            name: 'Available Commands',
-            value: [
-              '`antinuke setup` - Interactive setup',
-              '`antinuke logs [#channel]` - Setup logs',
-              '`antinuke help` - Help menu',
-              '`antinuke reset` - Reset config',
-              '`whitelist <user/role>` - Manage whitelist',
-              '`extraowner` - Manage owners',
-            ].join('\n'),
-          },
+  const container = new ContainerBuilder()
+    .addSectionComponents(
+      new SectionBuilder()
+        .addTextDisplayComponents(
+          new TextDisplayBuilder().setContent(`${icons.shield} **Antinuke System**`),
+          new TextDisplayBuilder().setContent('> Protect your server from nukes and raids'),
         )
-        .setFooter({
-          text: `Requested by ${user.username}`,
-          iconURL: user.displayAvatarURL(),
-        })
-        .setTimestamp(),
-    ],
+        .setThumbnailAccessory(
+          new ThumbnailBuilder().setURL(user.displayAvatarURL({ size: 512 })),
+        ),
+    )
+    .addSeparatorComponents(
+      new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small),
+    )
+    .addTextDisplayComponents(
+      new TextDisplayBuilder().setContent(`- **Status:** ${statusText}`),
+      new TextDisplayBuilder().setContent(
+        [
+          '- **Available Commands:**',
+          '`antinuke setup` - Interactive setup',
+          '`antinuke logs [#channel]` - Setup logs',
+          '`antinuke help` - Help menu',
+          '`antinuke reset` - Reset config',
+          '`whitelist <user/role>` - Manage whitelist',
+          '`extraowner` - Manage owners',
+        ].join('\n'),
+      ),
+    )
+    .addSeparatorComponents(
+      new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small),
+    )
+    .addTextDisplayComponents(
+      new TextDisplayBuilder().setContent(`-# Requested by <@${user.id}>`),
+    );
+
+  return {
+    components: [container],
+    flags: MessageFlags.IsComponentsV2,
   };
 }

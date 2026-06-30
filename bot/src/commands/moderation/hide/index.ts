@@ -1,4 +1,5 @@
 import { ChannelType, MessageFlags, PermissionFlagsBits, SlashCommandBuilder } from 'discord.js';
+import { buildSimpleReply } from '@/ui/SimpleUI';
 
 import {
   checkChannelModerationAccess,
@@ -178,10 +179,9 @@ export async function handleButton(interaction: any) {
   const [action, channelId] = interaction.customId.split(':');
 
   if (!interaction.guild) {
-    return interaction.reply({
-      content: 'This button can only be used in a server.',
-      flags: MessageFlags.Ephemeral,
-    });
+    return interaction.reply(
+      buildSimpleReply('This button can only be used in a server.', true),
+    );
   }
 
   /**

@@ -2,8 +2,14 @@ import {
   ActionRowBuilder,
   ButtonBuilder,
   ButtonStyle,
+  ContainerBuilder,
+  MessageFlags,
+  SectionBuilder,
+  SeparatorBuilder,
+  SeparatorSpacingSize,
   StringSelectMenuBuilder,
-  EmbedBuilder,
+  TextDisplayBuilder,
+  ThumbnailBuilder,
 } from 'discord.js';
 import { db } from '@/db';
 import { and, eq } from 'drizzle-orm';
@@ -32,102 +38,109 @@ export default async function buildAntinukeCategoryUI(
   const enabled = config?.enabled ?? true;
   const punishment = config?.punishment ?? staticData.punishment.toLowerCase();
 
-  /**
-   * EMBED
-   */
-  const embed = new EmbedBuilder()
-    .setTitle(`${icons.shield} Antinuke Setup - ${staticData.label}`)
-    .setDescription(`Configure settings for **${staticData.label}** protection`)
-    .setColor('#673ED7')
-    .addFields(
-      {
-        name: 'Status',
-        value: enabled ? `${icons.tick} Enabled` : `${icons.cross} Disabled`,
-        inline: true,
-      },
-      { name: 'Action Limit', value: `${limit}`, inline: true },
-      { name: 'Punishment', value: punishment, inline: true },
-      { name: 'Whitelisted Users/Roles', value: `${icons.users} 0 entries`, inline: true },
-      {
-        name: 'Protection Description',
-        value: `Protects against unauthorized ${staticData.description}`,
-      },
-      {
-        name: `${icons.clipboard} Limit System`,
-        value:
-          '- **Limit = 0**: Whitelist users have unlimited actions (no punishment)\n' +
-          '- **Limit = 1-5**: All users (including whitelist) can perform that many actions before punishment\n',
-      },
-      {
-        name: `${icons.example} Examples:`,
-        value:
-          '- **Limit 0**: Whitelist users can ban unlimited members, non-whitelist get punished immediately\n' +
-          '- **Limit 2**: Everyone can ban 2 members, 3rd ban triggers punishment\n' +
-          '- **Limit 1**: Everyone can ban 1 member, 2nd ban triggers punishment',
-      },
+  const container = new ContainerBuilder()
+    .addSectionComponents(
+      new SectionBuilder()
+        .addTextDisplayComponents(
+          new TextDisplayBuilder().setContent(
+            `${icons.shield} **Antinuke Setup - ${staticData.label}**`,
+          ),
+          new TextDisplayBuilder().setContent(
+            `> Configure settings for **${staticData.label}** protection`,
+          ),
+        )
+        .setThumbnailAccessory(
+          new ThumbnailBuilder().setURL(user.displayAvatarURL({ size: 512 })),
+        ),
     )
-    .setFooter({
-      text: `Requested by ${user.username}`,
-      iconURL: user.displayAvatarURL(),
-    })
-    .setTimestamp();
+    .addSeparatorComponents(
+      new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small),
+    )
+    .addTextDisplayComponents(
+      new TextDisplayBuilder().setContent(
+        [
+          `- **Status:** ${enabled ? `${icons.tick} Enabled` : `${icons.cross} Disabled`}`,
+          `- **Action Limit:** ${limit}`,
+          `- **Punishment:** ${punishment}`,
+          `- **Whitelisted Users/Roles:** ${icons.users} 0 entries`,
+        ].join('\n'),
+      ),
+      new TextDisplayBuilder().setContent(
+        `- **Protection Description:**\nProtects against unauthorized ${staticData.description}`,
+      ),
+      new TextDisplayBuilder().setContent(
+        [
+          `- **${icons.clipboard} Limit System:**`,
+          '- **Limit = 0**: Whitelist users have unlimited actions (no punishment)',
+          '- **Limit = 1-5**: All users (including whitelist) can perform that many actions before punishment',
+        ].join('\n'),
+      ),
+      new TextDisplayBuilder().setContent(
+        [
+          `- **${icons.example} Examples:**`,
+          '- **Limit 0**: Whitelist users can ban unlimited members, non-whitelist get punished immediately',
+          '- **Limit 2**: Everyone can ban 2 members, 3rd ban triggers punishment',
+          '- **Limit 1**: Everyone can ban 1 member, 2nd ban triggers punishment',
+        ].join('\n'),
+      ),
+    )
+    .addSeparatorComponents(
+      new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small),
+    )
+    .addTextDisplayComponents(
+      new TextDisplayBuilder().setContent(`-# Requested by <@${user.id}>`),
+    )
+    .addActionRowComponents(
+      new ActionRowBuilder<ButtonBuilder>().addComponents(
+        new ButtonBuilder()
+          .setCustomId(`antinuke_disable_${key}`)
+          .setLabel(enabled ? 'Disable' : 'Enable')
+          .setStyle(enabled ? ButtonStyle.Danger : ButtonStyle.Success),
 
-  /**
-   * BUTTONS (TOP)
-   */
-  const buttonsTop = new ActionRowBuilder<ButtonBuilder>().addComponents(
-    new ButtonBuilder()
-      .setCustomId(`antinuke_disable_${key}`)
-      .setLabel(enabled ? 'Disable' : 'Enable')
-      .setStyle(enabled ? ButtonStyle.Danger : ButtonStyle.Success),
-
-    new ButtonBuilder()
-      .setCustomId(`antinuke_limit_${key}`)
-      .setLabel('Edit Limit')
-      .setStyle(ButtonStyle.Secondary),
-  );
-
-  /**
-   * PUNISHMENT DROPDOWN
-   */
-  const punishmentRow = new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(
-    new StringSelectMenuBuilder()
-      .setCustomId(`antinuke_punishment_${key}`)
-      .setPlaceholder(`Current: ${punishment}`)
-      .addOptions([
-        {
-          label: 'Ban',
-          value: 'ban',
-          description: 'Ban user',
-          default: punishment === 'ban',
-        },
-        {
-          label: 'Kick',
-          value: 'kick',
-          description: 'Kick user',
-          default: punishment === 'kick',
-        },
-        {
-          label: 'Timeout',
-          value: 'timeout',
-          description: 'Timeout user',
-          default: punishment === 'timeout',
-        },
-      ]),
-  );
-
-  /**
-   * BACK BUTTON
-   */
-  const back = new ActionRowBuilder<ButtonBuilder>().addComponents(
-    new ButtonBuilder()
-      .setCustomId('antinuke_back')
-      .setLabel('Back to Main Menu')
-      .setStyle(ButtonStyle.Secondary),
-  );
+        new ButtonBuilder()
+          .setCustomId(`antinuke_limit_${key}`)
+          .setLabel('Edit Limit')
+          .setStyle(ButtonStyle.Secondary),
+      ),
+    )
+    .addActionRowComponents(
+      new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(
+        new StringSelectMenuBuilder()
+          .setCustomId(`antinuke_punishment_${key}`)
+          .setPlaceholder(`Current: ${punishment}`)
+          .addOptions([
+            {
+              label: 'Ban',
+              value: 'ban',
+              description: 'Ban user',
+              default: punishment === 'ban',
+            },
+            {
+              label: 'Kick',
+              value: 'kick',
+              description: 'Kick user',
+              default: punishment === 'kick',
+            },
+            {
+              label: 'Timeout',
+              value: 'timeout',
+              description: 'Timeout user',
+              default: punishment === 'timeout',
+            },
+          ]),
+      ),
+    )
+    .addActionRowComponents(
+      new ActionRowBuilder<ButtonBuilder>().addComponents(
+        new ButtonBuilder()
+          .setCustomId('antinuke_back')
+          .setLabel('Back to Main Menu')
+          .setStyle(ButtonStyle.Secondary),
+      ),
+    );
 
   return {
-    embeds: [embed],
-    components: [buttonsTop, punishmentRow, back],
+    components: [container],
+    flags: MessageFlags.IsComponentsV2,
   };
 }

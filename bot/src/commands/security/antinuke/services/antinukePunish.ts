@@ -5,6 +5,14 @@ import { logger } from '@/utils/logger';
 import { whitelist, extraOwners, antinuke } from '@/db/schema';
 import { buildPunishmentDM } from '@/commands/security/antinuke/ui/PunishmentDMUI';
 import { buildPunishmentFailUI } from '@/commands/security/antinuke/ui/PunishmentFailUI';
+import {
+  ContainerBuilder,
+  MessageFlags,
+  SectionBuilder,
+  SeparatorBuilder,
+  SeparatorSpacingSize,
+  TextDisplayBuilder,
+} from 'discord.js';
 
 /**
  * CHECK TRUST (WHITELIST + EXTRA OWNER)
@@ -51,31 +59,30 @@ async function notifySuccess(guild: any, data: any) {
     const channel = await getLogChannel(guild);
     if (!channel) return;
 
+    const container = new ContainerBuilder()
+      .addSectionComponents(
+        new SectionBuilder().addTextDisplayComponents(
+          new TextDisplayBuilder().setContent(`${icons.shield} **Antinuke Action Executed**`),
+          new TextDisplayBuilder().setContent('> A user has been punished successfully.'),
+        ),
+      )
+      .addSeparatorComponents(
+        new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small),
+      )
+      .addTextDisplayComponents(
+        new TextDisplayBuilder().setContent(
+          [
+            `- **${icons.users} User:** <@${data.user.id}> (${data.user.tag})`,
+            `- **${icons.antinuke} Action:** ${data.type}`,
+            `- **${icons.warn} Reason:** ${data.reason || 'Limit exceeded'}`,
+          ].join('\n'),
+        ),
+      );
+
     await channel.send({
-      embeds: [
-        {
-          color: 0x22c55e,
-          title: `${icons.shield} Antinuke Action Executed`,
-          description: `A user has been punished successfully.`,
-          fields: [
-            {
-              name: `${icons.users} User`,
-              value: `<@${data.user.id}> (${data.user.tag})`,
-            },
-            {
-              name: `${icons.antinuke} Action`,
-              value: data.type,
-              inline: true,
-            },
-            {
-              name: `${icons.warn} Reason`,
-              value: data.reason || 'Limit exceeded',
-              inline: true,
-            },
-          ],
-          timestamp: new Date().toISOString(),
-        },
-      ],
+      components: [container],
+      flags: MessageFlags.IsComponentsV2,
+      allowedMentions: { parse: [] },
     });
   } catch {}
 }

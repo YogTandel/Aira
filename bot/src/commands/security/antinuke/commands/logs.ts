@@ -1,7 +1,7 @@
 import { db } from '@/db';
 import { icons } from '@/utils/icons';
 import { antinuke } from '@/db/schema';
-import { MessageFlags } from 'discord.js';
+import { buildSimpleReply } from '@/ui/SimpleUI';
 import { buildLogsSuccessUI } from '@/commands/security/antinuke/ui/LogsUI';
 
 export async function execute(interaction: any) {
@@ -13,10 +13,9 @@ export async function execute(interaction: any) {
    * VALIDATION
    */
   if (!channel || !channel.isTextBased()) {
-    return interaction.reply({
-      content: `${icons.cross} Please select a valid text channel`,
-      flags: MessageFlags.Ephemeral,
-    });
+    return interaction.reply(
+      buildSimpleReply(`${icons.cross} Please select a valid text channel`, true),
+    );
   }
 
   /**
@@ -41,10 +40,7 @@ export async function execute(interaction: any) {
    */
   const ui = buildLogsSuccessUI(interaction.user, channel);
 
-  return interaction.reply({
-    embeds: [ui.embed],
-    components: ui.components,
-  });
+  return interaction.reply(ui);
 }
 
 /**
@@ -56,7 +52,7 @@ export async function executePrefix(message: any, args: string[]) {
   const channel = message.mentions.channels.first() || message.guild.channels.cache.get(args[0]);
 
   if (!channel || !channel.isTextBased()) {
-    return message.reply(`${icons.cross} Please mention a valid text channel`);
+    return message.reply(buildSimpleReply(`${icons.cross} Please mention a valid text channel`));
   }
 
   await db
@@ -75,8 +71,5 @@ export async function executePrefix(message: any, args: string[]) {
 
   const ui = buildLogsSuccessUI(message.author, channel);
 
-  return message.reply({
-    embeds: [ui.embed],
-    components: ui.components,
-  });
+  return message.reply(ui);
 }

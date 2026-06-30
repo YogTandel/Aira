@@ -15,10 +15,7 @@ export async function execute(interaction: any) {
 
   const ui = buildWhitelistViewUI(interaction.user);
 
-  return interaction.reply({
-    embeds: ui.embeds,
-    components: ui.components,
-  });
+  return interaction.reply(ui);
 }
 
 /**
@@ -33,8 +30,5 @@ export async function executePrefix(message: any) {
 
   const ui = buildWhitelistViewUI(message.author);
 
-  return message.reply({
-    embeds: ui.embeds,
-    components: ui.components,
-  });
+  return message.reply(ui);
 }
