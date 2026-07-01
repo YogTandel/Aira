@@ -1,9 +1,8 @@
-# Lavalink only — use on a stronger server (e.g. 24 GB Clipwave box).
-# Open port 2333 only to your bot VPS IP in the firewall.
+# Lavalink VPS (e.g. 24 GB SG server) — bot runs elsewhere.
+# Copy .env.lavalink.example → .env on this server.
+# Firewall: allow port 2333 only from your bot VPS IP.
 #
-#   docker compose -f docker-compose.lavalink.yml up -d
-#
-# Copy .env here (or symlink) with LAVALINK_PASSWORD, SPOTIFY_*, YOUTUBE_OAUTH_*.
+#   git pull && docker compose -f docker-compose.lavalink.yml up -d
 
 name: aira-lavalink
 

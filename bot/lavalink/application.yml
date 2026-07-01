@@ -17,16 +17,15 @@ lavalink:
       repository: 'https://maven.lavalink.dev/releases'
   server:
     password: '${LAVALINK_PASSWORD:youshallnotpass}'
-    # Larger buffers — reduces stutter/speed-up glitches on low-RAM VPS
-    bufferDurationMs: 1000
-    frameBufferDurationMs: 10000
-    playerUpdateInterval: 10
+    bufferDurationMs: 400
+    frameBufferDurationMs: 5000
+    playerUpdateInterval: 5
     readTimeout: 60000
     requestTimeout: 60000
-    trackStuckThresholdMs: 15000
+    trackStuckThresholdMs: 10000
     useSeekGhosting: true
-    opusEncodingQuality: 3
-    resamplingQuality: MEDIUM
+    opusEncodingQuality: 5
+    resamplingQuality: HIGH
     gcWarnings: true
     youtubeSearchEnabled: true
     youtubePlaylistLoadLimit: 6

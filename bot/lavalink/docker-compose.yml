@@ -1,20 +1,2 @@
-# Standalone Lavalink for local dev only.
-# On VPS use the parent compose: cd .. && docker compose up -d
-#
-#   docker compose --env-file ../.env up -d
-
-services:
-  lavalink:
-    image: ghcr.io/lavalink-devs/lavalink:4.2.2
-    container_name: aira-lavalink
-    restart: unless-stopped
-    ports:
-      - '${LAVALINK_PORT:-2333}:${LAVALINK_PORT:-2333}'
-    env_file:
-      - ../.env
-    environment:
-      SENTRY_DSN: ''
-      SENTRY_ENVIRONMENT: ''
-      _JAVA_OPTIONS: -Xmx1G
-    volumes:
-      - ./application.yml:/opt/Lavalink/application.yml:ro
+# Use the parent folder instead:
+#   cd .. && docker compose -f docker-compose.lavalink.yml up -d
