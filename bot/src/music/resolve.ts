@@ -130,7 +130,7 @@ async function resolveUrlMusicSuggestions(riffy: any, query: string, requester: 
 }
 
 export function normalizeMusicQuery(query: string) {
-  const trimmed = query.trim();
+  const trimmed = decodeHtmlEntities(query).trim();
   if (!trimmed) return trimmed;
 
   if (URL_PREFIX.test(trimmed)) return trimmed;
@@ -142,6 +142,84 @@ export function normalizeMusicQuery(query: string) {
   return trimmed;
 }
 
+function decodeHtmlEntities(value: string) {
+  return value
+    .replace(/&amp;/gi, '&')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;/gi, "'")
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>');
+}
+
+/** Strip Discord/HTML/markdown wrappers so Lavalink gets a plain URL. */
+export function sanitizeRawMusicQuery(text: string): string {
+  let input = decodeHtmlEntities(text).trim();
+  if (!input) return input;
+
+  const hrefs = [...input.matchAll(/href\s*=\s*["']([^"']+)["']/gi)].map((m) => m[1]!.trim());
+  if (hrefs.length) return hrefs.join('\n');
+
+  if (/<[a-z][\s\S]*?>/i.test(input)) {
+    input = input
+      .replace(/<[^>]+>/gi, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  const markdown = [...input.matchAll(/\[[^\]]*]\(\s*(https?:\/\/[^)\s]+)\s*\)/gi)].map(
+    (m) => m[1]!.trim(),
+  );
+  if (markdown.length) return markdown.join('\n');
+
+  return input;
+}
+
+export function extractYouTubeVideoId(url: string) {
+  const normalized = normalizeMusicQuery(url);
+
+  const short = normalized.match(/youtu\.be\/([\w-]{11})/i);
+  if (short?.[1]) return short[1];
+
+  const watch = normalized.match(/[?&]v=([\w-]{11})/i);
+  if (watch?.[1]) return watch[1];
+
+  const shorts = normalized.match(/youtube\.com\/shorts\/([\w-]{11})/i);
+  if (shorts?.[1]) return shorts[1];
+
+  return null;
+}
+
+/** Normalize URLs before sending to Lavalink (no HTML, no tracking junk). */
+export function canonicalMusicUrl(url: string): string {
+  const clean = normalizeMusicQuery(trimUrlTail(url));
+
+  if (isYouTubeUrl(clean)) {
+    const id = extractYouTubeVideoId(clean);
+    if (id) return `https://www.youtube.com/watch?v=${id}`;
+  }
+
+  if (isSpotifyUrl(clean)) {
+    const trackId = extractSpotifyTrackId(clean);
+    if (trackId) return `https://open.spotify.com/track/${trackId}`;
+  }
+
+  return clean;
+}
+
+export function buildMusicQueryFromMessage(message: any): string {
+  const parts: string[] = [];
+
+  const content = message.content?.trim();
+  if (content) parts.push(content);
+
+  for (const embed of message.embeds ?? []) {
+    if (embed.url) parts.push(embed.url);
+    if (embed.video?.url) parts.push(embed.video.url);
+  }
+
+  return sanitizeRawMusicQuery(parts.join('\n'));
+}
+
 const HTTP_MUSIC_URL =
   /https?:\/\/(?:(?:[\w-]+\.)?open\.)?spotify\.com\/[\w/?=&%.+-]+|https?:\/\/spotify\.link\/\S+|https?:\/\/(?:www\.)?(?:youtube\.com\/[\w/?=&%.+-]+|youtu\.be\/[\w/?=&%.+-]+|music\.youtube\.com\/[\w/?=&%.+-]+)|https?:\/\/(?:on\.)?soundcloud\.com\/\S+/gi;
 
@@ -151,24 +229,25 @@ function trimUrlTail(url: string) {
 
 /** Pull every music URL out of a message (supports multiple links in one paste). */
 export function extractMusicUrls(text: string): string[] {
+  const source = sanitizeRawMusicQuery(text);
   const found: string[] = [];
   const seen = new Set<string>();
 
   const push = (raw: string) => {
-    const url = normalizeMusicQuery(trimUrlTail(raw));
+    const url = canonicalMusicUrl(raw);
     if (!url || !isMusicUrl(url) || seen.has(url)) return;
     seen.add(url);
     found.push(url);
   };
 
-  for (const match of text.matchAll(HTTP_MUSIC_URL)) {
+  for (const match of source.matchAll(HTTP_MUSIC_URL)) {
     push(match[0]);
   }
 
-  for (const token of text.split(/\s+/)) {
+  for (const token of source.split(/\s+/)) {
     const trimmed = token.trim();
     if (!trimmed || /^https?:\/\//i.test(trimmed)) continue;
-    const normalized = normalizeMusicQuery(trimUrlTail(trimmed));
+    const normalized = canonicalMusicUrl(trimmed);
     if (isMusicUrl(normalized)) push(normalized);
   }
 
@@ -222,15 +301,33 @@ function isPlainTextQuery(query: string) {
 }
 
 async function resolveQuery(riffy: any, query: string, requester: any) {
-  const primary = await riffy.resolve({ query, requester });
+  const identifier = canonicalMusicUrl(query);
+  const primary = await riffy.resolve({ query: identifier, requester });
 
   if (isResolvableLoadType(primary.loadType) && primary.tracks?.length) {
     return primary;
   }
 
   if (isSpotifyUrl(query)) {
-    const spotifyFallback = await resolveSpotifyViaYoutubeSearch(riffy, query, requester);
+    const spotifyFallback = await resolveSpotifyViaYoutubeSearch(riffy, identifier, requester);
     if (spotifyFallback) return spotifyFallback;
+  }
+
+  if (isYouTubeUrl(query)) {
+    const id = extractYouTubeVideoId(identifier);
+    if (id) {
+      for (const searchQuery of [`ytmsearch:${id}`, `ytsearch:${id}`]) {
+        try {
+          const resolved = (await riffy.resolve({ query: searchQuery, requester })) as any;
+          if (isResolvableLoadType(resolved.loadType) && resolved.tracks?.length) {
+            logger.info(`[Music] YouTube search fallback for video ${id}`);
+            return resolved;
+          }
+        } catch {
+          // try next
+        }
+      }
+    }
   }
 
   if (!isPlainTextQuery(query) || isYouTubeUrl(query)) {
@@ -284,8 +381,13 @@ async function resolveSingleMusicQuery(
   rawQuery: string,
   requester: any,
 ): Promise<ResolveMusicResult> {
-  const query = normalizeMusicQuery(rawQuery);
+  const cleaned = sanitizeRawMusicQuery(rawQuery);
+  const query = canonicalMusicUrl(normalizeMusicQuery(cleaned));
   if (!query) return { ok: false, reason: 'empty' };
+
+  if (cleaned !== rawQuery.trim()) {
+    logger.info(`[Music] Sanitized query for Lavalink: ${query}`);
+  }
 
   let resolve;
   try {
@@ -309,7 +411,8 @@ export async function resolveMusicQuery(
   rawQuery: string,
   requester: any,
 ): Promise<ResolveMusicResult> {
-  const urls = extractMusicUrls(rawQuery);
+  const cleaned = sanitizeRawMusicQuery(rawQuery);
+  const urls = extractMusicUrls(cleaned);
 
   if (urls.length > 1) {
     let lastFailure: ResolveMusicResult = { ok: false, reason: 'empty' };
@@ -323,7 +426,7 @@ export async function resolveMusicQuery(
     return lastFailure;
   }
 
-  const single = urls[0] ?? rawQuery;
+  const single = urls[0] ?? canonicalMusicUrl(normalizeMusicQuery(cleaned));
   return resolveSingleMusicQuery(riffy, single, requester);
 }
 
@@ -333,8 +436,9 @@ export async function resolveAllMusicQueries(
   rawQuery: string,
   requester: any,
 ): Promise<ResolveMusicResult[]> {
-  const urls = extractMusicUrls(rawQuery);
-  const targets = urls.length > 0 ? urls : [normalizeMusicQuery(rawQuery)].filter(Boolean);
+  const cleaned = sanitizeRawMusicQuery(rawQuery);
+  const urls = extractMusicUrls(cleaned);
+  const targets = urls.length > 0 ? urls : [canonicalMusicUrl(normalizeMusicQuery(cleaned))].filter(Boolean);
 
   const results: ResolveMusicResult[] = [];
   for (const target of targets) {

@@ -1,3 +1,4 @@
+import { buildMusicQueryFromMessage } from '@/music/resolve';
 import { getMusicSettings, isMusicPanelChannel } from '@/music/db/musicDb';
 import { playErrorText, playMusicFromMember } from '@/music/playMusic';
 import { logger } from '@/utils/logger';
@@ -16,12 +17,13 @@ async function sendTempError(channel: any, text: string) {
 export async function handleMusicPanelMessage(message: any, client: any) {
   try {
     if (!message.guild || message.author?.bot) return false;
-    if (!message.content?.trim()) return false;
 
     const settings = await getMusicSettings(message.guild.id);
     if (!isMusicPanelChannel(settings, message.channel.id)) return false;
 
-    const query = message.content.trim();
+    const query = buildMusicQueryFromMessage(message);
+    if (!query) return false;
+
     await message.delete().catch(() => null);
 
     const result = await playMusicFromMember(
