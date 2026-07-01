@@ -2,6 +2,8 @@ import { icons } from '@/utils/icons';
 import { getConnectedLavalinkNodes } from '@/music/riffyClient';
 import {
   enqueueResolvedMusic,
+  extractMusicUrls,
+  resolveAllMusicQueries,
   resolveMusicQuery,
 } from '@/music/resolve';
 import { setIdleVoiceStatus, setPlayingVoiceStatus } from '@/music/voiceChannelStatus';
@@ -61,9 +63,17 @@ export async function playMusicFromQuery(options: {
   let activePlayer = getOrCreateMusicPlayer(client, guildId, voiceChannelId, textChannelId);
   if (!activePlayer) return { ok: false, reason: 'no_player' };
 
-  const resolved = await resolveMusicQuery(riffy, query, requester);
-  if (!resolved.ok) {
-    return mapResolveReason(resolved.reason);
+  const multiUrls = extractMusicUrls(query);
+  const resolutions =
+    multiUrls.length > 1
+      ? await resolveAllMusicQueries(riffy, query, requester)
+      : [await resolveMusicQuery(riffy, query, requester)];
+
+  const successes = resolutions.filter((r) => r.ok);
+
+  if (!successes.length) {
+    const failed = resolutions.find((r) => !r.ok);
+    return mapResolveReason(failed?.reason ?? 'empty');
   }
 
   if (usePanelMessage) {
@@ -80,11 +90,25 @@ export async function playMusicFromQuery(options: {
     await setIdleVoiceStatus(client, activePlayer);
   }
 
-  const result = await enqueueResolvedMusic(activePlayer, resolved.resolve, requester);
-  if (!result.ok) {
+  let totalAdded = 0;
+  let firstTrackTitle = '';
+
+  for (const resolved of successes) {
+    const enqueueResult = await enqueueResolvedMusic(activePlayer, resolved.resolve, requester);
+    if (!enqueueResult.ok) continue;
+
+    if (enqueueResult.type === 'playlist') {
+      totalAdded += enqueueResult.count;
+    } else {
+      totalAdded += 1;
+      if (!firstTrackTitle) firstTrackTitle = enqueueResult.title;
+    }
+  }
+
+  if (!totalAdded) {
     await setIdleVoiceStatus(client, activePlayer);
     activePlayer.destroy();
-    return mapResolveReason(result.reason);
+    return { ok: false, reason: 'empty' };
   }
 
   if (!activePlayer.playing && !activePlayer.paused) {
@@ -105,11 +129,16 @@ export async function playMusicFromQuery(options: {
     activePlayer = playback.player;
   }
 
-  if (result.type === 'playlist') {
-    return { ok: true, type: 'playlist', count: result.count, title: result.name };
+  if (totalAdded > 1) {
+    return {
+      ok: true,
+      type: 'playlist',
+      count: totalAdded,
+      title: multiUrls.length > 1 ? 'your links' : firstTrackTitle,
+    };
   }
 
-  return { ok: true, type: 'track', title: result.title };
+  return { ok: true, type: 'track', title: firstTrackTitle || 'Unknown' };
 }
 
 export async function playMusicFromMember(
@@ -146,7 +175,7 @@ export function playErrorText(
     case 'music_booting':
       return `${icons.cross} Music is still starting after a restart. Try again in a few seconds.`;
     case 'spotify_api':
-      return `${icons.cross} Could not load that Spotify track.`;
+      return `${icons.cross} Could not load that track. Try a YouTube link or search by song name.`;
     case 'play_failed':
       return `${icons.cross} Failed to connect to voice. Try \`/leave\` then play again.`;
     case 'empty':

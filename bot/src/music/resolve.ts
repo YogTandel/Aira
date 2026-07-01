@@ -142,6 +142,66 @@ export function normalizeMusicQuery(query: string) {
   return trimmed;
 }
 
+const HTTP_MUSIC_URL =
+  /https?:\/\/(?:(?:[\w-]+\.)?open\.)?spotify\.com\/[\w/?=&%.+-]+|https?:\/\/spotify\.link\/\S+|https?:\/\/(?:www\.)?(?:youtube\.com\/[\w/?=&%.+-]+|youtu\.be\/[\w/?=&%.+-]+|music\.youtube\.com\/[\w/?=&%.+-]+)|https?:\/\/(?:on\.)?soundcloud\.com\/\S+/gi;
+
+function trimUrlTail(url: string) {
+  return url.replace(/[>,)\]"']+$/g, '').trim();
+}
+
+/** Pull every music URL out of a message (supports multiple links in one paste). */
+export function extractMusicUrls(text: string): string[] {
+  const found: string[] = [];
+  const seen = new Set<string>();
+
+  const push = (raw: string) => {
+    const url = normalizeMusicQuery(trimUrlTail(raw));
+    if (!url || !isMusicUrl(url) || seen.has(url)) return;
+    seen.add(url);
+    found.push(url);
+  };
+
+  for (const match of text.matchAll(HTTP_MUSIC_URL)) {
+    push(match[0]);
+  }
+
+  for (const token of text.split(/\s+/)) {
+    const trimmed = token.trim();
+    if (!trimmed || /^https?:\/\//i.test(trimmed)) continue;
+    const normalized = normalizeMusicQuery(trimUrlTail(trimmed));
+    if (isMusicUrl(normalized)) push(normalized);
+  }
+
+  return found;
+}
+
+async function resolveSpotifyViaYoutubeSearch(riffy: any, query: string, requester: any) {
+  const trackId = extractSpotifyTrackId(query);
+  if (!trackId) return null;
+
+  const meta = await fetchSpotifyTrackMeta(trackId);
+  if (!meta) return null;
+
+  const searches = [
+    `ytmsearch:${meta.artist} - ${meta.title}`,
+    `ytsearch:${meta.artist} - ${meta.title}`,
+  ];
+
+  for (const searchQuery of searches) {
+    try {
+      const resolved = (await riffy.resolve({ query: searchQuery, requester })) as any;
+      if (isResolvableLoadType(resolved.loadType) && resolved.tracks?.length) {
+        logger.info(`[Music] Spotify → YouTube fallback: ${meta.title}`);
+        return resolved;
+      }
+    } catch {
+      // try next
+    }
+  }
+
+  return null;
+}
+
 export function isResolvableLoadType(loadType: string | null | undefined) {
   return (
     loadType === 'track' ||
@@ -166,6 +226,11 @@ async function resolveQuery(riffy: any, query: string, requester: any) {
 
   if (isResolvableLoadType(primary.loadType) && primary.tracks?.length) {
     return primary;
+  }
+
+  if (isSpotifyUrl(query)) {
+    const spotifyFallback = await resolveSpotifyViaYoutubeSearch(riffy, query, requester);
+    if (spotifyFallback) return spotifyFallback;
   }
 
   if (!isPlainTextQuery(query) || isYouTubeUrl(query)) {
@@ -199,6 +264,10 @@ export type ResolveMusicResult =
   | { ok: false; reason: 'empty' | 'spotify_api' | 'error' };
 
 function classifyResolveFailure(query: string, loadType: string | null | undefined) {
+  if (isYouTubeUrl(query)) {
+    return 'empty' as const;
+  }
+
   if (isSpotifyUrl(query) || loadType === 'error' || loadType === 'LOAD_FAILED') {
     return 'spotify_api' as const;
   }
@@ -210,7 +279,7 @@ function classifyResolveFailure(query: string, loadType: string | null | undefin
   return 'empty' as const;
 }
 
-export async function resolveMusicQuery(
+async function resolveSingleMusicQuery(
   riffy: any,
   rawQuery: string,
   requester: any,
@@ -233,6 +302,46 @@ export async function resolveMusicQuery(
   }
 
   return { ok: true, resolve, query };
+}
+
+export async function resolveMusicQuery(
+  riffy: any,
+  rawQuery: string,
+  requester: any,
+): Promise<ResolveMusicResult> {
+  const urls = extractMusicUrls(rawQuery);
+
+  if (urls.length > 1) {
+    let lastFailure: ResolveMusicResult = { ok: false, reason: 'empty' };
+
+    for (const url of urls) {
+      const result = await resolveSingleMusicQuery(riffy, url, requester);
+      if (result.ok) return result;
+      lastFailure = result;
+    }
+
+    return lastFailure;
+  }
+
+  const single = urls[0] ?? rawQuery;
+  return resolveSingleMusicQuery(riffy, single, requester);
+}
+
+/** Resolve and enqueue every music URL found in one message. */
+export async function resolveAllMusicQueries(
+  riffy: any,
+  rawQuery: string,
+  requester: any,
+): Promise<ResolveMusicResult[]> {
+  const urls = extractMusicUrls(rawQuery);
+  const targets = urls.length > 0 ? urls : [normalizeMusicQuery(rawQuery)].filter(Boolean);
+
+  const results: ResolveMusicResult[] = [];
+  for (const target of targets) {
+    results.push(await resolveSingleMusicQuery(riffy, target, requester));
+  }
+
+  return results;
 }
 
 export async function enqueueResolvedMusic(
