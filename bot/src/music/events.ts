@@ -5,6 +5,7 @@ import {
 import {
   cacheMusicard,
   editNowPlayingState,
+  getCachedMusicard,
   renderNowPlayingCard,
   resolveMusicardBuffer,
   startNowPlayingUpdater,
@@ -33,20 +34,24 @@ export function registerMusicEvents(client: any) {
       await enrichTrackFromSpotify(track);
       await setPlayingVoiceStatus(client, player, track);
 
+      const previousMessage = player.message;
+      player.message = null;
+
       const musicard = await renderNowPlayingCard(player, track);
       const payload = buildNowPlayingPayload(musicard, player);
 
-      if (player.message) {
-        try {
-          await player.message.edit(payload);
-        } catch {
-          player.message = await channel.send(payload);
-        }
-      } else {
-        player.message = await channel.send(payload);
+      player.message = await channel.send(payload);
+      cacheMusicard(player.message.id, musicard);
+
+      if (previousMessage) {
+        const prevMusicard =
+          getCachedMusicard(previousMessage.id) ?? resolveMusicardBuffer(player, previousMessage);
+        await editNowPlayingState(previousMessage, prevMusicard, {
+          kind: 'disabled',
+          label: 'Ended',
+        }).catch(() => null);
       }
 
-      cacheMusicard(player.message.id, musicard);
       startNowPlayingUpdater(player, client);
     } catch (err) {
       logger.error('[Music] trackStart error:', err);
