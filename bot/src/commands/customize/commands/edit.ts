@@ -1,60 +1,39 @@
-import { db } from '@/db';
-import { eq } from 'drizzle-orm';
 import { icons } from '@/utils/icons';
 import { MessageFlags } from 'discord.js';
-import { botProfiles } from '@/db/schema';
-import { enqueueProfileUpdate } from '@/utils/profileQueue';
 import { buildcustomizeContainer } from '@/commands/customize/ui/buildUI';
 import { sendErrorLog, sendSuccessLog } from '@/utils/webhookLogger';
-import { applyGuildProfile } from '@/commands/customize/utils/applyGuildProfile';
+import {
+  parsePrefixCustomizeInput,
+  parseSlashCustomizeInput,
+} from '@/commands/customize/utils/parseProfileInput';
+import { saveGuildProfile } from '@/commands/customize/utils/saveGuildProfile';
 import { buildSimpleReply } from '@/ui/SimpleUI';
+import { buildErrorReply } from '@/commands/automod/ui/ErrorUI';
 
 export async function execute(interaction: any) {
-  await interaction.deferReply();
+  await interaction.deferReply({ flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral });
 
   const guildId = interaction.guildId!;
   const client = interaction.client;
 
   try {
-    const name = interaction.options.getString('name');
-    const avatarUrl = interaction.options.getString('avatar_url');
-    const bannerUrl = interaction.options.getString('banner_url');
+    const patch = parseSlashCustomizeInput(interaction);
 
-    const [existing] = await db
-      .select()
-      .from(botProfiles)
-      .where(eq(botProfiles.guildId, guildId))
-      .limit(1);
+    const hasAnyField =
+      patch.botName !== undefined ||
+      patch.avatarUrl !== undefined ||
+      patch.bannerUrl !== undefined;
 
-    const finalData = {
-      botName: name ?? existing?.botName ?? null,
-      avatarUrl: avatarUrl ?? existing?.avatarUrl ?? null,
-      bannerUrl: bannerUrl ?? existing?.bannerUrl ?? null,
-    };
+    if (!hasAnyField) {
+      return interaction.editReply(
+        buildErrorReply(
+          'Nothing to edit',
+          'Provide a name, avatar (upload or URL), or banner (upload or URL).',
+        ),
+      );
+    }
 
-    await db
-      .insert(botProfiles)
-      .values({ guildId, ...finalData })
-      .onConflictDoUpdate({
-        target: botProfiles.guildId,
-        set: { ...finalData, updatedAt: new Date().toISOString() },
-      });
-
-    enqueueProfileUpdate({
-      client,
-      guildId,
-      name: finalData.botName,
-      avatarUrl: finalData.avatarUrl,
-      bannerUrl: finalData.bannerUrl,
-    });
-
-    await applyGuildProfile({
-      client,
-      guildId,
-      name: finalData.botName,
-      avatarUrl: finalData.avatarUrl,
-      bannerUrl: finalData.bannerUrl,
-    });
+    const finalData = await saveGuildProfile(client, guildId, patch);
 
     await sendSuccessLog({
       command: 'customize edit',
@@ -66,17 +45,14 @@ export async function execute(interaction: any) {
 
     return interaction.editReply({
       components: [buildcustomizeContainer(client, finalData, `${icons.tick} Profile Updated`)],
-      flags: MessageFlags.IsComponentsV2,
+      flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral,
     });
   } catch (err) {
     await sendErrorLog(err, 'Customize Edit');
-    return interaction.editReply(buildSimpleReply(`${icons.cross} Failed`));
+    return interaction.editReply(buildSimpleReply(`${icons.cross} Failed`, true));
   }
 }
 
-/**
- * PREFIX
- */
 export async function executePrefix(message: any, args: string[]) {
   const client = message.client;
   const guildId = message.guildId;
@@ -84,45 +60,22 @@ export async function executePrefix(message: any, args: string[]) {
   if (!guildId) return;
 
   try {
-    const name = args[0] || null;
-    const avatarUrl = args[1] || null;
-    const bannerUrl = args[2] || null;
+    const patch = parsePrefixCustomizeInput(args);
 
-    const [existing] = await db
-      .select()
-      .from(botProfiles)
-      .where(eq(botProfiles.guildId, guildId))
-      .limit(1);
+    if (
+      patch.botName === undefined &&
+      patch.avatarUrl === undefined &&
+      patch.bannerUrl === undefined
+    ) {
+      return message.reply(
+        buildErrorReply(
+          'Nothing to edit',
+          'Usage: `customize edit <name> <avatar url> <banner url>`',
+        ),
+      );
+    }
 
-    const finalData = {
-      botName: name ?? existing?.botName ?? null,
-      avatarUrl: avatarUrl ?? existing?.avatarUrl ?? null,
-      bannerUrl: bannerUrl ?? existing?.bannerUrl ?? null,
-    };
-
-    await db
-      .insert(botProfiles)
-      .values({ guildId, ...finalData })
-      .onConflictDoUpdate({
-        target: botProfiles.guildId,
-        set: { ...finalData, updatedAt: new Date().toISOString() },
-      });
-
-    enqueueProfileUpdate({
-      client,
-      guildId,
-      name: finalData.botName,
-      avatarUrl: finalData.avatarUrl,
-      bannerUrl: finalData.bannerUrl,
-    });
-
-    await applyGuildProfile({
-      client,
-      guildId,
-      name: finalData.botName,
-      avatarUrl: finalData.avatarUrl,
-      bannerUrl: finalData.bannerUrl,
-    });
+    const finalData = await saveGuildProfile(client, guildId, patch);
 
     return message.reply({
       components: [buildcustomizeContainer(client, finalData, `${icons.tick} Profile Updated`)],

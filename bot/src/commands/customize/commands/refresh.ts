@@ -4,7 +4,7 @@ import { icons } from '@/utils/icons';
 import { botProfiles } from '@/db/schema';
 import { MessageFlags } from 'discord.js';
 import { buildcustomizeContainer } from '@/commands/customize/ui/buildUI';
-import { applyGuildProfile } from '@/commands/customize/utils/applyGuildProfile';
+import { enqueueProfileUpdate } from '@/utils/profileQueue';
 
 export async function execute(interaction: any) {
   await interaction.deferReply();
@@ -22,7 +22,7 @@ export async function execute(interaction: any) {
     return interaction.editReply(`${icons.cross} No profile found`);
   }
 
-  await applyGuildProfile({
+  enqueueProfileUpdate({
     client,
     guildId,
     name: profile.botName,
@@ -52,7 +52,7 @@ export async function executePrefix(message: any) {
     return message.reply(`${icons.cross} No profile found`);
   }
 
-  await applyGuildProfile({
+  enqueueProfileUpdate({
     client,
     guildId,
     name: profile.botName,

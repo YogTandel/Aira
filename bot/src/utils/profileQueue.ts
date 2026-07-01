@@ -10,14 +10,16 @@ interface Job {
   bannerUrl?: string | null;
 }
 
+type ImageKind = 'gif' | 'png' | 'webp' | 'jpeg';
+
 const queue: Job[] = [];
 let running = false;
 
-// prevent duplicate updates
 const lastApplied = new Map<string, Job>();
-
-// prevent infinite retry loops
 const retryCount = new Map<string, number>();
+
+const AVATAR_MAX_BYTES = 256_000;
+const BANNER_MAX_BYTES = 512_000;
 
 export function enqueueProfileUpdate(job: Job) {
   queue.push(job);
@@ -31,34 +33,111 @@ async function processQueue() {
   while (queue.length > 0) {
     const job = queue.shift()!;
     await executeJob(job);
-    await delay(1500); // rate limit safe
+    await delay(1500);
   }
 
   running = false;
 }
 
-/**
- * SAFE FETCH → BUFFER (FIXES TS ERROR)
- */
-async function fetchBuffer(url: string): Promise<Buffer> {
+async function fetchImage(url: string) {
   const res = await fetch(url, {
     headers: { 'User-Agent': 'Mozilla/5.0' },
   });
 
   if (!res.ok) throw new Error(`Fetch failed: ${url}`);
 
-  const arrayBuffer = await res.arrayBuffer();
-  return Buffer.from(new Uint8Array(arrayBuffer)); // ✅ FIX
+  const contentType = res.headers.get('content-type');
+  const buffer = Buffer.from(new Uint8Array(await res.arrayBuffer()));
+  const kind = detectImageKind(url, contentType, buffer);
+
+  return { buffer, kind };
 }
 
-/**
- * MAIN EXECUTION
- */
+function detectImageKind(url: string, contentType: string | null, buffer: Buffer): ImageKind {
+  const mime = contentType?.split(';')[0]?.trim().toLowerCase();
+  const lowerUrl = url.toLowerCase();
+
+  if (mime === 'image/gif' || lowerUrl.includes('.gif')) return 'gif';
+  if (mime === 'image/png') return 'png';
+  if (mime === 'image/webp') return 'webp';
+
+  if (buffer.length >= 3 && buffer[0] === 0x47 && buffer[1] === 0x49 && buffer[2] === 0x46) {
+    return 'gif';
+  }
+  if (buffer.length >= 4 && buffer[0] === 0x89 && buffer[1] === 0x50) return 'png';
+  if (
+    buffer.length >= 12 &&
+    buffer[0] === 0x52 &&
+    buffer[1] === 0x49 &&
+    buffer[2] === 0x46 &&
+    buffer[3] === 0x46
+  ) {
+    return 'webp';
+  }
+
+  return 'jpeg';
+}
+
+function toDataUri(buffer: Buffer, kind: ImageKind) {
+  const mime =
+    kind === 'gif'
+      ? 'image/gif'
+      : kind === 'png'
+        ? 'image/png'
+        : kind === 'webp'
+          ? 'image/webp'
+          : 'image/jpeg';
+
+  return `data:${mime};base64,${buffer.toString('base64')}`;
+}
+
+async function prepareImageDataUri(
+  url: string,
+  maxBytes: number,
+  resize: { width: number; height: number } | null,
+) {
+  const { buffer, kind } = await fetchImage(url);
+
+  if (buffer.length <= maxBytes) {
+    return toDataUri(buffer, kind);
+  }
+
+  if (kind === 'gif') {
+    logger.warn(
+      `GIF is ${buffer.length} bytes (max ${maxBytes}). Upload a smaller GIF to keep animation.`,
+    );
+    return null;
+  }
+
+  let output: Buffer = buffer;
+
+  if (resize) {
+    output = Buffer.from(
+      await sharp(output)
+        .resize(resize.width, resize.height, { fit: 'cover' })
+        .jpeg({ quality: 80 })
+        .toBuffer(),
+    );
+    logger.warn('Image compressed (80%)');
+  }
+
+  if (output.length > maxBytes) {
+    output = Buffer.from(await sharp(output).jpeg({ quality: 60 }).toBuffer());
+    logger.warn('Image compressed (60%)');
+  }
+
+  if (output.length > maxBytes) {
+    logger.warn(`Image still too large after compression (${output.length} bytes)`);
+    return null;
+  }
+
+  return toDataUri(output, 'jpeg');
+}
+
 async function executeJob(job: Job) {
   try {
     const prev = lastApplied.get(job.guildId);
 
-    // 🔥 skip unchanged
     if (
       prev &&
       prev.name === job.name &&
@@ -77,67 +156,30 @@ async function executeJob(job: Job) {
 
     if (job.name !== undefined) body.nick = job.name;
 
-    /**
-     * AVATAR
-     */
     if (job.avatarUrl !== undefined) {
       if (job.avatarUrl === null) {
         body.avatar = null;
       } else {
-        let buffer = await fetchBuffer(job.avatarUrl);
-
-        // compress
-        if (buffer.length > 256_000) {
-          buffer = await sharp(buffer)
-            .resize(512, 512, { fit: 'cover' })
-            .jpeg({ quality: 80 })
-            .toBuffer();
-
-          logger.warn('Avatar compressed (80%)');
-        }
-
-        if (buffer.length > 256_000) {
-          buffer = await sharp(buffer).jpeg({ quality: 60 }).toBuffer();
-          logger.warn('Avatar compressed (60%)');
-        }
-
-        if (buffer.length <= 256_000) {
-          body.avatar = `data:image/jpeg;base64,${buffer.toString('base64')}`;
-        } else {
-          logger.warn('Avatar still too large after compression');
-        }
+        body.avatar = await prepareImageDataUri(job.avatarUrl, AVATAR_MAX_BYTES, {
+          width: 512,
+          height: 512,
+        });
       }
     }
 
-    /**
-     * BANNER
-     */
     if (job.bannerUrl !== undefined) {
       if (job.bannerUrl === null) {
         body.banner = null;
       } else {
-        let buffer = await fetchBuffer(job.bannerUrl);
-
-        if (buffer.length > 512_000) {
-          buffer = await sharp(buffer)
-            .resize(1024, 400, { fit: 'cover' })
-            .jpeg({ quality: 75 })
-            .toBuffer();
-
-          logger.warn('Banner compressed');
-        }
-
-        if (buffer.length <= 512_000) {
-          body.banner = `data:image/jpeg;base64,${buffer.toString('base64')}`;
-        } else {
-          logger.warn('Banner still too large after compression');
-        }
+        body.banner = await prepareImageDataUri(job.bannerUrl, BANNER_MAX_BYTES, {
+          width: 1024,
+          height: 400,
+        });
       }
     }
 
-    /**
-     * APPLY
-     */
+    if (Object.keys(body).length === 0) return;
+
     await job.client.rest.patch(`/guilds/${job.guildId}/members/@me`, {
       body,
     });
@@ -155,9 +197,7 @@ async function executeJob(job: Job) {
 
     if (count < 2) {
       retryCount.set(job.guildId, count + 1);
-
       logger.warn(`🔁 Retrying (${count + 1}/2)...`);
-
       await delay(3000);
       queue.unshift(job);
     } else {

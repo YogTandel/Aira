@@ -18,8 +18,9 @@ export const data = new SlashCommandBuilder()
       .setName('set')
       .setDescription('Set full profile for this server')
       .addStringOption((opt) => opt.setName('name').setDescription('Name'))
-      .addAttachmentOption((opt) => opt.setName('avatar').setDescription('Avatar'))
+      .addAttachmentOption((opt) => opt.setName('avatar').setDescription('Avatar image'))
       .addStringOption((opt) => opt.setName('avatar_url').setDescription('Avatar URL'))
+      .addAttachmentOption((opt) => opt.setName('banner').setDescription('Banner image'))
       .addStringOption((opt) => opt.setName('banner_url').setDescription('Banner URL')),
   )
 
@@ -28,8 +29,9 @@ export const data = new SlashCommandBuilder()
       .setName('edit')
       .setDescription('Edit profile for this server')
       .addStringOption((opt) => opt.setName('name').setDescription('New bot name'))
-      .addAttachmentOption((opt) => opt.setName('avatar').setDescription('New avatar'))
+      .addAttachmentOption((opt) => opt.setName('avatar').setDescription('New avatar image'))
       .addStringOption((opt) => opt.setName('avatar_url').setDescription('New avatar URL'))
+      .addAttachmentOption((opt) => opt.setName('banner').setDescription('New banner image'))
       .addStringOption((opt) => opt.setName('banner_url').setDescription('New banner URL')),
   )
 
