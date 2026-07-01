@@ -1,6 +1,5 @@
 import {
   ChannelType,
-  MessageFlags,
   PermissionFlagsBits,
 } from 'discord.js';
 
@@ -10,6 +9,11 @@ import {
   deployFreshPanel,
   MUSIC_PANEL_CHANNEL_NAME,
 } from '@/music/panel';
+import {
+  ackMusicSlash,
+  isMusicSlash,
+  respondMusic,
+} from '@/music/slashRespond';
 import {
   buildMusicThemeDeniedReply,
   canManageMusicTheme,
@@ -96,22 +100,21 @@ function assertPanelPermissions(source: any, guild: any) {
 
 async function runSetup(source: any, category?: any) {
   const guild = source.guild;
+  const isSlash = isMusicSlash(source);
   const perms = assertPanelPermissions(source, guild);
 
   if (!perms.ok) {
     if (perms.denied) {
-      const denied = buildMusicThemeDeniedReply();
-      if (source.deferReply) {
-        return source.reply({ ...denied, flags: MessageFlags.Ephemeral });
-      }
-      return source.reply(denied);
+      return respondMusic(
+        source,
+        buildSimpleReply(`${icons.cross} ${buildMusicThemeDeniedReply().content}`, true),
+      );
     }
-    return source.reply?.(perms.error) ?? source.channel.send(perms.error);
+    return isSlash ? respondMusic(source, perms.error) : source.channel.send(perms.error);
   }
 
-  const isSlash = Boolean(source.deferReply);
   if (isSlash) {
-    await source.deferReply({ flags: MessageFlags.Ephemeral });
+    await ackMusicSlash(source);
   }
 
   const panelChannel = await resolvePanelChannel(guild, category);
@@ -141,7 +144,7 @@ async function runSetup(source: any, category?: any) {
     true,
   );
 
-  return isSlash ? source.editReply(success) : source.reply(success);
+  return respondMusic(source, success);
 }
 
 export async function execute(interaction: any, category?: any) {

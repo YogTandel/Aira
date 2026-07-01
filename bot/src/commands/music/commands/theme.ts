@@ -5,6 +5,12 @@ import { buildSimpleReply } from '@/ui/SimpleUI';
 import { getMusicSettings, setMusicSettings } from '@/music/db/musicDb';
 import { refreshPanelForTheme } from '@/music/panel';
 import {
+  ackMusicSlash,
+  isMusicSlash,
+  respondMusic,
+  MUSIC_SLASH_FILE_ACK_FLAGS,
+} from '@/music/slashRespond';
+import {
   formatModeLabel,
   formatThemeLabel,
   isValidMusicCardMode,
@@ -25,10 +31,6 @@ export type ThemeCommandInput = {
   mode?: string;
   preview?: boolean;
 };
-
-function isSlashSource(source: any) {
-  return typeof source.options?.getString === 'function';
-}
 
 function parsePrefixArgs(args: string[]): ThemeCommandInput {
   const result: ThemeCommandInput = {};
@@ -61,22 +63,24 @@ async function sendThemePreview(
   mode: MusicCardMode,
 ) {
   const buffer = await renderThemePreview(theme, mode);
-  const isSlash = isSlashSource(source);
 
-  const payload = {
+  return respondMusic(source, {
     content: [
       `${icons.music} **Theme preview**`,
       `> **${formatThemeLabel(theme)}** · **${formatModeLabel(mode)}**`,
       `> This is a preview only — nothing was saved.`,
     ].join('\n'),
     files: [{ attachment: buffer, name: 'theme-preview.png' }],
-    ...(isSlash ? { flags: MessageFlags.Ephemeral } : {}),
-  };
-
-  return source.reply(payload);
+  });
 }
 
 export async function run(source: any, input: ThemeCommandInput = {}) {
+  const isSlash = isMusicSlash(source);
+
+  if (isSlash) {
+    await ackMusicSlash(source, MUSIC_SLASH_FILE_ACK_FLAGS);
+  }
+
   const guildId = source.guild.id;
   const current = await getMusicSettings(guildId);
   const hasTheme = Boolean(input.theme);
@@ -84,7 +88,8 @@ export async function run(source: any, input: ThemeCommandInput = {}) {
   const isPreview = input.preview === true;
 
   if (!hasTheme && !hasMode && !isPreview) {
-    return source.reply(
+    return respondMusic(
+      source,
       buildSimpleReply(
         [
           `${icons.music} **Music card settings**`,
@@ -95,7 +100,7 @@ export async function run(source: any, input: ThemeCommandInput = {}) {
           `> Modes: ${MUSIC_CARD_MODES.map(formatModeLabel).join(', ')}`,
           `> Add \`preview: true\` (or \`preview\` in prefix) to preview without saving.`,
         ].join('\n'),
-        false,
+        isSlash,
       ),
     );
   }
@@ -108,21 +113,21 @@ export async function run(source: any, input: ThemeCommandInput = {}) {
 
   if (!canManageMusicTheme(source)) {
     const denied = buildMusicThemeDeniedReply();
-    const isSlash = isSlashSource(source);
-    return source.reply({
-      content: `${icons.cross} ${denied.content}`,
-      ...(isSlash ? { flags: MessageFlags.Ephemeral } : {}),
-    });
+    return respondMusic(
+      source,
+      buildSimpleReply(`${icons.cross} ${denied.content}`, isSlash),
+    );
   }
 
   const updates: { theme?: MusicTheme; mode?: MusicCardMode } = {};
 
   if (input.theme) {
     if (!isValidMusicTheme(input.theme)) {
-      return source.reply(
+      return respondMusic(
+        source,
         buildSimpleReply(
           `${icons.cross} Invalid theme. Choose: ${MUSIC_THEMES.map(formatThemeLabel).join(', ')}`,
-          false,
+          isSlash,
         ),
       );
     }
@@ -131,10 +136,11 @@ export async function run(source: any, input: ThemeCommandInput = {}) {
 
   if (input.mode) {
     if (!isValidMusicCardMode(input.mode)) {
-      return source.reply(
+      return respondMusic(
+        source,
         buildSimpleReply(
           `${icons.cross} Invalid mode. Choose: ${MUSIC_CARD_MODES.map(formatModeLabel).join(', ')}`,
-          false,
+          isSlash,
         ),
       );
     }
@@ -142,8 +148,9 @@ export async function run(source: any, input: ThemeCommandInput = {}) {
   }
 
   if (!updates.theme && !updates.mode) {
-    return source.reply(
-      buildSimpleReply(`${icons.cross} Provide a theme and/or mode to save.`, false),
+    return respondMusic(
+      source,
+      buildSimpleReply(`${icons.cross} Provide a theme and/or mode to save.`, isSlash),
     );
   }
 
@@ -158,10 +165,11 @@ export async function run(source: any, input: ThemeCommandInput = {}) {
     .filter(Boolean)
     .join(' and ');
 
-  return source.reply(
+  return respondMusic(
+    source,
     buildSimpleReply(
       `${icons.tick} Music card ${changed} saved for this server.`,
-      false,
+      isSlash,
     ),
   );
 }

@@ -16,6 +16,7 @@ import { buildStatsUI } from '@/commands/stats/ui/buildStatsUI';
 import { antinukeProtections, guildPrefixes } from '@/db/schema';
 import { handleAntinukeButtons } from '@/handlers/antinuke/buttons';
 import { sendCommandLog, sendErrorLog } from '@/utils/webhookLogger';
+import { isUnknownInteractionError } from '@/music/slashRespond';
 import { handleWhitelistInteractions } from '@/handlers/whitelist/buttons';
 import { handleWhitelistManage } from '@/handlers/whitelist/whitelistHandler';
 import { handleButton as handleHideButton } from '@/commands/moderation/hide';
@@ -395,6 +396,11 @@ async function handleChatInputCommand(interaction: any, commands: any, client: C
       client,
     });
   } catch (err) {
+    if (isUnknownInteractionError(err)) {
+      logger.warn(`Slash interaction expired: ${interaction.commandName}`);
+      return;
+    }
+
     logger.error(`Slash error: ${interaction.commandName}`);
 
     Sentry.setContext('slash', {

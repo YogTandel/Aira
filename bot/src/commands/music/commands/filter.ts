@@ -1,5 +1,3 @@
-import { MessageFlags } from 'discord.js';
-
 import { icons } from '@/utils/icons';
 import { buildSimpleReply } from '@/ui/SimpleUI';
 import {
@@ -11,6 +9,11 @@ import {
 import { mirrorPlayingViews } from '@/music/panel';
 import { buildNowPlayingControlsOnly } from '@/commands/music/ui/buildNowPlayingUI';
 import {
+  ackMusicSlash,
+  isMusicSlash,
+  respondMusic,
+} from '@/music/slashRespond';
+import {
   assertPlayer,
   assertSameVoice,
   assertVoice,
@@ -20,15 +23,22 @@ export async function run(source: any, filterId: MusicFilterId) {
   const member = source.member ?? source.guild?.members?.cache?.get(source.user?.id ?? source.author?.id);
   const guildId = source.guild.id;
   const client = source.client;
+  const isSlash = isMusicSlash(source);
 
   const voice = assertVoice(member);
-  if (!voice.ok) return source.reply(voice.error);
+  if (!voice.ok) return isSlash ? respondMusic(source, voice.error) : source.reply(voice.error);
 
   const playerResult = assertPlayer(client, guildId, true);
-  if (!playerResult.ok) return source.reply(playerResult.error);
+  if (!playerResult.ok) {
+    return isSlash ? respondMusic(source, playerResult.error) : source.reply(playerResult.error);
+  }
 
   const same = assertSameVoice(member, playerResult.player, true);
-  if (!same.ok) return source.reply(same.error);
+  if (!same.ok) return isSlash ? respondMusic(source, same.error) : source.reply(same.error);
+
+  if (isSlash) {
+    await ackMusicSlash(source);
+  }
 
   const player = playerResult.player;
   applyMusicFilter(player, filterId);
@@ -48,12 +58,7 @@ export async function run(source: any, filterId: MusicFilterId) {
   const label = getFilterLabel(filterId === 'none' ? null : filterId);
   const reply = buildSimpleReply(`${icons.music} Audio filter set to **${label}**.`, true);
 
-  if (source.deferReply) {
-    await source.deferReply({ flags: MessageFlags.Ephemeral });
-    return source.editReply(reply);
-  }
-
-  return source.reply(reply);
+  return respondMusic(source, reply);
 }
 
 export async function execute(interaction: any) {
