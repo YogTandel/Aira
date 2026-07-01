@@ -11,7 +11,7 @@ export default async function banAddHandler(ban: any) {
     const user = logs.entries.first()?.executor;
     if (!user) return;
 
-    const count = trackAction(guild.id, user.id, 'ban');
+    const count = await trackAction(guild.id, user.id, 'ban');
     const config = await handleAntinuke(guild, user, 'ban');
     if (!config) return;
 

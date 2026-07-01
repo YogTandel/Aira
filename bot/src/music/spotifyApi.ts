@@ -2,12 +2,9 @@ const SPOTIFY_TRACK_IN_URL =
   /(?:https?:\/\/)?(?:open\.)?spotify\.com\/track\/([A-Za-z0-9]+)/i;
 const SPOTIFY_TRACK_URI = /^spotify:track:([A-Za-z0-9]+)/i;
 
-type SpotifyToken = {
-  accessToken: string;
-  expiresAt: number;
-};
+import { cacheGetJson, cacheSetJson } from '@/lib/cache';
 
-let tokenCache: SpotifyToken | null = null;
+const SPOTIFY_TOKEN_KEY = 'aira:spotify:token';
 
 export type SpotifyTrackMeta = {
   id: string;
@@ -61,8 +58,9 @@ async function getAccessToken() {
   const creds = getCredentials();
   if (!creds) return null;
 
-  if (tokenCache && Date.now() < tokenCache.expiresAt - 60_000) {
-    return tokenCache.accessToken;
+  const cached = await cacheGetJson<{ accessToken: string; expiresAt: number }>(SPOTIFY_TOKEN_KEY);
+  if (cached && Date.now() < cached.expiresAt - 60_000) {
+    return cached.accessToken;
   }
 
   const body = new URLSearchParams({
@@ -87,12 +85,17 @@ async function getAccessToken() {
     return null;
   }
 
-  tokenCache = {
-    accessToken: data.access_token,
-    expiresAt: Date.now() + (data.expires_in ?? 3600) * 1000,
-  };
+  const expiresIn = data.expires_in ?? 3600;
+  await cacheSetJson(
+    SPOTIFY_TOKEN_KEY,
+    {
+      accessToken: data.access_token,
+      expiresAt: Date.now() + expiresIn * 1000,
+    },
+    expiresIn,
+  );
 
-  return tokenCache.accessToken;
+  return data.access_token;
 }
 
 export async function fetchSpotifyTrackMeta(trackId: string): Promise<SpotifyTrackMeta | null> {

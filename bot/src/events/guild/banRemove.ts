@@ -11,7 +11,7 @@ export default async function banRemoveHandler(ban: any) {
     const user = logs.entries.first()?.executor;
     if (!user) return;
 
-    const count = trackAction(guild.id, user.id, 'unban');
+    const count = await trackAction(guild.id, user.id, 'unban');
     const config = await handleAntinuke(guild, user, 'unban');
     if (!config) return;
 

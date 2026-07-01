@@ -11,7 +11,7 @@ export default async function webhookUpdateHandler(channel: any) {
     const user = logs.entries.first()?.executor;
     if (!user) return;
 
-    const count = trackAction(guild.id, user.id, 'webhook');
+    const count = await trackAction(guild.id, user.id, 'webhook');
     const config = await handleAntinuke(guild, user, 'webhook');
     if (!config) return;
 

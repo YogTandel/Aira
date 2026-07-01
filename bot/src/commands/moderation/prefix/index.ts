@@ -10,6 +10,7 @@ import { eq } from 'drizzle-orm';
 import { guildPrefixes } from '@/db/schema';
 import { env } from '@/config/env';
 import { logger } from '@/utils/logger';
+import { invalidateGuildPrefixCache } from '@/utils/getGuildPrefix';
 
 import { buildPrefixHelpUI } from '@/commands/moderation/prefix/ui/HelpUI';
 import { buildPrefixErrorUI } from '@/commands/moderation/prefix/ui/ErrorUI';
@@ -146,6 +147,8 @@ export async function execute(interaction: any) {
           set: { prefix: newPrefix, updatedAt: new Date().toISOString() },
         });
 
+      await invalidateGuildPrefixCache(guild.id);
+
       logger.info(
         `[Prefix] Guild ${guild.id} prefix changed to "${newPrefix}" by ${interaction.user.tag}`,
       );
@@ -178,6 +181,8 @@ export async function execute(interaction: any) {
   if (subcommand === 'reset') {
     try {
       await db.delete(guildPrefixes).where(eq(guildPrefixes.guildId, guild.id));
+
+      await invalidateGuildPrefixCache(guild.id);
 
       logger.info(`[Prefix] Guild ${guild.id} prefix reset to default by ${interaction.user.tag}`);
 
@@ -281,6 +286,8 @@ export async function executePrefix(message: any, args: string[]) {
           set: { prefix: newPrefix, updatedAt: new Date().toISOString() },
         });
 
+      await invalidateGuildPrefixCache(guild.id);
+
       logger.info(
         `[Prefix] Guild ${guild.id} prefix changed to "${newPrefix}" by ${message.author.tag}`,
       );
@@ -313,6 +320,8 @@ export async function executePrefix(message: any, args: string[]) {
   if (args[0] === 'reset') {
     try {
       await db.delete(guildPrefixes).where(eq(guildPrefixes.guildId, guild.id));
+
+      await invalidateGuildPrefixCache(guild.id);
 
       logger.info(`[Prefix] Guild ${guild.id} prefix reset to default by ${message.author.tag}`);
 

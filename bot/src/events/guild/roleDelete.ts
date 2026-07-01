@@ -11,7 +11,7 @@ export default async function roleDeleteHandler(role: any) {
     const user = logs.entries.first()?.executor;
     if (!user) return;
 
-    const count = trackAction(guild.id, user.id, 'role');
+    const count = await trackAction(guild.id, user.id, 'role');
     const config = await handleAntinuke(guild, user, 'role');
     if (!config) return;
 

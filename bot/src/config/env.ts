@@ -44,6 +44,9 @@ export const env = {
   TURSO_DATABASE_URL: required('TURSO_DATABASE_URL', process.env.TURSO_DATABASE_URL),
   TURSO_AUTH_TOKEN: required('TURSO_AUTH_TOKEN', process.env.TURSO_AUTH_TOKEN),
 
+  // Redis (optional — in-memory fallback when unset)
+  REDIS_URL: process.env.REDIS_URL || '',
+
   // Logs (your multi-channel system)
   COMMAND_LOG_CHANNEL_ID: process.env.COMMAND_LOG_CHANNEL_ID || '',
   ERROR_LOG_CHANNEL_ID: process.env.ERROR_LOG_CHANNEL_ID || '',

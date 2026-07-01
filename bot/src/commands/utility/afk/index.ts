@@ -39,7 +39,7 @@ export async function execute(interaction: any) {
   }
 
   // Check if already AFK
-  if (getAfk(guild.id, interaction.user.id)) {
+  if (await getAfk(guild.id, interaction.user.id)) {
     return interaction.reply({
       components: [buildAfkAlreadySetUI(interaction.client, guild, interaction.user)],
       flags: MessageFlags.IsComponentsV2,
@@ -84,7 +84,7 @@ export async function executePrefix(message: any, args: string[]) {
   if (!guild) return;
 
   // Check if already AFK
-  if (getAfk(guild.id, message.author.id)) {
+  if (await getAfk(guild.id, message.author.id)) {
     return message.reply({
       components: [buildAfkAlreadySetUI(message.client, guild, message.author)],
       flags: MessageFlags.IsComponentsV2,
@@ -159,7 +159,7 @@ export async function handleScopeConfirm(interaction: any, scope: 'server' | 'gl
     timestamp: Date.now(),
   };
 
-  setAfk(entry);
+  await setAfk(entry);
 
   const container = buildAfkSetUI(
     interaction.client,

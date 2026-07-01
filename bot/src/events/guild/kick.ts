@@ -24,7 +24,7 @@ export default async function kickHandler(member: any) {
     /**
      * TRACK
      */
-    const count = trackAction(guild.id, user.id, 'kick');
+    const count = await trackAction(guild.id, user.id, 'kick');
 
     /**
      * CONFIG

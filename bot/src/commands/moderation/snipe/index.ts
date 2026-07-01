@@ -24,11 +24,10 @@ export const data = new SlashCommandBuilder()
 export async function execute(interaction: any) {
   const channelId = interaction.channel.id;
   const index = interaction.options.getInteger('number') ?? 1;
-  const snipeData = getSnipes(channelId, index);
+  const snipeData = await getSnipes(channelId, index);
 
   if (!snipeData) {
-    // Check if there are any snipes at all
-    const all = getSnipes(channelId);
+    const all = await getSnipes(channelId);
     if (!all || (Array.isArray(all) && all.length === 0)) {
       return interaction.reply({
         components: [buildSnipeEmptyUI()],
@@ -56,10 +55,10 @@ export async function executePrefix(message: any, args: string[]) {
   const channelId = message.channel.id;
   const index = args[0] ? Math.max(1, parseInt(args[0], 10) || 1) : 1;
 
-  const snipeData = getSnipes(channelId, index);
+  const snipeData = await getSnipes(channelId, index);
 
   if (!snipeData) {
-    const all = getSnipes(channelId);
+    const all = await getSnipes(channelId);
     if (!all || (Array.isArray(all) && all.length === 0)) {
       return message.reply({
         components: [buildSnipeEmptyUI()],

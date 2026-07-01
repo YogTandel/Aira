@@ -6,14 +6,29 @@
 name: aira
 
 services:
+  redis:
+    image: redis:7-alpine
+    container_name: aira-redis
+    restart: unless-stopped
+    command: redis-server --appendonly yes --maxmemory 64mb --maxmemory-policy allkeys-lru
+    volumes:
+      - redis-data:/data
+    mem_limit: 96m
+
   aira-bot:
     build:
       context: .
       dockerfile: Dockerfile
     container_name: aira-bot
     restart: unless-stopped
+    depends_on:
+      - redis
     env_file:
       - .env
     environment:
       NODE_ENV: production
+      REDIS_URL: redis://redis:6379
     mem_limit: 384m
+
+volumes:
+  redis-data:

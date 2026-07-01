@@ -10,7 +10,7 @@ import { Sentry } from '@/lib/sentry';
 import { logger } from '@/utils/logger';
 import { getBotProfile } from '@/utils/getBotProfile';
 import { canUseStats } from '@/commands/stats/handler';
-import { getGuildPrefix } from '@/utils/getGuildPrefix';
+import { getGuildPrefix, invalidateGuildPrefixCache } from '@/utils/getGuildPrefix';
 import { buildHelpContainer } from '@/commands/help/ui/ui';
 import { buildStatsUI } from '@/commands/stats/ui/buildStatsUI';
 import { antinukeProtections, guildPrefixes } from '@/db/schema';
@@ -163,6 +163,8 @@ async function handleSelectMenuInteraction(interaction: any) {
           target: guildPrefixes.guildId,
           set: { prefix: selected, updatedAt: new Date().toISOString() },
         });
+
+      await invalidateGuildPrefixCache(interaction.guild.id);
 
       await interaction.reply({
         components: [

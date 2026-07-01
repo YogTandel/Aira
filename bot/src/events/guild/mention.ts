@@ -10,7 +10,7 @@ export default async function mentionHandler(message: any) {
     if (message.mentions.everyone || message.mentions.roles.size > 5) {
       const user = message.author;
 
-      const count = trackAction(message.guild.id, user.id, 'mention');
+      const count = await trackAction(message.guild.id, user.id, 'mention');
       const config = await handleAntinuke(message.guild, user, 'mention');
       if (!config) return;
 

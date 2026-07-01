@@ -9,6 +9,7 @@ import { sendStartupLog } from '@/utils/webhookLogger';
 import { applyStoredPresence } from '@/commands/customize/utils/presenceSettings';
 import { countDiscordAutomodRules } from '@/commands/automod/utils/automodRuleDefs';
 import { ensureMusicRecovery } from '@/music/recovery';
+import { connectRedis } from '@/lib/redis';
 import { initRiffy, getConnectedLavalinkNodes } from '@/music/riffyClient';
 import { getLavalinkNodeSummary, lavalinkNodes } from '@/config/lavalink';
 
@@ -55,6 +56,8 @@ async function backfillGuildPrefixes(client: Client<true>) {
 
 export async function handleReady(client: Client<true>) {
   await showBanner();
+
+  await connectRedis();
 
   logger.info(`🌐 Serving ${client.guilds.cache.size} servers`);
   logger.success(`🤖 Logged in as ${client.user.tag}`);

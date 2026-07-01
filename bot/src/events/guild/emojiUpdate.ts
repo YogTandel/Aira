@@ -9,7 +9,7 @@ export default async function emojiUpdateHandler(guild: any) {
     const user = logs.entries.first()?.executor;
     if (!user) return;
 
-    const count = trackAction(guild.id, user.id, 'emoji_sticker');
+    const count = await trackAction(guild.id, user.id, 'emoji_sticker');
     const config = await handleAntinuke(guild, user, 'emoji_sticker');
     if (!config) return;
 

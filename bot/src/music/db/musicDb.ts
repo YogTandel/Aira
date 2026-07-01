@@ -2,6 +2,7 @@ import { eq } from 'drizzle-orm';
 
 import { db } from '@/db';
 import { musicSettings } from '@/db/schema';
+import { cacheDel, cacheGetJson, cacheSetJson } from '@/lib/cache';
 import {
   DEFAULT_MUSIC_CARD_MODE,
   DEFAULT_MUSIC_THEME,
@@ -24,6 +25,16 @@ export type MusicPanelConfig = {
   messageId: string;
 };
 
+const MUSIC_SETTINGS_TTL = 120;
+
+function musicSettingsCacheKey(guildId: string) {
+  return `aira:music:settings:${guildId}`;
+}
+
+export async function invalidateMusicSettingsCache(guildId: string) {
+  await cacheDel(musicSettingsCacheKey(guildId));
+}
+
 function parseSettingsRow(row: typeof musicSettings.$inferSelect | undefined): MusicCardSettings {
   const theme =
     row?.theme && isValidMusicTheme(row.theme) ? row.theme : DEFAULT_MUSIC_THEME;
@@ -40,8 +51,14 @@ function parseSettingsRow(row: typeof musicSettings.$inferSelect | undefined): M
 }
 
 export async function getMusicSettings(guildId: string): Promise<MusicCardSettings> {
+  const cacheKey = musicSettingsCacheKey(guildId);
+  const cached = await cacheGetJson<MusicCardSettings>(cacheKey);
+  if (cached) return cached;
+
   const [row] = await db.select().from(musicSettings).where(eq(musicSettings.guildId, guildId));
-  return parseSettingsRow(row);
+  const settings = parseSettingsRow(row);
+  await cacheSetJson(cacheKey, settings, MUSIC_SETTINGS_TTL);
+  return settings;
 }
 
 export async function isStay247Enabled(guildId: string) {
@@ -101,6 +118,8 @@ export async function setMusicSettings(
       target: musicSettings.guildId,
       set: { theme, mode, panelChannelId, panelMessageId, stay247, updatedAt: now },
     });
+
+  await invalidateMusicSettingsCache(guildId);
 }
 
 export async function setMusicPanel(guildId: string, channelId: string, messageId: string) {

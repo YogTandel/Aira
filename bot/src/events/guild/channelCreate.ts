@@ -11,7 +11,7 @@ export default async function channelCreateHandler(channel: any) {
     const user = logs.entries.first()?.executor;
     if (!user) return;
 
-    const count = trackAction(guild.id, user.id, 'channel');
+    const count = await trackAction(guild.id, user.id, 'channel');
     const config = await handleAntinuke(guild, user, 'channel');
     if (!config) return;
 

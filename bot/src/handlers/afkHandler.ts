@@ -24,9 +24,9 @@ export async function handleAfkMessage(message: any) {
     const userId = message.author.id;
 
     // ── 1. Remove AFK if the author is AFK ──────────────────────────────
-    const authorAfk = getAfk(guildId, userId);
+    const authorAfk = await getAfk(guildId, userId);
     if (authorAfk) {
-      removeAfk(guildId, userId);
+      await removeAfk(guildId, userId);
 
       // Notify the user — try DM first, fall back to channel reply
       const removedUI = buildAfkRemovedUI(message.client, message.guild, message.author);
@@ -53,7 +53,7 @@ export async function handleAfkMessage(message: any) {
       // Skip bots and the message author
       if (mentionedUser.bot || mentionedUserId === userId) continue;
 
-      const afkEntry = getAfk(guildId, mentionedUserId);
+      const afkEntry = await getAfk(guildId, mentionedUserId);
       if (!afkEntry) continue;
 
       await message.reply({

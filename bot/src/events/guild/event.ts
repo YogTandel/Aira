@@ -15,7 +15,7 @@ export default async function eventHandler(oldEvent: any, newEvent: any) {
     const user = logs.entries.first()?.executor;
     if (!user) return;
 
-    const count = trackAction(guild.id, user.id, 'event');
+    const count = await trackAction(guild.id, user.id, 'event');
 
     const config = await handleAntinuke(guild, user, 'event');
     if (!config) return;

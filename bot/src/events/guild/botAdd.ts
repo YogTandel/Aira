@@ -13,7 +13,7 @@ export default async function botAddHandler(member: any) {
     const user = logs.entries.first()?.executor;
     if (!user) return;
 
-    const count = trackAction(guild.id, user.id, 'bot_add');
+    const count = await trackAction(guild.id, user.id, 'bot_add');
     const config = await handleAntinuke(guild, user, 'bot_add');
     if (!config) return;
 

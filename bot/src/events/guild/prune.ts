@@ -19,7 +19,7 @@ export default async function pruneHandler(guild: any) {
     const user = entry.executor;
     if (!user) return;
 
-    const count = trackAction(guild.id, user.id, 'prune');
+    const count = await trackAction(guild.id, user.id, 'prune');
 
     const config = await handleAntinuke(guild, user, 'prune');
     if (!config) return;

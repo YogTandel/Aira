@@ -11,7 +11,7 @@ export default async function guildUpdateHandler(oldGuild: any, newGuild: any) {
     const user = logs.entries.first()?.executor;
     if (!user) return;
 
-    const count = trackAction(guild.id, user.id, 'server');
+    const count = await trackAction(guild.id, user.id, 'server');
     const config = await handleAntinuke(guild, user, 'server');
     if (!config) return;
 

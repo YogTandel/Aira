@@ -1,11 +1,9 @@
 /**
- * In-memory cache for deleted messages and recent messages.
- * Stores up to MAX_SNIPES per channel.
- *
- * To handle uncached message deletes (messages sent before bot was ready
- * or that Discord.js didn't cache), we also maintain a message sent cache
- * that captures ALL messages the bot sees via messageCreate.
+ * Snipe cache — local Map for instant writes on messageCreate,
+ * Redis for persistence and cross-instance reads.
  */
+
+import { cacheDel, cacheGetJson, cacheSetJson } from '@/lib/cache';
 
 export interface SnipeData {
   messageId?: string;
@@ -21,78 +19,98 @@ export interface SnipeData {
 }
 
 const MAX_SNIPES = 5;
+const SNIPE_TTL = 30 * 60;
 
-/** Map<channelId, SnipeData[]> — most recent first */
 const cache = new Map<string, SnipeData[]>();
-
-/**
- * Also keep a snapshot of every message sent (up to MAX_SNIPES per channel)
- * so that when a message is deleted, even if it wasn't in Discord.js's internal
- * cache (partial delete), we still have its content.
- */
 const messageSentCache = new Map<string, SnipeData[]>();
+
+function snipeKey(channelId: string) {
+  return `aira:snipe:${channelId}`;
+}
+
+function sentKey(channelId: string) {
+  return `aira:sent:${channelId}`;
+}
+
+function persistSnipes(channelId: string, arr: SnipeData[]) {
+  void cacheSetJson(snipeKey(channelId), arr, SNIPE_TTL);
+}
+
+function persistSent(channelId: string, arr: SnipeData[]) {
+  void cacheSetJson(sentKey(channelId), arr, SNIPE_TTL);
+}
+
+async function hydrateSnipes(channelId: string) {
+  if (cache.has(channelId)) return cache.get(channelId)!;
+
+  const remote = await cacheGetJson<SnipeData[]>(snipeKey(channelId));
+  if (remote?.length) {
+    cache.set(channelId, remote);
+    return remote;
+  }
+
+  return [];
+}
 
 export function addSnipe(data: SnipeData): void {
   const arr = cache.get(data.channelId) ?? [];
-  arr.unshift(data); // newest first
+  arr.unshift(data);
   if (arr.length > MAX_SNIPES) arr.pop();
   cache.set(data.channelId, arr);
+  persistSnipes(data.channelId, arr);
 }
 
-/**
- * Called on every messageCreate to cache the message in our sent cache.
- * This way if the message is later deleted without full data, we still
- * have the content.
- */
 export function cacheSentMessage(data: SnipeData): void {
   const arr = messageSentCache.get(data.channelId) ?? [];
   arr.unshift(data);
   if (arr.length > MAX_SNIPES) arr.pop();
   messageSentCache.set(data.channelId, arr);
+  persistSent(data.channelId, arr);
 }
 
-/**
- * Copy a message from the sent cache into the snipe (deleted) cache.
- * Called from messageDelete when the deleted message has no author
- * (i.e. it was not cached by Discord.js).
- */
 export function promoteSentToSnipe(channelId: string, messageId?: string): SnipeData | null {
   const sent = messageSentCache.get(channelId);
   if (!sent?.length) return null;
 
-  // If messageId is given, try to find it; otherwise use the most recent
   const data = messageId ? (sent.find((s) => s.messageId === messageId) ?? sent[0]) : sent[0];
-
   if (!data) return null;
 
   addSnipe(data);
   return data;
 }
 
-/**
- * Get snipes for a channel. Index 1 = most recent.
- * If `index` is provided, returns that single snipe (1-based).
- */
-export function getSnipes(channelId: string, index?: number): SnipeData[] | SnipeData | null {
-  const arr = cache.get(channelId);
-  if (!arr?.length) return null;
+export async function getSnipes(
+  channelId: string,
+  index?: number,
+): Promise<SnipeData[] | SnipeData | null> {
+  let arr = cache.get(channelId);
+  if (!arr?.length) {
+    arr = await hydrateSnipes(channelId);
+  }
+
+  if (!arr.length) return null;
 
   if (index !== undefined) {
-    const idx = index - 1; // convert to 0-based
-    return arr[idx] ?? null;
+    return arr[index - 1] ?? null;
   }
 
   return arr;
 }
 
-export function clearChannel(channelId: string): void {
+export async function clearChannel(channelId: string): Promise<void> {
   cache.delete(channelId);
   messageSentCache.delete(channelId);
+  await cacheDel(snipeKey(channelId));
+  await cacheDel(sentKey(channelId));
 }
 
-export function clearGuild(guildId: string): void {
-  for (const [chId] of cache) {
+export async function clearGuild(_guildId: string): Promise<void> {
+  for (const chId of cache.keys()) {
     cache.delete(chId);
+    await cacheDel(snipeKey(chId));
+  }
+  for (const chId of messageSentCache.keys()) {
     messageSentCache.delete(chId);
+    await cacheDel(sentKey(chId));
   }
 }

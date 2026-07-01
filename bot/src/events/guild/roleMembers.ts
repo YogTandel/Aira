@@ -11,7 +11,7 @@ export default async function roleMembersHandler(oldMember: any, newMember: any)
     const user = logs.entries.first()?.executor;
     if (!user) return;
 
-    const count = trackAction(guild.id, user.id, 'role_members');
+    const count = await trackAction(guild.id, user.id, 'role_members');
     const config = await handleAntinuke(guild, user, 'role_members');
     if (!config) return;
 

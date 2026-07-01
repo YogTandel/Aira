@@ -3,6 +3,7 @@ import { Sentry } from '@/lib/sentry';
 import { logger, logtail } from '@/utils/logger';
 import { sendErrorLog, sendShutdownLog } from '@/utils/webhookLogger';
 import { shutdownAllMusicSessions } from '@/music/recovery';
+import { disconnectRedis } from '@/lib/redis';
 
 export function createShutdownHandler(client: Client) {
   let isShuttingDown = false;
@@ -15,6 +16,8 @@ export function createShutdownHandler(client: Client) {
       logger.warn(`[SHUTDOWN] (${signal})`);
 
       await shutdownAllMusicSessions(client);
+
+      await disconnectRedis();
 
       await sendShutdownLog(client, signal);
       await new Promise((resolve) => setTimeout(resolve, 1000));

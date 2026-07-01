@@ -1,53 +1,55 @@
 /**
- * In-memory AFK cache.
- * Server-scoped entries are keyed as `guildId:userId`.
- * Global-scoped entries are keyed as `userId`.
+ * AFK cache — Redis-backed with in-memory L1 via cache layer.
  */
+
+import { cacheDelMany, cacheGetJson, cacheSetJson } from '@/lib/cache';
 
 export interface AfkEntry {
   userId: string;
-  guildId: string; // The guild where AFK was set
+  guildId: string;
   scope: 'server' | 'global';
   reason?: string;
   timestamp: number;
 }
 
-const cache = new Map<string, AfkEntry>();
+const AFK_TTL = 7 * 24 * 60 * 60;
 
-/** Set an AFK entry. */
-export function setAfk(entry: AfkEntry): void {
-  const key = entry.scope === 'global' ? entry.userId : `${entry.guildId}:${entry.userId}`;
-  cache.set(key, entry);
+function serverKey(guildId: string, userId: string) {
+  return `aira:afk:server:${guildId}:${userId}`;
 }
 
-/** Get a server-scoped AFK entry for a user in a guild. */
-export function getServerAfk(guildId: string, userId: string): AfkEntry | undefined {
-  return cache.get(`${guildId}:${userId}`);
+function globalKey(userId: string) {
+  return `aira:afk:global:${userId}`;
 }
 
-/** Get a global-scoped AFK entry for a user. */
-export function getGlobalAfk(userId: string): AfkEntry | undefined {
-  const entry = cache.get(userId);
+export async function setAfk(entry: AfkEntry): Promise<void> {
+  const key = entry.scope === 'global' ? globalKey(entry.userId) : serverKey(entry.guildId, entry.userId);
+  await cacheSetJson(key, entry, AFK_TTL);
+}
+
+export async function getServerAfk(guildId: string, userId: string): Promise<AfkEntry | undefined> {
+  return (await cacheGetJson<AfkEntry>(serverKey(guildId, userId))) ?? undefined;
+}
+
+export async function getGlobalAfk(userId: string): Promise<AfkEntry | undefined> {
+  const entry = await cacheGetJson<AfkEntry>(globalKey(userId));
   if (entry?.scope === 'global') return entry;
   return undefined;
 }
 
-/**
- * Get any AFK entry for a user.
- * Checks server scope first, then global scope.
- */
-export function getAfk(guildId: string, userId: string): AfkEntry | undefined {
-  return getServerAfk(guildId, userId) ?? getGlobalAfk(userId);
+export async function getAfk(guildId: string, userId: string): Promise<AfkEntry | undefined> {
+  return (await getServerAfk(guildId, userId)) ?? (await getGlobalAfk(userId));
 }
 
-/** Remove all AFK entries for a user (both server and global). */
-export function removeAfk(guildId: string, userId: string): boolean {
-  const serverRemoved = cache.delete(`${guildId}:${userId}`);
-  const globalRemoved = cache.delete(userId);
-  return serverRemoved || globalRemoved;
+export async function removeAfk(guildId: string, userId: string): Promise<boolean> {
+  const server = await getServerAfk(guildId, userId);
+  const global = await getGlobalAfk(userId);
+
+  await cacheDelMany([serverKey(guildId, userId), globalKey(userId)]);
+
+  return Boolean(server || global);
 }
 
-/** Check if a user has any AFK entry in a guild. */
-export function hasAfk(guildId: string, userId: string): boolean {
-  return cache.has(`${guildId}:${userId}`) || cache.has(userId);
+export async function hasAfk(guildId: string, userId: string): Promise<boolean> {
+  return Boolean(await getAfk(guildId, userId));
 }

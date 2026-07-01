@@ -29,6 +29,7 @@
     "dotenv": "^17.4.2",
     "drizzle-orm": "^0.45.2",
     "gradient-string": "^3.0.0",
+    "ioredis": "^5.11.1",
     "musicard": "^3.0.1",
     "pino": "^10.3.1",
     "riffy": "^1.0.12",
