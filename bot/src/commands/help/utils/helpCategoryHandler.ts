@@ -143,6 +143,7 @@ const CATEGORY_COMMANDS: Record<string, string[]> = {
     'leave',
     'filter',
     '247',
+    'playlist',
     'music',
   ],
   f1: [],

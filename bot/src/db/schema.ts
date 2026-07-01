@@ -453,3 +453,52 @@ export const musicFavorites = sqliteTable(
     userIdx: index('music_favorites_user_idx').on(table.userId),
   }),
 );
+
+/**
+ * User-created music playlists (per Discord user, global across servers).
+ */
+export const musicPlaylists = sqliteTable(
+  'music_playlists',
+  {
+    id: text('id')
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    userId: text('user_id').notNull(),
+    name: text('name').notNull(),
+    createdAt: text('created_at')
+      .default(sql`(CURRENT_TIMESTAMP)`)
+      .notNull(),
+    updatedAt: text('updated_at')
+      .default(sql`(CURRENT_TIMESTAMP)`)
+      .notNull(),
+  },
+  (table) => ({
+    userNameIdx: uniqueIndex('music_playlists_user_name').on(table.userId, table.name),
+    userIdx: index('music_playlists_user_idx').on(table.userId),
+  }),
+);
+
+export const musicPlaylistTracks = sqliteTable(
+  'music_playlist_tracks',
+  {
+    id: text('id')
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    playlistId: text('playlist_id').notNull(),
+    position: integer('position').notNull(),
+    trackUri: text('track_uri').notNull(),
+    title: text('title').notNull(),
+    author: text('author').notNull(),
+    artworkUrl: text('artwork_url'),
+    addedAt: text('added_at')
+      .default(sql`(CURRENT_TIMESTAMP)`)
+      .notNull(),
+  },
+  (table) => ({
+    playlistIdx: index('music_playlist_tracks_playlist_idx').on(table.playlistId),
+    playlistUriIdx: uniqueIndex('music_playlist_tracks_playlist_uri').on(
+      table.playlistId,
+      table.trackUri,
+    ),
+  }),
+);

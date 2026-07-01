@@ -15,6 +15,7 @@ export const MUSIC_ALIASES = {
   filter: ['fl'],
   '247': ['stay247', 'stay'],
   music: ['mus'],
+  playlist: ['pl'],
 } as const;
 
 export type MusicCommandName = keyof typeof MUSIC_ALIASES;

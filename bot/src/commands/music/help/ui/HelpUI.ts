@@ -51,6 +51,9 @@ export function buildMusicHelpUI(client: any, guild: any, user: any, prefix: str
             `> \`/leave\` → Disconnect from voice`,
             `> \`/247 [on|off]\` → Stay in VC when the queue ends (24/7 mode)`,
             `> \`/filter <effect>\` → Bassboost, nightcore, vaporwave, 8D, karaoke, slowmode`,
+            `> \`/playlist create <name>\` → Create your playlist`,
+            `> \`/playlist view [name]\` → List playlists or view tracks`,
+            `> \`/playlist play <name>\` → Queue your saved playlist`,
           ].join('\n'),
         ),
       )
@@ -73,7 +76,7 @@ export function buildMusicHelpUI(client: any, guild: any, user: any, prefix: str
         new TextDisplayBuilder().setContent(
           [
             `**- ${icons.info} Panel controls**`,
-            `> Use buttons on the now-playing card: pause, skip, loop, shuffle, queue, favorite, and volume.`,
+            `> Use buttons on the now-playing card: pause, skip, loop, shuffle, queue, favorite, playlist, and volume.`,
             `> Type a song name or link in the panel channel to queue without a command.`,
           ].join('\n'),
         ),

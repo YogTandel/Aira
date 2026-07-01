@@ -56,6 +56,7 @@ function extraRow(disabled = false) {
   return new ActionRowBuilder<ButtonBuilder>().addComponents(
     emojiBtn('music:queue', musicIcons.queue, 'Queue', disabled),
     emojiBtn('music:favorite', musicIcons.favorite, 'Favorite', disabled),
+    emojiBtn('music:playlist', musicIcons.playlist, 'Playlist', disabled),
   );
 }
 

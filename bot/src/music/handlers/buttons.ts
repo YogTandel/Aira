@@ -20,6 +20,8 @@ import {
   isStay247Enabled,
 } from '@/music/db/musicDb';
 import { toggleFavorite } from '@/music/favorites';
+import { trackFromPlayer } from '@/music/playlists';
+import { buildPlaylistSelectRow } from '@/music/ui/buildPlaylistUI';
 import { shufflePlayerQueue } from '@/music/shuffleQueue';
 import { playPreviousTrack } from '@/music/trackHistory';
 import { stopPlaybackClearQueue } from '@/music/voiceMonitor';
@@ -40,6 +42,36 @@ export async function handleMusicButton(interaction: any) {
 
   const action = id.split(':')[1];
   const player = getPlayer(interaction.client, interaction.guild.id);
+
+  if (action === 'playlist') {
+    const track = player?.current;
+    if (!track) {
+      await interaction.reply(buildSimpleReply(`${icons.cross} Nothing is playing.`, true));
+      return true;
+    }
+
+    const stored = trackFromPlayer(track);
+    if (!stored) {
+      await interaction.reply(buildSimpleReply(`${icons.cross} Could not read this track.`, true));
+      return true;
+    }
+
+    const selectRow = await buildPlaylistSelectRow(interaction.user.id);
+    if (!selectRow) {
+      await interaction.reply({
+        content: `${icons.music} Create a playlist first with \`/playlist create <name>\`, then add **${stored.title}**.`,
+        flags: MessageFlags.Ephemeral,
+      });
+      return true;
+    }
+
+    await interaction.reply({
+      content: `${icons.music} Add **${stored.title}** to a playlist:`,
+      components: [selectRow],
+      flags: MessageFlags.Ephemeral,
+    });
+    return true;
+  }
 
   if (!player) {
     await interaction.reply(buildSimpleReply(`${icons.cross} No active player.`, true));

@@ -13,4 +13,5 @@ export const musicIcons = {
   queue: { id: '1521740201934983280', name: 'queue' },
   favorite: { id: '1488853822779687023', name: 'favorite' },
   favoriteOff: { id: '1488853822779687023', name: 'favorite' },
+  playlist: { id: '1521844007724908635', name: 'playlist' },
 } as const;
