@@ -8,6 +8,7 @@ import { guildPrefixes } from '@/db/schema';
 import { sendStartupLog } from '@/utils/webhookLogger';
 import { applyStoredPresence } from '@/commands/customize/utils/presenceSettings';
 import { countDiscordAutomodRules } from '@/commands/automod/utils/automodRuleDefs';
+import { ensureMusicRecovery } from '@/music/recovery';
 import { initRiffy, getConnectedLavalinkNodes } from '@/music/riffyClient';
 import { getLavalinkNodeSummary, lavalinkNodes } from '@/config/lavalink';
 
@@ -59,6 +60,7 @@ export async function handleReady(client: Client<true>) {
   logger.success(`🤖 Logged in as ${client.user.tag}`);
 
   initRiffy(client);
+  ensureMusicRecovery(client);
 
   const connected = getConnectedLavalinkNodes(client);
   logger.info(

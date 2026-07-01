@@ -12,6 +12,7 @@ import { setIdleVoiceStatus, setPlayingVoiceStatus } from '@/music/voiceChannelS
 import { assertPlayVoice, getOrCreateMusicPlayer } from '@/music/utils';
 import { startPlayerPlayback } from '@/music/playerConnection';
 import { getConnectedLavalinkNodes } from '@/music/riffyClient';
+import { waitForMusicBoot } from '@/music/recovery';
 import { logger } from '@/utils/logger';
 
 function buildPlayErrorMessage(reason: 'empty' | 'spotify_api' | 'error') {
@@ -45,6 +46,14 @@ async function playQuery(source: any, query: string, requester: any) {
   const riffy = source.client.riffy;
   if (!riffy) {
     const err = buildSimpleReply(`${icons.cross} Music system is not ready yet.`, false);
+    return isSlash ? source.editReply(err) : source.reply(err);
+  }
+
+  if (!(await waitForMusicBoot(source.client))) {
+    const err = buildSimpleReply(
+      `${icons.cross} Music is still starting after a restart. Try again in a few seconds.`,
+      false,
+    );
     return isSlash ? source.editReply(err) : source.reply(err);
   }
 

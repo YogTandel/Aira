@@ -11,6 +11,7 @@ import {
 } from '@/music/utils';
 import { fetchPanelMessage } from '@/music/panel';
 import { startPlayerPlayback } from '@/music/playerConnection';
+import { waitForMusicBoot } from '@/music/recovery';
 import { logger } from '@/utils/logger';
 
 export type PlayMusicResult =
@@ -26,7 +27,8 @@ export type PlayMusicResult =
         | 'empty'
         | 'spotify_api'
         | 'error'
-        | 'play_failed';
+        | 'play_failed'
+        | 'music_booting';
     };
 
 function mapResolveReason(reason: string): PlayMusicResult {
@@ -49,6 +51,11 @@ export async function playMusicFromQuery(options: {
 
   const riffy = client.riffy;
   if (!riffy) return { ok: false, reason: 'no_riffy' };
+
+  if (!(await waitForMusicBoot(client))) {
+    return { ok: false, reason: 'music_booting' };
+  }
+
   if (getConnectedLavalinkNodes(client).length === 0) return { ok: false, reason: 'no_lavalink' };
 
   let activePlayer = getOrCreateMusicPlayer(client, guildId, voiceChannelId, textChannelId);
@@ -136,6 +143,8 @@ export function playErrorText(
       return `${icons.cross} I'm already playing in another voice channel. Join that channel to add songs.`;
     case 'no_lavalink':
       return `${icons.cross} Lavalink is not connected.`;
+    case 'music_booting':
+      return `${icons.cross} Music is still starting after a restart. Try again in a few seconds.`;
     case 'spotify_api':
       return `${icons.cross} Could not load that Spotify track.`;
     case 'play_failed':

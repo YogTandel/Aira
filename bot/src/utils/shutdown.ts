@@ -2,6 +2,7 @@ import { Client } from 'discord.js';
 import { Sentry } from '@/lib/sentry';
 import { logger, logtail } from '@/utils/logger';
 import { sendErrorLog, sendShutdownLog } from '@/utils/webhookLogger';
+import { shutdownAllMusicSessions } from '@/music/recovery';
 
 export function createShutdownHandler(client: Client) {
   let isShuttingDown = false;
@@ -13,16 +14,7 @@ export function createShutdownHandler(client: Client) {
     try {
       logger.warn(`[SHUTDOWN] (${signal})`);
 
-      const riffy = (client as any).riffy;
-      if (riffy?.players?.size) {
-        for (const [, player] of riffy.players) {
-          try {
-            player.destroy();
-          } catch {
-            // ignore
-          }
-        }
-      }
+      await shutdownAllMusicSessions(client);
 
       await sendShutdownLog(client, signal);
       await new Promise((resolve) => setTimeout(resolve, 1000));

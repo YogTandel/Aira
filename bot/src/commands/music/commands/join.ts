@@ -2,6 +2,7 @@ import { icons } from '@/utils/icons';
 import { buildSimpleReply } from '@/ui/SimpleUI';
 import { setIdleVoiceStatus } from '@/music/voiceChannelStatus';
 import { waitForPlayerConnection } from '@/music/playerConnection';
+import { waitForMusicBoot } from '@/music/recovery';
 import {
   assertVoice,
   getBotVoiceChannel,
@@ -18,6 +19,15 @@ export async function run(source: any) {
 
   const voice = assertVoice(member);
   if (!voice.ok) return source.reply(voice.error);
+
+  if (!(await waitForMusicBoot(client))) {
+    return source.reply(
+      buildSimpleReply(
+        `${icons.cross} Music is still starting after a restart. Try again in a few seconds.`,
+        false,
+      ),
+    );
+  }
 
   if (isBotInVoiceChannel(source.guild, voice.channel.id)) {
     const existing = getPlayer(client, guildId);
