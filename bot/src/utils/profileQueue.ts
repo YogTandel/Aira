@@ -91,6 +91,46 @@ function toDataUri(buffer: Buffer, kind: ImageKind) {
   return `data:${mime};base64,${buffer.toString('base64')}`;
 }
 
+async function compressAnimatedGif(
+  buffer: Buffer,
+  maxBytes: number,
+  target: { width: number; height: number },
+): Promise<Buffer | null> {
+  const attempts = [
+    { width: target.width, height: target.height, colours: 256 },
+    { width: Math.round(target.width * 0.75), height: Math.round(target.height * 0.75), colours: 128 },
+    { width: Math.round(target.width * 0.5), height: Math.round(target.height * 0.5), colours: 64 },
+    { width: 480, height: 180, colours: 32 },
+    { width: 320, height: 120, colours: 16 },
+  ];
+
+  for (const attempt of attempts) {
+    try {
+      const output = Buffer.from(
+        await sharp(buffer, { animated: true })
+          .resize(attempt.width, attempt.height, { fit: 'cover' })
+          .gif({ colours: attempt.colours, effort: 8 })
+          .toBuffer(),
+      );
+
+      if (output.length <= maxBytes) {
+        logger.info(
+          `GIF compressed ${buffer.length} → ${output.length} bytes (${attempt.width}x${attempt.height})`,
+        );
+        return output;
+      }
+
+      logger.warn(
+        `GIF still ${output.length} bytes at ${attempt.width}x${attempt.height}, trying smaller…`,
+      );
+    } catch (err) {
+      logger.warn('GIF compression attempt failed:', err);
+    }
+  }
+
+  return null;
+}
+
 async function prepareImageDataUri(
   url: string,
   maxBytes: number,
@@ -103,8 +143,16 @@ async function prepareImageDataUri(
   }
 
   if (kind === 'gif') {
+    const target = resize ?? { width: 680, height: 240 };
+    const compressed = await compressAnimatedGif(buffer, maxBytes, target);
+
+    if (compressed) {
+      return toDataUri(compressed, 'gif');
+    }
+
     logger.warn(
-      `GIF is ${buffer.length} bytes (max ${maxBytes}). Upload a smaller GIF to keep animation.`,
+      `GIF is ${buffer.length} bytes and could not be compressed under ${maxBytes}. ` +
+        'Discord banner/avatar limit is 512 KB / 256 KB — use a shorter or smaller GIF.',
     );
     return null;
   }
@@ -172,8 +220,8 @@ async function executeJob(job: Job) {
         body.banner = null;
       } else {
         body.banner = await prepareImageDataUri(job.bannerUrl, BANNER_MAX_BYTES, {
-          width: 1024,
-          height: 400,
+          width: 680,
+          height: 240,
         });
       }
     }
