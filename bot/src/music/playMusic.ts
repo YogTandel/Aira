@@ -10,6 +10,7 @@ import {
   getOrCreateMusicPlayer,
 } from '@/music/utils';
 import { fetchPanelMessage } from '@/music/panel';
+import { startPlayerPlayback } from '@/music/playerConnection';
 import { logger } from '@/utils/logger';
 
 export type PlayMusicResult =
@@ -50,42 +51,51 @@ export async function playMusicFromQuery(options: {
   if (!riffy) return { ok: false, reason: 'no_riffy' };
   if (getConnectedLavalinkNodes(client).length === 0) return { ok: false, reason: 'no_lavalink' };
 
-  const resolved = await resolveMusicQuery(riffy, query, requester);
-  if (!resolved.ok) return mapResolveReason(resolved.reason);
+  let activePlayer = getOrCreateMusicPlayer(client, guildId, voiceChannelId, textChannelId);
+  if (!activePlayer) return { ok: false, reason: 'no_player' };
 
-  const player = getOrCreateMusicPlayer(client, guildId, voiceChannelId, textChannelId);
-  if (!player) return { ok: false, reason: 'no_player' };
+  const resolved = await resolveMusicQuery(riffy, query, requester);
+  if (!resolved.ok) {
+    return mapResolveReason(resolved.reason);
+  }
 
   if (usePanelMessage) {
     const panelMessage = await fetchPanelMessage(client, guildId);
-    if (panelMessage) player.message = panelMessage;
+    if (panelMessage) activePlayer.message = panelMessage;
   }
 
-  player.isAutoplay = false;
+  activePlayer.isAutoplay = false;
 
-  const isAlreadyPlaying = player.playing || player.paused || Boolean(player.current);
-  if (isAlreadyPlaying && player.current) {
-    await setPlayingVoiceStatus(client, player, player.current);
+  const isAlreadyPlaying = activePlayer.playing || activePlayer.paused || Boolean(activePlayer.current);
+  if (isAlreadyPlaying && activePlayer.current) {
+    await setPlayingVoiceStatus(client, activePlayer, activePlayer.current);
   } else if (!isAlreadyPlaying) {
-    await setIdleVoiceStatus(client, player);
+    await setIdleVoiceStatus(client, activePlayer);
   }
 
-  const result = await enqueueResolvedMusic(player, resolved.resolve, requester);
+  const result = await enqueueResolvedMusic(activePlayer, resolved.resolve, requester);
   if (!result.ok) {
-    await setIdleVoiceStatus(client, player);
-    player.destroy();
+    await setIdleVoiceStatus(client, activePlayer);
+    activePlayer.destroy();
     return mapResolveReason(result.reason);
   }
 
-  if (!player.playing && !player.paused) {
-    try {
-      await player.play();
-    } catch (playErr: any) {
-      logger.error(`[Music] player.play failed: ${playErr?.message ?? playErr}`);
-      await setIdleVoiceStatus(client, player);
-      player.destroy();
+  if (!activePlayer.playing && !activePlayer.paused) {
+    const playback = await startPlayerPlayback(
+      client,
+      activePlayer,
+      guildId,
+      voiceChannelId,
+      textChannelId,
+    );
+
+    if (!playback.ok) {
+      logger.error('[Music] player.play failed: voice connection not ready');
+      await setIdleVoiceStatus(client, activePlayer);
       return { ok: false, reason: 'play_failed' };
     }
+
+    activePlayer = playback.player;
   }
 
   if (result.type === 'playlist') {
@@ -129,7 +139,7 @@ export function playErrorText(
     case 'spotify_api':
       return `${icons.cross} Could not load that Spotify track.`;
     case 'play_failed':
-      return `${icons.cross} Failed to start playback.`;
+      return `${icons.cross} Failed to connect to voice. Try \`/leave\` then play again.`;
     case 'empty':
       return `${icons.cross} No results found.`;
     default:

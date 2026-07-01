@@ -32,13 +32,18 @@ export function getOrCreateMusicPlayer(
 
   const existing = riffy.players.get(guildId);
   if (existing) {
-    if (existing.voiceChannel !== voiceChannelId) {
-      return null;
+    if (existing.voiceChannel !== voiceChannelId || !existing.connected) {
+      try {
+        existing.destroy();
+      } catch {
+        // ignore
+      }
+    } else {
+      if (existing.textChannel !== textChannelId) {
+        existing.setTextChannel(textChannelId);
+      }
+      return existing;
     }
-    if (existing.textChannel !== textChannelId) {
-      existing.setTextChannel(textChannelId);
-    }
-    return existing;
   }
 
   return riffy.createConnection({

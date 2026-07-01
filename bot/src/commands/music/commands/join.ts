@@ -1,6 +1,7 @@
 import { icons } from '@/utils/icons';
 import { buildSimpleReply } from '@/ui/SimpleUI';
 import { setIdleVoiceStatus } from '@/music/voiceChannelStatus';
+import { waitForPlayerConnection } from '@/music/playerConnection';
 import {
   assertVoice,
   getBotVoiceChannel,
@@ -19,9 +20,12 @@ export async function run(source: any) {
   if (!voice.ok) return source.reply(voice.error);
 
   if (isBotInVoiceChannel(source.guild, voice.channel.id)) {
-    return source.reply(
-      buildSimpleReply(`${icons.music} Already connected to **${voice.channel.name}**.`, true),
-    );
+    const existing = getPlayer(client, guildId);
+    if (existing?.connected) {
+      return source.reply(
+        buildSimpleReply(`${icons.music} Already connected to **${voice.channel.name}**.`, true),
+      );
+    }
   }
 
   const botChannel = getBotVoiceChannel(source.guild);
@@ -39,6 +43,7 @@ export async function run(source: any) {
     return source.reply(buildSimpleReply(`${icons.cross} Could not join voice channel.`, true));
   }
 
+  await waitForPlayerConnection(player, 6000);
   await setIdleVoiceStatus(client, player);
 
   return source.reply(

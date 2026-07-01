@@ -10,6 +10,7 @@ import {
 } from '@/music/resolve';
 import { setIdleVoiceStatus, setPlayingVoiceStatus } from '@/music/voiceChannelStatus';
 import { assertPlayVoice, getOrCreateMusicPlayer } from '@/music/utils';
+import { startPlayerPlayback } from '@/music/playerConnection';
 import { getConnectedLavalinkNodes } from '@/music/riffyClient';
 import { logger } from '@/utils/logger';
 
@@ -56,13 +57,7 @@ async function playQuery(source: any, query: string, requester: any) {
   }
 
   try {
-    const resolved = await resolveMusicQuery(riffy, query, requester);
-    if (!resolved.ok) {
-      const err = buildSimpleReply(buildPlayErrorMessage(resolved.reason), false);
-      return isSlash ? source.editReply(err) : source.reply(err);
-    }
-
-    const player = getOrCreateMusicPlayer(
+    let player = getOrCreateMusicPlayer(
       source.client,
       source.guild.id,
       voice.channel.id,
@@ -73,6 +68,12 @@ async function playQuery(source: any, query: string, requester: any) {
         `${icons.cross} Could not create a music player. Join the same voice channel as the bot.`,
         false,
       );
+      return isSlash ? source.editReply(err) : source.reply(err);
+    }
+
+    const resolved = await resolveMusicQuery(riffy, query, requester);
+    if (!resolved.ok) {
+      const err = buildSimpleReply(buildPlayErrorMessage(resolved.reason), false);
       return isSlash ? source.editReply(err) : source.reply(err);
     }
 
@@ -94,18 +95,25 @@ async function playQuery(source: any, query: string, requester: any) {
     }
 
     if (!player.playing && !player.paused) {
-      try {
-        await player.play();
-      } catch (playErr: any) {
-        logger.error(`[Music] player.play failed: ${playErr?.message ?? playErr}`);
+      const playback = await startPlayerPlayback(
+        source.client,
+        player,
+        source.guild.id,
+        voice.channel.id,
+        source.channel.id,
+      );
+
+      if (!playback.ok) {
+        logger.error('[Music] player.play failed: voice connection not ready');
         await setIdleVoiceStatus(source.client, player);
-        player.destroy();
         const err = buildSimpleReply(
-          `${icons.cross} Failed to start playback. Make sure Lavalink is connected and try again.`,
+          `${icons.cross} Failed to connect to voice. Try \`/leave\` then play again.`,
           false,
         );
         return isSlash ? source.editReply(err) : source.reply(err);
       }
+
+      player = playback.player;
     }
 
     let message: string;
