@@ -4,7 +4,8 @@
 #   docker compose up -d
 #   docker logs -f aira-lavalink
 #
-# Firewall: allow port 2333 only from your bot VPS IP.
+# Firewall: keep port 2333 closed publicly — Nginx on 443 handles HTTPS.
+# HTTPS setup: see nginx/lavalink.conf + certbot --nginx -d lavalink.clipwaveapp.in
 
 name: aira-lavalink
 
@@ -14,7 +15,7 @@ services:
     container_name: aira-lavalink
     restart: unless-stopped
     ports:
-      - '${LAVALINK_PORT:-2333}:2333'
+      - '127.0.0.1:${LAVALINK_PORT:-2333}:2333'
     env_file:
       - .env
     environment:

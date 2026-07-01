@@ -11,7 +11,7 @@ services:
     container_name: aira-lavalink
     restart: unless-stopped
     ports:
-      - '${LAVALINK_PORT:-2333}:2333'
+      - '127.0.0.1:${LAVALINK_PORT:-2333}:2333'
     env_file:
       - .env
     environment:
