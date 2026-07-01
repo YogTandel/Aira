@@ -1,2 +1,35 @@
-# Use the parent folder instead:
-#   cd .. && docker compose -f docker-compose.lavalink.yml up -d
+# Standalone Lavalink VPS — zip this whole folder to your SG server.
+#
+#   cp .env.example .env   # edit password + Spotify + YouTube
+#   docker compose up -d
+#   docker logs -f aira-lavalink
+#
+# Firewall: allow port 2333 only from your bot VPS IP.
+
+name: aira-lavalink
+
+services:
+  lavalink:
+    image: ghcr.io/lavalink-devs/lavalink:4.2.2
+    container_name: aira-lavalink
+    restart: unless-stopped
+    ports:
+      - '${LAVALINK_PORT:-2333}:2333'
+    env_file:
+      - .env
+    environment:
+      SENTRY_DSN: ''
+      SENTRY_ENVIRONMENT: ''
+      _JAVA_OPTIONS: '-Xms512m -Xmx2g'
+    volumes:
+      - ./application.yml:/opt/Lavalink/application.yml:ro
+    healthcheck:
+      test:
+        [
+          'CMD-SHELL',
+          'bash -c "exec 3<>/dev/tcp/127.0.0.1/2333"',
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 18
+      start_period: 120s

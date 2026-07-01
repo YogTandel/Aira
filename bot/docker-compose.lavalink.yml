@@ -1,8 +1,7 @@
-# Lavalink VPS (e.g. 24 GB SG server) — bot runs elsewhere.
-# Copy .env.lavalink.example → .env on this server.
-# Firewall: allow port 2333 only from your bot VPS IP.
+# Lavalink VPS — from full git repo at bot root:
+#   docker compose -f docker-compose.lavalink.yml up -d
 #
-#   git pull && docker compose -f docker-compose.lavalink.yml up -d
+# Or zip-upload bot/lavalink/ folder only — see lavalink/docker-compose.yml
 
 name: aira-lavalink
 
