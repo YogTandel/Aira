@@ -1,5 +1,8 @@
 import { guildSlash } from '@/commands/music/guildSlash';
+import { MUSIC_ALIASES } from '@/commands/music/aliases';
 import * as loop from '@/commands/music/commands/loop';
+
+export const aliases = [...MUSIC_ALIASES.loop];
 
 export const data = guildSlash('loop', 'Set loop mode').addStringOption((opt) =>
   opt

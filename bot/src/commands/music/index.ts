@@ -1,10 +1,14 @@
 import { ChannelType, InteractionContextType, SlashCommandBuilder } from 'discord.js';
 
 import { MUSIC_CARD_MODES, MUSIC_THEMES } from '@/music/themes';
+import { MUSIC_ALIASES } from '@/commands/music/aliases';
 import * as setup from '@/commands/music/commands/setup';
 import * as reset from '@/commands/music/commands/reset';
 import * as theme from '@/commands/music/commands/theme';
+import * as help from '@/commands/music/commands/help';
 import { buildSimpleReply } from '@/ui/SimpleUI';
+
+export const aliases = [...MUSIC_ALIASES.music];
 
 const themeChoices = MUSIC_THEMES.map((value) => ({
   name: value.charAt(0).toUpperCase() + value.slice(1),
@@ -61,7 +65,8 @@ export const data = new SlashCommandBuilder()
     sub
       .setName('reset')
       .setDescription('Reset the existing music panel for this server (admin only)'),
-  );
+  )
+  .addSubcommand((sub) => sub.setName('help').setDescription('Show all music commands and panel tips'));
 
 export async function execute(interaction: any) {
   const sub = interaction.options.getSubcommand();
@@ -71,6 +76,7 @@ export async function execute(interaction: any) {
     return setup.execute(interaction, category);
   }
   if (sub === 'reset') return reset.execute(interaction);
+  if (sub === 'help') return help.execute(interaction);
 }
 
 export async function executePrefix(message: any, args: string[]) {
@@ -88,9 +94,13 @@ export async function executePrefix(message: any, args: string[]) {
     return reset.executePrefix(message, args.slice(1));
   }
 
+  if (sub === 'help') {
+    return help.executePrefix(message);
+  }
+
   return message.reply(
     buildSimpleReply(
-      'Use `music setup [category]`, `music reset`, or `music theme <melt|bloom|...> [light|dark] [preview]`.',
+      'Use `music help`, `music setup [category]`, `music reset`, or `music theme <melt|bloom|...> [light|dark] [preview]`.',
       false,
     ),
   );

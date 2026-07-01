@@ -1,5 +1,8 @@
 import { guildSlash } from '@/commands/music/guildSlash';
+import { MUSIC_ALIASES } from '@/commands/music/aliases';
 import * as stay247 from '@/commands/music/commands/stay247';
+
+export const aliases = [...MUSIC_ALIASES['247']];
 
 export const data = guildSlash('247', 'Toggle 24/7 mode — bot stays in VC when the queue ends').addBooleanOption(
   (opt) =>

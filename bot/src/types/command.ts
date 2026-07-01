@@ -7,5 +7,7 @@ export interface Command {
 
   executePrefix?: (message: any, args: string[]) => Promise<any>;
 
+  aliases?: string[];
+
   autocomplete?: (interaction: any) => Promise<any>;
 }
