@@ -7,6 +7,7 @@ import {
 import { normalizeAlbumArt } from '@/music/albumArt';
 import { getEnrichedTrackInfo } from '@/music/spotifyApi';
 import { getMusicSettings } from '@/music/db/musicDb';
+import { fetchPanelMessage } from '@/music/panel';
 import { getPlayerControlState } from '@/music/playerControls';
 import { renderMusicCard } from '@/music/musicardRender';
 import { formatTrackTime } from '@/music/utils';
@@ -132,16 +133,32 @@ export function stopNowPlayingUpdater(player: any) {
   }
 }
 
-export function startNowPlayingUpdater(player: any, _client: any) {
+export function startNowPlayingUpdater(player: any, client: any) {
   stopNowPlayingUpdater(player);
 
   player._npUpdateTimer = setInterval(async () => {
     try {
-      if (!player.message || !player.current || player.paused) return;
+      if (!player.current || player.paused) return;
 
       const musicard = await renderNowPlayingCard(player, player.current);
-      await player.message.edit(buildNowPlayingEditPayload(musicard, player, activeControls(player)));
-      cacheMusicard(player.message.id, musicard);
+      const payload = buildNowPlayingEditPayload(musicard, player, activeControls(player));
+
+      if (player.message) {
+        await player.message.edit(payload);
+        cacheMusicard(player.message.id, musicard);
+      }
+
+      const settings = await getMusicSettings(player.guildId);
+      if (
+        settings.panelMessageId &&
+        player.message?.id !== settings.panelMessageId
+      ) {
+        const panelMessage = await fetchPanelMessage(client, player.guildId);
+        if (panelMessage) {
+          await panelMessage.edit(payload);
+          cacheMusicard(panelMessage.id, musicard);
+        }
+      }
     } catch (err) {
       logger.error('[Music] now playing update error:', err);
     }

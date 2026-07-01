@@ -9,7 +9,7 @@ import {
   searchMusicSuggestions,
 } from '@/music/resolve';
 import { setIdleVoiceStatus, setPlayingVoiceStatus } from '@/music/voiceChannelStatus';
-import { assertVoice, getOrCreateMusicPlayer } from '@/music/utils';
+import { assertPlayVoice, getOrCreateMusicPlayer } from '@/music/utils';
 import { getConnectedLavalinkNodes } from '@/music/riffyClient';
 import { logger } from '@/utils/logger';
 
@@ -29,7 +29,7 @@ function buildPlayErrorMessage(reason: 'empty' | 'spotify_api' | 'error') {
 }
 
 async function playQuery(source: any, query: string, requester: any) {
-  const voice = assertVoice(source.member);
+  const voice = assertPlayVoice(source.member, source.guild, source.client);
   if (!voice.ok) return source.reply(voice.error);
 
   if (!query.trim()) {
@@ -69,7 +69,10 @@ async function playQuery(source: any, query: string, requester: any) {
       source.channel.id,
     );
     if (!player) {
-      const err = buildSimpleReply(`${icons.cross} Could not create a music player.`, false);
+      const err = buildSimpleReply(
+        `${icons.cross} Could not create a music player. Join the same voice channel as the bot.`,
+        false,
+      );
       return isSlash ? source.editReply(err) : source.reply(err);
     }
 

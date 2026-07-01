@@ -1,47 +1,37 @@
-import {
-  ActionRowBuilder,
-  ButtonBuilder,
-  ButtonStyle,
-  StringSelectMenuBuilder,
-  StringSelectMenuOptionBuilder,
-} from 'discord.js';
+import { ActionRowBuilder, ButtonBuilder, ButtonStyle } from 'discord.js';
 
-import {
-  getFilterLabel,
-  getLoopLabel,
-  type MusicFilterId,
-  type MusicPlayerControlState,
-} from '@/music/playerControls';
+import { musicIcons } from '@/music/musicIcons';
+import { getLoopLabel, type MusicPlayerControlState } from '@/music/playerControls';
 
 export type DisabledControlLabel = 'Skipped' | 'Stopped' | 'Ended';
 
-const FILTER_OPTIONS: MusicFilterId[] = [
-  'none',
-  'bassboost',
-  'nightcore',
-  'vaporwave',
-  '8d',
-  'karaoke',
-  'slowmode',
-];
+function emojiBtn(
+  customId: string,
+  icon: { id: string; name: string },
+  label: string,
+  disabled = false,
+  style = ButtonStyle.Secondary,
+) {
+  return new ButtonBuilder()
+    .setCustomId(customId)
+    .setStyle(style)
+    .setLabel(label)
+    .setEmoji({ id: icon.id, name: icon.name })
+    .setDisabled(disabled);
+}
 
 function playbackRow(state: MusicPlayerControlState, disabled = false) {
   return new ActionRowBuilder<ButtonBuilder>().addComponents(
-    new ButtonBuilder()
-      .setCustomId('music:stop')
-      .setStyle(ButtonStyle.Secondary)
-      .setEmoji('⏺')
-      .setDisabled(disabled),
-    new ButtonBuilder()
-      .setCustomId(state.paused ? 'music:resume' : 'music:pause')
-      .setStyle(ButtonStyle.Secondary)
-      .setEmoji(state.paused ? '▶' : '⏸')
-      .setDisabled(disabled),
-    new ButtonBuilder()
-      .setCustomId('music:skip')
-      .setStyle(ButtonStyle.Secondary)
-      .setEmoji('⏭')
-      .setDisabled(disabled),
+    emojiBtn('music:previous', musicIcons.previous, 'Previous', disabled),
+    emojiBtn(
+      state.paused ? 'music:resume' : 'music:pause',
+      musicIcons.pause,
+      state.paused ? 'Resume' : 'Pause',
+      disabled,
+    ),
+    emojiBtn('music:forward', musicIcons.skip, 'Forward', disabled),
+    emojiBtn('music:skip', musicIcons.next, 'Skip', disabled),
+    emojiBtn('music:replay', musicIcons.replay, 'Replay', disabled),
   );
 }
 
@@ -54,55 +44,19 @@ function utilityRow(state: MusicPlayerControlState, disabled = false) {
         : ButtonStyle.Success;
 
   return new ActionRowBuilder<ButtonBuilder>().addComponents(
-    new ButtonBuilder()
-      .setCustomId('music:voldown')
-      .setStyle(ButtonStyle.Secondary)
-      .setEmoji('🔉')
-      .setLabel(`${state.volume}%`)
-      .setDisabled(disabled),
-    new ButtonBuilder()
-      .setCustomId('music:volup')
-      .setStyle(ButtonStyle.Secondary)
-      .setEmoji('🔊')
-      .setDisabled(disabled),
-    new ButtonBuilder()
-      .setCustomId('music:queue')
-      .setStyle(ButtonStyle.Secondary)
-      .setEmoji('📋')
-      .setLabel('Queue')
-      .setDisabled(disabled),
-    new ButtonBuilder()
-      .setCustomId('music:loop')
-      .setStyle(loopStyle)
-      .setEmoji(state.loop === 'track' ? '🔂' : '🔁')
-      .setLabel(getLoopLabel(state.loop))
-      .setDisabled(disabled),
-    new ButtonBuilder()
-      .setCustomId('music:autoplay')
-      .setStyle(state.isAutoplay ? ButtonStyle.Success : ButtonStyle.Secondary)
-      .setEmoji('♾️')
-      .setLabel(state.isAutoplay ? 'On' : 'Auto')
-      .setDisabled(disabled),
+    emojiBtn('music:voldown', musicIcons.volDown, 'Vol −', disabled),
+    emojiBtn('music:loop', musicIcons.loop, getLoopLabel(state.loop), disabled, loopStyle),
+    emojiBtn('music:stop', musicIcons.stop, 'Stop', disabled),
+    emojiBtn('music:shuffle', musicIcons.shuffle, 'Shuffle', disabled),
+    emojiBtn('music:volup', musicIcons.volUp, 'Vol +', disabled),
   );
 }
 
-function filterRow(state: MusicPlayerControlState, disabled = false) {
-  const active = state.activeFilter ?? 'none';
-
-  const menu = new StringSelectMenuBuilder()
-    .setCustomId('music:filters')
-    .setPlaceholder(`Filter · ${getFilterLabel(active)}`)
-    .setDisabled(disabled)
-    .addOptions(
-      FILTER_OPTIONS.map((id) =>
-        new StringSelectMenuOptionBuilder()
-          .setLabel(getFilterLabel(id))
-          .setValue(id)
-          .setDefault(id === active),
-      ),
-    );
-
-  return new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(menu);
+function extraRow(disabled = false) {
+  return new ActionRowBuilder<ButtonBuilder>().addComponents(
+    emojiBtn('music:queue', musicIcons.queue, 'Queue', disabled),
+    emojiBtn('music:favorite', musicIcons.favorite, 'Favorite', disabled),
+  );
 }
 
 function statusRow(label: DisabledControlLabel) {
@@ -123,7 +77,7 @@ function statusRow(label: DisabledControlLabel) {
 }
 
 export function buildActiveMusicControlRows(state: MusicPlayerControlState) {
-  return [playbackRow(state), utilityRow(state), filterRow(state)];
+  return [playbackRow(state), utilityRow(state), extraRow()];
 }
 
 export function buildDisabledMusicControlRows(label: DisabledControlLabel) {
@@ -138,7 +92,19 @@ export function buildDisabledMusicControlRows(label: DisabledControlLabel) {
   return [
     playbackRow(emptyState, true),
     utilityRow(emptyState, true),
-    filterRow(emptyState, true),
+    extraRow(true),
     statusRow(label),
   ];
+}
+
+export function buildIdleMusicControlRows() {
+  const emptyState: MusicPlayerControlState = {
+    paused: false,
+    volume: 100,
+    loop: 'none',
+    isAutoplay: false,
+    activeFilter: null,
+  };
+
+  return [playbackRow(emptyState, true), utilityRow(emptyState, true), extraRow(true)];
 }

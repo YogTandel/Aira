@@ -1,0 +1,190 @@
+import { buildNowPlayingControlsOnly, buildNowPlayingEditPayload } from '@/commands/music/ui/buildNowPlayingUI';
+import { hasMusicPanel, getMusicSettings, setMusicPanel } from '@/music/db/musicDb';
+import { renderMusicCard } from '@/music/musicardRender';
+import { getPlayerControlState } from '@/music/playerControls';
+import { buildIdleMusicControlRows } from '@/music/ui/buildMusicControls';
+import {
+  cacheMusicard,
+  getCachedMusicard,
+  renderNowPlayingCard,
+  resolveMusicardBuffer,
+  syncNowPlayingMessage,
+} from '@/music/nowPlayingCard';
+import { getPlayer } from '@/music/utils';
+import { getBotAvatar, getBotProfile } from '@/utils/getBotProfile';
+
+export const MUSIC_PANEL_CHANNEL_NAME = 'aira-music';
+
+export async function renderIdlePanelCard(client: any, guildId: string) {
+  const { theme, mode } = await getMusicSettings(guildId);
+  const profile = await getBotProfile(guildId);
+  const albumArt = getBotAvatar(client, profile);
+
+  return renderMusicCard(
+    theme,
+    {
+      trackName: 'Drop a song here',
+      artistName: 'Type a song name or link in this channel',
+      albumArt,
+      timeStart: '0:00',
+      timeEnd: '0:00',
+      progressBar: 0,
+      volumeBar: 100,
+    },
+    mode,
+  );
+}
+
+export function buildIdlePanelPayload(musicard: Buffer) {
+  return {
+    files: [{ attachment: musicard, name: 'nowplaying.png' }],
+    components: buildIdleMusicControlRows(),
+  };
+}
+
+export function buildIdlePanelEditPayload(musicard: Buffer) {
+  return {
+    files: [{ attachment: musicard, name: 'nowplaying.png' }],
+    components: buildIdleMusicControlRows(),
+  };
+}
+
+export async function fetchPanelMessage(client: any, guildId: string) {
+  const settings = await getMusicSettings(guildId);
+  if (!settings.panelChannelId || !settings.panelMessageId) return null;
+
+  const channel = await client.channels.fetch(settings.panelChannelId).catch(() => null);
+  if (!channel?.isTextBased?.()) return null;
+
+  return channel.messages.fetch(settings.panelMessageId).catch(() => null);
+}
+
+export async function syncPanelIdle(client: any, guildId: string) {
+  const message = await fetchPanelMessage(client, guildId);
+  if (!message) return false;
+
+  const musicard = await renderIdlePanelCard(client, guildId);
+  await message.edit(buildIdlePanelEditPayload(musicard));
+  cacheMusicard(message.id, musicard);
+  return true;
+}
+
+/** Update the guild panel to match current playback (does not change player.message). */
+export async function syncPanelPlaying(player: any, client: any, track?: any) {
+  const settings = await getMusicSettings(player.guildId);
+  if (!hasMusicPanel(settings)) return false;
+
+  const message = await fetchPanelMessage(client, player.guildId);
+  if (!message) return false;
+
+  if (track || player.current) {
+    const musicard = await renderNowPlayingCard(player, track ?? player.current);
+    await message.edit(buildNowPlayingEditPayload(musicard, player));
+    cacheMusicard(message.id, musicard);
+    return true;
+  }
+
+  return syncNowPlayingMessage(message, player, { rerender: true });
+}
+
+/** Keep panel and /play channel card in sync when either is updated. */
+export async function mirrorPlayingViews(client: any, player: any, sourceMessage: any) {
+  const settings = await getMusicSettings(player.guildId);
+  if (!hasMusicPanel(settings)) return false;
+
+  const panelMessage = await fetchPanelMessage(client, player.guildId);
+  if (!panelMessage) return false;
+
+  const musicard =
+    getCachedMusicard(sourceMessage.id) ?? resolveMusicardBuffer(player, sourceMessage);
+  const state = getPlayerControlState(player);
+  const editPayload = musicard
+    ? buildNowPlayingEditPayload(musicard, player, { kind: 'active', state })
+    : buildNowPlayingControlsOnly({ kind: 'active', state }, player);
+
+  const target =
+    sourceMessage.id === panelMessage.id ? player.message : panelMessage;
+
+  if (!target || target.id === sourceMessage.id) return false;
+
+  await target.edit(editPayload);
+  if (musicard) cacheMusicard(target.id, musicard);
+  return true;
+}
+
+export async function createInitialPanelPayload(client: any, guildId: string) {
+  const musicard = await renderIdlePanelCard(client, guildId);
+  return { payload: buildIdlePanelPayload(musicard), musicard };
+}
+
+export async function purgePanelChannel(channel: any) {
+  for (;;) {
+    const batch = await channel.messages.fetch({ limit: 100 }).catch(() => null);
+    if (!batch?.size) break;
+
+    const deletable = batch.filter((m: any) => m.deletable);
+    if (!deletable.size) break;
+
+    await channel.bulkDelete(deletable, true).catch(async () => {
+      for (const [, msg] of deletable) {
+        await msg.delete().catch(() => null);
+      }
+    });
+
+    if (batch.size < 100) break;
+  }
+}
+
+/** Clear the panel channel and post a new idle panel message. */
+export async function deployFreshPanel(client: any, guildId: string, channel: any) {
+  await purgePanelChannel(channel);
+
+  const { payload, musicard } = await createInitialPanelPayload(client, guildId);
+  const message = await channel.send(payload);
+  cacheMusicard(message.id, musicard);
+  await setMusicPanel(guildId, channel.id, message.id);
+
+  return message;
+}
+
+/** Re-bind active panel-mode player to the new panel message after a reset. */
+export async function rebindPlayerToPanel(client: any, guildId: string) {
+  const settings = await getMusicSettings(guildId);
+  if (!hasMusicPanel(settings)) return false;
+
+  const player = getPlayer(client, guildId);
+  if (!player || !settings.panelChannelId || player.textChannel !== settings.panelChannelId) {
+    return false;
+  }
+
+  const panelMessage = await fetchPanelMessage(client, guildId);
+  if (!panelMessage) return false;
+
+  player.message = panelMessage;
+
+  if (player.current) {
+    await syncPanelPlaying(player, client, player.current);
+  }
+
+  return true;
+}
+
+/** Re-render the setup panel after theme/mode is saved. */
+export async function refreshPanelForTheme(client: any, guildId: string) {
+  const settings = await getMusicSettings(guildId);
+  if (!hasMusicPanel(settings)) return false;
+
+  const player = getPlayer(client, guildId);
+
+  if (player?.current) {
+    await syncPanelPlaying(player, client, player.current);
+
+    if (player.message && player.message.id !== settings.panelMessageId) {
+      await syncNowPlayingMessage(player.message, player, { rerender: true }).catch(() => null);
+    }
+
+    return true;
+  }
+
+  return syncPanelIdle(client, guildId);
+}

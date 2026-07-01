@@ -5,6 +5,9 @@ import {
   resolveMusicardBuffer,
   stopNowPlayingUpdater,
 } from '@/music/nowPlayingCard';
+import { syncPanelIdle } from '@/music/panel';
+import { hasMusicPanel, isStay247Enabled, getMusicSettings } from '@/music/db/musicDb';
+import { stopPlaybackClearQueue } from '@/music/voiceMonitor';
 import { setIdleVoiceStatus } from '@/music/voiceChannelStatus';
 import { assertPlayer, assertSameVoice, assertVoice } from '@/music/utils';
 
@@ -24,8 +27,15 @@ export async function run(source: any) {
 
   const player = playerResult.player;
   const musicard = resolveMusicardBuffer(player);
+  const stay247 = await isStay247Enabled(guildId);
 
   player.queueEndedByUser = 'stop';
+
+  if (stay247) {
+    await stopPlaybackClearQueue(client, player, false);
+    return source.reply(buildSimpleReply(`${icons.music} Stopped playback and cleared the queue.`, false));
+  }
+
   stopNowPlayingUpdater(player);
 
   if (player.message) {
@@ -33,6 +43,11 @@ export async function run(source: any) {
       kind: 'disabled',
       label: 'Stopped',
     }).catch(() => null);
+  }
+
+  const settings = await getMusicSettings(guildId);
+  if (hasMusicPanel(settings)) {
+    await syncPanelIdle(client, guildId);
   }
 
   await setIdleVoiceStatus(client, player);

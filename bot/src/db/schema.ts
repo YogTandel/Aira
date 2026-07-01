@@ -428,7 +428,28 @@ export const musicSettings = sqliteTable('music_settings', {
   guildId: text('guild_id').primaryKey(),
   theme: text('theme').default('melt').notNull(),
   mode: text('mode').default('dark').notNull(),
+  panelChannelId: text('panel_channel_id'),
+  panelMessageId: text('panel_message_id'),
+  stay247: integer('stay247').default(0).notNull(),
   updatedAt: text('updated_at')
     .default(sql`(CURRENT_TIMESTAMP)`)
     .notNull(),
 });
+
+export const musicFavorites = sqliteTable(
+  'music_favorites',
+  {
+    userId: text('user_id').notNull(),
+    trackUri: text('track_uri').notNull(),
+    title: text('title').notNull(),
+    author: text('author').notNull(),
+    artworkUrl: text('artwork_url'),
+    addedAt: text('added_at')
+      .default(sql`(CURRENT_TIMESTAMP)`)
+      .notNull(),
+  },
+  (table) => ({
+    pk: uniqueIndex('music_favorites_user_track').on(table.userId, table.trackUri),
+    userIdx: index('music_favorites_user_idx').on(table.userId),
+  }),
+);

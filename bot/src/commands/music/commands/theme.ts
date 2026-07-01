@@ -3,6 +3,7 @@ import { MessageFlags } from 'discord.js';
 import { icons } from '@/utils/icons';
 import { buildSimpleReply } from '@/ui/SimpleUI';
 import { getMusicSettings, setMusicSettings } from '@/music/db/musicDb';
+import { refreshPanelForTheme } from '@/music/panel';
 import {
   formatModeLabel,
   formatThemeLabel,
@@ -147,6 +148,7 @@ export async function run(source: any, input: ThemeCommandInput = {}) {
   }
 
   await setMusicSettings(guildId, updates);
+  await refreshPanelForTheme(source.client, guildId).catch(() => null);
   const saved = await getMusicSettings(guildId);
 
   const changed = [

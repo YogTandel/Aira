@@ -8,6 +8,7 @@ import { initSentry, Sentry } from '@/lib/sentry';
 import { sendErrorLog } from '@/utils/webhookLogger';
 import { handleReady } from '@/handlers/readyHandler';
 import { handlePrefix } from '@/handlers/prefixHandler';
+import { handleMusicPanelMessage } from '@/music/handlers/panelMessage';
 import { loadCommands } from '@/handlers/commandHandler';
 import { createShutdownHandler } from '@/utils/shutdown';
 import { handleMention } from '@/handlers/mentionHandler';
@@ -17,6 +18,7 @@ import { createInteractionHandler } from '@/handlers/interactionHandler';
 import { handleGuildCreate, handleGuildDelete } from '@/handlers/guildLifecycleHandler';
 import { setupRiffy } from '@/music/riffyClient';
 import { registerMusicEvents } from '@/music/events';
+import { registerMusicVoiceMonitor } from '@/music/voiceMonitor';
 import { initMusicard } from '@/music/musicardRender';
 
 initSentry();
@@ -45,6 +47,7 @@ const client = new Client({
 initMusicard();
 setupRiffy(client);
 registerMusicEvents(client);
+registerMusicVoiceMonitor(client);
 
 const commands = loadCommands();
 (client as any).commands = commands;
@@ -83,6 +86,7 @@ client.on('error', (err) => {
 client.on('interactionCreate', createInteractionHandler(commands, client));
 
 client.on('messageCreate', async (message) => {
+  if (await handleMusicPanelMessage(message, client)) return;
   handlePrefix(message, commands, client);
   handleMention(message, client);
   handleAfkMessage(message);

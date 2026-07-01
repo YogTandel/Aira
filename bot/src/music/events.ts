@@ -3,6 +3,12 @@ import {
   buildNowPlayingPayload,
 } from '@/commands/music/ui/buildNowPlayingUI';
 import {
+  getMusicSettings,
+  hasMusicPanel,
+  isMusicPanelChannel,
+  isStay247Enabled,
+} from '@/music/db/musicDb';
+import {
   cacheMusicard,
   editNowPlayingState,
   getCachedMusicard,
@@ -11,6 +17,7 @@ import {
   startNowPlayingUpdater,
   stopNowPlayingUpdater,
 } from '@/music/nowPlayingCard';
+import { syncPanelIdle, syncPanelPlaying, fetchPanelMessage } from '@/music/panel';
 import { enrichTrackFromSpotify } from '@/music/spotifyApi';
 import {
   setIdleVoiceStatus,
@@ -18,6 +25,9 @@ import {
 } from '@/music/voiceChannelStatus';
 import { logger } from '@/utils/logger';
 import { buildSimpleReply } from '@/ui/SimpleUI';
+import { rememberCurrentTrack } from '@/music/trackHistory';
+import { checkEmptyVoiceChannel } from '@/music/voiceMonitor';
+import { getPlayer } from '@/music/utils';
 
 export function registerMusicEvents(client: any) {
   const riffy = client.riffy;
@@ -31,8 +41,25 @@ export function registerMusicEvents(client: any) {
       stopNowPlayingUpdater(player);
       player.queueEndedByUser = undefined;
 
+      rememberCurrentTrack(player, track);
+
       await enrichTrackFromSpotify(track);
       await setPlayingVoiceStatus(client, player, track);
+
+      const settings = await getMusicSettings(player.guildId);
+      const panelMode = isMusicPanelChannel(settings, player.textChannel);
+      const guildHasPanel = hasMusicPanel(settings);
+
+      if (panelMode) {
+        const panelMessage = await fetchPanelMessage(client, player.guildId);
+        if (panelMessage) {
+          player.message = panelMessage;
+          await syncPanelPlaying(player, client, track);
+        }
+        startNowPlayingUpdater(player, client);
+        await checkEmptyVoiceChannel(client, player.guildId);
+        return;
+      }
 
       const previousMessage = player.message;
       player.message = null;
@@ -52,7 +79,12 @@ export function registerMusicEvents(client: any) {
         }).catch(() => null);
       }
 
+      if (guildHasPanel) {
+        await syncPanelPlaying(player, client, track);
+      }
+
       startNowPlayingUpdater(player, client);
+      await checkEmptyVoiceChannel(client, player.guildId);
     } catch (err) {
       logger.error('[Music] trackStart error:', err);
     }
@@ -62,14 +94,45 @@ export function registerMusicEvents(client: any) {
     try {
       stopNowPlayingUpdater(player);
 
-      const channel = client.channels.cache.get(player.textChannel);
-      const musicard = resolveMusicardBuffer(player);
+      const settings = await getMusicSettings(player.guildId);
+      const panelMode = isMusicPanelChannel(settings, player.textChannel);
+      const guildHasPanel = hasMusicPanel(settings);
 
-      if (player.message && !player.queueEndedByUser) {
-        await editNowPlayingState(player.message, musicard, {
-          kind: 'disabled',
-          label: 'Ended',
-        }).catch(() => null);
+      if (guildHasPanel) {
+        await syncPanelIdle(client, player.guildId);
+      }
+
+      const stay247 = await isStay247Enabled(player.guildId);
+
+      if (!panelMode) {
+        const channel = client.channels.cache.get(player.textChannel);
+        const musicard = resolveMusicardBuffer(player);
+
+        if (player.message && !player.queueEndedByUser) {
+          await editNowPlayingState(player.message, musicard, {
+            kind: 'disabled',
+            label: 'Ended',
+          }).catch(() => null);
+        }
+
+        if (player.isAutoplay === true) {
+          player.autoplay(player);
+          return;
+        }
+
+        await setIdleVoiceStatus(client, player);
+        await checkEmptyVoiceChannel(client, player.guildId);
+
+        if (!stay247 && getPlayer(client, player.guildId)) {
+          player.destroy();
+        }
+
+        if (channel?.isTextBased?.() && !stay247) {
+          await channel.send(
+            buildSimpleReply(`${icons.music} Queue ended.`, false),
+          );
+        }
+        return;
       }
 
       if (player.isAutoplay === true) {
@@ -78,12 +141,10 @@ export function registerMusicEvents(client: any) {
       }
 
       await setIdleVoiceStatus(client, player);
-      player.destroy();
+      await checkEmptyVoiceChannel(client, player.guildId);
 
-      if (channel?.isTextBased?.()) {
-        await channel.send(
-          buildSimpleReply(`${icons.music} Queue ended.`, false),
-        );
+      if (!stay247 && getPlayer(client, player.guildId)) {
+        player.destroy();
       }
     } catch (err) {
       logger.error('[Music] queueEnd error:', err);
@@ -96,6 +157,9 @@ export function registerMusicEvents(client: any) {
       `[Music] track error in ${player.guildId}: ${message}`,
       track?.info?.title,
     );
+
+    const settings = await getMusicSettings(player.guildId);
+    if (isMusicPanelChannel(settings, player.textChannel)) return;
 
     const channel = client.channels.cache.get(player.textChannel);
     if (channel?.isTextBased?.()) {

@@ -1,0 +1,165 @@
+import {
+  ChannelType,
+  MessageFlags,
+  PermissionFlagsBits,
+} from 'discord.js';
+
+import { icons } from '@/utils/icons';
+import { buildSimpleReply } from '@/ui/SimpleUI';
+import {
+  deployFreshPanel,
+  MUSIC_PANEL_CHANNEL_NAME,
+} from '@/music/panel';
+import {
+  buildMusicThemeDeniedReply,
+  canManageMusicTheme,
+} from '@/music/themePermission';
+
+function resolveCategoryFromArgs(guild: any, raw: string) {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+
+  const mentionMatch = trimmed.match(/^<#(\d+)>$/);
+  const idOrName = mentionMatch?.[1] ?? trimmed;
+
+  return (
+    guild.channels.cache.find(
+      (c: any) =>
+        c.type === ChannelType.GuildCategory &&
+        (c.id === idOrName || c.name.toLowerCase() === idOrName.toLowerCase()),
+    ) ?? null
+  );
+}
+
+async function resolvePanelChannel(guild: any, category?: any) {
+  const categoryId =
+    category?.type === ChannelType.GuildCategory ? category.id : undefined;
+
+  const existing = guild.channels.cache.find(
+    (c: any) =>
+      c.type === ChannelType.GuildText && c.name === MUSIC_PANEL_CHANNEL_NAME,
+  );
+
+  if (existing) {
+    if (categoryId && existing.parentId !== categoryId) {
+      await existing.setParent(categoryId, { lockPermissions: false }).catch(() => null);
+    }
+    return existing;
+  }
+
+  return guild.channels.create({
+    name: MUSIC_PANEL_CHANNEL_NAME,
+    type: ChannelType.GuildText,
+    parent: categoryId,
+    topic: 'Send a song name or link here — no /play needed.',
+    permissionOverwrites: [
+      {
+        id: guild.roles.everyone.id,
+        allow: [
+          PermissionFlagsBits.ViewChannel,
+          PermissionFlagsBits.SendMessages,
+          PermissionFlagsBits.ReadMessageHistory,
+        ],
+      },
+    ],
+  });
+}
+
+function assertPanelPermissions(source: any, guild: any) {
+  if (!canManageMusicTheme(source)) {
+    return { ok: false as const, denied: true as const };
+  }
+
+  const me = guild.members.me;
+  if (!me?.permissions.has(PermissionFlagsBits.ManageChannels)) {
+    return {
+      ok: false as const,
+      error: buildSimpleReply(
+        `${icons.cross} I need **Manage Channels** to create the music panel channel.`,
+        true,
+      ),
+    };
+  }
+
+  if (!me.permissions.has(PermissionFlagsBits.ManageMessages)) {
+    return {
+      ok: false as const,
+      error: buildSimpleReply(
+        `${icons.cross} I need **Manage Messages** to clear the panel channel.`,
+        true,
+      ),
+    };
+  }
+
+  return { ok: true as const, me };
+}
+
+async function runSetup(source: any, category?: any) {
+  const guild = source.guild;
+  const perms = assertPanelPermissions(source, guild);
+
+  if (!perms.ok) {
+    if (perms.denied) {
+      const denied = buildMusicThemeDeniedReply();
+      if (source.deferReply) {
+        return source.reply({ ...denied, flags: MessageFlags.Ephemeral });
+      }
+      return source.reply(denied);
+    }
+    return source.reply?.(perms.error) ?? source.channel.send(perms.error);
+  }
+
+  const isSlash = Boolean(source.deferReply);
+  if (isSlash) {
+    await source.deferReply({ flags: MessageFlags.Ephemeral });
+  }
+
+  const panelChannel = await resolvePanelChannel(guild, category);
+
+  await panelChannel.permissionOverwrites
+    .edit(perms.me.id, {
+      ViewChannel: true,
+      SendMessages: true,
+      ManageMessages: true,
+      EmbedLinks: true,
+      AttachFiles: true,
+      ReadMessageHistory: true,
+    })
+    .catch(() => null);
+
+  await deployFreshPanel(source.client, guild.id, panelChannel);
+
+  const categoryNote =
+    category?.type === ChannelType.GuildCategory
+      ? ` under **${category.name}**`
+      : panelChannel.parent
+        ? ` under **${panelChannel.parent.name}**`
+        : '';
+
+  const success = buildSimpleReply(
+    `${icons.tick} Music panel ready in ${panelChannel}${categoryNote}. Send song names or links there.`,
+    true,
+  );
+
+  return isSlash ? source.editReply(success) : source.reply(success);
+}
+
+export async function execute(interaction: any, category?: any) {
+  return runSetup(interaction, category);
+}
+
+export async function executePrefix(message: any, args: string[]) {
+  const categoryArg = args.join(' ').trim();
+  const category = categoryArg ? resolveCategoryFromArgs(message.guild, categoryArg) : null;
+
+  if (categoryArg && !category) {
+    return message.reply(
+      buildSimpleReply(
+        `${icons.cross} Category **${categoryArg}** not found. Use an existing category name or ID.`,
+        false,
+      ),
+    );
+  }
+
+  return runSetup(message, category);
+}

@@ -1,3 +1,5 @@
+import { MessageFlags } from 'discord.js';
+
 import {
   editNowPlayingState,
   resolveMusicardBuffer,
@@ -8,9 +10,19 @@ import {
   adjustVolume,
   cycleLoop,
   getPlayerControlState,
-  toggleAutoplay,
 } from '@/music/playerControls';
 import { buildQueueReply } from '@/music/queueDisplay';
+import { syncPanelIdle, mirrorPlayingViews } from '@/music/panel';
+import {
+  getMusicSettings,
+  hasMusicPanel,
+  isMusicPanelChannel,
+  isStay247Enabled,
+} from '@/music/db/musicDb';
+import { toggleFavorite } from '@/music/favorites';
+import { shufflePlayerQueue } from '@/music/shuffleQueue';
+import { playPreviousTrack } from '@/music/trackHistory';
+import { stopPlaybackClearQueue } from '@/music/voiceMonitor';
 import { setIdleVoiceStatus } from '@/music/voiceChannelStatus';
 import {
   assertSameVoice,
@@ -20,6 +32,7 @@ import { buildSimpleReply } from '@/ui/SimpleUI';
 import { icons } from '@/utils/icons';
 
 const VOLUME_STEP = 10;
+const SEEK_STEP_MS = 10_000;
 
 export async function handleMusicButton(interaction: any) {
   const id = interaction.customId;
@@ -52,6 +65,55 @@ export async function handleMusicButton(interaction: any) {
     return true;
   }
 
+  if (action === 'favorite') {
+    const track = player.current;
+    if (!track) {
+      await interaction.reply(buildSimpleReply(`${icons.cross} Nothing is playing.`, true));
+      return true;
+    }
+
+    const result = await toggleFavorite(interaction.user.id, track);
+    if (!result.ok) {
+      await interaction.reply(buildSimpleReply(`${icons.cross} Could not save favorite.`, true));
+      return true;
+    }
+
+    const title = track.info?.title ?? 'this track';
+    const message = result.favorited
+      ? `${icons.music} Added **${title}** to your favorites.`
+      : `${icons.music} Removed **${title}** from your favorites.`;
+
+    await interaction.reply({
+      content: message,
+      flags: MessageFlags.Ephemeral,
+    });
+    return true;
+  }
+
+  if (action === 'previous') {
+    if (!playPreviousTrack(player)) {
+      await interaction.reply(buildSimpleReply(`${icons.cross} No previous track.`, true));
+      return true;
+    }
+
+    await interaction.deferUpdate();
+    return true;
+  }
+
+  if (action === 'shuffle') {
+    if (!shufflePlayerQueue(player)) {
+      await interaction.reply(buildSimpleReply(`${icons.cross} Queue is empty.`, true));
+      return true;
+    }
+
+    await interaction.deferUpdate();
+    await interaction.followUp({
+      content: `${icons.music} Queue shuffled.`,
+      flags: MessageFlags.Ephemeral,
+    });
+    return true;
+  }
+
   await interaction.deferUpdate();
 
   if (action === 'pause') {
@@ -62,6 +124,7 @@ export async function handleMusicButton(interaction: any) {
       { kind: 'active', state: getPlayerControlState(player) },
       player,
     );
+    await mirrorPlayingViews(interaction.client, player, interaction.message);
     return true;
   }
 
@@ -73,6 +136,19 @@ export async function handleMusicButton(interaction: any) {
       { kind: 'active', state: getPlayerControlState(player) },
       player,
     );
+    await mirrorPlayingViews(interaction.client, player, interaction.message);
+    return true;
+  }
+
+  if (action === 'forward') {
+    const duration = player.current?.info?.duration ?? 0;
+    const position = player.position ?? 0;
+    const nextPos = Math.min(duration > 0 ? duration - 1000 : position + SEEK_STEP_MS, position + SEEK_STEP_MS);
+
+    if (typeof player.seek === 'function' && nextPos > position) {
+      player.seek(nextPos);
+      await mirrorPlayingViews(interaction.client, player, interaction.message);
+    }
     return true;
   }
 
@@ -89,13 +165,42 @@ export async function handleMusicButton(interaction: any) {
     return true;
   }
 
+  if (action === 'replay') {
+    const position = player.position ?? 0;
+    if (position > 3000 && typeof player.seek === 'function') {
+      player.seek(0);
+    } else {
+      player.queueEndedByUser = 'replay';
+      player.stop();
+    }
+
+    await mirrorPlayingViews(interaction.client, player, interaction.message);
+    return true;
+  }
+
   if (action === 'stop') {
     player.queueEndedByUser = 'stop';
+    const stay247 = await isStay247Enabled(interaction.guild.id);
+    const settings = await getMusicSettings(interaction.guild.id);
+
+    if (stay247) {
+      await stopPlaybackClearQueue(interaction.client, player, false);
+      return true;
+    }
+
     stopNowPlayingUpdater(player);
-    await editNowPlayingState(interaction.message, musicard, {
-      kind: 'disabled',
-      label: 'Stopped',
-    });
+
+    if (!isMusicPanelChannel(settings, interaction.channel.id)) {
+      await editNowPlayingState(interaction.message, musicard, {
+        kind: 'disabled',
+        label: 'Stopped',
+      });
+    }
+
+    if (hasMusicPanel(settings)) {
+      await syncPanelIdle(interaction.client, interaction.guild.id);
+    }
+
     await setIdleVoiceStatus(interaction.client, player);
     player.destroy();
     return true;
@@ -104,6 +209,7 @@ export async function handleMusicButton(interaction: any) {
   if (action === 'voldown' || action === 'volup') {
     adjustVolume(player, action === 'voldown' ? -VOLUME_STEP : VOLUME_STEP);
     await syncNowPlayingMessage(interaction.message, player, { rerender: true });
+    await mirrorPlayingViews(interaction.client, player, interaction.message);
     return true;
   }
 
@@ -115,17 +221,7 @@ export async function handleMusicButton(interaction: any) {
       { kind: 'active', state: getPlayerControlState(player) },
       player,
     );
-    return true;
-  }
-
-  if (action === 'autoplay') {
-    toggleAutoplay(player);
-    await editNowPlayingState(
-      interaction.message,
-      musicard,
-      { kind: 'active', state: getPlayerControlState(player) },
-      player,
-    );
+    await mirrorPlayingViews(interaction.client, player, interaction.message);
     return true;
   }
 

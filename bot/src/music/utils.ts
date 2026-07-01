@@ -33,7 +33,7 @@ export function getOrCreateMusicPlayer(
   const existing = riffy.players.get(guildId);
   if (existing) {
     if (existing.voiceChannel !== voiceChannelId) {
-      existing.setVoiceChannel(voiceChannelId, { deaf: true, mute: false });
+      return null;
     }
     if (existing.textChannel !== textChannelId) {
       existing.setTextChannel(textChannelId);
@@ -68,9 +68,47 @@ export function buildSameVoiceRequiredReply(ephemeral = false) {
   );
 }
 
+export function buildBotBusyVoiceReply(channelName: string, ephemeral = false) {
+  return buildSimpleReply(
+    `${icons.cross} I'm already playing in **${channelName}**. Join that channel to add songs.`,
+    ephemeral,
+  );
+}
+
 export function assertVoice(member: any) {
   const channel = getVoiceChannel(member);
   if (!channel) return { ok: false as const, error: buildVoiceRequiredReply() };
+  return { ok: true as const, channel };
+}
+
+/** Reject play when the bot is already connected in another voice channel. */
+export function assertPlayVoice(member: any, guild: any, client: any, ephemeral = false) {
+  const channel = getVoiceChannel(member);
+  if (!channel) {
+    return {
+      ok: false as const,
+      reason: 'no_voice' as const,
+      error: buildVoiceRequiredReply(ephemeral),
+    };
+  }
+
+  const player = getPlayer(client, guild.id);
+  const botChannel = getBotVoiceChannel(guild);
+  const activeChannelId = player?.voiceChannel ?? botChannel?.id;
+
+  if (activeChannelId && activeChannelId !== channel.id) {
+    const name =
+      botChannel?.name ??
+      guild.channels.cache.get(activeChannelId)?.name ??
+      'another channel';
+
+    return {
+      ok: false as const,
+      reason: 'wrong_voice' as const,
+      error: buildBotBusyVoiceReply(name, ephemeral),
+    };
+  }
+
   return { ok: true as const, channel };
 }
 
@@ -85,4 +123,15 @@ export function assertSameVoice(member: any, player: any, ephemeral = false) {
     return { ok: false as const, error: buildSameVoiceRequiredReply(ephemeral) };
   }
   return { ok: true as const };
+}
+
+export function getBotVoiceChannel(guild: any) {
+  return guild?.members?.me?.voice?.channel ?? null;
+}
+
+export function isBotInVoiceChannel(guild: any, channelId?: string) {
+  const channel = getBotVoiceChannel(guild);
+  if (!channel) return false;
+  if (!channelId) return true;
+  return channel.id === channelId;
 }

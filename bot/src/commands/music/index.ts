@@ -1,6 +1,8 @@
-import { InteractionContextType, SlashCommandBuilder } from 'discord.js';
+import { ChannelType, InteractionContextType, SlashCommandBuilder } from 'discord.js';
 
 import { MUSIC_CARD_MODES, MUSIC_THEMES } from '@/music/themes';
+import * as setup from '@/commands/music/commands/setup';
+import * as reset from '@/commands/music/commands/reset';
 import * as theme from '@/commands/music/commands/theme';
 import { buildSimpleReply } from '@/ui/SimpleUI';
 
@@ -42,11 +44,33 @@ export const data = new SlashCommandBuilder()
           .setDescription('Preview only — does not save (anyone can use)')
           .setRequired(false),
       ),
+  )
+  .addSubcommand((sub) =>
+    sub
+      .setName('setup')
+      .setDescription('Create #aira-music panel channel (admin only)')
+      .addChannelOption((opt) =>
+        opt
+          .setName('category')
+          .setDescription('Category to create the channel under (e.g. Music)')
+          .setRequired(false)
+          .addChannelTypes(ChannelType.GuildCategory),
+      ),
+  )
+  .addSubcommand((sub) =>
+    sub
+      .setName('reset')
+      .setDescription('Reset the existing music panel for this server (admin only)'),
   );
 
 export async function execute(interaction: any) {
   const sub = interaction.options.getSubcommand();
   if (sub === 'theme') return theme.execute(interaction);
+  if (sub === 'setup') {
+    const category = interaction.options.getChannel('category');
+    return setup.execute(interaction, category);
+  }
+  if (sub === 'reset') return reset.execute(interaction);
 }
 
 export async function executePrefix(message: any, args: string[]) {
@@ -56,9 +80,17 @@ export async function executePrefix(message: any, args: string[]) {
     return theme.executePrefix(message, args.slice(1));
   }
 
+  if (sub === 'setup') {
+    return setup.executePrefix(message, args.slice(1));
+  }
+
+  if (sub === 'reset') {
+    return reset.executePrefix(message, args.slice(1));
+  }
+
   return message.reply(
     buildSimpleReply(
-      'Use `music theme <melt|bloom|...> [light|dark] [preview]` to change or preview the now-playing card.',
+      'Use `music setup [category]`, `music reset`, or `music theme <melt|bloom|...> [light|dark] [preview]`.',
       false,
     ),
   );

@@ -1,6 +1,7 @@
 import { MessageFlags } from 'discord.js';
 
 import { buildNowPlayingControlsOnly } from '@/commands/music/ui/buildNowPlayingUI';
+import { mirrorPlayingViews } from '@/music/panel';
 import {
   applyMusicFilter,
   getFilterLabel,
@@ -38,6 +39,8 @@ export async function handleMusicSelect(interaction: any) {
       player,
     ),
   );
+
+  await mirrorPlayingViews(interaction.client, player, interaction.message);
 
   const label = getFilterLabel(filterId === 'none' ? null : filterId);
   await interaction.followUp({
