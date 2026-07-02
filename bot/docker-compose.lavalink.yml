@@ -1,7 +1,6 @@
-# Lavalink VPS — from full git repo at bot root:
-#   docker compose -f docker-compose.lavalink.yml up -d
+# Optional: Lavalink-only container (normally use docker-compose.yml instead).
 #
-# Or zip-upload bot/lavalink/ folder only — see lavalink/docker-compose.yml
+#   docker compose -f docker-compose.lavalink.yml up -d
 
 name: aira-lavalink
 

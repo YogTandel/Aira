@@ -1,11 +1,14 @@
-# Standalone Lavalink VPS — zip this whole folder to your SG server.
+# Lavalink server files (used by bot root docker-compose.lavalink.yml).
 #
-#   cp .env.example .env   # edit password + Spotify + YouTube
+# Same machine as bot (recommended):
+#   cd .. && bun run lavalink:up     # uses ../.env + this application.yml
+#
+# Standalone zip deploy (old 24GB / remote VPS):
+#   cp .env.example .env
 #   docker compose up -d
 #   docker logs -f aira-lavalink
 #
-# Firewall: keep port 2333 closed publicly — Nginx on 443 handles HTTPS.
-# HTTPS setup: see nginx/lavalink.conf + certbot --nginx -d lavalink.clipwaveapp.in
+# Remote HTTPS: nginx/lavalink.conf + lavalink.clipwaveapp.in (optional)
 
 name: aira-lavalink
 
