@@ -37,6 +37,7 @@ export function buildSystemUI(info: SystemInfo, requesterTag: string) {
               ``,
               `**${icons.sysRam} Memory (RAM)**`,
               `${icons.sysProgress3} **Used ${arrow}** \`${info.memUsedGb} GB\``,
+              `${icons.sysProgress8} **Available ${arrow}** \`${info.memAvailableGb} GB\``,
               `${icons.sysProgress8} **Total ${arrow}** \`${info.memTotalGb} GB\``,
               `${icons.sysPercent} **Usage ${arrow}** \`${info.memUsage}%\``,
               ``,

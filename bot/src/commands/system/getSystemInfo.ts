@@ -8,6 +8,7 @@ export type SystemInfo = {
   cpuUsage: string;
   arch: string;
   memUsedGb: string;
+  memAvailableGb: string;
   memTotalGb: string;
   memUsage: string;
   diskUsedGb: string;
@@ -32,14 +33,19 @@ export async function getSystemInfo(): Promise<SystemInfo> {
   const diskUsed = disk?.used ?? 0;
   const diskTotal = disk?.size ?? 0;
 
+  // Match `free -h`: use active app memory, not raw `mem.used` (includes cache).
+  const memUsedBytes = mem.active > 0 ? mem.active : mem.total - mem.available;
+  const memUsagePct = mem.total ? (memUsedBytes / mem.total) * 100 : 0;
+
   return {
     distro: osInfo.distro || `${osInfo.platform} ${osInfo.release}`.trim(),
     cpuCores: cpu.physicalCores || cpu.cores || os.cpus().length,
     cpuUsage: load.currentLoad.toFixed(1),
     arch: osInfo.arch || os.arch(),
-    memUsedGb: toGb(mem.used),
+    memUsedGb: toGb(memUsedBytes),
+    memAvailableGb: toGb(mem.available),
     memTotalGb: toGb(mem.total),
-    memUsage: ((mem.used / mem.total) * 100).toFixed(1),
+    memUsage: memUsagePct.toFixed(1),
     diskUsedGb: toGb(diskUsed),
     diskTotalGb: toGb(diskTotal),
     diskUsage: diskTotal ? ((diskUsed / diskTotal) * 100).toFixed(1) : '0.0',
