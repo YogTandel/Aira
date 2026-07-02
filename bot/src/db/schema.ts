@@ -554,3 +554,20 @@ export const tempvoiceSessions = sqliteTable(
     ownerIdx: index('tempvoice_sessions_owner_idx').on(table.ownerId),
   }),
 );
+
+export const loggerSettings = sqliteTable('logger_settings', {
+  guildId: text('guild_id').primaryKey(),
+  enabled: integer('enabled', { mode: 'boolean' }).default(false).notNull(),
+  categoryId: text('category_id'),
+  moderationChannelId: text('moderation_channel_id'),
+  messageDeleteChannelId: text('message_delete_channel_id'),
+  messageEditChannelId: text('message_edit_channel_id'),
+  voiceChannelId: text('voice_channel_id'),
+  memberChannelId: text('member_channel_id'),
+  joinChannelId: text('join_channel_id'),
+  leaveChannelId: text('leave_channel_id'),
+  serverChannelId: text('server_channel_id'),
+  updatedAt: text('updated_at')
+    .default(sql`(CURRENT_TIMESTAMP)`)
+    .notNull(),
+});

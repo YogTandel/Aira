@@ -29,6 +29,11 @@ import { handleMusicSelect } from '@/music/handlers/selects';
 import { handleTempVoiceButton } from '@/tempvoice/handlers/buttons';
 import { handleTempVoiceSelect } from '@/tempvoice/handlers/selects';
 import { handleTempVoiceModal } from '@/tempvoice/handlers/modals';
+import {
+  handleLoggerButton,
+  handleLoggerChannelSelect,
+  handleLoggerStringSelect,
+} from '@/logger/handlers/interactions';
 import { buildCategoryCommandListUI } from '@/commands/help/utils/helpCategoryHandler';
 import { Client, ContainerBuilder, MessageFlags, TextDisplayBuilder } from 'discord.js';
 import { buildSimpleReply } from '@/ui/SimpleUI';
@@ -79,6 +84,8 @@ async function handleButtonInteraction(interaction: any) {
   if (await handleMusicButton(interaction)) return true;
 
   if (await handleTempVoiceButton(interaction)) return true;
+
+  if (await handleLoggerButton(interaction)) return true;
 
   // ── Help buttons ────────────────────────────────────────────────────────
   if (id === 'help_close') {
@@ -294,6 +301,8 @@ async function handleSelectMenuInteraction(interaction: any) {
     return handleAutomodExcludeChannels(interaction);
   }
 
+  if (await handleLoggerStringSelect(interaction)) return true;
+
   if (id.startsWith('antinuke_punishment_')) {
     if (!interaction.guild) return true;
 
@@ -444,6 +453,10 @@ export function createInteractionHandler(commands: any, client: Client) {
         (interaction.isStringSelectMenu() || interaction.isUserSelectMenu()) &&
         (await handleTempVoiceSelect(interaction))
       ) {
+        return;
+      }
+
+      if (interaction.isChannelSelectMenu() && (await handleLoggerChannelSelect(interaction))) {
         return;
       }
 

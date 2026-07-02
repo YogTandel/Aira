@@ -20,6 +20,7 @@ import channelCreateHandler from '@/events/guild/channelCreate';
 import automodActionHandler from '@/events/guild/automodAction';
 import messageDeleteHandler from '@/events/guild/messageDeleteHandler';
 import messageDeleteBulkHandler from '@/events/guild/messageDeleteBulkHandler';
+import { registerLoggerEvents } from '@/logger/register';
 
 export function registerEvents(client: any) {
   // CHANNEL
@@ -77,6 +78,8 @@ export function registerEvents(client: any) {
   // VOICE MUTE
   client.on('voiceStateUpdate', voiceMuteHandler);
   client.on('voiceStateUpdate', handleTempVoiceLifecycle);
+
+  registerLoggerEvents(client);
 
   logger.info('✅ Antinuke events registered');
 }

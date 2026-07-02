@@ -1,0 +1,36 @@
+import { logger } from '@/utils/logger';
+import {
+  handleLoggerBanAdd,
+  handleLoggerBanRemove,
+  handleLoggerChannelCreate,
+  handleLoggerChannelDelete,
+  handleLoggerGuildUpdate,
+  handleLoggerMemberAdd,
+  handleLoggerMemberRemove,
+  handleLoggerMemberUpdate,
+  handleLoggerMessageDelete,
+  handleLoggerMessageUpdate,
+  handleLoggerRoleCreate,
+  handleLoggerRoleDelete,
+  handleLoggerRoleUpdate,
+  handleLoggerVoiceState,
+} from '@/logger/listeners';
+
+export function registerLoggerEvents(client: any) {
+  client.on('messageDelete', handleLoggerMessageDelete);
+  client.on('messageUpdate', handleLoggerMessageUpdate);
+  client.on('voiceStateUpdate', handleLoggerVoiceState);
+  client.on('guildMemberAdd', handleLoggerMemberAdd);
+  client.on('guildMemberRemove', handleLoggerMemberRemove);
+  client.on('guildMemberUpdate', handleLoggerMemberUpdate);
+  client.on('guildBanAdd', handleLoggerBanAdd);
+  client.on('guildBanRemove', handleLoggerBanRemove);
+  client.on('channelCreate', handleLoggerChannelCreate);
+  client.on('channelDelete', handleLoggerChannelDelete);
+  client.on('roleCreate', handleLoggerRoleCreate);
+  client.on('roleDelete', handleLoggerRoleDelete);
+  client.on('roleUpdate', handleLoggerRoleUpdate);
+  client.on('guildUpdate', handleLoggerGuildUpdate);
+
+  logger.info('✅ Logger events registered');
+}
