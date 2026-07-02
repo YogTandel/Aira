@@ -100,6 +100,8 @@ export const noPrefixUsers = sqliteTable('no_prefix_users', {
   id: text('id').primaryKey(),
   username: text('username').notNull(),
   enabled: integer('enabled', { mode: 'boolean' }).notNull().default(true),
+  type: text('type').notNull().default('lifetime'),
+  expiresAt: text('expires_at'),
   createdAt: text('created_at')
     .default(sql`(CURRENT_TIMESTAMP)`)
     .notNull(),

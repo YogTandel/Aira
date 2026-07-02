@@ -3,9 +3,7 @@ import { logger } from '@/utils/logger';
 import { sendCommandLog, sendErrorLog } from '@/utils/webhookLogger';
 import { getGuildPrefix } from '@/utils/getGuildPrefix';
 
-import { db } from '@/db';
-import { eq } from 'drizzle-orm';
-import { noPrefixUsers } from '@/db/schema';
+import { getNoPrefixAccess } from '@/commands/np/db/npDb';
 
 export async function handlePrefix(message: any, commands: any, client: any) {
   try {
@@ -20,12 +18,7 @@ export async function handlePrefix(message: any, commands: any, client: any) {
     let isNoPrefixUser = false;
 
     try {
-      const [user] = await db
-        .select()
-        .from(noPrefixUsers)
-        .where(eq(noPrefixUsers.id, message.author.id));
-
-      if (user?.enabled) isNoPrefixUser = true;
+      isNoPrefixUser = await getNoPrefixAccess(message.author.id);
     } catch {
       logger.error('NoPrefix DB error');
     }

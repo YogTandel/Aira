@@ -1,23 +1,39 @@
 import { db } from '@/db';
 import { noPrefixUsers } from '@/db/schema';
+import { cacheNoPrefixUser, invalidateNoPrefixUserCache } from '@/commands/np/db/npDb';
 import { sendSuccessLog } from '@/utils/webhookLogger';
 
-export async function execute(interaction: any, target: any) {
+async function upsertNoPrefixUser(user: { id: string; username: string }) {
   await db
     .insert(noPrefixUsers)
     .values({
-      id: target.id,
-      username: target.username,
+      id: user.id,
+      username: user.username,
       enabled: true,
+      type: 'lifetime',
     })
     .onConflictDoUpdate({
       target: noPrefixUsers.id,
       set: {
         enabled: true,
-        username: target.username,
+        username: user.username,
+        type: 'lifetime',
         updatedAt: new Date().toISOString(),
       },
     });
+
+  await invalidateNoPrefixUserCache(user.id);
+  await cacheNoPrefixUser({
+    id: user.id,
+    username: user.username,
+    enabled: true,
+    type: 'lifetime',
+    expiresAt: null,
+  });
+}
+
+export async function execute(interaction: any, target: any) {
+  await upsertNoPrefixUser(target);
 
   await sendSuccessLog({
     command: `np add`,
@@ -29,21 +45,7 @@ export async function execute(interaction: any, target: any) {
 }
 
 export async function executePrefix(message: any, user: any) {
-  await db
-    .insert(noPrefixUsers)
-    .values({
-      id: user.id,
-      username: user.username,
-      enabled: true,
-    })
-    .onConflictDoUpdate({
-      target: noPrefixUsers.id,
-      set: {
-        enabled: true,
-        username: user.username,
-        updatedAt: new Date().toISOString(),
-      },
-    });
+  await upsertNoPrefixUser(user);
 
   await sendSuccessLog({
     command: `np add (prefix)`,

@@ -59,4 +59,17 @@ export const icons = {
   unlock: '<:unlock:1498539703337484309>',
   example: '<:example:1495330868556988566>',
   clipboard: '<:clipboard:1495329825873727528>',
+
+  /**
+   * System command
+   */
+  system: '<:info:1496539839485575239>',
+  sysCpu: '<:cpu:1522210368523337849>',
+  sysCpuFill: '<:cpufill:1522210370864021576>',
+  sysPercent: '<:percrntfill:1522210379806281848>',
+  sysProgress3: '<:progress3line:1522210382704410696>',
+  sysProgress8: '<:progress8line1:1522210386290544781>',
+  sysArch: '<:ancientgateline:1522210364966699093>',
+  sysRam: '<:ram:1522210362127159307>',
+  sysDisk: '<:harddrive:1522210374466801734>',
 } as const;
