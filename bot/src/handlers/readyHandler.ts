@@ -9,6 +9,7 @@ import { sendStartupLog } from '@/utils/webhookLogger';
 import { applyStoredPresence } from '@/commands/customize/utils/presenceSettings';
 import { countDiscordAutomodRules } from '@/commands/automod/utils/automodRuleDefs';
 import { ensureMusicRecovery } from '@/music/recovery';
+import { cleanupStaleTempVoiceSessions } from '@/tempvoice/lifecycle';
 import { connectRedis } from '@/lib/redis';
 import { initRiffy, getConnectedLavalinkNodes } from '@/music/riffyClient';
 import { getLavalinkNodeSummary, lavalinkNodes } from '@/config/lavalink';
@@ -64,6 +65,7 @@ export async function handleReady(client: Client<true>) {
 
   initRiffy(client);
   ensureMusicRecovery(client);
+  void cleanupStaleTempVoiceSessions(client);
 
   const connected = getConnectedLavalinkNodes(client);
   logger.info(

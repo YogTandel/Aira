@@ -6,6 +6,7 @@ import botAddHandler from '@/events/guild/botAdd';
 import banAddHandler from '@/events/guild/banAdd';
 import mentionHandler from '@/events/guild/mention';
 import voiceMuteHandler from '@/events/guild/voiceMute';
+import { handleTempVoiceLifecycle } from '@/tempvoice/lifecycle';
 import banRemoveHandler from '@/events/guild/banRemove';
 import roleCreateHandler from '@/events/guild/roleCreate';
 import roleDeleteHandler from '@/events/guild/roleDelete';
@@ -75,6 +76,7 @@ export function registerEvents(client: any) {
 
   // VOICE MUTE
   client.on('voiceStateUpdate', voiceMuteHandler);
+  client.on('voiceStateUpdate', handleTempVoiceLifecycle);
 
   logger.info('✅ Antinuke events registered');
 }

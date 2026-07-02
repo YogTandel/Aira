@@ -26,6 +26,9 @@ import { handleScopeConfirm } from '@/commands/utility/afk/index';
 import { handleProfileMediaButton } from '@/commands/utility/shared/handleProfileMediaButton';
 import { handleMusicButton } from '@/music/handlers/buttons';
 import { handleMusicSelect } from '@/music/handlers/selects';
+import { handleTempVoiceButton } from '@/tempvoice/handlers/buttons';
+import { handleTempVoiceSelect } from '@/tempvoice/handlers/selects';
+import { handleTempVoiceModal } from '@/tempvoice/handlers/modals';
 import { buildCategoryCommandListUI } from '@/commands/help/utils/helpCategoryHandler';
 import { Client, ContainerBuilder, MessageFlags, TextDisplayBuilder } from 'discord.js';
 import { buildSimpleReply } from '@/ui/SimpleUI';
@@ -74,6 +77,8 @@ async function handleButtonInteraction(interaction: any) {
   const id = interaction.customId;
 
   if (await handleMusicButton(interaction)) return true;
+
+  if (await handleTempVoiceButton(interaction)) return true;
 
   // ── Help buttons ────────────────────────────────────────────────────────
   if (id === 'help_close') {
@@ -332,6 +337,8 @@ async function handleSelectMenuInteraction(interaction: any) {
 async function handleModalSubmit(interaction: any) {
   const id = interaction.customId;
 
+  if (await handleTempVoiceModal(interaction)) return true;
+
   if (!id.startsWith('antinuke_limit_modal_')) return false;
   if (!interaction.guild) return true;
 
@@ -430,6 +437,13 @@ export function createInteractionHandler(commands: any, client: Client) {
       }
 
       if (interaction.isStringSelectMenu() && (await handleMusicSelect(interaction))) {
+        return;
+      }
+
+      if (
+        (interaction.isStringSelectMenu() || interaction.isUserSelectMenu()) &&
+        (await handleTempVoiceSelect(interaction))
+      ) {
         return;
       }
 

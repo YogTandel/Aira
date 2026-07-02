@@ -502,3 +502,55 @@ export const musicPlaylistTracks = sqliteTable(
     ),
   }),
 );
+
+export const tempvoiceSettings = sqliteTable('tempvoice_settings', {
+  guildId: text('guild_id').primaryKey(),
+  creatorChannelId: text('creator_channel_id'),
+  categoryId: text('category_id'),
+  panelChannelId: text('panel_channel_id'),
+  nameTemplate: text('name_template').default("{owner}'s Channel").notNull(),
+  defaultLimit: integer('default_limit').default(0).notNull(),
+  defaultPrivacy: text('default_privacy').default('public').notNull(),
+  defaultBitrate: integer('default_bitrate').default(64000).notNull(),
+  position: text('position').default('bottom').notNull(),
+  interfaceEnabled: integer('interface_enabled', { mode: 'boolean' }).default(true).notNull(),
+  greetingText: text('greeting_text'),
+  featureFlags: text('feature_flags'),
+  logChannelId: text('log_channel_id'),
+  accessRoleIds: text('access_role_ids'),
+  permissionSync: text('permission_sync').default('category').notNull(),
+  ownerPermissions: text('owner_permissions'),
+  restoreSettings: integer('restore_settings', { mode: 'boolean' }).default(false).notNull(),
+  censorNames: integer('censor_names', { mode: 'boolean' }).default(false).notNull(),
+  voiceRoleId: text('voice_role_id'),
+  updatedAt: text('updated_at')
+    .default(sql`(CURRENT_TIMESTAMP)`)
+    .notNull(),
+});
+
+export const tempvoiceSessions = sqliteTable(
+  'tempvoice_sessions',
+  {
+    channelId: text('channel_id').primaryKey(),
+    guildId: text('guild_id').notNull(),
+    ownerId: text('owner_id').notNull(),
+    privacy: text('privacy').default('public').notNull(),
+    userLimit: integer('user_limit').default(0).notNull(),
+    region: text('region'),
+    bitrate: integer('bitrate'),
+    trustedUserIds: text('trusted_user_ids'),
+    blockedUserIds: text('blocked_user_ids'),
+    password: text('password'),
+    waitingRoomChannelId: text('waiting_room_channel_id'),
+    threadId: text('thread_id'),
+    interfaceMessageId: text('interface_message_id'),
+    claimable: integer('claimable', { mode: 'boolean' }).default(false).notNull(),
+    createdAt: text('created_at')
+      .default(sql`(CURRENT_TIMESTAMP)`)
+      .notNull(),
+  },
+  (table) => ({
+    guildIdx: index('tempvoice_sessions_guild_idx').on(table.guildId),
+    ownerIdx: index('tempvoice_sessions_owner_idx').on(table.ownerId),
+  }),
+);
