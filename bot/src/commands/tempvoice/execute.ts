@@ -32,12 +32,10 @@ import {
 import { getTempVoiceSettings, setTempVoiceSettings } from '@/tempvoice/db/tempvoiceDb';
 import { postGlobalInterfacePanel, postInterfaceMessage } from '@/tempvoice/interface';
 import { requireOwnerSession, requireTempSession } from '@/tempvoice/owner';
-import { RTC_REGIONS } from '@/tempvoice/permissions';
 import { tvError, tvInfo, tvSuccess } from '@/tempvoice/replies';
 import type { PrivacyMode } from '@/tempvoice/types';
 import { getMemberTempSession } from '@/tempvoice/context';
 import { buildTempVoiceHelpUI } from '@/commands/tempvoice/ui/HelpUI';
-import { buildInterfacePayload } from '@/commands/tempvoice/ui/buildInterface';
 import { acceptFromWaitingRoom, denyFromWaitingRoom } from '@/tempvoice/waitingRoom';
 
 function parsePrivacy(raw: string): PrivacyMode | null {
