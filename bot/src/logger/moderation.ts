@@ -1,7 +1,7 @@
 import { AuditLogEvent } from 'discord.js';
 
 import { sendGuildLog } from '@/logger/dispatch';
-import { fmtExecutor, fmtUser } from '@/logger/format';
+import { fmtExecutor, fmtSubject } from '@/logger/format';
 
 const recentModLogs = new Set<string>();
 
@@ -36,10 +36,6 @@ async function resolveUser(guild: any, entry: any) {
   return guild.client.users.fetch(id).catch(() => null);
 }
 
-function botTag(user: any) {
-  return user?.bot ? ' `(bot)`' : '';
-}
-
 export async function handleLoggerAuditLogEntry(entry: any, guild: any) {
   try {
     if (!guild || !entry) return;
@@ -54,7 +50,7 @@ export async function handleLoggerAuditLogEntry(entry: any, guild: any) {
       if (!user) return;
 
       await sendGuildLog(guild, 'moderation', 'Member Kicked', [
-        `**User:** ${fmtUser(user)}${botTag(user)}`,
+        `**User:** ${fmtSubject(user)}`,
         `**Moderator:** ${fmtExecutor(entry.executor)}`,
         `**Reason:** ${entry.reason || 'No reason provided'}`,
       ]);
@@ -68,7 +64,7 @@ export async function handleLoggerAuditLogEntry(entry: any, guild: any) {
       if (!user) return;
 
       await sendGuildLog(guild, 'moderation', 'Member Banned', [
-        `**User:** ${fmtUser(user)}${botTag(user)}`,
+        `**User:** ${fmtSubject(user)}`,
         `**Moderator:** ${fmtExecutor(entry.executor)}`,
         `**Reason:** ${entry.reason || 'No reason provided'}`,
       ]);
@@ -82,7 +78,7 @@ export async function handleLoggerAuditLogEntry(entry: any, guild: any) {
       if (!user) return;
 
       await sendGuildLog(guild, 'moderation', 'Member Unbanned', [
-        `**User:** ${fmtUser(user)}${botTag(user)}`,
+        `**User:** ${fmtSubject(user)}`,
         `**Moderator:** ${fmtExecutor(entry.executor)}`,
       ]);
       return;
@@ -100,7 +96,7 @@ export async function handleLoggerAuditLogEntry(entry: any, guild: any) {
       if (!timeoutChange.new) {
         if (!claimLog(guild.id, 'untimeout', targetId, entry.id)) return;
         await sendGuildLog(guild, 'moderation', 'Timeout Removed', [
-          `**User:** ${fmtUser(user)}${botTag(user)}`,
+          `**User:** ${fmtSubject(user)}`,
           `**Moderator:** ${fmtExecutor(entry.executor)}`,
         ]);
         return;
@@ -109,7 +105,7 @@ export async function handleLoggerAuditLogEntry(entry: any, guild: any) {
       if (!claimLog(guild.id, 'timeout', targetId, entry.id)) return;
       const until = new Date(timeoutChange.new);
       await sendGuildLog(guild, 'moderation', 'Member Timed Out', [
-        `**User:** ${fmtUser(user)}${botTag(user)}`,
+        `**User:** ${fmtSubject(user)}`,
         `**Moderator:** ${fmtExecutor(entry.executor)}`,
         `**Until:** <t:${Math.floor(until.getTime() / 1000)}:F>`,
         `**Reason:** ${entry.reason || 'No reason provided'}`,

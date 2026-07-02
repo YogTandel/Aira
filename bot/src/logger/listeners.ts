@@ -1,7 +1,7 @@
 import { AuditLogEvent, ChannelType, type GuildAuditLogsEntry } from 'discord.js';
 
 import { sendGuildLog } from '@/logger/dispatch';
-import { fmtChannel, fmtExecutor, fmtRole, fmtUser, sanitizeLogContent } from '@/logger/format';
+import { fmtChannel, fmtExecutor, fmtRole, fmtSubject, sanitizeLogContent } from '@/logger/format';
 import { wasModerationLogged, tryClaimModerationLog } from '@/logger/moderation';
 
 export async function handleLoggerMessageDelete(message: any) {
@@ -14,13 +14,13 @@ export async function handleLoggerMessageDelete(message: any) {
       if (!msg) return;
     }
 
-    if (msg.author?.bot) return;
+    if (!msg.author) return;
     const content = msg.content?.trim();
     const hasAttachments = msg.attachments?.size > 0;
     if (!content && !hasAttachments) return;
 
     const lines = [
-      `**User:** ${fmtUser(msg.author)}`,
+      `**User:** ${fmtSubject(msg.author)}`,
       `**Channel:** ${fmtChannel(msg.guild, msg.channel)}`,
       content
         ? `**Content:** ${sanitizeLogContent(content).slice(0, 900)}`
@@ -40,13 +40,13 @@ export async function handleLoggerMessageDelete(message: any) {
 
 export async function handleLoggerMessageUpdate(oldMessage: any, newMessage: any) {
   try {
-    if (!newMessage.guild || newMessage.author?.bot) return;
+    if (!newMessage.guild || !newMessage.author) return;
     const before = oldMessage.content ?? '';
     const after = newMessage.content ?? '';
     if (!before || before === after) return;
 
     await sendGuildLog(newMessage.guild, 'message_edit', 'Message Edited', [
-      `**User:** ${fmtUser(newMessage.author)}`,
+      `**User:** ${fmtSubject(newMessage.author)}`,
       `**Channel:** ${fmtChannel(newMessage.guild, newMessage.channel)}`,
       `**Before:** ${sanitizeLogContent(before).slice(0, 400)}`,
       `**After:** ${sanitizeLogContent(after).slice(0, 400)}`,
@@ -59,10 +59,10 @@ export async function handleLoggerMessageUpdate(oldMessage: any, newMessage: any
 
 export async function handleLoggerVoiceState(oldState: any, newState: any) {
   try {
-    if (!newState.guild || newState.member?.user?.bot) return;
+    if (!newState.guild || !newState.member?.user) return;
 
     const member = newState.member;
-    const userLine = fmtUser(member.user);
+    const userLine = fmtSubject(member.user);
 
     if (!oldState.channelId && newState.channelId) {
       await sendGuildLog(newState.guild, 'voice', 'Voice Joined', [
@@ -94,9 +94,9 @@ export async function handleLoggerVoiceState(oldState: any, newState: any) {
 
 export async function handleLoggerMemberAdd(member: any) {
   try {
-    if (!member.guild || member.user.bot) return;
-    await sendGuildLog(member.guild, 'join', 'Member Joined', [
-      `**User:** ${fmtUser(member.user)}`,
+    if (!member.guild) return;
+    await sendGuildLog(member.guild, 'join', member.user.bot ? 'Bot Joined' : 'Member Joined', [
+      `**User:** ${fmtSubject(member.user)}`,
       `**Account created:** <t:${Math.floor(member.user.createdTimestamp / 1000)}:R>`,
       `**Member count:** ${member.guild.memberCount}`,
     ]);
@@ -107,11 +107,11 @@ export async function handleLoggerMemberAdd(member: any) {
 
 export async function handleLoggerMemberRemove(member: any) {
   try {
-    if (!member.guild || member.user.bot) return;
+    if (!member.guild) return;
     if (wasModerationLogged(member.guild.id, 'kick', member.id)) return;
 
-    await sendGuildLog(member.guild, 'leave', 'Member Left', [
-      `**User:** ${fmtUser(member.user)}`,
+    await sendGuildLog(member.guild, 'leave', member.user.bot ? 'Bot Left' : 'Member Left', [
+      `**User:** ${fmtSubject(member.user)}`,
       `**Member count:** ${member.guild.memberCount}`,
     ]);
   } catch {
@@ -133,7 +133,7 @@ export async function handleLoggerBanAdd(ban: any) {
     );
 
     await sendGuildLog(guild, 'moderation', 'Member Banned', [
-      `**User:** ${fmtUser(ban.user)}${ban.user.bot ? ' `(bot)`' : ''}`,
+      `**User:** ${fmtSubject(ban.user)}`,
       `**Moderator:** ${fmtExecutor(entry?.executor)}`,
       `**Reason:** ${entry?.reason || ban.reason || 'No reason provided'}`,
     ]);
@@ -156,7 +156,7 @@ export async function handleLoggerBanRemove(ban: any) {
     );
 
     await sendGuildLog(guild, 'moderation', 'Member Unbanned', [
-      `**User:** ${fmtUser(ban.user)}${ban.user.bot ? ' `(bot)`' : ''}`,
+      `**User:** ${fmtSubject(ban.user)}`,
       `**Moderator:** ${fmtExecutor(entry?.executor)}`,
     ]);
   } catch {
@@ -166,13 +166,13 @@ export async function handleLoggerBanRemove(ban: any) {
 
 export async function handleLoggerMemberUpdate(oldMember: any, newMember: any) {
   try {
-    if (!newMember.guild || newMember.user.bot) return;
+    if (!newMember.guild) return;
 
     const oldNick = oldMember.nickname ?? oldMember.user.username;
     const newNick = newMember.nickname ?? newMember.user.username;
     if (oldNick !== newNick) {
       await sendGuildLog(newMember.guild, 'member', 'Nickname Changed', [
-        `**User:** ${fmtUser(newMember.user)}`,
+        `**User:** ${fmtSubject(newMember.user)}`,
         `**Before:** ${oldNick}`,
         `**After:** ${newNick}`,
       ]);
@@ -183,14 +183,14 @@ export async function handleLoggerMemberUpdate(oldMember: any, newMember: any) {
 
     if (added.size > 0) {
       await sendGuildLog(newMember.guild, 'member', 'Roles Added', [
-        `**User:** ${fmtUser(newMember.user)}`,
+        `**User:** ${fmtSubject(newMember.user)}`,
         `**Roles:** ${added.map((r: any) => fmtRole(r)).join(', ')}`,
       ]);
     }
 
     if (removed.size > 0) {
       await sendGuildLog(newMember.guild, 'member', 'Roles Removed', [
-        `**User:** ${fmtUser(newMember.user)}`,
+        `**User:** ${fmtSubject(newMember.user)}`,
         `**Roles:** ${removed.map((r: any) => fmtRole(r)).join(', ')}`,
       ]);
     }

@@ -3,12 +3,21 @@ type LogUser = {
   tag?: string;
   username?: string;
   globalName?: string | null;
+  bot?: boolean;
 };
 
 export function fmtUser(user: LogUser) {
   const tag = user.tag ?? user.username ?? user.id;
   const display = user.globalName ?? user.username ?? tag;
   return `\`${display}\` (\`${tag}\`)`;
+}
+
+export function botTag(user?: { bot?: boolean } | null) {
+  return user?.bot ? ' `(bot)`' : '';
+}
+
+export function fmtSubject(user: LogUser) {
+  return `${fmtUser(user)}${botTag(user)}`;
 }
 
 export function fmtChannel(guild: any, channelOrId: string | { id: string; name?: string }) {
