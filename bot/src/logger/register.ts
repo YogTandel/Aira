@@ -15,6 +15,7 @@ import {
   handleLoggerRoleUpdate,
   handleLoggerVoiceState,
 } from '@/logger/listeners';
+import { handleLoggerAuditLogEntry } from '@/logger/moderation';
 
 export function registerLoggerEvents(client: any) {
   client.on('messageDelete', handleLoggerMessageDelete);
@@ -31,6 +32,7 @@ export function registerLoggerEvents(client: any) {
   client.on('roleDelete', handleLoggerRoleDelete);
   client.on('roleUpdate', handleLoggerRoleUpdate);
   client.on('guildUpdate', handleLoggerGuildUpdate);
+  client.on('guildAuditLogEntryCreate', handleLoggerAuditLogEntry);
 
   logger.info('✅ Logger events registered');
 }

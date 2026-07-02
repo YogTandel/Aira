@@ -1,7 +1,8 @@
-import { AuditLogEvent, ChannelType } from 'discord.js';
+import { AuditLogEvent, ChannelType, type GuildAuditLogsEntry } from 'discord.js';
 
 import { sendGuildLog } from '@/logger/dispatch';
 import { fmtChannel, fmtExecutor, fmtRole, fmtUser, sanitizeLogContent } from '@/logger/format';
+import { wasModerationLogged, tryClaimModerationLog } from '@/logger/moderation';
 
 export async function handleLoggerMessageDelete(message: any) {
   try {
@@ -107,24 +108,7 @@ export async function handleLoggerMemberAdd(member: any) {
 export async function handleLoggerMemberRemove(member: any) {
   try {
     if (!member.guild || member.user.bot) return;
-
-    const logs = await member.guild.fetchAuditLogs({ limit: 1, type: AuditLogEvent.MemberKick }).catch(
-      () => null,
-    );
-    const kickEntry = logs?.entries.first();
-    const recentlyKicked =
-      kickEntry &&
-      kickEntry.target?.id === member.id &&
-      Date.now() - kickEntry.createdTimestamp < 5000;
-
-    if (recentlyKicked) {
-      await sendGuildLog(member.guild, 'moderation', 'Member Kicked', [
-        `**User:** ${fmtUser(member.user)}`,
-        `**Moderator:** ${fmtExecutor(kickEntry.executor)}`,
-        `**Reason:** ${kickEntry.reason || 'No reason provided'}`,
-      ]);
-      return;
-    }
+    if (wasModerationLogged(member.guild.id, 'kick', member.id)) return;
 
     await sendGuildLog(member.guild, 'leave', 'Member Left', [
       `**User:** ${fmtUser(member.user)}`,
@@ -137,13 +121,19 @@ export async function handleLoggerMemberRemove(member: any) {
 
 export async function handleLoggerBanAdd(ban: any) {
   try {
+    if (!tryClaimModerationLog(ban.guild.id, 'ban', ban.user.id)) return;
+
     const guild = ban.guild;
-    const logs = await guild.fetchAuditLogs({ limit: 1, type: AuditLogEvent.MemberBanAdd }).catch(
-      () => null,
+    const logs = await guild
+      .fetchAuditLogs({ limit: 5, type: AuditLogEvent.MemberBanAdd })
+      .catch(() => null);
+    const entry = logs?.entries.find(
+      (e: GuildAuditLogsEntry) =>
+        e.targetId === ban.user.id && Date.now() - e.createdTimestamp < 15_000,
     );
-    const entry = logs?.entries.first();
+
     await sendGuildLog(guild, 'moderation', 'Member Banned', [
-      `**User:** ${fmtUser(ban.user)}`,
+      `**User:** ${fmtUser(ban.user)}${ban.user.bot ? ' `(bot)`' : ''}`,
       `**Moderator:** ${fmtExecutor(entry?.executor)}`,
       `**Reason:** ${entry?.reason || ban.reason || 'No reason provided'}`,
     ]);
@@ -154,13 +144,19 @@ export async function handleLoggerBanAdd(ban: any) {
 
 export async function handleLoggerBanRemove(ban: any) {
   try {
+    if (!tryClaimModerationLog(ban.guild.id, 'unban', ban.user.id)) return;
+
     const guild = ban.guild;
-    const logs = await guild.fetchAuditLogs({ limit: 1, type: AuditLogEvent.MemberBanRemove }).catch(
-      () => null,
+    const logs = await guild
+      .fetchAuditLogs({ limit: 5, type: AuditLogEvent.MemberBanRemove })
+      .catch(() => null);
+    const entry = logs?.entries.find(
+      (e: GuildAuditLogsEntry) =>
+        e.targetId === ban.user.id && Date.now() - e.createdTimestamp < 15_000,
     );
-    const entry = logs?.entries.first();
+
     await sendGuildLog(guild, 'moderation', 'Member Unbanned', [
-      `**User:** ${fmtUser(ban.user)}`,
+      `**User:** ${fmtUser(ban.user)}${ban.user.bot ? ' `(bot)`' : ''}`,
       `**Moderator:** ${fmtExecutor(entry?.executor)}`,
     ]);
   } catch {
