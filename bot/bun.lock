@@ -18,7 +18,6 @@
         "musicard": "^3.0.1",
         "pino": "^10.3.1",
         "riffy": "^1.0.12",
-        "riffy-spotify": "^1.0.2",
         "sharp": "^0.34.5",
         "streamifier": "^0.1.1",
         "systeminformation": "^5.31.11",
@@ -502,8 +501,6 @@
     "resolve-pkg-maps": ["resolve-pkg-maps@1.0.0", "", {}, "sha512-seS2Tj26TBVOC2NIc2rOe2y2ZO7efxITtLZcGSOnHHNOQ7CkiUBfw0Iw2ck6xkIhPwLhKNLS8BO+hEpngQlqzw=="],
 
     "riffy": ["riffy@1.0.12", "", { "dependencies": { "jsdom": "^26.0.0", "undici": ">=6.11.1", "ws": "^8.16.0" } }, "sha512-rFVIERWq0FeKINDOTKobUamrvX9m4xdP8NTJfA8thYbLrkOfK6vgZ6UlTjHeBippjFq6xlPv7OGVT2INl6Y0hQ=="],
-
-    "riffy-spotify": ["riffy-spotify@1.0.2", "", { "dependencies": { "riffy": "^1.0.3" } }, "sha512-xc1O0wxqS3XDcW/7q+5JjY3jP+OQycuvMuFdgYhOIuqpifFjen3DZyYkl3bXfDU8SeF+BEeN3zEVhrHGLCiyLg=="],
 
     "rrweb-cssom": ["rrweb-cssom@0.8.0", "", {}, "sha512-guoltQEx+9aMf2gDZ0s62EcV8lsXR+0w8915TC3ITdn2YueuNjdAYh/levpU9nFaoChh9RUS5ZdQMrKfVEN9tw=="],
 

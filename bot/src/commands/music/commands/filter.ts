@@ -41,7 +41,7 @@ export async function run(source: any, filterId: MusicFilterId) {
   }
 
   const player = playerResult.player;
-  applyMusicFilter(player, filterId);
+  await applyMusicFilter(player, filterId);
 
   if (player.message) {
     await player.message

@@ -28,7 +28,7 @@ import { buildSimpleReply } from '@/ui/SimpleUI';
 import { rememberCurrentTrack } from '@/music/trackHistory';
 import { checkEmptyVoiceChannel } from '@/music/voiceMonitor';
 import { getPlayer } from '@/music/utils';
-import { setPlayerVolume } from '@/music/volume';
+import { syncPlayerAudioState } from '@/music/playerControls';
 
 export function registerMusicEvents(client: any) {
   const riffy = client.riffy;
@@ -43,7 +43,7 @@ export function registerMusicEvents(client: any) {
       player.queueEndedByUser = undefined;
 
       rememberCurrentTrack(player, track);
-      setPlayerVolume(player);
+      await syncPlayerAudioState(player);
 
       void setPlayingVoiceStatus(client, player, track);
 

@@ -73,7 +73,7 @@ export async function handleMusicSelect(interaction: any) {
   }
 
   const filterId = interaction.values[0] as MusicFilterId;
-  applyMusicFilter(player, filterId);
+  await applyMusicFilter(player, filterId);
 
   await interaction.update(
     buildNowPlayingControlsOnly(

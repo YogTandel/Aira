@@ -69,18 +69,7 @@ export function adjustVolume(player: any, delta: number) {
   return setPlayerVolume(player, getPlayerVolumePercent(player) + delta);
 }
 
-export function applyMusicFilter(player: any, filterId: MusicFilterId) {
-  if (!player?.filters) return filterId;
-
-  const savedVolume = getPlayerVolumePercent(player);
-  player.filters.clearFilters();
-
-  if (filterId === 'none') {
-    player.activeFilter = null;
-    setPlayerVolume(player, savedVolume);
-    return filterId;
-  }
-
+function applyFilterEffect(player: any, filterId: MusicFilterId) {
   switch (filterId) {
     case 'bassboost':
       player.filters.setBassboost(true, { value: 2 });
@@ -101,11 +90,53 @@ export function applyMusicFilter(player: any, filterId: MusicFilterId) {
       player.filters.setSlowmode(true);
       break;
     default:
-      player.activeFilter = null;
-      return 'none';
+      break;
+  }
+}
+
+async function flushPlayerFilters(player: any) {
+  if (typeof player?.filters?.updateFilters === 'function') {
+    await player.filters.updateFilters();
+  }
+}
+
+/** Reset Lavalink filters + volume so every track starts with consistent audio. */
+export async function syncPlayerAudioState(player: any) {
+  if (!player) return;
+
+  const savedVolume = getPlayerVolumePercent(player);
+  const active = (player.activeFilter ?? null) as MusicFilterId | null;
+
+  if (player.filters?.clearFilters) {
+    await player.filters.clearFilters();
   }
 
+  if (active && active !== 'none') {
+    applyFilterEffect(player, active);
+    player.activeFilter = active;
+    await flushPlayerFilters(player);
+  } else {
+    player.activeFilter = null;
+  }
+
+  setPlayerVolume(player, savedVolume);
+}
+
+export async function applyMusicFilter(player: any, filterId: MusicFilterId) {
+  if (!player?.filters) return filterId;
+
+  const savedVolume = getPlayerVolumePercent(player);
+  await player.filters.clearFilters();
+
+  if (filterId === 'none') {
+    player.activeFilter = null;
+    setPlayerVolume(player, savedVolume);
+    return filterId;
+  }
+
+  applyFilterEffect(player, filterId);
   player.activeFilter = filterId;
+  await flushPlayerFilters(player);
   setPlayerVolume(player, savedVolume);
   return filterId;
 }

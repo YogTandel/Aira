@@ -1,3 +1,11 @@
+# Lavalink 4.2 — aligned with:
+#   https://github.com/lavalink-devs/Lavalink/blob/master/LavalinkServer/application.yml.example
+#   https://github.com/lavalink-devs/youtube-source
+#   https://github.com/topi314/LavaSrc
+#
+# Required .env (bot/.env): LAVALINK_PASSWORD, SPOTIFY_CLIENT_ID, SPOTIFY_CLIENT_SECRET
+# Strongly recommended: YOUTUBE_OAUTH_REFRESH_TOKEN (reduces “bot” / age-restricted failures)
+
 server:
   address: 0.0.0.0
   port: ${LAVALINK_PORT:2333}
@@ -9,28 +17,17 @@ lavalink:
   plugins:
     - dependency: 'dev.lavalink.youtube:youtube-plugin:1.18.1'
       repository: 'https://maven.lavalink.dev/releases'
+      snapshot: false
     - dependency: 'com.github.topi314.lavasrc:lavasrc-plugin:4.8.1'
       repository: 'https://maven.lavalink.dev/releases'
+      snapshot: false
     - dependency: 'com.github.topi314.lavasearch:lavasearch-plugin:1.0.0'
       repository: 'https://maven.lavalink.dev/releases'
-    - dependency: 'com.github.topi314.sponsorblock:sponsorblock-plugin:3.0.1'
-      repository: 'https://maven.lavalink.dev/releases'
+      snapshot: false
   server:
     password: '${LAVALINK_PASSWORD:youshallnotpass}'
-    bufferDurationMs: 400
-    frameBufferDurationMs: 5000
-    playerUpdateInterval: 5
-    readTimeout: 60000
-    requestTimeout: 60000
-    trackStuckThresholdMs: 10000
-    useSeekGhosting: true
-    opusEncodingQuality: 5
-    resamplingQuality: HIGH
-    gcWarnings: true
-    youtubeSearchEnabled: true
-    youtubePlaylistLoadLimit: 6
-    soundcloudSearchEnabled: true
     sources:
+      # Built-in YouTube is deprecated — use youtube-plugin below (must stay false)
       youtube: false
       bandcamp: true
       soundcloud: true
@@ -50,6 +47,27 @@ lavalink:
       rotation: true
       channelMix: true
       lowPass: true
+    nonAllocatingFrameBuffer: false
+    # Official defaults — stable on Oracle ARM (do not lower frameBuffer below 1000)
+    bufferDurationMs: 400
+    frameBufferDurationMs: 5000
+    playerUpdateInterval: 5
+    readTimeout: 60000
+    requestTimeout: 60000
+    trackStuckThresholdMs: 10000
+    useSeekGhosting: true
+    # LOW/MEDIUM saves CPU on free ARM VPS; HIGH can cause pitch/speed glitches
+    opusEncodingQuality: 8
+    resamplingQuality: LOW
+    gcWarnings: true
+    youtubeSearchEnabled: true
+    youtubePlaylistLoadLimit: 6
+    soundcloudSearchEnabled: true
+    soundcloudFilterOutPreviewTracks: true
+    timeouts:
+      connectTimeoutMs: 3000
+      connectionRequestTimeoutMs: 3000
+      socketTimeoutMs: 3000
 
 plugins:
   lavasearch:
@@ -57,12 +75,14 @@ plugins:
       - youtube
       - spotify
   lavasrc:
+    # Spotify/Apple mirror → YouTube. ytmsearch first matches bot search default.
     providers:
-      - 'ytsearch:"%ISRC%"'
+      - 'ytmsearch:"%ISRC%"'
+      - 'ytmsearch:%QUERY%'
       - 'ytsearch:%QUERY%'
     sources:
       spotify: true
-      youtube: true
+      youtube: false
       applemusic: false
       deezer: false
       flowerytts: false
@@ -71,17 +91,20 @@ plugins:
       clientId: '${SPOTIFY_CLIENT_ID:}'
       clientSecret: '${SPOTIFY_CLIENT_SECRET:}'
       countryCode: '${SPOTIFY_COUNTRY_CODE:US}'
+      playlistLoadLimit: 6
+      albumLoadLimit: 6
+      resolveArtistsInSearch: true
   youtube:
     enabled: true
     allowSearch: true
     allowDirectVideoIds: true
     allowDirectPlaylistIds: true
+    # Order matters: MUSIC/ANDROID_VR for search, WEB/WEBEMBEDDED for Opus playback
     clients:
       - MUSIC
-      - WEB
-      - TV
-      - TVHTML5EMBEDDED
       - ANDROID_VR
+      - WEB
+      - WEBEMBEDDED
     oauth:
       enabled: true
       refreshToken: '${YOUTUBE_OAUTH_REFRESH_TOKEN:}'

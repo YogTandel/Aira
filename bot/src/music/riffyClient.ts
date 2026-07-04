@@ -14,7 +14,9 @@ export function setupRiffy(client: any) {
   }));
 
   logger.info(`🎵 Configuring ${nodes.length} Lavalink node(s): ${nodes.map((n) => n.name).join(', ')}`);
-  logger.info('🎵 Spotify links resolve via Lavalink lavasrc (spsearch + direct URLs)');
+  logger.info(
+    `🎵 Search: ${LAVALINK_DEFAULT_SEARCH} via Lavalink LavaSrc (Spotify URLs + spsearch text search)`,
+  );
 
   const riffy = new Riffy(client, nodes, {
     send: (payload: any) => {
