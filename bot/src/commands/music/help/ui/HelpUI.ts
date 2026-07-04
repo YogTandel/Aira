@@ -33,6 +33,7 @@ export function buildMusicHelpUI(client: any, guild: any, user: any, prefix: str
             `> \`/pause\` · \`/resume\` → Pause or resume playback`,
             `> \`/skip\` → Skip the current track`,
             `> \`/stop\` → Stop and clear the queue`,
+            `> \`/clearqueue\` → Clear upcoming tracks (keeps now playing)`,
             `> \`/queue\` → View the upcoming tracks`,
             `> \`/nowplaying\` → Show the current track card`,
             `> \`/volume <0-100>\` → Set playback volume`,

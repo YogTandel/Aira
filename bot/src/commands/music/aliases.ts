@@ -6,6 +6,7 @@ export const MUSIC_ALIASES = {
   skip: ['s', 'sk'],
   stop: ['sp'],
   queue: ['qu'],
+  clearqueue: ['cq', 'clearq'],
   nowplaying: ['now', 'playing'],
   volume: ['vol', 'v'],
   loop: ['lp'],

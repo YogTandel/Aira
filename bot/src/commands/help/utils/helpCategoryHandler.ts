@@ -140,6 +140,7 @@ const CATEGORY_COMMANDS: Record<string, string[]> = {
     'skip',
     'stop',
     'queue',
+    'clearqueue',
     'nowplaying',
     'volume',
     'loop',

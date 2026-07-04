@@ -54,6 +54,11 @@ const music: BotCommand[] = [
     usage: '/stop',
   },
   {
+    name: 'clearqueue',
+    description: 'Remove all upcoming tracks from the queue without stopping the current song.',
+    usage: '/clearqueue',
+  },
+  {
     name: 'queue',
     description: 'View the current music queue with track positions.',
     usage: '/queue',
