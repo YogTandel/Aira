@@ -14,7 +14,7 @@ const { MeltBS } = require(path.join(musicardRoot, 'dist/Theme/BaseStructure.js'
   MeltBS: (options: Record<string, unknown>) => string;
 };
 
-import { FALLBACK_ART, normalizeAlbumArt } from '@/music/albumArt';
+import { FALLBACK_ART, loadCanvasArt, loadCanvasCover, normalizeAlbumArt } from '@/music/albumArt';
 import { fitCanvasText } from '@/music/canvasText';
 import { getMeltPalette, type MeltPalette } from '@/music/cardPalettes';
 import type { MusicCardMode } from '@/music/themes';
@@ -63,47 +63,11 @@ function roundRect(
 }
 
 async function loadArt(source: string, fallback: string) {
-  try {
-    return await loadImage(
-      await cropImage({
-        imagePath: source,
-        width: 397,
-        height: 397,
-        borderRadius: 110,
-      }),
-    );
-  } catch {
-    return await loadImage(
-      await cropImage({
-        imagePath: fallback,
-        width: 397,
-        height: 397,
-        borderRadius: 110,
-      }),
-    );
-  }
+  return loadCanvasArt(source, fallback, 397, 110);
 }
 
 async function loadBlurBackground(source: string, fallback: string) {
-  try {
-    return await loadImage(
-      await cropImage({
-        imagePath: source,
-        width: CANVAS_W,
-        height: CANVAS_H,
-        borderRadius: 140,
-      }),
-    );
-  } catch {
-    return await loadImage(
-      await cropImage({
-        imagePath: fallback,
-        width: CANVAS_W,
-        height: CANVAS_H,
-        borderRadius: 140,
-      }),
-    );
-  }
+  return loadCanvasCover(source, fallback, CANVAS_W, CANVAS_H, 140);
 }
 
 async function loadMeltStructure(input: MeltBlurInput, palette: MeltPalette) {

@@ -1,6 +1,7 @@
 import sharp from 'sharp';
 import { Client } from 'discord.js';
 import { logger } from '@/utils/logger';
+import { refreshPanelForProfile } from '@/music/panel';
 
 interface Job {
   client: Client;
@@ -236,6 +237,10 @@ async function executeJob(job: Job) {
     retryCount.delete(job.guildId);
 
     logger.info('✅ Profile applied');
+
+    if (job.avatarUrl !== undefined || job.name !== undefined) {
+      await refreshPanelForProfile(job.client, job.guildId).catch(() => null);
+    }
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : 'Unknown error';
 

@@ -5,6 +5,7 @@ import { botProfiles } from '@/db/schema';
 import { MessageFlags } from 'discord.js';
 import { buildcustomizeContainer } from '@/commands/customize/ui/buildUI';
 import { resetGuildProfile } from '@/commands/customize/utils/resetGuildProfile';
+import { refreshPanelForProfile } from '@/music/panel';
 
 export async function execute(interaction: any) {
   await interaction.deferReply();
@@ -14,6 +15,7 @@ export async function execute(interaction: any) {
 
   await db.delete(botProfiles).where(eq(botProfiles.guildId, guildId));
   await resetGuildProfile(client, guildId);
+  await refreshPanelForProfile(client, guildId).catch(() => null);
 
   return interaction.editReply({
     components: [buildcustomizeContainer(client, {}, `${icons.tick} Profile Removed`)],
@@ -29,6 +31,7 @@ export async function executePrefix(message: any) {
 
   await db.delete(botProfiles).where(eq(botProfiles.guildId, guildId));
   await resetGuildProfile(client, guildId);
+  await refreshPanelForProfile(client, guildId).catch(() => null);
 
   return message.reply({
     components: [buildcustomizeContainer(client, {}, `${icons.tick} Profile Removed`)],

@@ -22,14 +22,22 @@ export async function getBotProfile(guildId: string) {
 }
 
 /**
- * Get best avatar (custom → fallback bot)
+ * Get best avatar (custom guild avatar → custom URL → global bot avatar)
  */
-export function getBotAvatar(client: any, profile?: any) {
-  if (profile?.avatarUrl && profile.avatarUrl.startsWith('http')) {
-    return profile.avatarUrl;
+export function getBotAvatar(client: any, profile?: any, guild?: any) {
+  const member = guild?.members?.me;
+
+  if (profile?.avatarUrl) {
+    if (member?.avatar) {
+      return member.displayAvatarURL({ size: 512, extension: 'png', forceStatic: true });
+    }
+
+    if (profile.avatarUrl.startsWith('http')) {
+      return profile.avatarUrl;
+    }
   }
 
-  return client.user.displayAvatarURL({ size: 512 });
+  return client.user.displayAvatarURL({ size: 512, extension: 'png', forceStatic: true });
 }
 
 /**

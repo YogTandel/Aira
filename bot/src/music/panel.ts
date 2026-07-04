@@ -18,7 +18,8 @@ export const MUSIC_PANEL_CHANNEL_NAME = 'aira-music';
 export async function renderIdlePanelCard(client: any, guildId: string) {
   const { theme, mode } = await getMusicSettings(guildId);
   const profile = await getBotProfile(guildId);
-  const albumArt = getBotAvatar(client, profile);
+  const guild = client.guilds.cache.get(guildId);
+  const albumArt = getBotAvatar(client, profile, guild);
 
   return renderMusicCard(
     theme,
@@ -187,4 +188,9 @@ export async function refreshPanelForTheme(client: any, guildId: string) {
   }
 
   return syncPanelIdle(client, guildId);
+}
+
+/** Re-render panel after customize profile changes (avatar/name). */
+export async function refreshPanelForProfile(client: any, guildId: string) {
+  return refreshPanelForTheme(client, guildId);
 }
