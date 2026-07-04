@@ -36,6 +36,8 @@ services:
       SENTRY_DSN: ''
       SENTRY_ENVIRONMENT: ''
       _JAVA_OPTIONS: '-Xms512m -Xmx2g'
+      LAVALINK_PORT: '2333'
+      LAVALINK_PASSWORD: '${LAVALINK_PASSWORD:-youshallnotpass}'
       YOUTUBE_OAUTH_REFRESH_TOKEN: '${YOUTUBE_OAUTH_REFRESH_TOKEN:-}'
     volumes:
       - ./lavalink/application.yml:/opt/Lavalink/application.yml:ro
@@ -74,6 +76,7 @@ services:
       LAVALINK_HOST: lavalink
       LAVALINK_PORT: 2333
       LAVALINK_SECURE: 'false'
+      LAVALINK_PASSWORD: '${LAVALINK_PASSWORD:-youshallnotpass}'
     networks:
       - aira
     mem_limit: 768m
