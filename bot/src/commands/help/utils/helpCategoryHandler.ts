@@ -12,6 +12,10 @@ import {
 } from 'discord.js';
 import { icons } from '@/utils/icons';
 import { getBotAvatar } from '@/utils/getBotProfile';
+import {
+  SUPPORT_SERVER_URL,
+  WEBSITE_URL,
+} from '@/commands/utility/invite/utils/links';
 import { buildHelpSelectMenuRows } from '@/commands/help/ui/helpCategories';
 
 /**
@@ -257,13 +261,12 @@ export function buildCategoryCommandListUI(
       .setLabel('Support Server')
       .setStyle(ButtonStyle.Link)
       .setEmoji({ id: '1494922150627381339', name: 'server' })
-      .setURL(`https://discord.gg/DgVYYukE83t`),
+      .setURL(SUPPORT_SERVER_URL),
     new ButtonBuilder()
-      .setDisabled(true)
-      .setLabel('Comming Soon: Website')
+      .setLabel('Website')
       .setStyle(ButtonStyle.Link)
       .setEmoji({ id: '1494922376734052393', name: 'website' })
-      .setURL(`https://your-site.com`),
+      .setURL(WEBSITE_URL),
   );
 
   return [container, outsideRow];

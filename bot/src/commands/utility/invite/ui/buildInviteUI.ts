@@ -12,7 +12,7 @@ import {
 
 import { icons } from '@/utils/icons';
 import { getBotAvatar } from '@/utils/getBotProfile';
-import { buildBotInviteUrl, SUPPORT_SERVER_URL } from '@/commands/utility/invite/utils/links';
+import { buildBotInviteUrl, SUPPORT_SERVER_URL, WEBSITE_URL } from '@/commands/utility/invite/utils/links';
 
 function formatGreeting(user: any, botName: string, mentionUser: boolean) {
   const name = mentionUser
@@ -74,6 +74,11 @@ export function buildInviteUI(client: any, user: any, profile?: any, mentionUser
           .setLabel('Support Server')
           .setStyle(ButtonStyle.Link)
           .setURL(SUPPORT_SERVER_URL)
+          .setEmoji(icons.earlysupporter),
+        new ButtonBuilder()
+          .setLabel('Website')
+          .setStyle(ButtonStyle.Link)
+          .setURL(WEBSITE_URL)
           .setEmoji(icons.website),
       ),
     )

@@ -14,7 +14,7 @@ import {
 import { env } from '@/config/env';
 import { icons } from '@/utils/icons';
 import { getBotAvatar, getBotBanner } from '@/utils/getBotProfile';
-import { buildBotInviteUrl, SUPPORT_SERVER_URL } from '@/commands/utility/invite/utils/links';
+import { buildBotInviteUrl, SUPPORT_SERVER_URL, WEBSITE_URL } from '@/commands/utility/invite/utils/links';
 
 function formatUptime() {
   const seconds = Math.floor(process.uptime());
@@ -90,6 +90,11 @@ export function buildDevInviteUI(client: any, user: any, profile?: any) {
           .setLabel('Support Server')
           .setStyle(ButtonStyle.Link)
           .setURL(SUPPORT_SERVER_URL),
+        new ButtonBuilder()
+          .setLabel('Website')
+          .setStyle(ButtonStyle.Link)
+          .setURL(WEBSITE_URL)
+          .setEmoji(icons.website),
       ),
     )
     .addSeparatorComponents(

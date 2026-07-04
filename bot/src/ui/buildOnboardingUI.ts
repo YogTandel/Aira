@@ -12,6 +12,12 @@ import {
   StringSelectMenuBuilder,
 } from 'discord.js';
 
+import {
+  SUPPORT_SERVER_URL,
+  WEBSITE_COMMANDS_URL,
+  WEBSITE_URL,
+} from '@/commands/utility/invite/utils/links';
+
 export function buildOnboardingUI(client: any, guild: any, prefix: string, disabled = false) {
   const container = new ContainerBuilder()
     .addMediaGalleryComponents(
@@ -34,10 +40,9 @@ export function buildOnboardingUI(client: any, guild: any, prefix: string, disab
         )
         .setButtonAccessory(
           new ButtonBuilder()
-            .setDisabled(true)
-            .setLabel('Comming Soon: Dashboard ')
+            .setLabel('Website')
             .setStyle(ButtonStyle.Link)
-            .setURL(`https://your-dashboard.com`),
+            .setURL(WEBSITE_URL),
         ),
     )
     .addSeparatorComponents(
@@ -53,7 +58,7 @@ export function buildOnboardingUI(client: any, guild: any, prefix: string, disab
           new ButtonBuilder()
             .setLabel('View Commands')
             .setStyle(ButtonStyle.Link)
-            .setURL('https://your-site.com/commands'),
+            .setURL(WEBSITE_COMMANDS_URL),
         ),
     )
     .addSeparatorComponents(
@@ -97,16 +102,15 @@ export function buildOnboardingUI(client: any, guild: any, prefix: string, disab
     )
     .addTextDisplayComponents(
       new TextDisplayBuilder().setContent(
-        `❓ **Support**: Need help? [Join Support](https://discord.gg/DgVYYukE83)`,
+        `❓ **Support**: Need help? [Join Support](${SUPPORT_SERVER_URL})`,
       ),
     );
 
   const outsideRow = new ActionRowBuilder<ButtonBuilder>().addComponents(
     new ButtonBuilder()
-      .setDisabled(true)
-      .setLabel('Comming Soon: Dashboard')
+      .setLabel('Website')
       .setStyle(ButtonStyle.Link)
-      .setURL(`https://your-dashboard.com/login?guild=${guild.id}`),
+      .setURL(WEBSITE_URL),
   );
 
   return [container, outsideRow];
@@ -158,7 +162,7 @@ export function buildDMUI(client: any, guild: any, prefix: string) {
           new ButtonBuilder()
             .setLabel('Support Server')
             .setStyle(ButtonStyle.Link)
-            .setURL('https://discord.gg/DgVYYukE83'),
+            .setURL(SUPPORT_SERVER_URL),
         ),
     )
     .addSeparatorComponents(
@@ -170,10 +174,9 @@ export function buildDMUI(client: any, guild: any, prefix: string) {
 
   const outsideRow = new ActionRowBuilder<ButtonBuilder>().addComponents(
     new ButtonBuilder()
-      .setDisabled(true)
-      .setLabel('Comming Soon: Dashboard')
+      .setLabel('Website')
       .setStyle(ButtonStyle.Link)
-      .setURL(`https://your-dashboard.com`),
+      .setURL(WEBSITE_URL),
   );
   return [container, outsideRow];
 }

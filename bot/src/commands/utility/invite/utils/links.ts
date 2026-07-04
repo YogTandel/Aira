@@ -1,6 +1,8 @@
 import { env } from '@/config/env';
 
 export const SUPPORT_SERVER_URL = 'https://discord.gg/DgVYYukE83';
+export const WEBSITE_URL = 'https://airahq.vercel.app';
+export const WEBSITE_COMMANDS_URL = `${WEBSITE_URL}/commands`;
 
 /** Administrator permissions — matches existing onboarding / mention flows */
 const INVITE_PERMISSIONS = '8';

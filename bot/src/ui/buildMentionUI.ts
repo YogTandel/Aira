@@ -9,6 +9,8 @@ import {
   SeparatorSpacingSize,
 } from 'discord.js';
 
+import { buildBotInviteUrl, SUPPORT_SERVER_URL, WEBSITE_URL } from '@/commands/utility/invite/utils/links';
+
 export function buildMentionUI(client: any, message: any, prefix: string) {
   const user = message.author;
   const guild = message.guild;
@@ -65,7 +67,25 @@ export function buildMentionUI(client: any, message: any, prefix: string) {
             new ButtonBuilder()
               .setLabel('Support Server')
               .setStyle(ButtonStyle.Link)
-              .setURL('https://discord.gg/DgVYYukE83'),
+              .setURL(SUPPORT_SERVER_URL),
+          ),
+      )
+
+      /**
+       * 🌐 WEBSITE
+       */
+      .addSectionComponents(
+        new SectionBuilder()
+          .addTextDisplayComponents(
+            new TextDisplayBuilder().setContent(
+              `### Website\nBrowse commands, features & docs`,
+            ),
+          )
+          .setButtonAccessory(
+            new ButtonBuilder()
+              .setLabel('Website')
+              .setStyle(ButtonStyle.Link)
+              .setURL(WEBSITE_URL),
           ),
       )
 
@@ -83,9 +103,7 @@ export function buildMentionUI(client: any, message: any, prefix: string) {
             new ButtonBuilder()
               .setLabel('Invite Me')
               .setStyle(ButtonStyle.Link)
-              .setURL(
-                `https://discord.com/oauth2/authorize?client_id=${client.user.id}&permissions=8&scope=bot`,
-              ),
+              .setURL(buildBotInviteUrl(client.user.id)),
           ),
       )
   );

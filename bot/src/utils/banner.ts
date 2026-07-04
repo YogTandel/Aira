@@ -1,6 +1,10 @@
 import boxen from 'boxen';
 import chalk from 'chalk';
 import { env } from '@/config/env';
+import {
+  SUPPORT_SERVER_URL,
+  WEBSITE_URL,
+} from '@/commands/utility/invite/utils/links';
 import { logger } from '@/utils/logger';
 
 function plainBanner(): string {
@@ -14,8 +18,8 @@ function plainBanner(): string {
     '',
     '  🚀 Aira Bot',
     '  Developer: sm0kii',
-    '  Website: https://your-site.com',
-    '  Discord: https://discord.gg/DgVYYukE83',
+    `  Website: ${WEBSITE_URL}`,
+    `  Discord: ${SUPPORT_SERVER_URL}`,
   ].join('\n');
 }
 
@@ -33,8 +37,8 @@ export async function showBanner() {
   const content = `
 🚀 Aira Bot
 Developer: sm0kii
-Website: https://your-site.com
-Discord: https://discord.gg/DgVYYukE83
+Website: ${WEBSITE_URL}
+Discord: ${SUPPORT_SERVER_URL}
   `.trim();
 
   const box = boxen(`${title}\n${content}`, {
@@ -68,8 +72,8 @@ Discord: https://discord.gg/DgVYYukE83
     const coloredContent = [
       chalk.bold.white('🚀 Aira Bot'),
       chalk.gray('Developer: ') + chalk.white('sm0kii'),
-      chalk.gray('Website: ') + chalk.cyan('https://your-site.com'),
-      chalk.gray('Discord: ') + chalk.blue('https://discord.gg/DgVYYukE83'),
+      chalk.gray('Website: ') + chalk.cyan(WEBSITE_URL),
+      chalk.gray('Discord: ') + chalk.blue(SUPPORT_SERVER_URL),
     ].join('\n');
 
     const devBox = boxen(`${gradientTitle}\n${coloredContent}`, {
