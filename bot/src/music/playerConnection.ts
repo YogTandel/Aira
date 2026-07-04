@@ -5,13 +5,13 @@ export function isPlayerConnected(player: any) {
   return Boolean(player?.connected);
 }
 
-export async function waitForPlayerConnection(player: any, timeoutMs = 8000) {
+export async function waitForPlayerConnection(player: any, timeoutMs = 4000) {
   if (!player) return false;
   if (isPlayerConnected(player)) return true;
 
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
-    await new Promise((resolve) => setTimeout(resolve, 150));
+    await new Promise((resolve) => setTimeout(resolve, 50));
     if (isPlayerConnected(player)) return true;
   }
 
@@ -30,8 +30,8 @@ export function destroyGuildPlayer(client: any, guildId: string) {
 }
 
 /**
- * Riffy needs VOICE_STATE_UPDATE + VOICE_SERVER_UPDATE before play().
- * Wait, then recreate the connection once if the player is stuck.
+ * Riffy play() already waits for voice credentials and node confirmation.
+ * Only retry once if the first attempt races a fresh connection.
  */
 export async function startPlayerPlayback(
   client: any,
@@ -43,24 +43,28 @@ export async function startPlayerPlayback(
   let active = player;
 
   for (let attempt = 0; attempt < 2; attempt++) {
-    if (await waitForPlayerConnection(active, attempt === 0 ? 5000 : 8000)) {
-      try {
-        await active.play();
-        return { ok: true as const, player: active };
-      } catch (err: any) {
-        const message = err?.message ?? String(err);
-        if (!message.includes('not initiated') && !message.includes('connection')) {
-          throw err;
-        }
-        logger.warn(`[Music] play() before voice ready (attempt ${attempt + 1}): ${message}`);
+    try {
+      await active.play();
+      return { ok: true as const, player: active };
+    } catch (err: any) {
+      const message = err?.message ?? String(err);
+      if (
+        !message.includes('not initiated') &&
+        !message.includes('connection') &&
+        !message.includes('Queue is empty')
+      ) {
+        throw err;
       }
-    } else {
-      logger.warn(`[Music] Voice connection not ready (attempt ${attempt + 1}) for guild ${guildId}`);
-    }
 
-    destroyGuildPlayer(client, guildId);
-    active = getOrCreateMusicPlayer(client, guildId, voiceChannelId, textChannelId);
-    if (!active) break;
+      logger.warn(`[Music] play() before voice ready (attempt ${attempt + 1}): ${message}`);
+
+      if (attempt === 0) {
+        destroyGuildPlayer(client, guildId);
+        active = getOrCreateMusicPlayer(client, guildId, voiceChannelId, textChannelId);
+        if (!active) break;
+        await waitForPlayerConnection(active, 2500);
+      }
+    }
   }
 
   destroyGuildPlayer(client, guildId);

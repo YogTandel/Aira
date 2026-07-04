@@ -28,6 +28,7 @@ import { buildSimpleReply } from '@/ui/SimpleUI';
 import { rememberCurrentTrack } from '@/music/trackHistory';
 import { checkEmptyVoiceChannel } from '@/music/voiceMonitor';
 import { getPlayer } from '@/music/utils';
+import { setPlayerVolume } from '@/music/volume';
 
 export function registerMusicEvents(client: any) {
   const riffy = client.riffy;
@@ -42,11 +43,14 @@ export function registerMusicEvents(client: any) {
       player.queueEndedByUser = undefined;
 
       rememberCurrentTrack(player, track);
+      setPlayerVolume(player);
 
-      await enrichTrackFromSpotify(track);
-      await setPlayingVoiceStatus(client, player, track);
+      void setPlayingVoiceStatus(client, player, track);
 
-      const settings = await getMusicSettings(player.guildId);
+      const settingsPromise = getMusicSettings(player.guildId);
+      void enrichTrackFromSpotify(track);
+
+      const settings = await settingsPromise;
       const panelMode = isMusicPanelChannel(settings, player.textChannel);
       const guildHasPanel = hasMusicPanel(settings);
 

@@ -53,8 +53,8 @@ export async function run(source: any) {
     return source.reply(buildSimpleReply(`${icons.cross} Could not join voice channel.`, true));
   }
 
-  await waitForPlayerConnection(player, 6000);
-  await setIdleVoiceStatus(client, player);
+  await waitForPlayerConnection(player, 3000);
+  void setIdleVoiceStatus(client, player);
 
   return source.reply(
     buildSimpleReply(`${icons.music} Joined **${voice.channel.name}**.`, false),

@@ -81,8 +81,8 @@ const SEARCH_ALIASES: Record<string, SearchPlatform> = {
 };
 
 function resolveSearchPlatform(): SearchPlatform {
-  const raw = (process.env.LAVALINK_SEARCH_PLATFORM || 'spsearch').toLowerCase().trim();
-  return SEARCH_ALIASES[raw] ?? 'spsearch';
+  const raw = (process.env.LAVALINK_SEARCH_PLATFORM || 'ytmsearch').toLowerCase().trim();
+  return SEARCH_ALIASES[raw] ?? 'ytmsearch';
 }
 
 export const LAVALINK_DEFAULT_SEARCH = resolveSearchPlatform();

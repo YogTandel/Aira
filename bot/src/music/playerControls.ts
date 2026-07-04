@@ -1,3 +1,5 @@
+import { getPlayerVolumePercent, setPlayerVolume } from '@/music/volume';
+
 export type LoopMode = 'none' | 'track' | 'queue';
 
 export type MusicFilterId =
@@ -43,7 +45,7 @@ export function getLoopLabel(loop: LoopMode) {
 export function getPlayerControlState(player: any): MusicPlayerControlState {
   return {
     paused: Boolean(player?.paused),
-    volume: player?.volume ?? 100,
+    volume: getPlayerVolumePercent(player),
     loop: (player?.loop ?? 'none') as LoopMode,
     isAutoplay: Boolean(player?.isAutoplay),
     activeFilter: (player?.activeFilter ?? null) as MusicFilterId | null,
@@ -64,24 +66,24 @@ export function toggleAutoplay(player: any) {
 }
 
 export function adjustVolume(player: any, delta: number) {
-  const next = Math.max(0, Math.min(100, (player.volume ?? 100) + delta));
-  player.setVolume(next);
-  return next;
+  return setPlayerVolume(player, getPlayerVolumePercent(player) + delta);
 }
 
 export function applyMusicFilter(player: any, filterId: MusicFilterId) {
   if (!player?.filters) return filterId;
 
+  const savedVolume = getPlayerVolumePercent(player);
   player.filters.clearFilters();
 
   if (filterId === 'none') {
     player.activeFilter = null;
+    setPlayerVolume(player, savedVolume);
     return filterId;
   }
 
   switch (filterId) {
     case 'bassboost':
-      player.filters.setBassboost(true, { value: 3 });
+      player.filters.setBassboost(true, { value: 2 });
       break;
     case 'nightcore':
       player.filters.setNightcore(true);
@@ -104,5 +106,6 @@ export function applyMusicFilter(player: any, filterId: MusicFilterId) {
   }
 
   player.activeFilter = filterId;
+  setPlayerVolume(player, savedVolume);
   return filterId;
 }

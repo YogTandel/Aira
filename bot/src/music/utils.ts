@@ -1,5 +1,6 @@
 import { icons } from '@/utils/icons';
 import { buildSimpleReply } from '@/ui/SimpleUI';
+import { DEFAULT_PLAYER_VOLUME } from '@/music/volume';
 
 export function formatTrackTime(ms: number) {
   const totalSeconds = Math.max(0, Math.round(ms / 1000));
@@ -51,6 +52,7 @@ export function getOrCreateMusicPlayer(
     voiceChannel: voiceChannelId,
     textChannel: textChannelId,
     deaf: true,
+    defaultVolume: DEFAULT_PLAYER_VOLUME,
   });
 }
 

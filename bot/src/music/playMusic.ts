@@ -64,10 +64,14 @@ export async function playMusicFromQuery(options: {
   if (!activePlayer) return { ok: false, reason: 'no_player' };
 
   const multiUrls = extractMusicUrls(query);
-  const resolutions =
+  const resolveTask =
     multiUrls.length > 1
-      ? await resolveAllMusicQueries(riffy, query, requester)
-      : [await resolveMusicQuery(riffy, query, requester)];
+      ? resolveAllMusicQueries(riffy, query, requester)
+      : resolveMusicQuery(riffy, query, requester).then((result) => [result]);
+
+  const panelTask = usePanelMessage ? fetchPanelMessage(client, guildId) : Promise.resolve(null);
+
+  const [resolutions, panelMessage] = await Promise.all([resolveTask, panelTask]);
 
   const successes = resolutions.filter((r) => r.ok);
 
@@ -76,18 +80,15 @@ export async function playMusicFromQuery(options: {
     return mapResolveReason(failed?.reason ?? 'empty');
   }
 
-  if (usePanelMessage) {
-    const panelMessage = await fetchPanelMessage(client, guildId);
-    if (panelMessage) activePlayer.message = panelMessage;
-  }
+  if (panelMessage) activePlayer.message = panelMessage;
 
   activePlayer.isAutoplay = false;
 
   const isAlreadyPlaying = activePlayer.playing || activePlayer.paused || Boolean(activePlayer.current);
   if (isAlreadyPlaying && activePlayer.current) {
-    await setPlayingVoiceStatus(client, activePlayer, activePlayer.current);
+    void setPlayingVoiceStatus(client, activePlayer, activePlayer.current);
   } else if (!isAlreadyPlaying) {
-    await setIdleVoiceStatus(client, activePlayer);
+    void setIdleVoiceStatus(client, activePlayer);
   }
 
   let totalAdded = 0;
@@ -106,7 +107,7 @@ export async function playMusicFromQuery(options: {
   }
 
   if (!totalAdded) {
-    await setIdleVoiceStatus(client, activePlayer);
+    void setIdleVoiceStatus(client, activePlayer);
     activePlayer.destroy();
     return { ok: false, reason: 'empty' };
   }
@@ -122,7 +123,7 @@ export async function playMusicFromQuery(options: {
 
     if (!playback.ok) {
       logger.error('[Music] player.play failed: voice connection not ready');
-      await setIdleVoiceStatus(client, activePlayer);
+      void setIdleVoiceStatus(client, activePlayer);
       return { ok: false, reason: 'play_failed' };
     }
 

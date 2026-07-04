@@ -11,6 +11,7 @@ import { fetchPanelMessage } from '@/music/panel';
 import { getPlayerControlState } from '@/music/playerControls';
 import { renderMusicCard } from '@/music/musicardRender';
 import { formatTrackTime } from '@/music/utils';
+import { getPlayerVolumePercent } from '@/music/volume';
 import { logger } from '@/utils/logger';
 
 const UPDATE_INTERVAL_MS = 10_000;
@@ -59,7 +60,7 @@ export function trackInfoToCardInput(player: any, track: any): NowPlayingTrackIn
     timeStart: formatTrackTime(position),
     timeEnd: formatTrackTime(lengthMs),
     progressBar: progressPercent,
-    volumeBar: player?.volume ?? 100,
+    volumeBar: getPlayerVolumePercent(player),
   };
 }
 

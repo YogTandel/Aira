@@ -1,0 +1,19 @@
+/** Lavalink volume: 100 = normal full level; values above 100 amplify further (max 1000). */
+export const DEFAULT_PLAYER_VOLUME = 100;
+export const MAX_PLAYER_VOLUME = 100;
+
+export function clampPlayerVolume(value: number) {
+  if (!Number.isFinite(value)) return DEFAULT_PLAYER_VOLUME;
+  return Math.max(0, Math.min(MAX_PLAYER_VOLUME, Math.round(value)));
+}
+
+export function getPlayerVolumePercent(player: any) {
+  return clampPlayerVolume(player?.volume ?? DEFAULT_PLAYER_VOLUME);
+}
+
+export function setPlayerVolume(player: any, volume?: number) {
+  if (!player?.setVolume) return DEFAULT_PLAYER_VOLUME;
+  const clamped = clampPlayerVolume(volume ?? player.volume ?? DEFAULT_PLAYER_VOLUME);
+  player.setVolume(clamped);
+  return clamped;
+}

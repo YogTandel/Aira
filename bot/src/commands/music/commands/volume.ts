@@ -1,6 +1,7 @@
 import { icons } from '@/utils/icons';
 import { buildSimpleReply } from '@/ui/SimpleUI';
 import { assertPlayer, assertSameVoice, assertVoice } from '@/music/utils';
+import { setPlayerVolume } from '@/music/volume';
 
 export async function run(source: any, amount: number) {
   const member = source.member ?? source.guild?.members?.cache?.get(source.user?.id ?? source.author?.id);
@@ -15,7 +16,7 @@ export async function run(source: any, amount: number) {
   const same = assertSameVoice(member, playerResult.player);
   if (!same.ok) return source.reply(same.error);
 
-  playerResult.player.setVolume(amount);
+  setPlayerVolume(playerResult.player, amount);
 
   return source.reply(
     buildSimpleReply(`${icons.music} Volume set to **${amount}%**.`, false),
