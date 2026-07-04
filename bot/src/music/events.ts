@@ -163,18 +163,45 @@ export function registerMusicEvents(client: any) {
     );
 
     const settings = await getMusicSettings(player.guildId);
-    if (isMusicPanelChannel(settings, player.textChannel)) return;
+    const panelMode = isMusicPanelChannel(settings, player.textChannel);
 
-    const channel = client.channels.cache.get(player.textChannel);
-    if (channel?.isTextBased?.()) {
-      await channel
-        .send(
-          buildSimpleReply(
-            `${icons.cross} Failed to play **${track?.info?.title ?? 'that track'}**. Skipping…`,
-            false,
-          ),
-        )
-        .catch(() => null);
+    if (!panelMode) {
+      const channel = client.channels.cache.get(player.textChannel);
+      if (channel?.isTextBased?.()) {
+        await channel
+          .send(
+            buildSimpleReply(
+              `${icons.cross} Failed to play **${track?.info?.title ?? 'that track'}**. Skipping…`,
+              false,
+            ),
+          )
+          .catch(() => null);
+      }
+    } else if (hasMusicPanel(settings)) {
+      await syncPanelIdle(client, player.guildId).catch(() => null);
+    }
+
+    if (player.queue?.length > 0) {
+      try {
+        player.stop();
+      } catch {
+        // riffy may auto-advance on error
+      }
+      return;
+    }
+
+    await setIdleVoiceStatus(client, player);
+    if (hasMusicPanel(settings)) {
+      await syncPanelIdle(client, player.guildId).catch(() => null);
+    }
+  });
+
+  riffy.on('trackStuck', async (player: any, track: any) => {
+    logger.warn(`[Music] track stuck in ${player.guildId}: ${track?.info?.title ?? 'unknown'}`);
+    try {
+      player.stop();
+    } catch {
+      // ignore
     }
   });
 }

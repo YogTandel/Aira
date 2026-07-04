@@ -99,8 +99,11 @@ plugins:
     allowSearch: true
     allowDirectVideoIds: true
     allowDirectPlaylistIds: true
-    # Order matters: MUSIC/ANDROID_VR for search, WEB/WEBEMBEDDED for Opus playback
+    # Query order: IOS/MWEB/TV often work when WEB fails; OAuth still required for many tracks.
     clients:
+      - IOS
+      - MWEB
+      - TV
       - MUSIC
       - ANDROID_VR
       - WEB
@@ -108,7 +111,7 @@ plugins:
     oauth:
       enabled: true
       refreshToken: '${YOUTUBE_OAUTH_REFRESH_TOKEN:}'
-      skipInitialization: true
+      # Do NOT set skipInitialization without a refresh token — OAuth never completes and playback fails.
     remoteCipher:
       url: 'https://cipher.kikkia.dev/'
       userAgent: 'lavalink-server'

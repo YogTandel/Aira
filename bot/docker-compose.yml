@@ -36,6 +36,7 @@ services:
       SENTRY_DSN: ''
       SENTRY_ENVIRONMENT: ''
       _JAVA_OPTIONS: '-Xms512m -Xmx2g'
+      YOUTUBE_OAUTH_REFRESH_TOKEN: '${YOUTUBE_OAUTH_REFRESH_TOKEN:-}'
     volumes:
       - ./lavalink/application.yml:/opt/Lavalink/application.yml:ro
     networks:

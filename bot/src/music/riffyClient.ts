@@ -18,6 +18,12 @@ export function setupRiffy(client: any) {
     `🎵 Search: ${LAVALINK_DEFAULT_SEARCH} via Lavalink LavaSrc (Spotify URLs + spsearch text search)`,
   );
 
+  if (!process.env.YOUTUBE_OAUTH_REFRESH_TOKEN?.trim()) {
+    logger.warn(
+      '🎵 YOUTUBE_OAUTH_REFRESH_TOKEN is not set — YouTube playback will fail for most tracks. Run: bun run youtube:oauth',
+    );
+  }
+
   const riffy = new Riffy(client, nodes, {
     send: (payload: any) => {
       const guild = client.guilds.cache.get(payload.d.guild_id);
