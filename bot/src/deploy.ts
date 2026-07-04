@@ -2,6 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import 'dotenv/config';
 import { env } from '@/config/env';
+import { formatDiscordApiError } from '@/utils/formatError';
 import { logger } from '@/utils/logger';
 import { REST, Routes } from 'discord.js';
 
@@ -17,11 +18,9 @@ function loadCommands() {
       const fullPath = path.join(dir, item);
       const stat = fs.statSync(fullPath);
 
-      // 📁 if folder → check for index.ts
       if (stat.isDirectory()) {
         const indexPath = path.join(fullPath, 'index.ts');
 
-        // Check if index.ts exists in this folder
         if (fs.existsSync(indexPath)) {
           try {
             delete require.cache[require.resolve(indexPath)];
@@ -32,7 +31,6 @@ function loadCommands() {
             } else {
               const json = command.data.toJSON();
 
-              // 🔥 VALIDATION
               if (!json.name || !json.description) {
                 logger.error(`❌ INVALID COMMAND → ${indexPath}`);
                 logger.debug('Invalid command JSON', json);
@@ -45,13 +43,11 @@ function loadCommands() {
             logger.error(`Failed loading ${indexPath}`, err);
           }
         } else {
-          // No index.ts in this folder → recurse into subdirectories
           readDir(fullPath);
         }
         continue;
       }
 
-      // Skip all files (index.ts should only be loaded from folders)
       if (item !== 'index.ts') continue;
       logger.debug(`⏭️  Skipping ${fullPath}`);
     }
@@ -63,6 +59,7 @@ function loadCommands() {
 async function deploy() {
   try {
     logger.info('🚀 Starting command deployment...');
+    logger.info(`📋 Application ID: ${env.CLIENT_ID}`);
 
     loadCommands();
 
@@ -74,7 +71,11 @@ async function deploy() {
 
     logger.info(`✅ Reloaded ${commands.length} commands`);
   } catch (err) {
-    logger.error('❌ Reload failed:', err);
+    const detail = formatDiscordApiError(err);
+    logger.error(
+      `❌ Command deploy failed: ${detail.message}${detail.code ? ` (code ${detail.code})` : ''}`,
+      detail,
+    );
   }
 }
 

@@ -1,5 +1,6 @@
 import pino from 'pino';
 import chalk, { type ChalkInstance } from 'chalk';
+import { sanitizeLogMeta } from '@/utils/formatError';
 
 // ─── Custom level definitions ────────────────────────────────────────────────
 const customLevels = {
@@ -65,13 +66,7 @@ function prettyMeta(obj: object, indent = '    '): string {
 
 // ─── Normalize any meta to a plain object ────────────────────────────────────
 function normalizeMeta(meta: unknown): object | undefined {
-  if (meta === undefined || meta === null) return undefined;
-  if (meta instanceof Error) return { err: meta };
-  if (typeof meta === 'object') return meta as object;
-  if (typeof meta === 'string' || typeof meta === 'number' || typeof meta === 'boolean') {
-    return { value: meta };
-  }
-  return { value: String(meta) };
+  return sanitizeLogMeta(meta);
 }
 
 // ─── Format the header line ───────────────────────────────────────────────────
