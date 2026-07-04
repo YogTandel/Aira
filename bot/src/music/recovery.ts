@@ -19,7 +19,7 @@ export function isMusicSystemReady(client: any) {
   return musicBootComplete && getConnectedLavalinkNodes(client).length > 0;
 }
 
-export async function waitForMusicBoot(client: any, timeoutMs = 30_000) {
+export async function waitForMusicBoot(client: any, timeoutMs = 90_000) {
   await ensureMusicRecovery(client);
 
   if (isMusicSystemReady(client)) return true;

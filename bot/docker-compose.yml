@@ -39,6 +39,7 @@ services:
       YOUTUBE_OAUTH_REFRESH_TOKEN: '${YOUTUBE_OAUTH_REFRESH_TOKEN:-}'
     volumes:
       - ./lavalink/application.yml:/opt/Lavalink/application.yml:ro
+      - lavalink-plugins:/opt/Lavalink/plugins
     networks:
       - aira
     healthcheck:
@@ -47,10 +48,10 @@ services:
           'CMD-SHELL',
           'bash -c "exec 3<>/dev/tcp/127.0.0.1/2333"',
         ]
-      interval: 10s
-      timeout: 5s
-      retries: 18
-      start_period: 120s
+      interval: 5s
+      timeout: 3s
+      retries: 24
+      start_period: 90s
     mem_limit: 2560m
 
   aira-bot:
@@ -62,8 +63,9 @@ services:
     depends_on:
       redis:
         condition: service_started
+      # Bot starts immediately; Riffy connects when Lavalink is up (see waitForMusicBoot).
       lavalink:
-        condition: service_healthy
+        condition: service_started
     env_file:
       - .env
     environment:
@@ -97,3 +99,4 @@ networks:
 
 volumes:
   redis-data:
+  lavalink-plugins:
