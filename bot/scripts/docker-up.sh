@@ -3,8 +3,11 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-echo "==> Starting Aira stack (redis, lavalink, bot, dozzle)..."
-docker compose up -d --build redis lavalink aira-bot dozzle
+echo "==> Starting Aira stack..."
+docker compose up -d redis dozzle
+echo "==> Recreating Lavalink (plugin volume permission fix)..."
+docker compose up -d --force-recreate lavalink
+docker compose up -d --build aira-bot
 
 echo ""
 echo "==> Container status:"

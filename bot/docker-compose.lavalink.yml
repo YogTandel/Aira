@@ -9,6 +9,8 @@ services:
     image: ghcr.io/lavalink-devs/lavalink:4.2.2
     container_name: aira-lavalink
     restart: always
+    user: root
+    entrypoint: ['/bin/sh', '/opt/Lavalink/docker-entrypoint.sh']
     ports:
       - '127.0.0.1:${LAVALINK_PORT:-2333}:2333'
     env_file:
@@ -24,7 +26,9 @@ services:
       YOUTUBE_OAUTH_REFRESH_TOKEN: '${YOUTUBE_OAUTH_REFRESH_TOKEN:-}'
     volumes:
       - ./lavalink/application.yml:/opt/Lavalink/application.yml:ro
+      - ./lavalink/docker-entrypoint.sh:/opt/Lavalink/docker-entrypoint.sh:ro
       - lavalink-plugins:/opt/Lavalink/plugins
+      - lavalink-logs:/opt/Lavalink/logs
     healthcheck:
       test: ['CMD-SHELL', 'wget -q -O- http://127.0.0.1:2333/version || exit 1']
       interval: 10s
@@ -35,3 +39,4 @@ services:
 
 volumes:
   lavalink-plugins:
+  lavalink-logs:
