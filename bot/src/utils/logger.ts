@@ -1,6 +1,4 @@
 import pino from 'pino';
-import { env } from '@/config/env';
-import { Logtail } from '@logtail/node';
 import chalk, { type ChalkInstance } from 'chalk';
 
 // ─── Custom level definitions ────────────────────────────────────────────────
@@ -34,8 +32,6 @@ function getTimestamp(): string {
 }
 
 // ─── Pretty-print meta object (like pino-pretty) ─────────────────────────────
-// Renders each top-level key on its own indented line.
-// Nested objects/arrays get JSON-formatted with indentation.
 function prettyMeta(obj: object, indent = '    '): string {
   const lines: string[] = [];
 
@@ -87,20 +83,12 @@ function formatHeader(level: LogLevel, message: string): string {
   return `${timestamp} ${levelStr} ${pid}: ${color(message)}`;
 }
 
-// ─── Pino instance (production structured JSON to stdout) ────────────────────
+// ─── Pino instance (production structured JSON to stdout → Dozzle) ─────────────
 const pinoInstance = pino({
   customLevels,
   useOnlyCustomLevels: false,
   level: process.env.LOG_LEVEL ?? 'debug',
 });
-
-// ─── Logtail / Better Stack instance (production only) ───────────────────────
-const logtail: Logtail | null =
-  env.NODE_ENV === 'production' && env.LOGTAIL_SOURCE_TOKEN && env.LOGTAIL_INGESTION_HOST
-    ? new Logtail(env.LOGTAIL_SOURCE_TOKEN, {
-        endpoint: `https://${env.LOGTAIL_INGESTION_HOST}`,
-      })
-    : null;
 
 // ─── Write handler ───────────────────────────────────────────────────────────
 function write(level: LogLevel, message: string, meta?: unknown): void {
@@ -114,32 +102,6 @@ function write(level: LogLevel, message: string, meta?: unknown): void {
 
   if (process.env.NODE_ENV === 'production') {
     (pinoInstance[level] as pino.LogFn)(normalized ?? {}, message);
-
-    // Also send to Better Stack if configured
-    if (logtail) {
-      try {
-        const ctx = (normalized ?? {}) as Record<string, unknown>;
-        const logtailMap: Record<
-          string,
-          (msg: string, ctx?: Record<string, unknown>) => Promise<any>
-        > = {
-          error: (m, c) => logtail.error(m, c),
-          warn: (m, c) => logtail.warn(m, c),
-          info: (m, c) => logtail.info(m, c),
-          success: (m, c) => logtail.info(m, c), // map custom 'success' level to info
-          debug: (m, c) => logtail.debug(m, c),
-        };
-        logtailMap[level]?.(message, ctx);
-
-        // Flush immediately for error and warn so they show up in Better Stack ASAP
-        if (level === 'error' || level === 'warn') {
-          logtail.flush().catch(() => {});
-        }
-      } catch {
-        // Logtail errors are non-fatal
-      }
-    }
-
     return;
   }
 
@@ -161,5 +123,3 @@ export const logger = {
   success: (msg: string, meta?: unknown) => write('success', msg, meta),
   debug: (msg: string, meta?: unknown) => write('debug', msg, meta),
 } as const;
-
-export { logtail };

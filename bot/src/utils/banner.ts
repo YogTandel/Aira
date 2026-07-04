@@ -45,7 +45,7 @@ Discord: https://discord.gg/DgVYYukE83
     align: 'center',
   });
 
-  // ── Production: send plain-text banner via logger so Better Stack sees it ─
+  // ── Production: plain-text banner via logger (stdout → Dozzle) ─
   if (env.NODE_ENV === 'production') {
     logger.info('\n' + plainBanner());
     return;
