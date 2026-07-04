@@ -1,16 +1,10 @@
 # Aira full stack — bot + Lavalink + Redis + Dozzle (production VPS)
 #
-#   docker compose up -d --build
-#   docker compose logs -f
-#   docker compose down
+#   docker compose up -d --build          # all 4 services
+#   docker compose ps                     # must show aira-lavalink
+#   docker compose logs -f lavalink
 #
-# Dozzle (log viewer) — one-time login setup:
-#   1. Set DOZZLE_USERNAME and DOZZLE_PASSWORD in .env
-#   2. bun run docker:setup-dozzle
-#   3. Open http://YOUR_VPS_IP:8080 and sign in
-#
-# Lavalink connects over the internal Docker network (service name: lavalink).
-# .env LAVALINK_HOST=localhost is for non-Docker dev; compose overrides it below.
+# Dozzle: http://YOUR_VPS_IP:8080
 
 name: aira
 
@@ -29,15 +23,19 @@ services:
   lavalink:
     image: ghcr.io/lavalink-devs/lavalink:4.2.2
     container_name: aira-lavalink
-    restart: unless-stopped
+    restart: always
     env_file:
       - .env
     environment:
       SENTRY_DSN: ''
       SENTRY_ENVIRONMENT: ''
-      _JAVA_OPTIONS: '-Xms512m -Xmx2g'
+      # Heap must stay below mem_limit — 2g heap + 2560m limit = OOM kill (container vanishes)
+      _JAVA_OPTIONS: '-Xms256m -Xmx1024m'
       LAVALINK_PORT: '2333'
       LAVALINK_PASSWORD: '${LAVALINK_PASSWORD:-youshallnotpass}'
+      SPOTIFY_CLIENT_ID: '${SPOTIFY_CLIENT_ID:-}'
+      SPOTIFY_CLIENT_SECRET: '${SPOTIFY_CLIENT_SECRET:-}'
+      SPOTIFY_COUNTRY_CODE: '${SPOTIFY_COUNTRY_CODE:-US}'
       YOUTUBE_OAUTH_REFRESH_TOKEN: '${YOUTUBE_OAUTH_REFRESH_TOKEN:-}'
     volumes:
       - ./lavalink/application.yml:/opt/Lavalink/application.yml:ro
@@ -45,16 +43,12 @@ services:
     networks:
       - aira
     healthcheck:
-      test:
-        [
-          'CMD-SHELL',
-          'bash -c "exec 3<>/dev/tcp/127.0.0.1/2333"',
-        ]
-      interval: 5s
-      timeout: 3s
-      retries: 24
-      start_period: 90s
-    mem_limit: 2560m
+      test: ['CMD-SHELL', 'wget -q -O- http://127.0.0.1:2333/version || exit 1']
+      interval: 10s
+      timeout: 5s
+      retries: 18
+      start_period: 120s
+    mem_limit: 1536m
 
   aira-bot:
     build:
@@ -65,7 +59,6 @@ services:
     depends_on:
       redis:
         condition: service_started
-      # Bot starts immediately; Riffy connects when Lavalink is up (see waitForMusicBoot).
       lavalink:
         condition: service_started
     env_file:
@@ -74,7 +67,7 @@ services:
       NODE_ENV: production
       REDIS_URL: redis://redis:6379
       LAVALINK_HOST: lavalink
-      LAVALINK_PORT: 2333
+      LAVALINK_PORT: '2333'
       LAVALINK_SECURE: 'false'
       LAVALINK_PASSWORD: '${LAVALINK_PASSWORD:-youshallnotpass}'
     networks:

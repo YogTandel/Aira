@@ -50,7 +50,7 @@
     "lavalink": "bun run scripts/lavalink.ts start",
     "lavalink:java": "bun run scripts/lavalink.ts start java",
     "lavalink:download": "bun run scripts/lavalink.ts download",
-    "docker:up": "docker compose up -d --build",
+    "docker:up": "bash scripts/docker-up.sh",
     "docker:down": "docker compose down",
     "docker:logs": "docker compose logs -f",
     "docker:setup-dozzle": "bash scripts/setup-dozzle.sh",
