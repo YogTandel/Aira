@@ -2,6 +2,7 @@ import 'dotenv/config';
 import { Client, GatewayDispatchEvents, GatewayIntentBits } from 'discord.js';
 
 import { env } from '@/config/env';
+import { initDb } from '@/db';
 import { isManagerBot, isWorkerBot } from '@/config/botRole';
 import { logger } from '@/utils/logger';
 import { registerEvents } from '@/events';
@@ -157,7 +158,12 @@ async function shutdown(signal: string) {
 process.on('SIGINT', () => void shutdown('SIGINT'));
 process.on('SIGTERM', () => void shutdown('SIGTERM'));
 
-client.login(env.TOKEN).catch((err) => {
+async function start() {
+  await initDb();
+  await client.login(env.TOKEN);
+}
+
+start().catch((err) => {
   Sentry.captureException(err);
-  sendErrorLog(err, 'Login Failed');
+  sendErrorLog(err, 'Startup Failed');
 });
