@@ -3,7 +3,7 @@ import { buildQueueReply } from '@/music/queueDisplay';
 import { shufflePlayerQueue } from '@/music/shuffleQueue';
 import { playPreviousTrack } from '@/music/trackHistory';
 import { stopPlaybackClearQueue } from '@/music/voiceMonitor';
-import { setIdleVoiceStatus } from '@/music/voiceChannelStatus';
+import { setIdleVoiceStatus, setPlayingVoiceStatus } from '@/music/voiceChannelStatus';
 import {
   adjustVolume,
   applyMusicFilter,
@@ -75,9 +75,11 @@ export async function handleFleetControl(client: any, command: Extract<FleetComm
     switch (action) {
       case 'pause':
         player.pause(true);
+        if (player.current) void setPlayingVoiceStatus(client, player, player.current);
         break;
       case 'resume':
         player.pause(false);
+        if (player.current) void setPlayingVoiceStatus(client, player, player.current);
         break;
       case 'skip': {
         const isLast = !player.queue?.length;

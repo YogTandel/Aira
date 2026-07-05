@@ -6,7 +6,7 @@ import {
 } from '@/commands/music/ui/buildNowPlayingUI';
 import { normalizeAlbumArt } from '@/music/albumArt';
 import { getEnrichedTrackInfo } from '@/music/spotifyApi';
-import { getMusicSettings } from '@/music/db/musicDb';
+import { getMusicSettings, isFleetMusicPanel } from '@/music/db/musicDb';
 import { fetchPanelMessage } from '@/music/panel';
 import { getPlayerControlState } from '@/music/playerControls';
 import { isWorkerBot } from '@/config/botRole';
@@ -144,6 +144,9 @@ export function startNowPlayingUpdater(player: any, client: any) {
     try {
       if (!player.current || player.paused) return;
 
+      const settings = await getMusicSettings(player.guildId);
+      if (isFleetMusicPanel(settings)) return;
+
       const musicard = await renderNowPlayingCard(player, player.current);
       const payload = buildNowPlayingEditPayload(musicard, player, activeControls(player));
 
@@ -152,7 +155,6 @@ export function startNowPlayingUpdater(player: any, client: any) {
         cacheMusicard(player.message.id, musicard);
       }
 
-      const settings = await getMusicSettings(player.guildId);
       if (
         settings.panelMessageId &&
         player.message?.id !== settings.panelMessageId

@@ -5,6 +5,7 @@ import { env } from '@/config/env';
 import { formatDiscordApiError } from '@/utils/formatError';
 import { logger } from '@/utils/logger';
 import { REST, Routes } from 'discord.js';
+import { data as workerInfoData } from '@/commands/worker/info';
 
 const commands: any[] = [];
 
@@ -56,10 +57,23 @@ function loadCommands() {
   readDir(basePath);
 }
 
+async function deployWorkerCommands() {
+  logger.info('🚀 Deploying worker slash command (/info)...');
+  logger.info(`📋 Application ID: ${env.CLIENT_ID}`);
+
+  const rest = new REST({ version: '10' }).setToken(env.TOKEN);
+
+  await rest.put(Routes.applicationCommands(env.CLIENT_ID), {
+    body: [workerInfoData.toJSON()],
+  });
+
+  logger.info('✅ Worker /info command deployed');
+}
+
 async function deploy() {
   try {
     if (env.SKIP_COMMAND_DEPLOY) {
-      logger.info('⏭️ Skipping command deploy (worker bot)');
+      await deployWorkerCommands();
       return;
     }
 

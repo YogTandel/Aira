@@ -7,7 +7,7 @@ import { getMusicSettings, isFleetMusicPanel } from '@/music/db/musicDb';
 import type { FleetEvent } from '@/music/fleet/protocol';
 import { fleetEvtPattern, fleetEvtChannel } from '@/music/fleet/protocol';
 import { resolveFleetResult } from '@/music/fleet/publish';
-import { updateFleetSlot, markStaleSlotsIdle } from '@/music/fleet/state';
+import { updateFleetSlot, markStaleSlotsIdle, getFleetState } from '@/music/fleet/state';
 import { renderMasterPanel } from '@/music/fleet/masterPanel';
 import { endLiveLyricsForWorker } from '@/music/lyrics/liveLyrics';
 import { playerLabel } from '@/music/fleet/guildWorkers';
@@ -38,6 +38,18 @@ function schedulePanelRefresh(client: any, guildId: string) {
 async function handleFleetEvent(client: any, event: FleetEvent) {
   if (event.type === 'WORKER_STATE') {
     await updateFleetSlot(event.guildId, event.slot);
+
+    const settings = await getMusicSettings(event.guildId);
+    if (!isFleetMusicPanel(settings)) return;
+
+    const isIdle = event.slot.status === 'idle' || !event.slot.trackTitle;
+    if (isIdle) {
+      await renderMasterPanel(client, event.guildId).catch((err: unknown) =>
+        logger.error('[Fleet] panel idle refresh error:', err),
+      );
+      return;
+    }
+
     schedulePanelRefresh(client, event.guildId);
     return;
   }
@@ -140,6 +152,24 @@ export async function startManagerFleetListener(client: any) {
       });
     }
   }, 30_000);
+
+  setInterval(() => {
+    for (const guild of client.guilds.cache.values()) {
+      void (async () => {
+        const settings = await getMusicSettings(guild.id);
+        if (!isFleetMusicPanel(settings)) return;
+
+        const state = await getFleetState(guild.id);
+        const playing = state.slots.some(
+          (slot) =>
+            slot.trackTitle && (slot.status === 'playing' || slot.status === 'paused'),
+        );
+        if (!playing) return;
+
+        await renderMasterPanel(client, guild.id).catch(() => null);
+      })();
+    }
+  }, 3_000);
 }
 
 export async function stopManagerFleetListener() {

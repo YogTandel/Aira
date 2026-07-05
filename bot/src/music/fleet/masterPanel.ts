@@ -64,7 +64,11 @@ function resolvePanelWorkerId(
 }
 
 export function isSlotControllable(slot: FleetSlot | null | undefined) {
-  return Boolean(slot && slot.status !== 'idle' && slot.voiceChannelId);
+  return Boolean(
+    slot?.trackTitle &&
+      slot.voiceChannelId &&
+      (slot.status === 'playing' || slot.status === 'paused'),
+  );
 }
 
 async function resolvePresentWorkers(client: any, guildId: string) {

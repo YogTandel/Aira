@@ -3,7 +3,7 @@ import { buildQueueReply } from '@/music/queueDisplay';
 import { shufflePlayerQueue } from '@/music/shuffleQueue';
 import { playPreviousTrack } from '@/music/trackHistory';
 import { stopPlaybackClearQueue } from '@/music/voiceMonitor';
-import { setIdleVoiceStatus } from '@/music/voiceChannelStatus';
+import { setIdleVoiceStatus, setPlayingVoiceStatus } from '@/music/voiceChannelStatus';
 import {
   adjustVolume,
   applyMusicFilter,
@@ -11,7 +11,7 @@ import {
   type MusicFilterId,
 } from '@/music/playerControls';
 import { toggleFavorite } from '@/music/favorites';
-import { isStay247Enabled } from '@/music/db/musicDb';
+import { isStay247Enabled, isFleetMusicPanel, getMusicSettings } from '@/music/db/musicDb';
 import { getPlayer } from '@/music/utils';
 import { isManagerBot } from '@/config/botRole';
 import { buildFleetSlotFromPlayer, buildIdleFleetSlot } from '@/music/fleet/workerState';
@@ -21,7 +21,7 @@ import { logger } from '@/utils/logger';
 
 const SEEK_STEP_MS = 10_000;
 const VOLUME_STEP = 10;
-const FLEET_STATE_INTERVAL_MS = 5_000;
+const FLEET_STATE_INTERVAL_MS = 3_000;
 
 export async function publishManagerFleetState(client: any, guildId: string) {
   if (!isManagerBot()) return;
@@ -47,9 +47,31 @@ export function startWorkerFleetStateUpdater(player: any, client: any) {
 
   player._fleetStateTimer = setInterval(() => {
     if (!player?.connected) return;
+    if (player.current && (player.playing || player.paused)) {
+      void setPlayingVoiceStatus(client, player, player.current);
+    }
     void import('@/music/fleet/workerControl').then(({ syncFleetPlayerState }) =>
       syncFleetPlayerState(client, player.guildId).catch(() => null),
     );
+  }, FLEET_STATE_INTERVAL_MS);
+}
+
+/** Main Aira slot 0 — keep Redis + fleet panel progress in sync. */
+export function startManagerFleetStateUpdater(player: any, client: any) {
+  stopFleetStateUpdater(player);
+
+  player._fleetStateTimer = setInterval(() => {
+    if (!player?.connected) return;
+    if (player.current && (player.playing || player.paused)) {
+      void setPlayingVoiceStatus(client, player, player.current);
+    }
+    void publishManagerFleetState(client, player.guildId);
+    void (async () => {
+      const settings = await getMusicSettings(player.guildId);
+      if (!isFleetMusicPanel(settings)) return;
+      const { renderMasterPanel } = await import('@/music/fleet/masterPanel');
+      await renderMasterPanel(client, player.guildId, '0').catch(() => null);
+    })();
   }, FLEET_STATE_INTERVAL_MS);
 }
 
@@ -74,9 +96,11 @@ export async function handleManagerFleetControl(
     switch (action) {
       case 'pause':
         player.pause(true);
+        if (player.current) void setPlayingVoiceStatus(client, player, player.current);
         break;
       case 'resume':
         player.pause(false);
+        if (player.current) void setPlayingVoiceStatus(client, player, player.current);
         break;
       case 'skip': {
         const isLast = !player.queue?.length;

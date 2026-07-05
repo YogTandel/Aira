@@ -102,6 +102,11 @@ export async function syncPanelPlaying(player: any, client: any, track?: any) {
   const settings = await getMusicSettings(player.guildId);
   if (!hasMusicPanel(settings)) return false;
 
+  if (isFleetMusicPanel(settings)) {
+    const { renderMasterPanel } = await import('@/music/fleet/masterPanel');
+    return renderMasterPanel(client, player.guildId, '0');
+  }
+
   const message = await fetchPanelMessage(client, player.guildId);
   if (!message) return false;
 

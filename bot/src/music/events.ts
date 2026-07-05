@@ -5,6 +5,7 @@ import {
 import {
   getMusicSettings,
   hasMusicPanel,
+  isFleetMusicPanel,
   isMusicPanelChannel,
   isStay247Enabled,
 } from '@/music/db/musicDb';
@@ -24,8 +25,10 @@ import { syncFleetPlayerState } from '@/music/fleet/workerControl';
 import {
   publishManagerFleetState,
   stopFleetStateUpdater,
+  startManagerFleetStateUpdater,
   startWorkerFleetStateUpdater,
 } from '@/music/fleet/managerFleetControl';
+import { renderMasterPanel } from '@/music/fleet/masterPanel';
 import { prefetchLyricsForSlot } from '@/music/lyrics/fetchLyricsForTrack';
 import {
   setIdleVoiceStatus,
@@ -44,9 +47,6 @@ export function registerMusicEvents(client: any) {
 
   riffy.on('trackStart', async (player: any, track: any) => {
     try {
-      const channel = client.channels.cache.get(player.textChannel);
-      if (!channel?.isTextBased?.()) return;
-
       stopNowPlayingUpdater(player);
       player.queueEndedByUser = undefined;
 
@@ -54,8 +54,6 @@ export function registerMusicEvents(client: any) {
       await syncPlayerAudioState(player);
 
       void setPlayingVoiceStatus(client, player, track);
-
-      const settingsPromise = getMusicSettings(player.guildId);
       void enrichTrackFromSpotify(track);
 
       if (isWorkerBot()) {
@@ -77,13 +75,27 @@ export function registerMusicEvents(client: any) {
         return;
       }
 
+      const settings = await getMusicSettings(player.guildId);
+      const guildHasPanel = hasMusicPanel(settings);
+      const fleetPanel = isFleetMusicPanel(settings);
+
       if (isManagerBot() && isFleetMode()) {
         void publishManagerFleetState(client, player.guildId);
       }
 
-      const settings = await settingsPromise;
+      if (fleetPanel && guildHasPanel) {
+        const panelMessage = await fetchPanelMessage(client, player.guildId);
+        if (panelMessage) player.message = panelMessage;
+        await renderMasterPanel(client, player.guildId, '0');
+        startManagerFleetStateUpdater(player, client);
+        await checkEmptyVoiceChannel(client, player.guildId);
+        return;
+      }
+
+      const channel = client.channels.cache.get(player.textChannel);
+      if (!channel?.isTextBased?.()) return;
+
       const panelMode = isMusicPanelChannel(settings, player.textChannel);
-      const guildHasPanel = hasMusicPanel(settings);
 
       if (panelMode) {
         const panelMessage = await fetchPanelMessage(client, player.guildId);
@@ -131,7 +143,6 @@ export function registerMusicEvents(client: any) {
 
       if (isWorkerBot()) {
         stopFleetStateUpdater(player);
-        void syncFleetPlayerState(client, player.guildId);
         const stay247 = await isStay247Enabled(player.guildId);
         if (player.isAutoplay === true) {
           player.autoplay(player);
@@ -139,22 +150,26 @@ export function registerMusicEvents(client: any) {
         }
         await setIdleVoiceStatus(client, player);
         await checkEmptyVoiceChannel(client, player.guildId);
+        await syncFleetPlayerState(client, player.guildId);
         if (!stay247 && getPlayer(client, player.guildId)) {
           player.destroy();
         }
+        await syncFleetPlayerState(client, player.guildId);
         return;
       }
+
+      stopFleetStateUpdater(player);
 
       const settings = await getMusicSettings(player.guildId);
       const panelMode = isMusicPanelChannel(settings, player.textChannel);
       const guildHasPanel = hasMusicPanel(settings);
 
-      if (guildHasPanel) {
-        await syncPanelIdle(client, player.guildId);
+      if (isManagerBot() && isFleetMode()) {
+        await publishManagerFleetState(client, player.guildId);
       }
 
-      if (isManagerBot() && isFleetMode()) {
-        void publishManagerFleetState(client, player.guildId);
+      if (guildHasPanel) {
+        await syncPanelIdle(client, player.guildId);
       }
 
       const stay247 = await isStay247Enabled(player.guildId);

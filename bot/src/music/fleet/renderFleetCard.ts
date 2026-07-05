@@ -83,10 +83,13 @@ export async function buildFleetPlayReplyPayload(
 
   const musicard = await renderFleetSlotMusicard(client, guildId, slot);
   const controlState = fleetSlotToControlState(slot);
+  const controllable = Boolean(
+    slot.trackTitle && (slot.status === 'playing' || slot.status === 'paused'),
+  );
 
   return {
     files: [{ attachment: musicard, name: 'nowplaying.png' }],
-    components: buildFleetControlRows(workerId, controlState, false),
+    components: buildFleetControlRows(workerId, controlState, !controllable),
   };
 }
 

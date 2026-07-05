@@ -2,7 +2,6 @@ import { icons } from '@/utils/icons';
 import { buildSimpleReply } from '@/ui/SimpleUI';
 import { buildPlaySuccessPayload } from '@/music/ui/buildPlaylistUI';
 import { isFleetMode, isManagerBot } from '@/config/botRole';
-import { buildFleetPlayReplyPayload } from '@/music/fleet/renderFleetCard';
 import { renderMasterPanel } from '@/music/fleet/masterPanel';
 import { isMusicUrl, searchMusicSuggestions } from '@/music/resolve';
 import { playErrorText, playMusicFromMember } from '@/music/playMusic';
@@ -35,15 +34,15 @@ async function playQuery(source: any, query: string, requester: any) {
     if (isManagerBot() && isFleetMode() && result.workerId) {
       void renderMasterPanel(source.client, source.guild.id, result.workerId).catch(() => null);
 
-      const cardPayload = await buildFleetPlayReplyPayload(
-        source.client,
-        source.guild.id,
-        result.workerId,
-      );
-
-      if (cardPayload) {
-        return isSlash ? source.editReply(cardPayload) : source.reply(cardPayload);
+      let message: string;
+      if (result.type === 'playlist') {
+        message = `${icons.music} Added **${result.count}** track${result.count === 1 ? '' : 's'}${result.title ? ` from **${result.title}**` : ''} on ${result.workerId === '0' ? 'Main Aira' : `Player ${result.workerId}`}.`;
+      } else {
+        message = `${icons.music} Added **${result.title}** to the queue on ${result.workerId === '0' ? 'Main Aira' : `Player ${result.workerId}`}.`;
       }
+
+      const payload = buildSimpleReply(message, false);
+      return isSlash ? source.editReply(payload) : source.reply(payload);
     }
 
     let message: string;

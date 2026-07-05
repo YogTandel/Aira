@@ -1,4 +1,5 @@
 import { logger } from '@/utils/logger';
+import { getEnrichedTrackInfo } from '@/music/spotifyApi';
 
 export const IDLE_VOICE_STATUS = 'Use /play to play music';
 
@@ -26,8 +27,9 @@ export async function setVoiceChannelStatus(
 }
 
 export async function setPlayingVoiceStatus(client: any, player: any, track: any) {
-  const title = track?.info?.title ?? 'Unknown Track';
-  const artist = track?.info?.author;
+  const info = getEnrichedTrackInfo(track);
+  const title = info?.title ?? track?.info?.title ?? 'Unknown Track';
+  const artist = info?.author ?? track?.info?.author;
   await setVoiceChannelStatus(client, player?.voiceChannel, formatVoiceStatus(title, artist));
 }
 

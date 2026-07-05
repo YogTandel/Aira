@@ -30,6 +30,7 @@ import {
   handleWorkerFleetGuildJoin,
   handleWorkerFleetGuildLeave,
 } from '@/music/fleet/guildLog';
+import * as workerInfo from '@/commands/worker/info';
 
 initSentry();
 
@@ -128,6 +129,17 @@ if (isManagerBot()) {
   client.on('guildDelete', (guild) => handleGuildDelete(client, guild));
 } else {
   logger.info(`🎵 Worker ${env.WORKER_ID} — music-only mode`);
+
+  client.on('interactionCreate', async (interaction) => {
+    if (!interaction.isChatInputCommand()) return;
+    if (interaction.commandName !== workerInfo.data.name) return;
+    try {
+      await workerInfo.execute(interaction);
+    } catch (err) {
+      logger.error('[Worker] /info error:', err);
+    }
+  });
+
   client.on('guildCreate', (guild) => void handleWorkerFleetGuildJoin(client, guild));
   client.on('guildDelete', (guild) => void handleWorkerFleetGuildLeave(client, guild));
 }

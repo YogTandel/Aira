@@ -8,6 +8,7 @@ import {
   MessageFlags,
 } from 'discord.js';
 import { env } from '@/config/env';
+import { isWorkerBot } from '@/config/botRole';
 import { LAVALINK_DEFAULT_SEARCH, lavalinkNodes } from '@/config/lavalink';
 import { icons } from '@/utils/icons';
 import { logger } from '@/utils/logger';
@@ -26,7 +27,7 @@ const CHANNELS = {
  *  SEND HELPER (MULTI CHANNEL)
  */
 async function send(client: any, container: ContainerBuilder, channelId: string) {
-  if (!channelId?.trim()) return;
+  if (!channelId?.trim() || isWorkerBot()) return;
 
   try {
     const channel =
