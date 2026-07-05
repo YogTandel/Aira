@@ -5,7 +5,8 @@ import { buildSimpleReply } from '@/ui/SimpleUI';
 import { icons } from '@/utils/icons';
 import { getFleetState } from '@/music/fleet/state';
 import { fleetControl } from '@/music/fleet/router';
-import { renderMasterPanel, isSlotControllable } from '@/music/fleet/masterPanel';
+import { syncFleetPlayingUi } from '@/music/fleet/syncFleetPlayingUi';
+import { isSlotControllable } from '@/music/fleet/masterPanel';
 import type { WorkerId } from '@/music/fleet/types';
 import { playerLabel } from '@/music/fleet/guildWorkers';
 import { buildPlaylistSelectRow } from '@/music/ui/buildPlaylistUI';
@@ -145,7 +146,10 @@ export async function handleFleetMusicButton(interaction: any) {
     client: interaction.client,
   });
 
-  await renderMasterPanel(interaction.client, interaction.guild.id, workerId);
+  await syncFleetPlayingUi(interaction.client, interaction.guild.id, {
+    workerId,
+    forceImage: action === 'skip' || action === 'previous' || action === 'replay' || action === 'stop',
+  });
   return true;
 }
 
@@ -157,7 +161,10 @@ export async function handleFleetMusicSelect(interaction: any) {
   if (id === 'music:fleet:slot') {
     const workerId = interaction.values[0] as WorkerId;
     await interaction.deferUpdate();
-    await renderMasterPanel(interaction.client, interaction.guild.id, workerId);
+    await syncFleetPlayingUi(interaction.client, interaction.guild.id, {
+      workerId,
+      forceImage: true,
+    });
     return true;
   }
 

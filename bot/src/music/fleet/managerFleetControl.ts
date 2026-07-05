@@ -11,12 +11,14 @@ import {
   type MusicFilterId,
 } from '@/music/playerControls';
 import { toggleFavorite } from '@/music/favorites';
-import { isStay247Enabled, isFleetMusicPanel, getMusicSettings } from '@/music/db/musicDb';
+import { isStay247Enabled, getMusicSettings } from '@/music/db/musicDb';
 import { getPlayer } from '@/music/utils';
 import { isManagerBot } from '@/config/botRole';
 import { buildFleetSlotFromPlayer, buildIdleFleetSlot } from '@/music/fleet/workerState';
 import { publishFleetEvent } from '@/music/fleet/publish';
+import { updateFleetSlot } from '@/music/fleet/state';
 import { destroyGuildPlayer } from '@/music/playerConnection';
+import { syncFleetPlayingUi, resetFleetPlayingUi } from '@/music/fleet/syncFleetPlayingUi';
 import { logger } from '@/utils/logger';
 
 const SEEK_STEP_MS = 10_000;
@@ -31,6 +33,7 @@ export async function publishManagerFleetState(client: any, guildId: string) {
     ? buildFleetSlotFromPlayer('0', guildId, client, player)
     : buildIdleFleetSlot('0', client.user?.id ?? '');
 
+  await updateFleetSlot(guildId, slot);
   await publishFleetEvent(guildId, { type: 'WORKER_STATE', guildId, slot });
 }
 
@@ -53,6 +56,7 @@ export function startWorkerFleetStateUpdater(player: any, client: any) {
     void import('@/music/fleet/workerControl').then(({ syncFleetPlayerState }) =>
       syncFleetPlayerState(client, player.guildId).catch(() => null),
     );
+    void syncFleetPlayingUi(client, player.guildId, { player, vcOnly: true }).catch(() => null);
   }, FLEET_STATE_INTERVAL_MS);
 }
 
@@ -66,12 +70,7 @@ export function startManagerFleetStateUpdater(player: any, client: any) {
       void setPlayingVoiceStatus(client, player, player.current);
     }
     void publishManagerFleetState(client, player.guildId);
-    void (async () => {
-      const settings = await getMusicSettings(player.guildId);
-      if (!isFleetMusicPanel(settings)) return;
-      const { renderMasterPanel } = await import('@/music/fleet/masterPanel');
-      await renderMasterPanel(client, player.guildId).catch(() => null);
-    })();
+    void syncFleetPlayingUi(client, player.guildId, { player }).catch(() => null);
   }, FLEET_STATE_INTERVAL_MS);
 }
 

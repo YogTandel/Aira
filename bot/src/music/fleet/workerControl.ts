@@ -17,6 +17,7 @@ import { isStay247Enabled } from '@/music/db/musicDb';
 import { getPlayer } from '@/music/utils';
 import type { FleetCommand } from '@/music/fleet/protocol';
 import { publishFleetEvent } from '@/music/fleet/publish';
+import { updateFleetSlot } from '@/music/fleet/state';
 import { buildFleetSlotFromPlayer, buildIdleFleetSlot } from '@/music/fleet/workerState';
 import { getWorkerId } from '@/config/botRole';
 import { playMusicFromQuery } from '@/music/playMusic';
@@ -33,6 +34,7 @@ async function publishSlotState(client: any, guildId: string, player: any) {
     ? buildFleetSlotFromPlayer(workerId, guildId, client, player)
     : buildIdleFleetSlot(workerId, client.user?.id ?? '');
 
+  await updateFleetSlot(guildId, slot);
   await publishFleetEvent(guildId, { type: 'WORKER_STATE', guildId, slot });
 }
 

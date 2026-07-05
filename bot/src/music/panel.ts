@@ -1,5 +1,6 @@
 import { buildNowPlayingControlsOnly, buildNowPlayingEditPayload } from '@/commands/music/ui/buildNowPlayingUI';
-import { deployMasterPanel, syncMasterPanelIdle } from '@/music/fleet/masterPanel';
+import { deployMasterPanel } from '@/music/fleet/masterPanel';
+import { syncFleetPanelIdle } from '@/music/fleet/syncFleetPlayingUi';
 import { hasMusicPanel, getMusicSettings, setMusicPanel, isFleetMusicPanel } from '@/music/db/musicDb';
 import { renderMusicCard } from '@/music/musicardRender';
 import { getPlayerControlState } from '@/music/playerControls';
@@ -85,7 +86,7 @@ export async function fetchPanelMessage(client: any, guildId: string) {
 export async function syncPanelIdle(client: any, guildId: string) {
   const settings = await getMusicSettings(guildId);
   if (isFleetMusicPanel(settings)) {
-    return syncMasterPanelIdle(client, guildId);
+    return syncFleetPanelIdle(client, guildId);
   }
 
   const message = await fetchPanelMessage(client, guildId);

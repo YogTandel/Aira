@@ -1,5 +1,6 @@
 import { renderFleetIdlePanelCard } from '@/music/panel';
 import { getFleetState } from '@/music/fleet/state';
+import { buildFleetSlotFromPlayer } from '@/music/fleet/workerState';
 import type { FleetSlot, WorkerId } from '@/music/fleet/types';
 import { buildFleetControlRows } from '@/music/fleet/buildFleetControls';
 import type { MusicPlayerControlState } from '@/music/playerControls';
@@ -72,25 +73,38 @@ async function loadFleetSlot(guildId: string, workerId: WorkerId) {
   return slot;
 }
 
+/** Music card + fleet control rows for voice-channel text chat. */
+export async function buildFleetVcCardPayload(
+  client: any,
+  guildId: string,
+  workerId: WorkerId,
+  player?: any,
+) {
+  const slot =
+    player?.current || player?.playing || player?.paused
+      ? buildFleetSlotFromPlayer(workerId, guildId, client, player)
+      : await loadFleetSlot(guildId, workerId);
+
+  if (!slot?.trackTitle || (slot.status !== 'playing' && slot.status !== 'paused')) {
+    return null;
+  }
+
+  const musicard = await renderFleetSlotMusicard(client, guildId, slot);
+  const controlState = fleetSlotToControlState(slot);
+
+  return {
+    files: [{ attachment: musicard, name: 'nowplaying.png' }],
+    components: buildFleetControlRows(workerId, controlState, false),
+  };
+}
+
 /** Music card + fleet control rows (same design as the single-bot now-playing message). */
 export async function buildFleetPlayReplyPayload(
   client: any,
   guildId: string,
   workerId: WorkerId,
 ) {
-  const slot = await loadFleetSlot(guildId, workerId);
-  if (!slot?.trackTitle) return null;
-
-  const musicard = await renderFleetSlotMusicard(client, guildId, slot);
-  const controlState = fleetSlotToControlState(slot);
-  const controllable = Boolean(
-    slot.trackTitle && (slot.status === 'playing' || slot.status === 'paused'),
-  );
-
-  return {
-    files: [{ attachment: musicard, name: 'nowplaying.png' }],
-    components: buildFleetControlRows(workerId, controlState, !controllable),
-  };
+  return buildFleetVcCardPayload(client, guildId, workerId);
 }
 
 export async function fetchFleetSlot(guildId: string, workerId: WorkerId) {

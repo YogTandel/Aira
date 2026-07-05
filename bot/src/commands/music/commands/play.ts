@@ -2,9 +2,10 @@ import { icons } from '@/utils/icons';
 import { buildSimpleReply } from '@/ui/SimpleUI';
 import { buildPlaySuccessPayload } from '@/music/ui/buildPlaylistUI';
 import { isFleetMode, isManagerBot } from '@/config/botRole';
-import { renderMasterPanel } from '@/music/fleet/masterPanel';
 import { isMusicUrl, searchMusicSuggestions } from '@/music/resolve';
 import { playErrorText, playMusicFromMember } from '@/music/playMusic';
+import { getConnectedLavalinkNodes } from '@/music/riffyClient';
+import { waitForMusicBoot } from '@/music/recovery';
 import { logger } from '@/utils/logger';
 
 async function playQuery(source: any, query: string, requester: any) {
@@ -32,8 +33,6 @@ async function playQuery(source: any, query: string, requester: any) {
     }
 
     if (isManagerBot() && isFleetMode() && result.workerId) {
-      void renderMasterPanel(source.client, source.guild.id, result.workerId).catch(() => null);
-
       let message: string;
       if (result.type === 'playlist') {
         message = `${icons.music} Added **${result.count}** track${result.count === 1 ? '' : 's'}${result.title ? ` from **${result.title}**` : ''} on ${result.workerId === '0' ? 'Main Aira' : `Player ${result.workerId}`}.`;
@@ -88,18 +87,21 @@ export async function autocomplete(interaction: any) {
     return interaction.respond([]);
   }
 
-  if (isManagerBot() && isFleetMode()) {
+  const riffy = interaction.client.riffy;
+  if (!riffy) {
     return interaction.respond([]);
   }
 
   try {
-    const results = await searchMusicSuggestions(
-      interaction.client.riffy,
-      query,
-      interaction.user,
-    );
+    if (getConnectedLavalinkNodes(interaction.client).length === 0) {
+      const ready = await waitForMusicBoot(interaction.client, 2_500);
+      if (!ready) return interaction.respond([]);
+    }
+
+    const results = await searchMusicSuggestions(riffy, query, interaction.user);
     return interaction.respond(results.slice(0, 25));
-  } catch {
+  } catch (err) {
+    logger.debug(`[Music] play autocomplete error: ${(err as Error)?.message ?? err}`);
     return interaction.respond([]);
   }
 }

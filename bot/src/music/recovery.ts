@@ -5,7 +5,7 @@ import { db } from '@/db';
 import { musicSettings } from '@/db/schema';
 import { isManagerBot } from '@/config/botRole';
 import { getMusicSettings, isFleetMusicPanel } from '@/music/db/musicDb';
-import { syncMasterPanelIdle } from '@/music/fleet/masterPanel';
+import { syncFleetPanelIdle } from '@/music/fleet/syncFleetPlayingUi';
 import { syncPanelIdle } from '@/music/panel';
 import { getConnectedLavalinkNodes } from '@/music/riffyClient';
 import { destroyGuildPlayer } from '@/music/playerConnection';
@@ -79,7 +79,7 @@ async function resetAllMusicPanels(client: Client<true>) {
 
     const settings = await getMusicSettings(row.guildId);
     const ok = isFleetMusicPanel(settings)
-      ? await syncMasterPanelIdle(client, row.guildId).catch(() => false)
+      ? await syncFleetPanelIdle(client, row.guildId).catch(() => false)
       : await syncPanelIdle(client, row.guildId).catch(() => false);
     if (ok) count++;
   }

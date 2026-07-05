@@ -1,5 +1,6 @@
 import { fetchPanelMessage, renderIdlePanelCard } from '@/music/panel';
 import { getFleetState } from '@/music/fleet/state';
+import { buildFleetSlotFromPlayer } from '@/music/fleet/workerState';
 import type { FleetSlot, FleetState, WorkerId } from '@/music/fleet/types';
 import {
   buildFleetControlRows,
@@ -17,6 +18,8 @@ import {
   getFleetPanelSelection,
   setFleetPanelSelection,
 } from '@/music/fleet/panelSelection';
+import { isManagerBot } from '@/config/botRole';
+import { getPlayer } from '@/music/utils';
 import type { ActionRowBuilder, ButtonBuilder, StringSelectMenuBuilder } from 'discord.js';
 
 function buildFleetPanelComponents(
@@ -81,7 +84,36 @@ async function resolvePresentWorkers(client: any, guildId: string) {
   return getGuildPresentPlayers(guild);
 }
 
-export async function renderMasterPanel(client: any, guildId: string, preferredWorkerId?: WorkerId) {
+function resolveDisplaySlot(
+  client: any,
+  guildId: string,
+  workerId: WorkerId,
+  state: FleetState,
+  slotOverride?: FleetSlot,
+): FleetSlot | undefined {
+  if (slotOverride) return slotOverride;
+
+  const cached = state.slots.find((s) => s.workerId === workerId);
+  if (cached && (cached.status === 'idle' || !cached.trackTitle)) {
+    return cached;
+  }
+
+  if (workerId === '0' && isManagerBot()) {
+    const player = getPlayer(client, guildId);
+    if (player && (player.playing || player.paused)) {
+      return buildFleetSlotFromPlayer('0', guildId, client, player);
+    }
+  }
+
+  return cached;
+}
+
+export async function renderMasterPanel(
+  client: any,
+  guildId: string,
+  preferredWorkerId?: WorkerId,
+  options?: { refreshImage?: boolean; slotOverride?: FleetSlot },
+) {
   const message = await fetchPanelMessage(client, guildId);
   if (!message) return false;
 
@@ -97,7 +129,7 @@ export async function renderMasterPanel(client: any, guildId: string, preferredW
     preferredWorkerId ?? getFleetPanelSelection(guildId),
   );
   setFleetPanelSelection(guildId, workerId);
-  const slot = state.slots.find((s) => s.workerId === workerId);
+  const slot = resolveDisplaySlot(client, guildId, workerId, state, options?.slotOverride);
   const controllable = isSlotControllable(slot);
   const emptyState: MusicPlayerControlState = {
     paused: false,
@@ -107,6 +139,21 @@ export async function renderMasterPanel(client: any, guildId: string, preferredW
     activeFilter: null,
   };
   const controlState = slot && controllable ? fleetSlotToControlState(slot) : emptyState;
+  const components = buildFleetPanelComponents(
+    workerId,
+    presentWorkers,
+    state.slots,
+    controlState,
+    controllable,
+  );
+
+  const refreshImage = options?.refreshImage !== false;
+
+  if (!refreshImage) {
+    await message.edit({ components });
+    return true;
+  }
+
   const musicard = await renderFleetSlotMusicard(client, guildId, slot, {
     multiplePlayers: presentWorkers.length >= 2,
   });
@@ -115,13 +162,7 @@ export async function renderMasterPanel(client: any, guildId: string, preferredW
     content: null,
     embeds: [],
     files: [{ attachment: musicard, name: 'nowplaying.png' }],
-    components: buildFleetPanelComponents(
-      workerId,
-      presentWorkers,
-      state.slots,
-      controlState,
-      controllable,
-    ),
+    components,
   });
 
   cacheMusicard(message.id, musicard);
@@ -171,8 +212,4 @@ export async function deployMasterPanel(client: any, guildId: string, channel: a
   cacheMusicard(message.id, musicard);
   await setMusicPanel(guildId, channel.id, message.id, 'fleet');
   return message;
-}
-
-export async function syncMasterPanelIdle(client: any, guildId: string) {
-  return renderMasterPanel(client, guildId);
 }
