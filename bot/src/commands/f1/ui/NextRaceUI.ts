@@ -6,6 +6,7 @@ import {
 } from 'discord.js';
 import { flagForCountry } from '@/f1/countryFlags';
 import { sessionUnix } from '@/f1/jolpicaClient';
+import { F1_LOGO_URL } from '@/f1/constants';
 import type { F1Race } from '@/f1/types';
 
 export function buildNextRaceUI(race: F1Race) {
@@ -25,10 +26,6 @@ export function buildNextRaceUI(race: F1Race) {
           ].join('\n'),
         ),
       )
-      .setThumbnailAccessory(
-        new ThumbnailBuilder().setURL(
-          'https://upload.wikimedia.org/wikipedia/commons/thumb/3/33/F1.svg/240px-F1.svg.png',
-        ),
-      ),
+      .setThumbnailAccessory(new ThumbnailBuilder().setURL(F1_LOGO_URL)),
   );
 }

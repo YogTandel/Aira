@@ -6,6 +6,7 @@ import {
   TextDisplayBuilder,
   ThumbnailBuilder,
 } from 'discord.js';
+import { F1_LOGO_URL } from '@/f1/constants';
 import { icons } from '@/utils/icons';
 
 export function buildF1HelpUI(prefix: string) {
@@ -39,11 +40,7 @@ export function buildF1HelpUI(prefix: string) {
             ].join('\n'),
           ),
         )
-        .setThumbnailAccessory(
-          new ThumbnailBuilder().setURL(
-            'https://upload.wikimedia.org/wikipedia/commons/thumb/3/33/F1.svg/240px-F1.svg.png',
-          ),
-        ),
+        .setThumbnailAccessory(new ThumbnailBuilder().setURL(F1_LOGO_URL)),
     )
     .addSeparatorComponents(
       new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small),

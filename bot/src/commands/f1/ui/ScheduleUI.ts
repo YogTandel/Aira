@@ -10,6 +10,7 @@ import { collectSessionSlots } from '@/f1/currentGp';
 import { flagForCountry } from '@/f1/countryFlags';
 import { sessionUnix } from '@/f1/jolpicaClient';
 import type { CurrentGpInfo } from '@/f1/types';
+import { F1_LOGO_URL } from '@/f1/constants';
 import { icons } from '@/utils/icons';
 
 export function buildScheduleUI(info: CurrentGpInfo) {
@@ -37,11 +38,7 @@ export function buildScheduleUI(info: CurrentGpInfo) {
           ),
           new TextDisplayBuilder().setContent(lines.join('\n')),
         )
-        .setThumbnailAccessory(
-          new ThumbnailBuilder().setURL(
-            'https://upload.wikimedia.org/wikipedia/commons/thumb/3/33/F1.svg/240px-F1.svg.png',
-          ),
-        ),
+        .setThumbnailAccessory(new ThumbnailBuilder().setURL(F1_LOGO_URL)),
     )
     .addSeparatorComponents(
       new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small),
