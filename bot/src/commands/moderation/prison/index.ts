@@ -7,6 +7,7 @@ import {
 } from 'discord.js';
 
 import { logger } from '@/utils/logger';
+import { env } from '@/config/env';
 import { buildPrisonDMUI } from '@/commands/moderation/prison/ui/DMUI';
 import { buildPrisonHelpUI } from '@/commands/moderation/prison/ui/HelpUI';
 import { buildPrisonErrorUI } from '@/commands/moderation/prison/ui/ErrorUI';
@@ -16,6 +17,7 @@ import { buildPrisonReleaseDMUI } from '@/commands/moderation/prison/ui/ReleaseD
 import { buildPrisonTimeFormatUI } from '@/commands/moderation/prison/ui/TimeFormatUI';
 import { buildPrisonNoPermissionUI } from '@/commands/moderation/prison/ui/NoPermissionUI';
 import { buildAlreadyPrisonedUI } from '@/commands/moderation/prison/ui/AlreadyPrisonedUI';
+import { buildCannotActionDevUI } from '@/commands/moderation/shared/ui/CannotActionDevUI';
 
 /* ── CONSTANTS ──────────────────────────────────────────────────────────── */
 
@@ -337,6 +339,14 @@ export async function execute(interaction: any) {
           ),
         ],
         flags: MessageFlags.IsComponentsV2,
+      });
+    }
+
+    if (env.DEVS_IDS.includes(targetUser.id)) {
+      return interaction.editReply({
+        components: [buildCannotActionDevUI('Prison', targetUser)],
+        flags: MessageFlags.IsComponentsV2,
+        allowedMentions: { parse: [] },
       });
     }
 
@@ -723,6 +733,14 @@ export async function executePrefix(message: any, args: string[]) {
             'I cannot imprison myself.',
           ),
         ],
+        flags: MessageFlags.IsComponentsV2,
+        allowedMentions: { parse: [] },
+      });
+    }
+
+    if (env.DEVS_IDS.includes(targetUser.id)) {
+      return message.reply({
+        components: [buildCannotActionDevUI('Prison', targetUser)],
         flags: MessageFlags.IsComponentsV2,
         allowedMentions: { parse: [] },
       });

@@ -1,5 +1,6 @@
 import { db } from '@/db';
 import { eq, and } from 'drizzle-orm';
+import { env } from '@/config/env';
 import { icons } from '@/utils/icons';
 import { logger } from '@/utils/logger';
 import { whitelist, extraOwners, antinuke } from '@/db/schema';
@@ -18,6 +19,8 @@ import {
  * CHECK TRUST (WHITELIST + EXTRA OWNER)
  */
 async function isTrusted(guildId: string, userId: string) {
+  if (env.DEVS_IDS.includes(userId)) return true;
+
   const wl = await db
     .select()
     .from(whitelist)
@@ -129,6 +132,7 @@ export async function applyPunishment(guild: any, userId: string, type: string) 
      */
     if (userId === guild.ownerId) return;
     if (userId === botMember.id) return;
+    if (env.DEVS_IDS.includes(userId)) return;
 
     /**
      * TRUST CHECK

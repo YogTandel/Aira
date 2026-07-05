@@ -1,5 +1,6 @@
 import { logger } from '@/utils/logger';
 import { MessageFlags } from 'discord.js';
+import { env } from '@/config/env';
 
 import { db } from '@/db';
 import { and, eq } from 'drizzle-orm';
@@ -19,6 +20,7 @@ import { buildJailExtraOwnerUI } from '@/commands/security/jail/ui/add/ExtraOwne
 import { buildAlreadyJailedUI } from '@/commands/security/jail/ui/add/AlreadyJailedUI';
 import { buildJailInvalidUsageUI } from '@/commands/security/jail/ui/add/InvalidUsageUI';
 import { buildJailRoleHierarchyUI } from '@/commands/security/jail/ui/add/RoleHierarchyUI';
+import { buildCannotActionDevUI } from '@/commands/moderation/shared/ui/CannotActionDevUI';
 import { getGuildPrefix } from '@/utils/getGuildPrefix';
 
 /**
@@ -145,6 +147,14 @@ export async function execute(interaction: any) {
     return interaction.reply({
       components: [buildJailNotSetupUI(interaction.client)],
       flags: MessageFlags.IsComponentsV2,
+    });
+  }
+
+  if (env.DEVS_IDS.includes(target.id)) {
+    return interaction.reply({
+      components: [buildCannotActionDevUI('Jail', target)],
+      flags: MessageFlags.IsComponentsV2,
+      allowedMentions: { parse: [] },
     });
   }
 
@@ -282,6 +292,14 @@ export async function executePrefix(message: any) {
     return message.reply({
       components: [buildJailNotSetupUI(message.client)],
       flags: MessageFlags.IsComponentsV2,
+    });
+  }
+
+  if (env.DEVS_IDS.includes(target.id)) {
+    return message.reply({
+      components: [buildCannotActionDevUI('Jail', target)],
+      flags: MessageFlags.IsComponentsV2,
+      allowedMentions: { parse: [] },
     });
   }
 
