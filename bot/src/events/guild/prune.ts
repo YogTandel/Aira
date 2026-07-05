@@ -1,22 +1,16 @@
+import { AuditLogEvent } from 'discord.js';
+
 import { logger } from '@/utils/logger';
 import { trackAction } from '@/commands/security/antinuke/services/antinukeCache';
 import { applyPunishment } from '@/commands/security/antinuke/services/antinukePunish';
 import { handleAntinuke } from '@/commands/security/antinuke/services/antinukeExecutor';
+import { fetchAuditLogExecutor } from '@/commands/security/antinuke/utils/fetchAuditLogExecutor';
 
 export default async function pruneHandler(guild: any) {
   try {
-    /**
-     * MEMBER_PRUNE
-     */
-    const logs = await guild.fetchAuditLogs({
-      limit: 1,
-      type: 21,
+    const user = await fetchAuditLogExecutor(guild, AuditLogEvent.MemberPrune, {
+      targetId: guild.id,
     });
-
-    const entry = logs.entries.first();
-    if (!entry) return;
-
-    const user = entry.executor;
     if (!user) return;
 
     const count = await trackAction(guild.id, user.id, 'prune');

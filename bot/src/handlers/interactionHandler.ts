@@ -425,7 +425,7 @@ async function handleChatInputCommand(interaction: any, commands: any, client: C
       return;
     }
 
-    logger.error(`Slash error: ${interaction.commandName}`);
+    logger.error(`Slash error: ${interaction.commandName}`, err);
 
     Sentry.setContext('slash', {
       command: interaction.commandName,

@@ -1,7 +1,10 @@
+import { AuditLogEvent } from 'discord.js';
+
 import { logger } from '@/utils/logger';
 import { trackAction } from '@/commands/security/antinuke/services/antinukeCache';
 import { applyPunishment } from '@/commands/security/antinuke/services/antinukePunish';
 import { handleAntinuke } from '@/commands/security/antinuke/services/antinukeExecutor';
+import { fetchAuditLogExecutor } from '@/commands/security/antinuke/utils/fetchAuditLogExecutor';
 
 export default async function botAddHandler(member: any) {
   try {
@@ -9,8 +12,9 @@ export default async function botAddHandler(member: any) {
 
     const guild = member.guild;
 
-    const logs = await guild.fetchAuditLogs({ limit: 1, type: 28 });
-    const user = logs.entries.first()?.executor;
+    const user = await fetchAuditLogExecutor(guild, AuditLogEvent.BotAdd, {
+      targetId: member.id,
+    });
     if (!user) return;
 
     const count = await trackAction(guild.id, user.id, 'bot_add');

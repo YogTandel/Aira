@@ -1,6 +1,7 @@
 import { MessageFlags } from 'discord.js';
 
 import { logger } from '@/utils/logger';
+import { buildErrorReply } from '@/commands/automod/ui/ErrorUI';
 import { sendJailLog } from '@/commands/security/jail/utils/sendJailLog';
 
 import { getJailSetup } from '@/commands/security/jail/utils/getJailSetup';
@@ -59,9 +60,14 @@ export async function execute(interaction: any) {
   const guild = interaction.guild;
   const guildId = guild.id;
 
-  const member = await guild.members.fetch(target.id);
+  const member = await guild.members.fetch(target.id).catch(() => null);
 
-  // ✅ FIXED HERE
+  if (!member) {
+    return interaction.reply(
+      buildErrorReply('Member Not Found', 'That user is not in this server.'),
+    );
+  }
+
   const setup = await getJailSetup(guild);
 
   if (!setup) {
@@ -177,7 +183,13 @@ export async function executePrefix(message: any) {
   const guild = message.guild;
   const guildId = guild.id;
 
-  const member = await guild.members.fetch(target.id);
+  const member = await guild.members.fetch(target.id).catch(() => null);
+
+  if (!member) {
+    return message.reply(
+      buildErrorReply('Member Not Found', 'That user is not in this server.'),
+    );
+  }
 
   const setup = await getJailSetup(guild);
 

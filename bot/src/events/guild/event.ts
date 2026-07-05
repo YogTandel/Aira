@@ -1,18 +1,18 @@
+import { AuditLogEvent } from 'discord.js';
+
 import { logger } from '@/utils/logger';
 import { trackAction } from '@/commands/security/antinuke/services/antinukeCache';
 import { applyPunishment } from '@/commands/security/antinuke/services/antinukePunish';
 import { handleAntinuke } from '@/commands/security/antinuke/services/antinukeExecutor';
+import { fetchAuditLogExecutor } from '@/commands/security/antinuke/utils/fetchAuditLogExecutor';
 
 export default async function eventHandler(oldEvent: any, newEvent: any) {
   try {
     const guild = newEvent.guild;
 
-    const logs = await guild.fetchAuditLogs({
-      limit: 1,
-      type: 100, // scheduled event create/update/delete
+    const user = await fetchAuditLogExecutor(guild, AuditLogEvent.GuildScheduledEventCreate, {
+      targetId: newEvent.id,
     });
-
-    const user = logs.entries.first()?.executor;
     if (!user) return;
 
     const count = await trackAction(guild.id, user.id, 'event');

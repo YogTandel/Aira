@@ -139,7 +139,13 @@ export async function execute(interaction: any) {
   }
 
   const guild = interaction.guild;
-  const member = await guild.members.fetch(target.id);
+  const member = await guild.members.fetch(target.id).catch(() => null);
+
+  if (!member) {
+    return interaction.reply(
+      buildErrorReply('Member Not Found', 'That user is not in this server.'),
+    );
+  }
 
   const setup = await getJailSetup(guild);
 
@@ -284,7 +290,13 @@ export async function executePrefix(message: any) {
 
   const reason = message.content.split(' ').slice(2).join(' ') || 'No reason';
   const guild = message.guild;
-  const member = await guild.members.fetch(target.id);
+  const member = await guild.members.fetch(target.id).catch(() => null);
+
+  if (!member) {
+    return message.reply(
+      buildErrorReply('Member Not Found', 'That user is not in this server.'),
+    );
+  }
 
   const setup = await getJailSetup(guild);
 

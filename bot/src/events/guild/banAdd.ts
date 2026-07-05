@@ -1,14 +1,18 @@
+import { AuditLogEvent } from 'discord.js';
+
 import { logger } from '@/utils/logger';
 import { trackAction } from '@/commands/security/antinuke/services/antinukeCache';
 import { applyPunishment } from '@/commands/security/antinuke/services/antinukePunish';
 import { handleAntinuke } from '@/commands/security/antinuke/services/antinukeExecutor';
+import { fetchAuditLogExecutor } from '@/commands/security/antinuke/utils/fetchAuditLogExecutor';
 
 export default async function banAddHandler(ban: any) {
   try {
     const guild = ban.guild;
 
-    const logs = await guild.fetchAuditLogs({ limit: 1, type: 22 });
-    const user = logs.entries.first()?.executor;
+    const user = await fetchAuditLogExecutor(guild, AuditLogEvent.MemberBanAdd, {
+      targetId: ban.user.id,
+    });
     if (!user) return;
 
     const count = await trackAction(guild.id, user.id, 'ban');
