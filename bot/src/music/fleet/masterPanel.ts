@@ -18,6 +18,7 @@ import type { ActionRowBuilder, ButtonBuilder, StringSelectMenuBuilder } from 'd
 function buildFleetPanelComponents(
   workerId: WorkerId,
   presentWorkers: WorkerId[],
+  slots: FleetSlot[],
   controlState: MusicPlayerControlState,
   controllable: boolean,
 ) {
@@ -26,7 +27,7 @@ function buildFleetPanelComponents(
     | ActionRowBuilder<ButtonBuilder>
   )[] = [];
 
-  const slotSelect = buildFleetSlotSelectRow(workerId, presentWorkers);
+  const slotSelect = buildFleetSlotSelectRow(workerId, presentWorkers, slots);
   if (slotSelect) rows.push(slotSelect);
 
   rows.push(buildFleetFeaturesRow(workerId, controllable && presentWorkers.length > 0));
@@ -93,13 +94,21 @@ export async function renderMasterPanel(client: any, guildId: string, preferredW
     activeFilter: null,
   };
   const controlState = slot && controllable ? fleetSlotToControlState(slot) : emptyState;
-  const musicard = await renderFleetSlotMusicard(client, guildId, slot);
+  const musicard = await renderFleetSlotMusicard(client, guildId, slot, {
+    multiplePlayers: presentWorkers.length >= 2,
+  });
 
   await message.edit({
     content: null,
     embeds: [],
     files: [{ attachment: musicard, name: 'nowplaying.png' }],
-    components: buildFleetPanelComponents(workerId, presentWorkers, controlState, controllable),
+    components: buildFleetPanelComponents(
+      workerId,
+      presentWorkers,
+      state.slots,
+      controlState,
+      controllable,
+    ),
   });
 
   cacheMusicard(message.id, musicard);
@@ -129,11 +138,21 @@ export async function deployMasterPanel(client: any, guildId: string, channel: a
           isAutoplay: false,
           activeFilter: null,
         };
-  const musicard = await renderFleetSlotMusicard(client, guildId, slot);
+  const musicard = await renderFleetSlotMusicard(client, guildId, slot, {
+    multiplePlayers: presentWorkers.length >= 2,
+  });
 
   const message = await channel.send({
+    content: null,
+    embeds: [],
     files: [{ attachment: musicard, name: 'nowplaying.png' }],
-    components: buildFleetPanelComponents(workerId, presentWorkers, controlState, controllable),
+    components: buildFleetPanelComponents(
+      workerId,
+      presentWorkers,
+      state.slots,
+      controlState,
+      controllable,
+    ),
   });
 
   cacheMusicard(message.id, musicard);

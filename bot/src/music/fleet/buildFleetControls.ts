@@ -8,8 +8,40 @@ import {
 
 import { musicIcons } from '@/music/musicIcons';
 import { getLoopLabel, type MusicPlayerControlState } from '@/music/playerControls';
-import type { WorkerId } from '@/music/fleet/types';
+import type { FleetSlot, WorkerId } from '@/music/fleet/types';
 import { playerLabel } from '@/music/fleet/guildWorkers';
+
+const SLOT_DESC_MAX = 100;
+
+function truncate(text: string, max = SLOT_DESC_MAX) {
+  return text.length <= max ? text : `${text.slice(0, max - 1)}…`;
+}
+
+export function formatFleetSlotDescription(slot: FleetSlot | undefined) {
+  if (!slot?.voiceChannelId) {
+    return 'Ready — send a song';
+  }
+
+  if (slot.status === 'connecting') {
+    return truncate(`Connecting to #${slot.voiceChannelName ?? 'voice'}`);
+  }
+
+  const channel = slot.voiceChannelName ? `#${slot.voiceChannelName}` : 'In voice';
+
+  if (slot.status === 'paused' && slot.trackTitle) {
+    return truncate(`Paused · ${channel} · ${slot.trackTitle}`);
+  }
+
+  if (slot.status === 'playing' && slot.trackTitle) {
+    return truncate(`${channel} · ${slot.trackTitle}`);
+  }
+
+  if (slot.status === 'playing' || slot.status === 'paused') {
+    return truncate(`${slot.status === 'paused' ? 'Paused' : 'Playing'} · ${channel}`);
+  }
+
+  return truncate(`In ${channel} — send a song`);
+}
 
 function fleetBtn(
   workerId: WorkerId,
@@ -27,20 +59,29 @@ function fleetBtn(
     .setDisabled(disabled);
 }
 
-export function buildFleetSlotSelectRow(selectedWorkerId: WorkerId, presentWorkers: WorkerId[]) {
+export function buildFleetSlotSelectRow(
+  selectedWorkerId: WorkerId,
+  presentWorkers: WorkerId[],
+  slots: FleetSlot[] = [],
+) {
   if (presentWorkers.length < 2) return null;
+
+  const slotByWorker = new Map(slots.map((slot) => [slot.workerId, slot]));
 
   return new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(
     new StringSelectMenuBuilder()
       .setCustomId('music:fleet:slot')
       .setPlaceholder('Control player…')
       .addOptions(
-        presentWorkers.map((id) =>
-          new StringSelectMenuOptionBuilder()
+        presentWorkers.map((id) => {
+          const option = new StringSelectMenuOptionBuilder()
             .setLabel(playerLabel(id))
+            .setDescription(formatFleetSlotDescription(slotByWorker.get(id)))
             .setValue(id)
-            .setDefault(id === selectedWorkerId),
-        ),
+            .setDefault(id === selectedWorkerId);
+
+          return option;
+        }),
       ),
   );
 }

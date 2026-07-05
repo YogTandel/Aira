@@ -16,6 +16,27 @@ import { getBotAvatar, getBotProfile } from '@/utils/getBotProfile';
 
 export const MUSIC_PANEL_CHANNEL_NAME = 'aira-music';
 
+export async function renderFleetIdlePanelCard(client: any, guildId: string) {
+  const { theme, mode } = await getMusicSettings(guildId);
+  const profile = await getBotProfile(guildId);
+  const guild = client.guilds.cache.get(guildId);
+  const albumArt = getBotAvatar(client, profile, guild);
+
+  return renderMusicCard(
+    theme,
+    {
+      trackName: 'Drop a song here',
+      artistName: 'Choose a player above · then send a song or link',
+      albumArt,
+      timeStart: '0:00',
+      timeEnd: '0:00',
+      progressBar: 0,
+      volumeBar: 100,
+    },
+    mode,
+  );
+}
+
 export async function renderIdlePanelCard(client: any, guildId: string) {
   const { theme, mode } = await getMusicSettings(guildId);
   const profile = await getBotProfile(guildId);

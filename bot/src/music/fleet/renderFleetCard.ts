@@ -1,4 +1,4 @@
-import { renderIdlePanelCard } from '@/music/panel';
+import { renderFleetIdlePanelCard } from '@/music/panel';
 import { getFleetState } from '@/music/fleet/state';
 import type { FleetSlot, WorkerId } from '@/music/fleet/types';
 import { buildFleetControlRows } from '@/music/fleet/buildFleetControls';
@@ -23,8 +23,13 @@ export async function renderFleetSlotMusicard(
   client: any,
   guildId: string,
   slot: FleetSlot | undefined,
+  options?: { multiplePlayers?: boolean },
 ) {
   if (!slot?.trackTitle || (slot.status !== 'playing' && slot.status !== 'paused')) {
+    if (options?.multiplePlayers) {
+      return renderFleetIdlePanelCard(client, guildId);
+    }
+    const { renderIdlePanelCard } = await import('@/music/panel');
     return renderIdlePanelCard(client, guildId);
   }
 
