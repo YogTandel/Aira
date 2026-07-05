@@ -26,6 +26,10 @@ import { stopWorkerFleetListener } from '@/music/fleet/workerListener';
 import { stopManagerFleetListener } from '@/music/fleet/managerListener';
 import { rejectAllFleetResults } from '@/music/fleet/publish';
 import { shutdownLiveLyrics } from '@/music/lyrics/liveLyrics';
+import {
+  handleWorkerFleetGuildJoin,
+  handleWorkerFleetGuildLeave,
+} from '@/music/fleet/guildLog';
 
 initSentry();
 
@@ -124,6 +128,8 @@ if (isManagerBot()) {
   client.on('guildDelete', (guild) => handleGuildDelete(client, guild));
 } else {
   logger.info(`🎵 Worker ${env.WORKER_ID} — music-only mode`);
+  client.on('guildCreate', (guild) => void handleWorkerFleetGuildJoin(client, guild));
+  client.on('guildDelete', (guild) => void handleWorkerFleetGuildLeave(client, guild));
 }
 
 client.once('clientReady', handleReady);

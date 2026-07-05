@@ -49,7 +49,7 @@ export function pickDefaultWorkerId(state: FleetState, presentWorkers: WorkerId[
       present.has(s.workerId) && (s.status === 'playing' || s.status === 'paused'),
   );
   if (active) return active.workerId;
-  return presentWorkers[0] ?? '1';
+  return presentWorkers[0] ?? '0';
 }
 
 function resolvePanelWorkerId(

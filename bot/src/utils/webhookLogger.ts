@@ -403,3 +403,57 @@ export async function sendGuildLeaveLog(client: any, guild: any) {
 
   await send(client, container, CHANNELS.guild);
 }
+
+/**
+ * Fleet worker bot joined or left a server (logged by manager).
+ */
+export async function sendFleetBotGuildLog(client: any, data: {
+  action: 'join' | 'leave';
+  workerLabel: string;
+  botTag: string;
+  botUserId: string;
+  guildId: string;
+  guildName: string;
+  memberCount: number;
+  inviterId?: string;
+  inviterTag?: string;
+}) {
+  const timestamp = Math.floor(Date.now() / 1000);
+  const isJoin = data.action === 'join';
+
+  const lines = [
+    `**Player:** ${data.workerLabel} (\`${data.botTag}\`)`,
+    `**Server:** ${data.guildName}`,
+    `**ID:** ${data.guildId}`,
+    `**Members:** ${data.memberCount}`,
+    `**Bot:** <@${data.botUserId}>`,
+  ];
+
+  if (isJoin && data.inviterId) {
+    lines.push(`**Invited by:** <@${data.inviterId}>${data.inviterTag ? ` (\`${data.inviterTag}\`)` : ''}`);
+  }
+
+  const container = new ContainerBuilder()
+    .setAccentColor(isJoin ? 0x9b59b6 : 0xed4245)
+    .addTextDisplayComponents(
+      new TextDisplayBuilder().setContent(
+        `# ${isJoin ? icons.music : icons.cross} Fleet Bot ${isJoin ? 'Invited' : 'Removed'}`,
+      ),
+    )
+    .addSeparatorComponents(
+      new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small),
+    )
+    .addSectionComponents(
+      new SectionBuilder()
+        .addTextDisplayComponents(new TextDisplayBuilder().setContent(lines.join('\n')))
+        .setThumbnailAccessory(
+          new ThumbnailBuilder().setURL(client.user.displayAvatarURL({ size: 256 })),
+        ),
+    )
+    .addSeparatorComponents(
+      new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small),
+    )
+    .addTextDisplayComponents(new TextDisplayBuilder().setContent(`-# <t:${timestamp}:F>`));
+
+  await send(client, container, CHANNELS.guild);
+}

@@ -6,9 +6,9 @@ export type AssignResult =
   | { ok: true; workerId: WorkerId; alreadyAssigned: boolean }
   | { ok: false; reason: 'no_workers' | 'all_busy' };
 
-async function resolvePresentWorkers(guildId: string, guild?: any): Promise<WorkerId[]> {
+async function resolvePresentWorkers(_guildId: string, guild?: any): Promise<WorkerId[]> {
   if (guild) return getGuildPresentPlayers(guild);
-  return getConfiguredPlayerIds();
+  return [];
 }
 
 export async function assignWorker(
@@ -53,12 +53,15 @@ export async function getWorkerForMember(guildId: string, voiceChannelId: string
 
 export function assignErrorText(
   reason: AssignResult extends { ok: false } ? AssignResult['reason'] : never,
-  workerCount = 4,
+  presentCount = 0,
 ) {
   if (reason === 'all_busy') {
-    return `All players are busy (${workerCount}/${workerCount}). Try again when a slot is free.`;
+    if (presentCount <= 1) {
+      return 'Main Aira is already playing in another voice channel.';
+    }
+    return `All ${presentCount} players in this server are busy. Try again when a slot is free.`;
   }
-  return 'No player bots in this server. Invite them and run `/music fleet setup`.';
+  return 'No music player is available in this server. Join a voice channel and try again.';
 }
 
 export function toPlayResultFailure(reason: FleetPlayResult extends { ok: false } ? FleetPlayResult['reason'] : never) {

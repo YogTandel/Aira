@@ -170,14 +170,17 @@ export async function assertFleetPlayVoice(member: any, guild: any) {
   return { ok: true as const, channel, workerId: assigned.workerId };
 }
 
-export function fleetPlayErrorText(reason: string, playerCount = 4) {
+export function fleetPlayErrorText(reason: string, presentCount = 0) {
   switch (reason) {
     case 'no_voice':
       return `${icons.cross} Join a voice channel first.`;
     case 'all_busy':
-      return `${icons.cross} All players are busy (${playerCount}/${playerCount}). Try again when a slot is free.`;
+      if (presentCount <= 1) {
+        return `${icons.cross} Main Aira is already playing in another voice channel.`;
+      }
+      return `${icons.cross} All ${presentCount} players in this server are busy. Try again when a slot is free.`;
     case 'no_workers':
-      return `${icons.cross} No player bots in this server. Invite them and run \`/music fleet setup\`.`;
+      return `${icons.cross} No music player is available. Join a voice channel and try again.`;
     case 'spotify_api':
       return `${icons.cross} Could not load that track. Try a YouTube link or search by song name.`;
     case 'play_failed':

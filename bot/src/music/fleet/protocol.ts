@@ -52,6 +52,18 @@ export type FleetEvent =
       type: 'WORKER_READY';
       workerId: WorkerId;
       botUserId: string;
+    }
+  | {
+      type: 'FLEET_BOT_GUILD';
+      action: 'join' | 'leave';
+      workerId: WorkerId;
+      botUserId: string;
+      botTag: string;
+      guildId: string;
+      guildName: string;
+      memberCount: number;
+      inviterId?: string;
+      inviterTag?: string;
     };
 
 export function fleetStateKey(guildId: string) {

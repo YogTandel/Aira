@@ -5,15 +5,15 @@ import { buildSimpleReply } from '@/ui/SimpleUI';
 import { isFleetMode, isManagerBot } from '@/config/botRole';
 import { deployMasterPanel } from '@/music/fleet/masterPanel';
 import {
-  getConfiguredPlayerIds,
+  buildFleetPresenceNote,
   getGuildPresentPlayers,
-  playerLabel,
 } from '@/music/fleet/guildWorkers';
 import {
   ackMusicSlash,
   isMusicSlash,
   respondMusic,
 } from '@/music/slashRespond';
+import { logger } from '@/utils/logger';
 import {
   assertPanelPermissions,
   resolveCategoryFromArgs,
@@ -57,6 +57,17 @@ async function runFleetSetup(source: any, category?: any) {
     await ackMusicSlash(source);
   }
 
+  const present = await getGuildPresentPlayers(guild);
+  if (!present.includes('0')) {
+    return respondMusic(
+      source,
+      buildSimpleReply(
+        `${icons.cross} Main Aira must be in this server before running fleet setup.`,
+        true,
+      ),
+    );
+  }
+
   const panelChannel = await resolvePanelChannel(guild, category);
 
   await panelChannel.permissionOverwrites
@@ -70,19 +81,17 @@ async function runFleetSetup(source: any, category?: any) {
     })
     .catch(() => null);
 
-  await deployMasterPanel(source.client, guild.id, panelChannel);
-
-  const present = await getGuildPresentPlayers(guild);
-  const configured = getConfiguredPlayerIds();
-
-  let workerNote = '';
-  if (!present.length) {
-    workerNote =
-      ' No player bots are in this server yet — invite them to enable playback.';
-  } else if (present.length < configured.length) {
-    workerNote = ` ${present.length}/${configured.length} player bot(s) in server (${present.map(playerLabel).join(', ')}).`;
-  } else {
-    workerNote = ` All ${present.length} player bots are ready.`;
+  try {
+    await deployMasterPanel(source.client, guild.id, panelChannel);
+  } catch (err) {
+    logger.error('[Music] fleet setup failed:', err);
+    return respondMusic(
+      source,
+      buildSimpleReply(
+        `${icons.cross} Could not create the fleet panel. Check my channel permissions and try again.`,
+        true,
+      ),
+    );
   }
 
   const categoryNote =
@@ -95,7 +104,7 @@ async function runFleetSetup(source: any, category?: any) {
   return respondMusic(
     source,
     buildSimpleReply(
-      `${icons.tick} Fleet panel ready in ${panelChannel}${categoryNote}.${workerNote}`,
+      `${icons.tick} Fleet panel ready in ${panelChannel}${categoryNote}. ${buildFleetPresenceNote(present)}`,
       true,
     ),
   );

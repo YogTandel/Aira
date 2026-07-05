@@ -1,6 +1,6 @@
 import { env } from '@/config/env';
 import type { WorkerId } from '@/music/fleet/types';
-import { FLEET_PLAYER_IDS } from '@/music/fleet/types';
+import { FLEET_PLAYER_IDS, WORKER_IDS } from '@/music/fleet/types';
 
 export function playerBotId(playerId: WorkerId): string {
   if (playerId === '0') return env.CLIENT_ID;
@@ -22,26 +22,59 @@ export function getConfiguredPlayerIds(): WorkerId[] {
   return FLEET_PLAYER_IDS.filter((id) => isPlayerConfigured(id));
 }
 
+function isMainBotInGuild(guild: any): boolean {
+  const mainId = playerBotId('0');
+  if (!mainId) return false;
+  if (guild.members.me?.id === mainId) return true;
+  return guild.members.cache.has(mainId);
+}
+
+function isWorkerBotInGuild(guild: any, workerId: WorkerId): boolean {
+  const botId = playerBotId(workerId);
+  if (!botId) return false;
+  return guild.members.cache.has(botId);
+}
+
 export function getGuildPresentPlayersSync(guild: any): WorkerId[] {
-  return getConfiguredPlayerIds().filter((id) => {
-    const botId = playerBotId(id);
-    return botId && guild.members.cache.has(botId);
-  });
+  const present = new Set<WorkerId>();
+
+  if (isMainBotInGuild(guild)) {
+    present.add('0');
+  }
+
+  for (const id of WORKER_IDS) {
+    if (!isPlayerConfigured(id)) continue;
+    if (isWorkerBotInGuild(guild, id)) {
+      present.add(id);
+    }
+  }
+
+  return FLEET_PLAYER_IDS.filter((id) => present.has(id));
 }
 
 export async function getGuildPresentPlayers(guild: any): Promise<WorkerId[]> {
-  const present: WorkerId[] = [];
+  const present = new Set<WorkerId>();
 
-  for (const id of getConfiguredPlayerIds()) {
+  if (isMainBotInGuild(guild)) {
+    present.add('0');
+  }
+
+  for (const id of WORKER_IDS) {
+    if (!isPlayerConfigured(id)) continue;
+
     const botId = playerBotId(id);
     if (!botId) continue;
 
-    const member =
-      guild.members.cache.get(botId) ?? (await guild.members.fetch(botId).catch(() => null));
-    if (member) present.push(id);
+    if (guild.members.cache.has(botId)) {
+      present.add(id);
+      continue;
+    }
+
+    const member = await guild.members.fetch(botId).catch(() => null);
+    if (member) present.add(id);
   }
 
-  return present;
+  return FLEET_PLAYER_IDS.filter((id) => present.has(id));
 }
 
 /** @deprecated use getGuildPresentPlayers */
@@ -57,4 +90,19 @@ export function playerLabel(playerId: WorkerId) {
 /** @deprecated use playerLabel */
 export function workerLabel(playerId: WorkerId) {
   return playerLabel(playerId);
+}
+
+export function buildFleetPresenceNote(present: WorkerId[]) {
+  const labels = present.map(playerLabel);
+  const extraWorkers = present.filter((id) => id !== '0');
+
+  if (!present.includes('0')) {
+    return 'Main Aira could not be verified in this server.';
+  }
+
+  if (!extraWorkers.length) {
+    return 'Main Aira is ready. Invite Player 1–3 anytime for extra slots.';
+  }
+
+  return `${labels.join(', ')} available in this server.`;
 }

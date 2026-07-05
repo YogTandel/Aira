@@ -10,6 +10,8 @@ import { resolveFleetResult } from '@/music/fleet/publish';
 import { updateFleetSlot, markStaleSlotsIdle } from '@/music/fleet/state';
 import { renderMasterPanel } from '@/music/fleet/masterPanel';
 import { endLiveLyricsForWorker } from '@/music/lyrics/liveLyrics';
+import { playerLabel } from '@/music/fleet/guildWorkers';
+import { sendFleetBotGuildLog } from '@/utils/webhookLogger';
 
 let subscriber: Redis | null = null;
 const panelDebounce = new Map<string, ReturnType<typeof setTimeout>>();
@@ -47,6 +49,21 @@ async function handleFleetEvent(client: any, event: FleetEvent) {
 
   if (event.type === 'WORKER_READY') {
     logger.info(`[Fleet] Worker ${event.workerId} ready (${event.botUserId})`);
+    return;
+  }
+
+  if (event.type === 'FLEET_BOT_GUILD') {
+    await sendFleetBotGuildLog(client, {
+      action: event.action,
+      workerLabel: playerLabel(event.workerId),
+      botTag: event.botTag,
+      botUserId: event.botUserId,
+      guildId: event.guildId,
+      guildName: event.guildName,
+      memberCount: event.memberCount,
+      inviterId: event.inviterId,
+      inviterTag: event.inviterTag,
+    }).catch((err: unknown) => logger.error('[Fleet] guild log send failed:', err));
   }
 }
 
@@ -75,6 +92,11 @@ export async function startManagerFleetListener(client: any) {
         }
 
         if (channel === fleetEvtChannel('global') && event.type === 'WORKER_READY') {
+          await handleFleetEvent(client, event);
+          return;
+        }
+
+        if (channel === fleetEvtChannel('global') && event.type === 'FLEET_BOT_GUILD') {
           await handleFleetEvent(client, event);
           return;
         }

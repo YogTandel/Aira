@@ -3,6 +3,7 @@ import { EmbedBuilder } from 'discord.js';
 import { getFleetState } from '@/music/fleet/state';
 import { isFleetMode, isManagerBot } from '@/config/botRole';
 import {
+  buildFleetPresenceNote,
   getConfiguredPlayerIds,
   getGuildPresentPlayers,
   playerBotId,
@@ -10,6 +11,25 @@ import {
 } from '@/music/fleet/guildWorkers';
 import { buildSimpleReply } from '@/ui/SimpleUI';
 import { icons } from '@/utils/icons';
+import type { FleetSlotStatus } from '@/music/fleet/types';
+
+function formatFleetBotStatus(inGuild: boolean, status: FleetSlotStatus | undefined) {
+  if (!inGuild) {
+    return `${icons.cross} Not invited here`;
+  }
+
+  switch (status) {
+    case 'playing':
+      return `${icons.music} Playing`;
+    case 'paused':
+      return `${icons.warn} Paused`;
+    case 'connecting':
+      return `${icons.loading} Connecting`;
+    case 'idle':
+    default:
+      return `${icons.tick} Ready`;
+  }
+}
 
 async function buildListbotsEmbed(guild: any) {
   const state = await getFleetState(guild.id);
@@ -19,26 +39,14 @@ async function buildListbotsEmbed(guild: any) {
   const embed = new EmbedBuilder()
     .setTitle('Aira Music Fleet')
     .setColor(0x9b59b6)
-    .setDescription(
-      present.length
-        ? `${present.length}/${configured.length} player bot(s) in this server.`
-        : 'No player bots in this server yet — invite them to enable fleet playback.',
-    );
+    .setDescription(buildFleetPresenceNote(present));
 
   for (const workerId of configured) {
     const slot = state.slots.find((s) => s.workerId === workerId);
     const inGuild = present.includes(workerId);
     const botId = playerBotId(workerId);
 
-    const status = !inGuild
-      ? '⚫ Not in server'
-      : slot?.status === 'idle'
-        ? '⚪ Ready'
-        : slot?.status === 'playing'
-          ? '🔴 Playing'
-          : slot?.status === 'paused'
-            ? '⏸️ Paused'
-            : '🔄 Connecting';
+    const status = formatFleetBotStatus(inGuild, slot?.status);
 
     const channel = slot?.voiceChannelName ? `#${slot.voiceChannelName}` : '—';
     const track = slot?.trackTitle ? `${slot.trackTitle} — ${slot.trackAuthor ?? ''}` : '—';
