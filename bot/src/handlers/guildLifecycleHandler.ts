@@ -103,6 +103,8 @@ export async function handleGuildCreate(client: Client, guild: any) {
 
 export async function handleGuildDelete(client: Client, guild: any) {
   try {
+    const { clearFleetState } = await import('@/music/fleet/state');
+    await clearFleetState(guild.id);
     await sendGuildLeaveLog(client, guild);
   } catch (err) {
     await sendErrorLog(err, 'Guild Leave Event', client);

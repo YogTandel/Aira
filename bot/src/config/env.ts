@@ -26,6 +26,42 @@ function required(name: string, value: string | undefined) {
   return value;
 }
 
+function parseFleetWorkerIds(): string[] {
+  const raw = process.env.FLEET_WORKER_IDS?.trim();
+  if (raw) {
+    try {
+      const parsed = JSON.parse(raw) as string[];
+      if (Array.isArray(parsed)) return parsed.filter(Boolean);
+    } catch {
+      // fall through
+    }
+  }
+
+  return [
+    process.env.WORKER_1_BOT_ID?.trim(),
+    process.env.WORKER_2_BOT_ID?.trim(),
+    process.env.WORKER_3_BOT_ID?.trim(),
+  ].filter((id): id is string => Boolean(id));
+}
+
+function parseBotRole(): 'manager' | 'worker' {
+  const role = process.env.BOT_ROLE || 'manager';
+  if (role !== 'manager' && role !== 'worker') {
+    throw new Error(`Invalid BOT_ROLE: ${role} (expected manager or worker)`);
+  }
+  return role;
+}
+
+if (process.env.BOT_ROLE === 'worker' && !process.env.WORKER_ID?.trim()) {
+  throw new Error('WORKER_ID is required when BOT_ROLE=worker');
+}
+
+function parseWorkerId(): '' | '1' | '2' | '3' {
+  const id = process.env.WORKER_ID?.trim() || '';
+  if (id === '1' || id === '2' || id === '3') return id;
+  return '';
+}
+
 /**
  * ENV CONFIG
  */
@@ -34,6 +70,15 @@ export const env = {
   TOKEN: required('TOKEN', process.env.TOKEN),
   PREFIX: required('PREFIX', process.env.PREFIX),
   CLIENT_ID: required('CLIENT_ID', process.env.CLIENT_ID),
+
+  // Fleet (manager + worker bots)
+  BOT_ROLE: parseBotRole(),
+  WORKER_ID: parseWorkerId(),
+  SKIP_COMMAND_DEPLOY: process.env.SKIP_COMMAND_DEPLOY === '1',
+  FLEET_WORKER_IDS: parseFleetWorkerIds(),
+  WORKER_1_BOT_ID: process.env.WORKER_1_BOT_ID?.trim() || '',
+  WORKER_2_BOT_ID: process.env.WORKER_2_BOT_ID?.trim() || '',
+  WORKER_3_BOT_ID: process.env.WORKER_3_BOT_ID?.trim() || '',
 
   // App
   NODE_ENV: process.env.NODE_ENV || 'development',

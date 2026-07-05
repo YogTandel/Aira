@@ -1,0 +1,77 @@
+export type LrcLine = {
+  timeMs: number;
+  text: string;
+};
+
+export type LyricsPayload = {
+  plainLyrics: string | null;
+  syncedLines: LrcLine[];
+  trackSignature: string;
+};
+
+const LRC_LINE =
+  /\[(\d{1,2}):(\d{2})(?:\.(\d{1,3}))?\](.*)/;
+
+export function parseLrc(content: string): LrcLine[] {
+  const lines: LrcLine[] = [];
+
+  for (const raw of content.split('\n')) {
+    const match = raw.match(LRC_LINE);
+    if (!match) continue;
+
+    const minutes = Number(match[1]);
+    const seconds = Number(match[2]);
+    const fraction = match[3] ? Number(match[3].padEnd(3, '0').slice(0, 3)) : 0;
+    const text = match[4]?.trim() ?? '';
+    if (!text) continue;
+
+    lines.push({
+      timeMs: minutes * 60_000 + seconds * 1000 + fraction,
+      text,
+    });
+  }
+
+  return lines.sort((a, b) => a.timeMs - b.timeMs);
+}
+
+export function findActiveLineIndex(lines: LrcLine[], positionMs: number) {
+  if (!lines.length) return -1;
+
+  let index = 0;
+  for (let i = 0; i < lines.length; i++) {
+    if (lines[i].timeMs <= positionMs) index = i;
+    else break;
+  }
+
+  return index;
+}
+
+export function buildLyricsWindow(lines: LrcLine[], activeIndex: number, radius = 2) {
+  if (activeIndex < 0) {
+    return lines.slice(0, Math.min(lines.length, radius * 2 + 1)).map((line) => ({
+      ...line,
+      active: false,
+    }));
+  }
+
+  const start = Math.max(0, activeIndex - radius);
+  const end = Math.min(lines.length, activeIndex + radius + 1);
+  return lines.slice(start, end).map((line, i) => ({
+    ...line,
+    active: start + i === activeIndex,
+  }));
+}
+
+export function buildTrackSignature(input: {
+  title: string;
+  artist: string;
+  album?: string | null;
+  durationMs?: number;
+}) {
+  const durationSec = input.durationMs ? Math.round(input.durationMs / 1000) : 0;
+  return [input.title, input.artist, input.album ?? '', String(durationSec)]
+    .join('|')
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim();
+}

@@ -9,9 +9,13 @@ import { syncPanelIdle } from '@/music/panel';
 import { hasMusicPanel, isStay247Enabled, getMusicSettings } from '@/music/db/musicDb';
 import { stopPlaybackClearQueue } from '@/music/voiceMonitor';
 import { setIdleVoiceStatus } from '@/music/voiceChannelStatus';
+import { tryFleetMusicAction } from '@/music/fleet/commandBridge';
 import { assertPlayer, assertSameVoice, assertVoice } from '@/music/utils';
 
 export async function run(source: any) {
+  const fleet = await tryFleetMusicAction(source, 'stop');
+  if (fleet.handled) return fleet.reply;
+
   const member = source.member ?? source.guild?.members?.cache?.get(source.user?.id ?? source.author?.id);
   const guildId = source.guild.id;
   const client = source.client;

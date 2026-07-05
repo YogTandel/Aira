@@ -26,6 +26,10 @@ import { handleScopeConfirm } from '@/commands/utility/afk/index';
 import { handleProfileMediaButton } from '@/commands/utility/shared/handleProfileMediaButton';
 import { handleMusicButton } from '@/music/handlers/buttons';
 import { handleMusicSelect } from '@/music/handlers/selects';
+import {
+  handleFleetMusicButton,
+  handleFleetMusicSelect,
+} from '@/music/handlers/fleetButtons';
 import { handleTempVoiceButton } from '@/tempvoice/handlers/buttons';
 import { handleTempVoiceSelect } from '@/tempvoice/handlers/selects';
 import { handleTempVoiceModal } from '@/tempvoice/handlers/modals';
@@ -80,6 +84,8 @@ async function handleStatsButton(interaction: any) {
 
 async function handleButtonInteraction(interaction: any) {
   const id = interaction.customId;
+
+  if (await handleFleetMusicButton(interaction)) return true;
 
   if (await handleMusicButton(interaction)) return true;
 
@@ -443,6 +449,10 @@ export function createInteractionHandler(commands: any, client: Client) {
 
       if (interaction.isStringSelectMenu() || interaction.isButton()) {
         await handleWhitelistManage(interaction);
+      }
+
+      if (interaction.isStringSelectMenu() && (await handleFleetMusicSelect(interaction))) {
+        return;
       }
 
       if (interaction.isStringSelectMenu() && (await handleMusicSelect(interaction))) {

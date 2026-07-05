@@ -1,9 +1,13 @@
 import { buildMusicQueryFromMessage } from '@/music/resolve';
 import { getMusicSettings, isMusicPanelChannel } from '@/music/db/musicDb';
 import { playErrorText, playMusicFromMember } from '@/music/playMusic';
+import { isFleetMode, isManagerBot } from '@/config/botRole';
+import { getWorkerForMember } from '@/music/fleet/assign';
+import { icons } from '@/utils/icons';
 import { logger } from '@/utils/logger';
 
 const ERROR_TTL_MS = 6_000;
+const SUCCESS_TTL_MS = 8_000;
 
 async function sendTempError(channel: any, text: string) {
   const msg = await channel
@@ -12,6 +16,15 @@ async function sendTempError(channel: any, text: string) {
   if (!msg) return;
 
   setTimeout(() => msg.delete().catch(() => null), ERROR_TTL_MS);
+}
+
+async function sendTempSuccess(channel: any, text: string) {
+  const msg = await channel
+    .send({ content: text, allowedMentions: { parse: [] } })
+    .catch(() => null);
+  if (!msg) return;
+
+  setTimeout(() => msg.delete().catch(() => null), SUCCESS_TTL_MS);
 }
 
 export async function handleMusicPanelMessage(message: any, client: any) {
@@ -36,6 +49,18 @@ export async function handleMusicPanelMessage(message: any, client: any) {
 
     if (!result.ok) {
       await sendTempError(message.channel, playErrorText(result.reason));
+      return true;
+    }
+
+    if (isManagerBot() && isFleetMode()) {
+      const voiceId = message.member?.voice?.channelId;
+      const slot = voiceId ? await getWorkerForMember(message.guild.id, voiceId) : null;
+      const playerLabel = slot ? `Player ${slot.workerId}` : 'a player';
+      const channelName = message.member?.voice?.channel?.name ?? 'your channel';
+      await sendTempSuccess(
+        message.channel,
+        `${icons.music} Assigned to **${playerLabel}** in **${channelName}**.`,
+      );
     }
 
     return true;

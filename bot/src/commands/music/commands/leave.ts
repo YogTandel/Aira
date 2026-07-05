@@ -2,6 +2,7 @@ import { icons } from '@/utils/icons';
 import { buildSimpleReply } from '@/ui/SimpleUI';
 import { stopPlaybackClearQueue } from '@/music/voiceMonitor';
 import { isStay247Enabled } from '@/music/db/musicDb';
+import { tryFleetMusicAction } from '@/music/fleet/commandBridge';
 import {
   assertPlayer,
   assertSameVoice,
@@ -9,6 +10,9 @@ import {
 } from '@/music/utils';
 
 export async function run(source: any) {
+  const fleet = await tryFleetMusicAction(source, 'leave');
+  if (fleet.handled) return fleet.reply;
+
   const member = source.member ?? source.guild?.members?.cache?.get(source.user?.id ?? source.author?.id);
   const guildId = source.guild.id;
   const client = source.client;

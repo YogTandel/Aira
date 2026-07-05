@@ -1,4 +1,6 @@
 import { buildNowPlayingControlsOnly, buildNowPlayingEditPayload } from '@/commands/music/ui/buildNowPlayingUI';
+import { isFleetMode, isManagerBot } from '@/config/botRole';
+import { deployMasterPanel, syncMasterPanelIdle } from '@/music/fleet/masterPanel';
 import { hasMusicPanel, getMusicSettings, setMusicPanel } from '@/music/db/musicDb';
 import { renderMusicCard } from '@/music/musicardRender';
 import { getPlayerControlState } from '@/music/playerControls';
@@ -61,6 +63,10 @@ export async function fetchPanelMessage(client: any, guildId: string) {
 }
 
 export async function syncPanelIdle(client: any, guildId: string) {
+  if (isManagerBot() && isFleetMode()) {
+    return syncMasterPanelIdle(client, guildId);
+  }
+
   const message = await fetchPanelMessage(client, guildId);
   if (!message) return false;
 
@@ -138,6 +144,10 @@ export async function purgePanelChannel(channel: any) {
 
 /** Clear the panel channel and post a new idle panel message. */
 export async function deployFreshPanel(client: any, guildId: string, channel: any) {
+  if (isManagerBot() && isFleetMode()) {
+    return deployMasterPanel(client, guildId, channel);
+  }
+
   await purgePanelChannel(channel);
 
   const { payload, musicard } = await createInitialPanelPayload(client, guildId);

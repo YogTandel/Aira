@@ -18,7 +18,10 @@ import {
   stopNowPlayingUpdater,
 } from '@/music/nowPlayingCard';
 import { syncPanelIdle, syncPanelPlaying, fetchPanelMessage } from '@/music/panel';
-import { enrichTrackFromSpotify } from '@/music/spotifyApi';
+import { enrichTrackFromSpotify, getEnrichedTrackInfo } from '@/music/spotifyApi';
+import { isWorkerBot, getWorkerId } from '@/config/botRole';
+import { syncFleetPlayerState } from '@/music/fleet/workerControl';
+import { prefetchLyricsForSlot } from '@/music/lyrics/fetchLyricsForTrack';
 import {
   setIdleVoiceStatus,
   setPlayingVoiceStatus,
@@ -49,6 +52,25 @@ export function registerMusicEvents(client: any) {
 
       const settingsPromise = getMusicSettings(player.guildId);
       void enrichTrackFromSpotify(track);
+
+      if (isWorkerBot()) {
+        void syncFleetPlayerState(client, player.guildId);
+        const workerId = getWorkerId();
+        const info = getEnrichedTrackInfo(track);
+        if (workerId && info.title) {
+          void prefetchLyricsForSlot({
+            guildId: player.guildId,
+            workerId,
+            title: info.title,
+            artist: info.author ?? 'Unknown',
+            album: null,
+            durationMs: info.length,
+          });
+        }
+        startNowPlayingUpdater(player, client);
+        await checkEmptyVoiceChannel(client, player.guildId);
+        return;
+      }
 
       const settings = await settingsPromise;
       const panelMode = isMusicPanelChannel(settings, player.textChannel);
@@ -97,6 +119,21 @@ export function registerMusicEvents(client: any) {
   riffy.on('queueEnd', async (player: any) => {
     try {
       stopNowPlayingUpdater(player);
+
+      if (isWorkerBot()) {
+        void syncFleetPlayerState(client, player.guildId);
+        const stay247 = await isStay247Enabled(player.guildId);
+        if (player.isAutoplay === true) {
+          player.autoplay(player);
+          return;
+        }
+        await setIdleVoiceStatus(client, player);
+        await checkEmptyVoiceChannel(client, player.guildId);
+        if (!stay247 && getPlayer(client, player.guildId)) {
+          player.destroy();
+        }
+        return;
+      }
 
       const settings = await getMusicSettings(player.guildId);
       const panelMode = isMusicPanelChannel(settings, player.textChannel);

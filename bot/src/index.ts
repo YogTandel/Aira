@@ -2,6 +2,7 @@ import 'dotenv/config';
 import { Client, GatewayDispatchEvents, GatewayIntentBits } from 'discord.js';
 
 import { env } from '@/config/env';
+import { isManagerBot, isWorkerBot } from '@/config/botRole';
 import { logger } from '@/utils/logger';
 import { registerEvents } from '@/events';
 import { initSentry, Sentry } from '@/lib/sentry';
@@ -20,6 +21,10 @@ import { setupRiffy } from '@/music/riffyClient';
 import { registerMusicEvents } from '@/music/events';
 import { registerMusicVoiceMonitor } from '@/music/voiceMonitor';
 import { initMusicard } from '@/music/musicardRender';
+import { stopWorkerFleetListener } from '@/music/fleet/workerListener';
+import { stopManagerFleetListener } from '@/music/fleet/managerListener';
+import { rejectAllFleetResults } from '@/music/fleet/publish';
+import { shutdownLiveLyrics } from '@/music/lyrics/liveLyrics';
 
 initSentry();
 
@@ -33,15 +38,19 @@ process.on('uncaughtException', (err) => {
   Sentry.captureException(err);
 });
 
+const workerIntents = [GatewayIntentBits.Guilds, GatewayIntentBits.GuildVoiceStates];
+
+const managerIntents = [
+  GatewayIntentBits.Guilds,
+  GatewayIntentBits.GuildMessages,
+  GatewayIntentBits.GuildVoiceStates,
+  GatewayIntentBits.MessageContent,
+  GatewayIntentBits.AutoModerationConfiguration,
+  GatewayIntentBits.AutoModerationExecution,
+];
+
 const client = new Client({
-  intents: [
-    GatewayIntentBits.Guilds,
-    GatewayIntentBits.GuildMessages,
-    GatewayIntentBits.GuildVoiceStates,
-    GatewayIntentBits.MessageContent,
-    GatewayIntentBits.AutoModerationConfiguration,
-    GatewayIntentBits.AutoModerationExecution,
-  ],
+  intents: isWorkerBot() ? workerIntents : managerIntents,
 });
 
 initMusicard();
@@ -49,32 +58,72 @@ setupRiffy(client);
 registerMusicEvents(client);
 registerMusicVoiceMonitor(client);
 
-const commands = loadCommands();
-(client as any).commands = commands;
+let commands: Map<string, any> | null = null;
 
-let totalSubcommands = 0;
-for (const cmd of commands.values()) {
-  const json = cmd.data?.toJSON?.();
-  const options = (json?.options ?? []) as any[];
+if (isManagerBot()) {
+  commands = loadCommands();
+  (client as any).commands = commands;
 
-  for (const opt of options) {
-    if (opt.type === 1) totalSubcommands++;
+  let totalSubcommands = 0;
+  for (const cmd of commands.values()) {
+    const json = cmd.data?.toJSON?.();
+    const options = (json?.options ?? []) as any[];
 
-    if (opt.type === 2 && opt.options) {
-      for (const sub of opt.options) {
-        if (sub.type === 1) totalSubcommands++;
+    for (const opt of options) {
+      if (opt.type === 1) totalSubcommands++;
+
+      if (opt.type === 2 && opt.options) {
+        for (const sub of opt.options) {
+          if (sub.type === 1) totalSubcommands++;
+        }
       }
     }
   }
+
+  logger.info(
+    `📦 Loaded ${commands.size} commands (${totalSubcommands} subcommands | ${
+      commands.size + totalSubcommands
+    } total)`,
+  );
+
+  registerEvents(client);
+
+  client.on('interactionCreate', createInteractionHandler(commands, client));
+
+  client.on('messageCreate', async (message) => {
+    if (await handleMusicPanelMessage(message, client)) return;
+    handlePrefix(message, commands!, client);
+    handleMention(message, client);
+    handleAfkMessage(message);
+
+    if (!message.author?.bot && message.guild) {
+      const hasContent = message.content?.length > 0;
+      const hasAttachments = message.attachments?.size > 0;
+      const hasStickers = message.stickers?.size > 0;
+      if (hasContent || hasAttachments || hasStickers) {
+        cacheSentMessage({
+          messageId: message.id,
+          content: message.content || '',
+          authorId: message.author.id,
+          authorTag: message.author.tag,
+          authorAvatar: message.author.displayAvatarURL({ size: 128 }),
+          timestamp: Date.now(),
+          channelId: message.channel.id,
+          guildId: message.guild.id,
+          attachments: message.attachments.map((att: any) => ({
+            url: att.url,
+            name: att.name || 'file',
+          })),
+        });
+      }
+    }
+  });
+
+  client.on('guildCreate', (guild) => handleGuildCreate(client, guild));
+  client.on('guildDelete', (guild) => handleGuildDelete(client, guild));
+} else {
+  logger.info(`🎵 Worker ${env.WORKER_ID} — music-only mode`);
 }
-
-logger.info(
-  `📦 Loaded ${commands.size} commands (${totalSubcommands} subcommands | ${
-    commands.size + totalSubcommands
-  } total)`,
-);
-
-registerEvents(client);
 
 client.once('clientReady', handleReady);
 
@@ -82,42 +131,6 @@ client.on('error', (err) => {
   sendErrorLog(err, 'Client Error');
   Sentry.captureException(err);
 });
-
-client.on('interactionCreate', createInteractionHandler(commands, client));
-
-client.on('messageCreate', async (message) => {
-  if (await handleMusicPanelMessage(message, client)) return;
-  handlePrefix(message, commands, client);
-  handleMention(message, client);
-  handleAfkMessage(message);
-
-  // Cache every non-bot guild message for the snipe command
-  // (handles uncached deletes — messages deleted before discord.js cached them)
-  if (!message.author?.bot && message.guild) {
-    const hasContent = message.content?.length > 0;
-    const hasAttachments = message.attachments?.size > 0;
-    const hasStickers = message.stickers?.size > 0;
-    if (hasContent || hasAttachments || hasStickers) {
-      cacheSentMessage({
-        messageId: message.id,
-        content: message.content || '',
-        authorId: message.author.id,
-        authorTag: message.author.tag,
-        authorAvatar: message.author.displayAvatarURL({ size: 128 }),
-        timestamp: Date.now(),
-        channelId: message.channel.id,
-        guildId: message.guild.id,
-        attachments: message.attachments.map((att: any) => ({
-          url: att.url,
-          name: att.name || 'file',
-        })),
-      });
-    }
-  }
-});
-
-client.on('guildCreate', (guild) => handleGuildCreate(client, guild));
-client.on('guildDelete', (guild) => handleGuildDelete(client, guild));
 
 client.on('raw', (packet) => {
   if (
@@ -131,10 +144,18 @@ client.on('raw', (packet) => {
   (client as any).riffy?.updateVoiceState(packet);
 });
 
-const shutdown = createShutdownHandler(client);
+const baseShutdown = createShutdownHandler(client);
 
-process.on('SIGINT', () => shutdown('SIGINT'));
-process.on('SIGTERM', () => shutdown('SIGTERM'));
+async function shutdown(signal: string) {
+  rejectAllFleetResults();
+  shutdownLiveLyrics();
+  await stopWorkerFleetListener().catch(() => null);
+  await stopManagerFleetListener().catch(() => null);
+  await baseShutdown(signal);
+}
+
+process.on('SIGINT', () => void shutdown('SIGINT'));
+process.on('SIGTERM', () => void shutdown('SIGTERM'));
 
 client.login(env.TOKEN).catch((err) => {
   Sentry.captureException(err);

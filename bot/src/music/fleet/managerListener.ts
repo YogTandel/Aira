@@ -1,0 +1,119 @@
+import Redis from 'ioredis';
+
+import { isFleetMode, isManagerBot } from '@/config/botRole';
+import { connectRedis, getRedis } from '@/lib/redis';
+import { logger } from '@/utils/logger';
+import type { FleetEvent } from '@/music/fleet/protocol';
+import { fleetEvtPattern, fleetEvtChannel } from '@/music/fleet/protocol';
+import { resolveFleetResult } from '@/music/fleet/publish';
+import { updateFleetSlot, markStaleSlotsIdle } from '@/music/fleet/state';
+import { renderMasterPanel } from '@/music/fleet/masterPanel';
+import { endLiveLyricsForWorker } from '@/music/lyrics/liveLyrics';
+
+let subscriber: Redis | null = null;
+const panelDebounce = new Map<string, ReturnType<typeof setTimeout>>();
+
+function schedulePanelRefresh(client: any, guildId: string) {
+  const existing = panelDebounce.get(guildId);
+  if (existing) clearTimeout(existing);
+
+  panelDebounce.set(
+    guildId,
+    setTimeout(() => {
+      panelDebounce.delete(guildId);
+      void renderMasterPanel(client, guildId).catch((err) =>
+        logger.error('[Fleet] panel refresh error:', err),
+      );
+    }, 500),
+  );
+}
+
+async function handleFleetEvent(client: any, event: FleetEvent) {
+  if (event.type === 'WORKER_STATE') {
+    await updateFleetSlot(event.guildId, event.slot);
+    schedulePanelRefresh(client, event.guildId);
+    return;
+  }
+
+  if (event.type === 'COMMAND_RESULT') {
+    resolveFleetResult(event);
+    return;
+  }
+
+  if (event.type === 'WORKER_READY') {
+    logger.info(`[Fleet] Worker ${event.workerId} ready (${event.botUserId})`);
+  }
+}
+
+export async function startManagerFleetListener(client: any) {
+  if (!isManagerBot() || !isFleetMode()) return;
+
+  await connectRedis();
+  const redis = getRedis();
+  if (!redis) {
+    logger.warn('[Fleet] Redis not available — fleet panel sync disabled');
+    return;
+  }
+
+  subscriber = redis.duplicate();
+  await subscriber.connect().catch(() => null);
+  await subscriber.psubscribe(fleetEvtPattern());
+  logger.info('[Fleet] Manager listening for fleet events');
+
+  subscriber.on('pmessage', (_pattern, channel, raw) => {
+    void (async () => {
+      try {
+        const event = JSON.parse(raw) as FleetEvent;
+
+        if (event.type === 'WORKER_STATE' && event.slot.status === 'idle') {
+          await endLiveLyricsForWorker(event.guildId, event.slot.workerId);
+        }
+
+        if (channel === fleetEvtChannel('global') && event.type === 'WORKER_READY') {
+          await handleFleetEvent(client, event);
+          return;
+        }
+
+        const guildId =
+          event.type === 'WORKER_READY'
+            ? 'global'
+            : 'guildId' in event
+              ? event.guildId
+              : null;
+
+        if (!guildId || guildId === 'global') {
+          await handleFleetEvent(client, event);
+          return;
+        }
+
+        await markStaleSlotsIdle(guildId);
+        await handleFleetEvent(client, event);
+      } catch (err) {
+        logger.error('[Fleet] manager event error:', err);
+      }
+    })();
+  });
+
+  for (const guild of client.guilds.cache.values()) {
+    await markStaleSlotsIdle(guild.id);
+    await renderMasterPanel(client, guild.id).catch(() => null);
+  }
+
+  setInterval(() => {
+    for (const guild of client.guilds.cache.values()) {
+      void markStaleSlotsIdle(guild.id).then((changed) => {
+        if (changed) schedulePanelRefresh(client, guild.id);
+      });
+    }
+  }, 30_000);
+}
+
+export async function stopManagerFleetListener() {
+  for (const timer of panelDebounce.values()) clearTimeout(timer);
+  panelDebounce.clear();
+
+  if (subscriber) {
+    await subscriber.quit().catch(() => subscriber?.disconnect());
+    subscriber = null;
+  }
+}

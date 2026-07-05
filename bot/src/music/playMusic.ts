@@ -1,4 +1,8 @@
 import { icons } from '@/utils/icons';
+import { buildSimpleReply } from '@/ui/SimpleUI';
+import { isFleetMode, isManagerBot } from '@/config/botRole';
+import { fleetPlay, fleetPlayErrorText } from '@/music/fleet/router';
+import { tryFleetPlayVoice } from '@/music/fleet/commandBridge';
 import { getConnectedLavalinkNodes } from '@/music/riffyClient';
 import {
   enqueueResolvedMusic,
@@ -30,7 +34,10 @@ export type PlayMusicResult =
         | 'spotify_api'
         | 'error'
         | 'play_failed'
-        | 'music_booting';
+        | 'music_booting'
+        | 'all_busy'
+        | 'no_workers'
+        | 'timeout';
     };
 
 function mapResolveReason(reason: string): PlayMusicResult {
@@ -149,6 +156,30 @@ export async function playMusicFromMember(
   query: string,
   usePanelMessage = false,
 ): Promise<PlayMusicResult> {
+  if (isManagerBot() && isFleetMode()) {
+    const voice = await tryFleetPlayVoice(member, member.guild);
+    if (!voice?.ok) {
+      const reason =
+        voice?.reason === 'no_voice'
+          ? 'no_voice'
+          : voice?.reason === 'all_busy'
+            ? 'all_busy'
+            : 'no_workers';
+      return { ok: false, reason: reason as any };
+    }
+
+    const result = await fleetPlay({
+      guildId: member.guild.id,
+      voiceChannelId: voice.channel.id,
+      textChannelId: channelId,
+      query,
+      requesterId: member.user?.id ?? member.id,
+    });
+
+    if (!result.ok) return result;
+    return { ok: true, type: result.type, title: result.title, count: result.count };
+  }
+
   const voice = assertPlayVoice(member, member.guild, client);
   if (!voice.ok) return { ok: false, reason: voice.reason };
 
@@ -166,6 +197,10 @@ export async function playMusicFromMember(
 export function playErrorText(
   reason: Extract<PlayMusicResult, { ok: false }>['reason'],
 ) {
+  if (reason === 'all_busy' || reason === 'no_workers' || reason === 'timeout') {
+    return fleetPlayErrorText(reason);
+  }
+
   switch (reason) {
     case 'no_voice':
       return `${icons.cross} Join a voice channel first.`;

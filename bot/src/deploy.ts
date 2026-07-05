@@ -58,6 +58,11 @@ function loadCommands() {
 
 async function deploy() {
   try {
+    if (env.SKIP_COMMAND_DEPLOY) {
+      logger.info('⏭️ Skipping command deploy (worker bot)');
+      return;
+    }
+
     logger.info('🚀 Starting command deployment...');
     logger.info(`📋 Application ID: ${env.CLIENT_ID}`);
 

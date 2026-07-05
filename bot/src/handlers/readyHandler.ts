@@ -1,5 +1,6 @@
 import { db } from '@/db';
 import { env } from '@/config/env';
+import { isFleetMode, isManagerBot, isWorkerBot } from '@/config/botRole';
 import { Client } from 'discord.js';
 import { logger } from '@/utils/logger';
 import { connectWS } from '@/services/ws';
@@ -13,6 +14,8 @@ import { cleanupStaleTempVoiceSessions } from '@/tempvoice/lifecycle';
 import { connectRedis } from '@/lib/redis';
 import { connectRiffyWhenReady } from '@/music/lavalinkReachability';
 import { getLavalinkNodeSummary } from '@/config/lavalink';
+import { startWorkerFleetListener } from '@/music/fleet/workerListener';
+import { startManagerFleetListener } from '@/music/fleet/managerListener';
 
 /**
  * Ensure every guild the bot is in has a row in the guild_prefixes table.
@@ -61,13 +64,30 @@ export async function handleReady(client: Client<true>) {
   await connectRedis();
 
   logger.info(`🌐 Serving ${client.guilds.cache.size} servers`);
-  logger.success(`🤖 Logged in as ${client.user.tag}`);
+  logger.success(`🤖 Logged in as ${client.user.tag} (${env.BOT_ROLE}${env.WORKER_ID ? ` #${env.WORKER_ID}` : ''})`);
+
+  if (isWorkerBot()) {
+    logger.info(
+      `🎵 Lavalink nodes configured: ${getLavalinkNodeSummary().join(', ')}`,
+    );
+    void connectRiffyWhenReady(client);
+    ensureMusicRecovery(client);
+    await startWorkerFleetListener(client);
+    return;
+  }
 
   logger.info(
     `🎵 Lavalink nodes configured: ${getLavalinkNodeSummary().join(', ')}`,
   );
-  void connectRiffyWhenReady(client);
+
+  if (!isFleetMode()) {
+    void connectRiffyWhenReady(client);
+  } else {
+    logger.info('🎵 Fleet manager mode — playback runs on worker bots');
+  }
+
   ensureMusicRecovery(client);
+  await startManagerFleetListener(client);
   void cleanupStaleTempVoiceSessions(client);
 
   // Backfill guild prefixes in the background (don't block startup)

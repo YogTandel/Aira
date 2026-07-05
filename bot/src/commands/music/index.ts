@@ -6,6 +6,7 @@ import * as setup from '@/commands/music/commands/setup';
 import * as reset from '@/commands/music/commands/reset';
 import * as theme from '@/commands/music/commands/theme';
 import * as help from '@/commands/music/commands/help';
+import * as listbots from '@/commands/music/commands/listbots';
 import { buildSimpleReply } from '@/ui/SimpleUI';
 
 export const aliases = [...MUSIC_ALIASES.music];
@@ -66,7 +67,12 @@ export const data = new SlashCommandBuilder()
       .setName('reset')
       .setDescription('Reset the existing music panel for this server (admin only)'),
   )
-  .addSubcommand((sub) => sub.setName('help').setDescription('Show all music commands and panel tips'));
+  .addSubcommand((sub) =>
+    sub.setName('help').setDescription('Show all music commands and panel tips'),
+  )
+  .addSubcommand((sub) =>
+    sub.setName('listbots').setDescription('List music fleet players and their status'),
+  );
 
 export async function execute(interaction: any) {
   const sub = interaction.options.getSubcommand();
@@ -77,6 +83,7 @@ export async function execute(interaction: any) {
   }
   if (sub === 'reset') return reset.execute(interaction);
   if (sub === 'help') return help.execute(interaction);
+  if (sub === 'listbots') return listbots.execute(interaction);
 }
 
 export async function executePrefix(message: any, args: string[]) {
@@ -96,6 +103,10 @@ export async function executePrefix(message: any, args: string[]) {
 
   if (sub === 'help') {
     return help.executePrefix(message);
+  }
+
+  if (sub === 'listbots') {
+    return listbots.executePrefix(message);
   }
 
   return message.reply(

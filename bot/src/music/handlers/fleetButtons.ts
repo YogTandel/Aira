@@ -1,0 +1,211 @@
+import { MessageFlags } from 'discord.js';
+
+import { isFleetMode, isManagerBot } from '@/config/botRole';
+import { buildSimpleReply } from '@/ui/SimpleUI';
+import { icons } from '@/utils/icons';
+import { getFleetState } from '@/music/fleet/state';
+import { fleetControl } from '@/music/fleet/router';
+import { renderMasterPanel, isSlotControllable } from '@/music/fleet/masterPanel';
+import type { WorkerId } from '@/music/fleet/types';
+import { buildPlaylistSelectRow } from '@/music/ui/buildPlaylistUI';
+import { closeLiveLyrics, startLiveLyrics } from '@/music/lyrics/liveLyrics';
+import {
+  showCurrentLyrics,
+  showCurrentLyricsEmbed,
+} from '@/music/lyrics/currentLyrics';
+
+function parseFleetButtonId(id: string): { workerId: WorkerId; action: string } | null {
+  const parts = id.split(':');
+  if (parts.length < 3 || parts[0] !== 'music') return null;
+  const workerId = parts[1] as WorkerId;
+  if (workerId !== '1' && workerId !== '2' && workerId !== '3') return null;
+  return { workerId, action: parts.slice(2).join(':') };
+}
+
+async function assertSameVoiceAsSlot(interaction: any, workerId: WorkerId) {
+  const state = await getFleetState(interaction.guild.id);
+  const slot = state.slots.find((s) => s.workerId === workerId);
+  if (!slot?.voiceChannelId) {
+    return {
+      ok: false as const,
+      error: buildSimpleReply(`${icons.cross} Player ${workerId} is not in a voice channel.`, true),
+    };
+  }
+
+  if (interaction.member.voice?.channelId !== slot.voiceChannelId) {
+    return {
+      ok: false as const,
+      error: buildSimpleReply(
+        `${icons.cross} Join **${slot.voiceChannelName ?? 'the player voice channel'}** to control Player ${workerId}.`,
+        true,
+      ),
+    };
+  }
+
+  return { ok: true as const, slot };
+}
+
+export async function handleFleetMusicButton(interaction: any) {
+  if (!isManagerBot() || !isFleetMode()) return false;
+
+  const id = interaction.customId;
+  if (!id.startsWith('music:')) return false;
+
+  if (id.startsWith('music:fleet:')) return false;
+
+  const parsed = parseFleetButtonId(id);
+  if (!parsed) return false;
+
+  const { workerId, action } = parsed;
+
+  if (action === 'lyrics:close') {
+    await closeLiveLyrics(interaction);
+    return true;
+  }
+
+  if (action.startsWith('lyrics:page:')) {
+    const page = Number(action.split(':')[2] ?? '0');
+    await interaction.deferUpdate();
+    await showCurrentLyricsEmbed(interaction, workerId, page);
+    return true;
+  }
+
+  if (action === 'playlist') {
+    const state = await getFleetState(interaction.guild.id);
+    const slot = state.slots.find((s) => s.workerId === workerId);
+    if (!slot?.trackTitle) {
+      await interaction.reply(
+        buildSimpleReply(`${icons.cross} Nothing is playing on Player ${workerId}.`, true),
+      );
+      return true;
+    }
+
+    const selectRow = await buildPlaylistSelectRow(interaction.user.id);
+    if (!selectRow) {
+      await interaction.reply({
+        content: `${icons.music} Create a playlist first with \`/playlist create <name>\`.`,
+        flags: MessageFlags.Ephemeral,
+      });
+      return true;
+    }
+
+    await interaction.reply({
+      content: `${icons.music} Add **${slot.trackTitle}** to a playlist:`,
+      components: [selectRow],
+      flags: MessageFlags.Ephemeral,
+    });
+    return true;
+  }
+
+  const voiceCheck = await assertSameVoiceAsSlot(interaction, workerId);
+  if (!voiceCheck.ok) {
+    await interaction.reply(voiceCheck.error);
+    return true;
+  }
+
+  if (action === 'queue' || action === 'favorite') {
+    await interaction.deferReply({ ephemeral: true });
+    const result = await fleetControl({
+      guildId: interaction.guild.id,
+      workerId,
+      action,
+      userId: interaction.user.id,
+      waitForReply: true,
+    });
+
+    if (!result?.ok) {
+      await interaction.editReply(
+        buildSimpleReply(result?.error ?? `${icons.cross} Action failed.`, true),
+      );
+      return true;
+    }
+
+    if (action === 'queue' && result.data) {
+      await interaction.editReply(result.data as any);
+      return true;
+    }
+
+    await interaction.editReply({
+      content: result.message ?? `${icons.music} Done.`,
+      flags: MessageFlags.Ephemeral,
+    });
+    return true;
+  }
+
+  await interaction.deferUpdate();
+
+  await fleetControl({
+    guildId: interaction.guild.id,
+    workerId,
+    action,
+    userId: interaction.user.id,
+    waitForReply: false,
+  });
+
+  await renderMasterPanel(interaction.client, interaction.guild.id, workerId);
+  return true;
+}
+
+export async function handleFleetMusicSelect(interaction: any) {
+  if (!isManagerBot() || !isFleetMode()) return false;
+
+  const id = interaction.customId;
+
+  if (id === 'music:fleet:slot') {
+    const workerId = interaction.values[0] as WorkerId;
+    await interaction.deferUpdate();
+    await renderMasterPanel(interaction.client, interaction.guild.id, workerId);
+    return true;
+  }
+
+  const match = id.match(/^music:(\d):features$/);
+  if (!match) return false;
+
+  const workerId = match[1] as WorkerId;
+  const feature = interaction.values[0];
+
+  const state = await getFleetState(interaction.guild.id);
+  const slot = state.slots.find((s) => s.workerId === workerId);
+  if (!isSlotControllable(slot)) {
+    await interaction.reply(
+      buildSimpleReply(`${icons.cross} Player ${workerId} has nothing playing.`, true),
+    );
+    return true;
+  }
+
+  if (feature === 'current') {
+    await showCurrentLyrics(interaction, workerId);
+    return true;
+  }
+
+  if (feature === 'live') {
+    await startLiveLyrics(interaction, workerId);
+    return true;
+  }
+
+  return false;
+}
+
+export async function handleFleetLyricsCommand(interaction: any) {
+  const mode = interaction.options.getString('mode', true);
+  const playerOpt = interaction.options.getString('player');
+  let workerId = (playerOpt as WorkerId | null) ?? null;
+
+  if (!workerId) {
+    const voiceId = interaction.member?.voice?.channelId;
+    if (voiceId) {
+      const state = await getFleetState(interaction.guild.id);
+      const slot = state.slots.find((s) => s.voiceChannelId === voiceId && s.status !== 'idle');
+      workerId = slot?.workerId ?? null;
+    }
+  }
+
+  workerId = workerId ?? '1';
+
+  if (mode === 'live') {
+    await startLiveLyrics(interaction, workerId);
+    return;
+  }
+
+  await showCurrentLyrics(interaction, workerId);
+}

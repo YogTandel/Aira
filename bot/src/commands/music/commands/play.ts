@@ -2,14 +2,10 @@ import { icons } from '@/utils/icons';
 import { buildSimpleReply } from '@/ui/SimpleUI';
 import { buildPlaySuccessPayload } from '@/music/ui/buildPlaylistUI';
 import { isMusicUrl, searchMusicSuggestions } from '@/music/resolve';
-import { playErrorText, playMusicFromQuery } from '@/music/playMusic';
-import { assertPlayVoice } from '@/music/utils';
+import { playErrorText, playMusicFromMember } from '@/music/playMusic';
 import { logger } from '@/utils/logger';
 
 async function playQuery(source: any, query: string, requester: any) {
-  const voice = assertPlayVoice(source.member, source.guild, source.client);
-  if (!voice.ok) return source.reply(voice.error);
-
   if (!query.trim()) {
     return source.reply(buildSimpleReply(`${icons.cross} Provide a song name or URL.`, false));
   }
@@ -20,14 +16,13 @@ async function playQuery(source: any, query: string, requester: any) {
   }
 
   try {
-    const result = await playMusicFromQuery({
-      client: source.client,
-      guildId: source.guild.id,
-      voiceChannelId: voice.channel.id,
-      textChannelId: source.channel.id,
+    const result = await playMusicFromMember(
+      source.client,
+      source.member,
+      source.channel.id,
       query,
-      requester,
-    });
+      false,
+    );
 
     if (!result.ok) {
       const err = buildSimpleReply(playErrorText(result.reason), false);
