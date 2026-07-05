@@ -16,8 +16,8 @@ export const PROTECTIONS = [
   {
     key: 'mention',
     label: 'Mention',
-    limit: 0,
-    punishment: 'Ban',
+    limit: 3,
+    punishment: 'Timeout',
     description: 'Mass mention spam',
   },
   { key: 'webhook', label: 'Webhook', limit: 0, punishment: 'Ban', description: 'Webhooks' },

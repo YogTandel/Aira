@@ -4,20 +4,19 @@ import { env } from '@/config/env';
 import { icons } from '@/utils/icons';
 import { logger } from '@/utils/logger';
 import { whitelist, extraOwners, antinuke } from '@/db/schema';
+import { FIELD_MAP } from '@/commands/security/whitelist/utils/whitelistService';
 import { buildPunishmentDM } from '@/commands/security/antinuke/ui/PunishmentDMUI';
 import { buildPunishmentFailUI } from '@/commands/security/antinuke/ui/PunishmentFailUI';
 import {
   ContainerBuilder,
   MessageFlags,
+  PermissionFlagsBits,
   SectionBuilder,
   SeparatorBuilder,
   SeparatorSpacingSize,
   TextDisplayBuilder,
 } from 'discord.js';
 
-/**
- * CHECK TRUST (WHITELIST + EXTRA OWNER)
- */
 async function isTrusted(guildId: string, userId: string) {
   if (env.DEVS_IDS.includes(userId)) return true;
 
@@ -38,9 +37,6 @@ async function isTrusted(guildId: string, userId: string) {
   return owner.length > 0;
 }
 
-/**
- * GET LOG CHANNEL
- */
 async function getLogChannel(guild: any) {
   const config = await db.select().from(antinuke).where(eq(antinuke.guildId, guild.id)).limit(1);
 
@@ -54,9 +50,6 @@ async function getLogChannel(guild: any) {
   return guild.systemChannel;
 }
 
-/**
- * SUCCESS LOG
- */
 async function notifySuccess(guild: any, data: any) {
   try {
     const channel = await getLogChannel(guild);
@@ -90,13 +83,9 @@ async function notifySuccess(guild: any, data: any) {
   } catch {}
 }
 
-/**
- * FAILURE LOG (OWNER + CHANNEL)
- */
 async function notifyFailure(guild: any, data: any) {
   const ui = buildPunishmentFailUI(data);
 
-  // DM OWNER
   try {
     const owner = await guild.fetchOwner();
     await owner.send({
@@ -105,7 +94,6 @@ async function notifyFailure(guild: any, data: any) {
     });
   } catch {}
 
-  // CHANNEL LOG
   try {
     const channel = await getLogChannel(guild);
     if (channel) {
@@ -116,9 +104,6 @@ async function notifyFailure(guild: any, data: any) {
   } catch {}
 }
 
-/**
- * APPLY PUNISHMENT
- */
 export async function applyPunishment(guild: any, userId: string, type: string) {
   try {
     const member = await guild.members.fetch(userId).catch(() => null);
@@ -127,21 +112,12 @@ export async function applyPunishment(guild: any, userId: string, type: string) 
     const botMember = guild.members.me;
     if (!botMember) return;
 
-    /**
-     * HARD SAFETY
-     */
     if (userId === guild.ownerId) return;
     if (userId === botMember.id) return;
     if (env.DEVS_IDS.includes(userId)) return;
 
-    /**
-     * TRUST CHECK
-     */
     if (await isTrusted(guild.id, userId)) return;
 
-    /**
-     * ROLE HIERARCHY CHECK
-     */
     if (member.roles.highest.position >= botMember.roles.highest.position) {
       await notifyFailure(guild, {
         user: member.user,
@@ -153,12 +129,10 @@ export async function applyPunishment(guild: any, userId: string, type: string) 
     }
 
     let success = false;
+    const punishment = type.toLowerCase();
 
-    /**
-     * BAN
-     */
-    if (type === 'ban') {
-      if (!botMember.permissions.has('BanMembers')) {
+    if (punishment === 'ban') {
+      if (!botMember.permissions.has(PermissionFlagsBits.BanMembers)) {
         await notifyFailure(guild, {
           user: member.user,
           type,
@@ -172,15 +146,7 @@ export async function applyPunishment(guild: any, userId: string, type: string) 
         await guild.members.ban(userId, {
           reason: 'Antinuke Protection',
         });
-
         success = true;
-
-        // 🔥 ADD THIS
-        await notifySuccess(guild, {
-          user: member.user,
-          type: 'ban',
-          reason: 'Antinuke limit exceeded',
-        });
       } catch (err: any) {
         logger.error('Ban failed:', err.message);
         await notifyFailure(guild, {
@@ -192,10 +158,7 @@ export async function applyPunishment(guild: any, userId: string, type: string) 
       }
     }
 
-    /**
-     * KICK
-     */
-    if (type === 'kick') {
+    if (punishment === 'kick') {
       if (!member.kickable) {
         await notifyFailure(guild, {
           user: member.user,
@@ -208,15 +171,7 @@ export async function applyPunishment(guild: any, userId: string, type: string) 
 
       try {
         await member.kick('Antinuke Protection');
-
         success = true;
-
-        // 🔥 ADD THIS
-        await notifySuccess(guild, {
-          user: member.user,
-          type: 'kick',
-          reason: 'Antinuke limit exceeded',
-        });
       } catch (err: any) {
         logger.error('Kick failed:', err.message);
         await notifyFailure(guild, {
@@ -228,32 +183,30 @@ export async function applyPunishment(guild: any, userId: string, type: string) 
       }
     }
 
-    /**
-     * TIMEOUT + ROLE STRIP
-     */
-    if (type === 'timeout') {
-      if (!botMember.permissions.has('ManageRoles')) {
+    if (punishment === 'timeout') {
+      if (!botMember.permissions.has(PermissionFlagsBits.ModerateMembers)) {
         await notifyFailure(guild, {
           user: member.user,
           type,
-          reason: 'Missing ManageRoles permission',
-          error: 'Cannot timeout or remove roles',
+          reason: 'Missing ModerateMembers permission',
+          error: 'Bot lacks ModerateMembers permission to timeout',
         });
         return;
       }
 
       try {
-        const rolesToRemove = member.roles.cache.filter(
-          (role: any) => role.id !== guild.id && role.editable,
-        );
+        if (botMember.permissions.has(PermissionFlagsBits.ManageRoles)) {
+          const rolesToRemove = member.roles.cache.filter(
+            (role: any) => role.id !== guild.id && role.editable,
+          );
 
-        if (rolesToRemove.size > 0) {
-          await member.roles.remove(rolesToRemove);
+          if (rolesToRemove.size > 0) {
+            await member.roles.remove(rolesToRemove);
+          }
         }
 
         const MAX_TIMEOUT = 28 * 24 * 60 * 60 * 1000;
         await member.timeout(MAX_TIMEOUT, 'Antinuke Protection');
-
         success = true;
       } catch (err: any) {
         logger.error('Timeout failed:', err.message);
@@ -266,21 +219,15 @@ export async function applyPunishment(guild: any, userId: string, type: string) 
       }
     }
 
-    /**
-     * SUCCESS FLOW
-     */
     if (success) {
-      // 🔥 THIS FIXES YOUR ISSUE
       await notifySuccess(guild, {
         user: member.user,
-        type,
+        type: punishment,
         reason: 'Antinuke limit exceeded',
       });
 
-      // DM USER
       try {
-        const dmUI = buildPunishmentDM(member.user, type);
-
+        const dmUI = buildPunishmentDM(member.user, punishment);
         await member.send({
           components: [dmUI],
           flags: 32768,

@@ -5,6 +5,7 @@ import { trackAction } from '@/commands/security/antinuke/services/antinukeCache
 import { applyPunishment } from '@/commands/security/antinuke/services/antinukePunish';
 import { handleAntinuke } from '@/commands/security/antinuke/services/antinukeExecutor';
 import { fetchAuditLogExecutor } from '@/commands/security/antinuke/utils/fetchAuditLogExecutor';
+import { shouldPunishForCount } from '@/commands/security/antinuke/utils/antinukeLimit';
 
 export default async function banAddHandler(ban: any) {
   try {
@@ -19,7 +20,7 @@ export default async function banAddHandler(ban: any) {
     const config = await handleAntinuke(guild, user, 'ban');
     if (!config) return;
 
-    if (count >= config.limit && config.limit !== 0) {
+    if (shouldPunishForCount(config, count)) {
       await applyPunishment(guild, user.id, config.punishment);
       logger.info(`🚨 Ban abuse → ${user.tag}`);
     }

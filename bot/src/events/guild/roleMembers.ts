@@ -5,6 +5,7 @@ import { trackAction } from '@/commands/security/antinuke/services/antinukeCache
 import { applyPunishment } from '@/commands/security/antinuke/services/antinukePunish';
 import { handleAntinuke } from '@/commands/security/antinuke/services/antinukeExecutor';
 import { fetchAuditLogExecutor } from '@/commands/security/antinuke/utils/fetchAuditLogExecutor';
+import { shouldPunishForCount } from '@/commands/security/antinuke/utils/antinukeLimit';
 
 export default async function roleMembersHandler(oldMember: any, newMember: any) {
   try {
@@ -19,7 +20,7 @@ export default async function roleMembersHandler(oldMember: any, newMember: any)
     const config = await handleAntinuke(guild, user, 'role_members');
     if (!config) return;
 
-    if (count >= config.limit && config.limit !== 0) {
+    if (shouldPunishForCount(config, count)) {
       await applyPunishment(guild, user.id, config.punishment);
       logger.info(`🚨 Role assign abuse → ${user.tag}`);
     }
