@@ -37,17 +37,9 @@ export async function hasJailAccess(interactionOrMessage: any) {
 
   if (extra.length > 0) return true;
 
-  /**
-   *  ROLE HIERARCHY CHECK (IMPORTANT)
-   */
-  if (member.roles.highest.position >= botMember.roles.highest.position) {
-    return false;
-  }
+  const hasHigherRole = member.roles.highest.position > botMember.roles.highest.position;
 
-  /**
-   *  ONLY ADMINS ALLOWED (NO MODS)
-   */
-  if (member.permissions.has('Administrator')) return true;
+  if (member.permissions.has('Administrator') && hasHigherRole) return true;
 
   return false;
 }

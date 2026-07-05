@@ -102,7 +102,7 @@ export function buildNoPermissionUI(user: any) {
       new TextDisplayBuilder().setContent(
         [
           '- **Reason:**',
-          '• Your role is higher than the bot',
+          '• Your role is lower than the bot',
           '• OR you lack required permissions',
         ].join('\n'),
       ),

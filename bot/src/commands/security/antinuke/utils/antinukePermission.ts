@@ -37,23 +37,11 @@ export async function hasAntinukeAccess(interactionOrMessage: any) {
 
   if (extra.length > 0) return true;
 
-  /**
-   * HIERARCHY CHECK (APPLIES TO ADMINS + MODS)
-   */
-  if (member.roles.highest.position >= botMember.roles.highest.position) {
-    return false;
-  }
+  const hasHigherRole = member.roles.highest.position > botMember.roles.highest.position;
 
-  /**
-   * ADMIN
-   */
-  if (member.permissions.has('Administrator')) return true;
+  if (member.permissions.has('Administrator') && hasHigherRole) return true;
 
-  /**
-   * MOD PERMISSIONS (CUSTOM LOGIC)
-   * You can tweak this list
-   */
-  if (member.permissions.has('ManageGuild')) return true;
+  if (member.permissions.has('ManageGuild') && hasHigherRole) return true;
 
   return false;
 }
