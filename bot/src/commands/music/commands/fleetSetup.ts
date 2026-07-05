@@ -5,9 +5,10 @@ import { buildSimpleReply } from '@/ui/SimpleUI';
 import { isFleetMode, isManagerBot } from '@/config/botRole';
 import { deployMasterPanel } from '@/music/fleet/masterPanel';
 import {
-  buildFleetPresenceNote,
   getGuildPresentPlayers,
 } from '@/music/fleet/guildWorkers';
+import { buildFleetWorkerInviteRows } from '@/music/fleet/inviteLinks';
+import { buildFleetSetupCompletePayload } from '@/commands/music/ui/buildFleetSetupUI';
 import {
   ackMusicSlash,
   isMusicSlash,
@@ -101,12 +102,16 @@ async function runFleetSetup(source: any, category?: any) {
         ? ` under **${panelChannel.parent.name}**`
         : '';
 
+  const inviteRows = buildFleetWorkerInviteRows(present);
+
   return respondMusic(
     source,
-    buildSimpleReply(
-      `${icons.tick} Fleet panel ready in ${panelChannel}${categoryNote}. ${buildFleetPresenceNote(present)}`,
-      true,
-    ),
+    buildFleetSetupCompletePayload({
+      panelChannelMention: `${panelChannel}`,
+      categoryNote,
+      inviteRows,
+      ephemeral: isSlash,
+    }),
   );
 }
 
