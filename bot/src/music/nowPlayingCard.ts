@@ -9,6 +9,7 @@ import { getEnrichedTrackInfo } from '@/music/spotifyApi';
 import { getMusicSettings } from '@/music/db/musicDb';
 import { fetchPanelMessage } from '@/music/panel';
 import { getPlayerControlState } from '@/music/playerControls';
+import { isWorkerBot } from '@/config/botRole';
 import { renderMusicCard } from '@/music/musicardRender';
 import { formatTrackTime } from '@/music/utils';
 import { getPlayerVolumePercent } from '@/music/volume';
@@ -135,6 +136,8 @@ export function stopNowPlayingUpdater(player: any) {
 }
 
 export function startNowPlayingUpdater(player: any, client: any) {
+  if (isWorkerBot()) return;
+
   stopNowPlayingUpdater(player);
 
   player._npUpdateTimer = setInterval(async () => {

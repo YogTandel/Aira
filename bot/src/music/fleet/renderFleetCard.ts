@@ -1,0 +1,90 @@
+import { renderIdlePanelCard } from '@/music/panel';
+import { getFleetState } from '@/music/fleet/state';
+import type { FleetSlot, WorkerId } from '@/music/fleet/types';
+import { buildFleetControlRows } from '@/music/fleet/buildFleetControls';
+import type { MusicPlayerControlState } from '@/music/playerControls';
+import { normalizeAlbumArt } from '@/music/albumArt';
+import { getMusicSettings } from '@/music/db/musicDb';
+import { renderMusicCard } from '@/music/musicardRender';
+import { formatTrackTime } from '@/music/utils';
+import { getBotAvatar, getBotProfile } from '@/utils/getBotProfile';
+
+export function fleetSlotToControlState(slot: FleetSlot): MusicPlayerControlState {
+  return {
+    paused: slot.paused,
+    volume: slot.volume,
+    loop: (slot.loop as MusicPlayerControlState['loop']) ?? 'none',
+    isAutoplay: false,
+    activeFilter: null,
+  };
+}
+
+export async function renderFleetSlotMusicard(
+  client: any,
+  guildId: string,
+  slot: FleetSlot | undefined,
+) {
+  if (!slot?.trackTitle || (slot.status !== 'playing' && slot.status !== 'paused')) {
+    return renderIdlePanelCard(client, guildId);
+  }
+
+  const { theme, mode } = await getMusicSettings(guildId);
+  const profile = await getBotProfile(guildId);
+  const guild = client.guilds.cache.get(guildId);
+  const defaultArt = getBotAvatar(client, profile, guild);
+
+  const lengthMs = slot.durationMs;
+  const position = slot.positionMs;
+  const progressPercent = lengthMs
+    ? Math.min(100, Math.round((position / lengthMs) * 100))
+    : 0;
+
+  return renderMusicCard(
+    theme,
+    {
+      trackName: slot.trackTitle,
+      artistName: slot.trackAuthor ?? 'Unknown Artist',
+      albumArt: normalizeAlbumArt(slot.trackArtUrl) || defaultArt,
+      timeStart: formatTrackTime(position),
+      timeEnd: formatTrackTime(lengthMs),
+      progressBar: progressPercent,
+      volumeBar: slot.volume ?? 100,
+    },
+    mode,
+  );
+}
+
+async function loadFleetSlot(guildId: string, workerId: WorkerId) {
+  let state = await getFleetState(guildId);
+  let slot = state.slots.find((s) => s.workerId === workerId);
+
+  if (!slot?.trackTitle) {
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    state = await getFleetState(guildId);
+    slot = state.slots.find((s) => s.workerId === workerId);
+  }
+
+  return slot;
+}
+
+/** Music card + fleet control rows (same design as the single-bot now-playing message). */
+export async function buildFleetPlayReplyPayload(
+  client: any,
+  guildId: string,
+  workerId: WorkerId,
+) {
+  const slot = await loadFleetSlot(guildId, workerId);
+  if (!slot?.trackTitle) return null;
+
+  const musicard = await renderFleetSlotMusicard(client, guildId, slot);
+  const controlState = fleetSlotToControlState(slot);
+
+  return {
+    files: [{ attachment: musicard, name: 'nowplaying.png' }],
+    components: buildFleetControlRows(workerId, controlState, false),
+  };
+}
+
+export async function fetchFleetSlot(guildId: string, workerId: WorkerId) {
+  return loadFleetSlot(guildId, workerId);
+}

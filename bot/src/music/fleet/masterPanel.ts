@@ -1,6 +1,4 @@
-import { EmbedBuilder } from 'discord.js';
-
-import { fetchPanelMessage } from '@/music/panel';
+import { fetchPanelMessage, renderIdlePanelCard } from '@/music/panel';
 import { getFleetState } from '@/music/fleet/state';
 import type { FleetSlot, FleetState, WorkerId } from '@/music/fleet/types';
 import {
@@ -8,86 +6,84 @@ import {
   buildFleetSlotSelectRow,
   buildFleetFeaturesRow,
 } from '@/music/fleet/buildFleetControls';
-import { getPlayerControlState, type MusicPlayerControlState } from '@/music/playerControls';
+import { getGuildPresentPlayers, getGuildPresentPlayersSync, playerLabel } from '@/music/fleet/guildWorkers';
+import {
+  fleetSlotToControlState,
+  renderFleetSlotMusicard,
+} from '@/music/fleet/renderFleetCard';
+import type { MusicPlayerControlState } from '@/music/playerControls';
+import { cacheMusicard } from '@/music/nowPlayingCard';
+import type { ActionRowBuilder, ButtonBuilder, StringSelectMenuBuilder } from 'discord.js';
 
-const SLOT_LABELS: Record<WorkerId, string> = {
-  '1': 'Player 1',
-  '2': 'Player 2',
-  '3': 'Player 3',
-};
+function buildFleetPanelComponents(
+  workerId: WorkerId,
+  presentWorkers: WorkerId[],
+  controlState: MusicPlayerControlState,
+  controllable: boolean,
+) {
+  const rows: (
+    | ActionRowBuilder<StringSelectMenuBuilder>
+    | ActionRowBuilder<ButtonBuilder>
+  )[] = [];
 
-function slotStatusLine(slot: FleetSlot) {
-  if (slot.status === 'idle' || !slot.voiceChannelId) {
-    return '⚪ **Ready** — waiting for a request';
+  const slotSelect = buildFleetSlotSelectRow(workerId, presentWorkers);
+  if (slotSelect) rows.push(slotSelect);
+
+  rows.push(buildFleetFeaturesRow(workerId, controllable && presentWorkers.length > 0));
+  rows.push(
+    ...buildFleetControlRows(
+      workerId,
+      controlState,
+      !controllable || presentWorkers.length === 0,
+    ),
+  );
+
+  return rows;
+}
+
+export function pickDefaultWorkerId(state: FleetState, presentWorkers: WorkerId[]): WorkerId {
+  const present = new Set(presentWorkers);
+  const active = state.slots.find(
+    (s) =>
+      present.has(s.workerId) && (s.status === 'playing' || s.status === 'paused'),
+  );
+  if (active) return active.workerId;
+  return presentWorkers[0] ?? '1';
+}
+
+function resolvePanelWorkerId(
+  state: FleetState,
+  presentWorkers: WorkerId[],
+  preferredWorkerId?: WorkerId,
+) {
+  if (preferredWorkerId && presentWorkers.includes(preferredWorkerId)) {
+    return preferredWorkerId;
   }
-
-  const live = slot.status === 'playing' ? '🔴 **LIVE**' : '⏸️ **Paused**';
-  const channel = slot.voiceChannelName ? `#${slot.voiceChannelName}` : 'Voice channel';
-  const track =
-    slot.trackTitle && slot.trackAuthor
-      ? `\n🎵 **${slot.trackTitle}** — ${slot.trackAuthor}`
-      : slot.trackTitle
-        ? `\n🎵 **${slot.trackTitle}**`
-        : '';
-
-  const progress =
-    slot.durationMs > 0
-      ? `\n⏱ ${formatMs(slot.positionMs)} / ${formatMs(slot.durationMs)}`
-      : '';
-
-  return `${live} in **${channel}**${track}${progress}`;
-}
-
-function formatMs(ms: number) {
-  const total = Math.max(0, Math.floor(ms / 1000));
-  const m = Math.floor(total / 60);
-  const s = total % 60;
-  return `${m}:${s < 10 ? '0' : ''}${s}`;
-}
-
-export function buildFleetEmbed(state: FleetState) {
-  const embed = new EmbedBuilder()
-    .setTitle('Aira Music Fleet')
-    .setDescription('One request → one player assigned. Send a song in this channel or use `/play`.')
-    .setColor(0x9b59b6);
-
-  for (const slot of state.slots) {
-    embed.addFields({
-      name: `${SLOT_LABELS[slot.workerId]}`,
-      value: slotStatusLine(slot).slice(0, 1024),
-      inline: false,
-    });
-  }
-
-  return embed;
-}
-
-function slotToControlState(slot: FleetSlot): MusicPlayerControlState {
-  return {
-    paused: slot.paused,
-    volume: slot.volume,
-    loop: (slot.loop as MusicPlayerControlState['loop']) ?? 'none',
-    isAutoplay: false,
-    activeFilter: null,
-  };
-}
-
-export function pickDefaultWorkerId(state: FleetState): WorkerId {
-  const active = state.slots.find((s) => s.status === 'playing' || s.status === 'paused');
-  return active?.workerId ?? '1';
+  return pickDefaultWorkerId(state, presentWorkers);
 }
 
 export function isSlotControllable(slot: FleetSlot | null | undefined) {
   return Boolean(slot && slot.status !== 'idle' && slot.voiceChannelId);
 }
 
+async function resolvePresentWorkers(client: any, guildId: string) {
+  const guild = client.guilds.cache.get(guildId);
+  if (!guild) return [] as WorkerId[];
+  return getGuildPresentPlayers(guild);
+}
+
 export async function renderMasterPanel(client: any, guildId: string, preferredWorkerId?: WorkerId) {
   const message = await fetchPanelMessage(client, guildId);
   if (!message) return false;
 
+  const guild = client.guilds.cache.get(guildId);
+  const presentWorkers = guild
+    ? getGuildPresentPlayersSync(guild)
+    : await resolvePresentWorkers(client, guildId);
+
   const state = await getFleetState(guildId);
-  const workerId = preferredWorkerId ?? pickDefaultWorkerId(state);
-  const slot = state.slots.find((s) => s.workerId === workerId) ?? state.slots[0];
+  const workerId = resolvePanelWorkerId(state, presentWorkers, preferredWorkerId);
+  const slot = state.slots.find((s) => s.workerId === workerId);
   const controllable = isSlotControllable(slot);
   const emptyState: MusicPlayerControlState = {
     paused: false,
@@ -96,19 +92,17 @@ export async function renderMasterPanel(client: any, guildId: string, preferredW
     isAutoplay: false,
     activeFilter: null,
   };
-  const controlState = slot && controllable ? slotToControlState(slot) : emptyState;
+  const controlState = slot && controllable ? fleetSlotToControlState(slot) : emptyState;
+  const musicard = await renderFleetSlotMusicard(client, guildId, slot);
 
   await message.edit({
     content: null,
-    embeds: [buildFleetEmbed(state)],
-    files: [],
-    components: [
-      buildFleetSlotSelectRow(workerId),
-      buildFleetFeaturesRow(workerId, controllable),
-      ...buildFleetControlRows(workerId, controlState, !controllable),
-    ],
+    embeds: [],
+    files: [{ attachment: musicard, name: 'nowplaying.png' }],
+    components: buildFleetPanelComponents(workerId, presentWorkers, controlState, controllable),
   });
 
+  cacheMusicard(message.id, musicard);
   return true;
 }
 
@@ -118,21 +112,32 @@ export async function deployMasterPanel(client: any, guildId: string, channel: a
 
   await purgePanelChannel(channel);
 
+  const guild = channel.guild ?? client.guilds.cache.get(guildId);
+  const presentWorkers = guild ? await getGuildPresentPlayers(guild) : [];
+
   const state = await getFleetState(guildId);
-  const workerId = pickDefaultWorkerId(state);
-  const slot = state.slots[0];
-  const controlState = slotToControlState(slot);
+  const workerId = pickDefaultWorkerId(state, presentWorkers);
+  const slot = state.slots.find((s) => s.workerId === workerId);
+  const controllable = isSlotControllable(slot);
+  const controlState =
+    slot && controllable
+      ? fleetSlotToControlState(slot)
+      : {
+          paused: false,
+          volume: 100,
+          loop: 'none' as const,
+          isAutoplay: false,
+          activeFilter: null,
+        };
+  const musicard = await renderFleetSlotMusicard(client, guildId, slot);
 
   const message = await channel.send({
-    embeds: [buildFleetEmbed(state)],
-    components: [
-      buildFleetSlotSelectRow(workerId),
-      buildFleetFeaturesRow(workerId, false),
-      ...buildFleetControlRows(workerId, controlState, true),
-    ],
+    files: [{ attachment: musicard, name: 'nowplaying.png' }],
+    components: buildFleetPanelComponents(workerId, presentWorkers, controlState, controllable),
   });
 
-  await setMusicPanel(guildId, channel.id, message.id);
+  cacheMusicard(message.id, musicard);
+  await setMusicPanel(guildId, channel.id, message.id, 'fleet');
   return message;
 }
 

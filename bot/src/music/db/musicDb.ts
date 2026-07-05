@@ -12,11 +12,14 @@ import {
   type MusicTheme,
 } from '@/music/themes';
 
+export type MusicPanelMode = 'standard' | 'fleet';
+
 export type MusicCardSettings = {
   theme: MusicTheme;
   mode: MusicCardMode;
   panelChannelId: string | null;
   panelMessageId: string | null;
+  panelMode: MusicPanelMode;
   stay247: boolean;
 };
 
@@ -35,6 +38,10 @@ export async function invalidateMusicSettingsCache(guildId: string) {
   await cacheDel(musicSettingsCacheKey(guildId));
 }
 
+function parsePanelMode(value: unknown): MusicPanelMode {
+  return value === 'fleet' ? 'fleet' : 'standard';
+}
+
 function parseSettingsRow(row: typeof musicSettings.$inferSelect | undefined): MusicCardSettings {
   const theme =
     row?.theme && isValidMusicTheme(row.theme) ? row.theme : DEFAULT_MUSIC_THEME;
@@ -46,6 +53,7 @@ function parseSettingsRow(row: typeof musicSettings.$inferSelect | undefined): M
     mode,
     panelChannelId: row?.panelChannelId ?? null,
     panelMessageId: row?.panelMessageId ?? null,
+    panelMode: parsePanelMode(row?.panelMode),
     stay247: Boolean(row?.stay247),
   };
 }
@@ -76,6 +84,10 @@ export async function getMusicPanel(guildId: string): Promise<MusicPanelConfig |
   return { channelId: settings.panelChannelId, messageId: settings.panelMessageId };
 }
 
+export function isFleetMusicPanel(settings: MusicCardSettings) {
+  return settings.panelMode === 'fleet';
+}
+
 export function hasMusicPanel(settings: MusicCardSettings) {
   return Boolean(settings.panelChannelId && settings.panelMessageId);
 }
@@ -100,6 +112,7 @@ export async function setMusicSettings(
     updates.panelChannelId !== undefined ? updates.panelChannelId : current.panelChannelId;
   const panelMessageId =
     updates.panelMessageId !== undefined ? updates.panelMessageId : current.panelMessageId;
+  const panelMode = updates.panelMode ?? current.panelMode;
   const stay247 = updates.stay247 !== undefined ? (updates.stay247 ? 1 : 0) : (current.stay247 ? 1 : 0);
   const now = new Date().toISOString();
 
@@ -111,21 +124,28 @@ export async function setMusicSettings(
       mode,
       panelChannelId,
       panelMessageId,
+      panelMode,
       stay247,
       updatedAt: now,
     })
     .onConflictDoUpdate({
       target: musicSettings.guildId,
-      set: { theme, mode, panelChannelId, panelMessageId, stay247, updatedAt: now },
+      set: { theme, mode, panelChannelId, panelMessageId, panelMode, stay247, updatedAt: now },
     });
 
   await invalidateMusicSettingsCache(guildId);
 }
 
-export async function setMusicPanel(guildId: string, channelId: string, messageId: string) {
+export async function setMusicPanel(
+  guildId: string,
+  channelId: string,
+  messageId: string,
+  panelMode?: MusicPanelMode,
+) {
   await setMusicSettings(guildId, {
     panelChannelId: channelId,
     panelMessageId: messageId,
+    ...(panelMode ? { panelMode } : {}),
   });
 }
 

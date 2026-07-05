@@ -9,7 +9,7 @@ import {
 import { musicIcons } from '@/music/musicIcons';
 import { getLoopLabel, type MusicPlayerControlState } from '@/music/playerControls';
 import type { WorkerId } from '@/music/fleet/types';
-import { WORKER_IDS } from '@/music/fleet/types';
+import { playerLabel } from '@/music/fleet/guildWorkers';
 
 function fleetBtn(
   workerId: WorkerId,
@@ -27,15 +27,17 @@ function fleetBtn(
     .setDisabled(disabled);
 }
 
-export function buildFleetSlotSelectRow(selectedWorkerId: WorkerId) {
+export function buildFleetSlotSelectRow(selectedWorkerId: WorkerId, presentWorkers: WorkerId[]) {
+  if (presentWorkers.length < 2) return null;
+
   return new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(
     new StringSelectMenuBuilder()
       .setCustomId('music:fleet:slot')
       .setPlaceholder('Control player…')
       .addOptions(
-        WORKER_IDS.map((id) =>
+        presentWorkers.map((id) =>
           new StringSelectMenuOptionBuilder()
-            .setLabel(`Player ${id}`)
+            .setLabel(playerLabel(id))
             .setValue(id)
             .setDefault(id === selectedWorkerId),
         ),

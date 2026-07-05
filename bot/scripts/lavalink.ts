@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { spawn } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -57,7 +57,7 @@ async function downloadJar() {
   }
 
   const buffer = Buffer.from(await response.arrayBuffer());
-  await Bun.write(JAR_PATH, buffer);
+  writeFileSync(JAR_PATH, buffer);
 
   console.log(`Saved ${JAR_PATH} (${(buffer.length / 1024 / 1024).toFixed(1)} MB)`);
   console.log(`Plugins download automatically on first Lavalink start.`);

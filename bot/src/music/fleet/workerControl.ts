@@ -265,6 +265,7 @@ export async function handleFleetDisconnect(client: any, command: Extract<FleetC
         trackTitle: null,
         trackAuthor: null,
         trackAlbum: null,
+        trackArtUrl: null,
         positionMs: 0,
         durationMs: 0,
         memberCount: 0,

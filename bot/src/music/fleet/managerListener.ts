@@ -3,6 +3,7 @@ import Redis from 'ioredis';
 import { isFleetMode, isManagerBot } from '@/config/botRole';
 import { connectRedis, getRedis } from '@/lib/redis';
 import { logger } from '@/utils/logger';
+import { getMusicSettings, isFleetMusicPanel } from '@/music/db/musicDb';
 import type { FleetEvent } from '@/music/fleet/protocol';
 import { fleetEvtPattern, fleetEvtChannel } from '@/music/fleet/protocol';
 import { resolveFleetResult } from '@/music/fleet/publish';
@@ -21,9 +22,13 @@ function schedulePanelRefresh(client: any, guildId: string) {
     guildId,
     setTimeout(() => {
       panelDebounce.delete(guildId);
-      void renderMasterPanel(client, guildId).catch((err) =>
-        logger.error('[Fleet] panel refresh error:', err),
-      );
+      void (async () => {
+        const settings = await getMusicSettings(guildId);
+        if (!isFleetMusicPanel(settings)) return;
+        await renderMasterPanel(client, guildId).catch((err: unknown) =>
+          logger.error('[Fleet] panel refresh error:', err),
+        );
+      })();
     }, 500),
   );
 }
@@ -88,7 +93,7 @@ export async function startManagerFleetListener(client: any) {
 
         await markStaleSlotsIdle(guildId);
         await handleFleetEvent(client, event);
-      } catch (err) {
+      } catch (err: unknown) {
         logger.error('[Fleet] manager event error:', err);
       }
     })();
@@ -96,13 +101,20 @@ export async function startManagerFleetListener(client: any) {
 
   for (const guild of client.guilds.cache.values()) {
     await markStaleSlotsIdle(guild.id);
-    await renderMasterPanel(client, guild.id).catch(() => null);
+    const settings = await getMusicSettings(guild.id);
+    if (isFleetMusicPanel(settings)) {
+      await renderMasterPanel(client, guild.id).catch(() => null);
+    }
   }
 
   setInterval(() => {
     for (const guild of client.guilds.cache.values()) {
-      void markStaleSlotsIdle(guild.id).then((changed) => {
-        if (changed) schedulePanelRefresh(client, guild.id);
+      void markStaleSlotsIdle(guild.id).then(async (changed) => {
+        if (!changed) return;
+        const settings = await getMusicSettings(guild.id);
+        if (isFleetMusicPanel(settings)) {
+          schedulePanelRefresh(client, guild.id);
+        }
       });
     }
   }, 30_000);

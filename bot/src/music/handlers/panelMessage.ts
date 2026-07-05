@@ -1,8 +1,8 @@
 import { buildMusicQueryFromMessage } from '@/music/resolve';
-import { getMusicSettings, isMusicPanelChannel } from '@/music/db/musicDb';
+import { getMusicSettings, isFleetMusicPanel, isMusicPanelChannel } from '@/music/db/musicDb';
 import { playErrorText, playMusicFromMember } from '@/music/playMusic';
-import { isFleetMode, isManagerBot } from '@/config/botRole';
 import { getWorkerForMember } from '@/music/fleet/assign';
+import { renderMasterPanel } from '@/music/fleet/masterPanel';
 import { icons } from '@/utils/icons';
 import { logger } from '@/utils/logger';
 
@@ -52,8 +52,9 @@ export async function handleMusicPanelMessage(message: any, client: any) {
       return true;
     }
 
-    if (isManagerBot() && isFleetMode()) {
+    if (isFleetMusicPanel(settings)) {
       const voiceId = message.member?.voice?.channelId;
+      void renderMasterPanel(client, message.guild.id).catch(() => null);
       const slot = voiceId ? await getWorkerForMember(message.guild.id, voiceId) : null;
       const playerLabel = slot ? `Player ${slot.workerId}` : 'a player';
       const channelName = message.member?.voice?.channel?.name ?? 'your channel';

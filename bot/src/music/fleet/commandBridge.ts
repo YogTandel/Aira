@@ -3,6 +3,7 @@ import { buildSimpleReply } from '@/ui/SimpleUI';
 import { isFleetMode, isManagerBot } from '@/config/botRole';
 import { getWorkerForMember } from '@/music/fleet/assign';
 import { fleetControl, fleetDisconnect } from '@/music/fleet/router';
+import { playerLabel } from '@/music/fleet/guildWorkers';
 import { assertVoice } from '@/music/utils';
 import type { WorkerId } from '@/music/fleet/types';
 
@@ -35,10 +36,12 @@ export async function tryFleetMusicAction(
   }
 
   if (action === 'leave') {
-    await fleetDisconnect(source.guild.id, workerId);
+    await fleetDisconnect(source.guild.id, workerId, source.client);
     return {
       handled: true,
-      reply: source.reply(buildSimpleReply(`${icons.music} Player ${workerId} left **${voice.channel.name}**.`, false)),
+      reply: source.reply(
+        buildSimpleReply(`${icons.music} ${playerLabel(workerId)} left **${voice.channel.name}**.`, false),
+      ),
     };
   }
 
@@ -49,6 +52,7 @@ export async function tryFleetMusicAction(
     userId: source.user?.id ?? source.author?.id,
     extra: options?.extra,
     waitForReply: options?.wait ?? true,
+    client: source.client,
   });
 
   const messages: Record<string, string> = {
@@ -63,6 +67,10 @@ export async function tryFleetMusicAction(
       handled: true,
       reply: source.reply(buildSimpleReply(result.error ?? `${icons.cross} Action failed.`, true)),
     };
+  }
+
+  if (action === 'queue' && result?.data) {
+    return { handled: true, reply: source.reply(result.data as any) };
   }
 
   return {
@@ -82,7 +90,7 @@ export async function tryFleetPlayVoice(member: any, guild: any) {
   }
 
   const { assignWorker } = await import('@/music/fleet/assign');
-  const assigned = await assignWorker(guild.id, channel.id);
+  const assigned = await assignWorker(guild.id, channel.id, guild);
   if (!assigned.ok) {
     return {
       ok: false as const,

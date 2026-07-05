@@ -61,7 +61,7 @@ services:
       redis:
         condition: service_started
       lavalink:
-        condition: service_started
+        condition: service_healthy
     env_file:
       - .env
     environment:

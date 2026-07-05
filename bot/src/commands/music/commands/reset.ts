@@ -4,8 +4,8 @@ import { icons } from '@/utils/icons';
 import { buildSimpleReply } from '@/ui/SimpleUI';
 import { getMusicSettings, hasMusicPanel } from '@/music/db/musicDb';
 import {
-  deployFreshPanel,
   MUSIC_PANEL_CHANNEL_NAME,
+  redeployMusicPanel,
   rebindPlayerToPanel,
 } from '@/music/panel';
 import {
@@ -90,7 +90,7 @@ async function runReset(source: any) {
     );
   }
 
-  await deployFreshPanel(client, guild.id, panelChannel);
+  await redeployMusicPanel(client, guild.id, panelChannel);
   await rebindPlayerToPanel(client, guild.id);
 
   return respondMusic(

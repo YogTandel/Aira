@@ -7,6 +7,7 @@ import { getFleetState } from '@/music/fleet/state';
 import { fleetControl } from '@/music/fleet/router';
 import { renderMasterPanel, isSlotControllable } from '@/music/fleet/masterPanel';
 import type { WorkerId } from '@/music/fleet/types';
+import { playerLabel } from '@/music/fleet/guildWorkers';
 import { buildPlaylistSelectRow } from '@/music/ui/buildPlaylistUI';
 import { closeLiveLyrics, startLiveLyrics } from '@/music/lyrics/liveLyrics';
 import {
@@ -18,7 +19,7 @@ function parseFleetButtonId(id: string): { workerId: WorkerId; action: string } 
   const parts = id.split(':');
   if (parts.length < 3 || parts[0] !== 'music') return null;
   const workerId = parts[1] as WorkerId;
-  if (workerId !== '1' && workerId !== '2' && workerId !== '3') return null;
+  if (workerId !== '0' && workerId !== '1' && workerId !== '2' && workerId !== '3') return null;
   return { workerId, action: parts.slice(2).join(':') };
 }
 
@@ -28,7 +29,7 @@ async function assertSameVoiceAsSlot(interaction: any, workerId: WorkerId) {
   if (!slot?.voiceChannelId) {
     return {
       ok: false as const,
-      error: buildSimpleReply(`${icons.cross} Player ${workerId} is not in a voice channel.`, true),
+      error: buildSimpleReply(`${icons.cross} ${playerLabel(workerId)} is not in a voice channel.`, true),
     };
   }
 
@@ -36,7 +37,7 @@ async function assertSameVoiceAsSlot(interaction: any, workerId: WorkerId) {
     return {
       ok: false as const,
       error: buildSimpleReply(
-        `${icons.cross} Join **${slot.voiceChannelName ?? 'the player voice channel'}** to control Player ${workerId}.`,
+        `${icons.cross} Join **${slot.voiceChannelName ?? 'the player voice channel'}** to control ${playerLabel(workerId)}.`,
         true,
       ),
     };
@@ -111,6 +112,7 @@ export async function handleFleetMusicButton(interaction: any) {
       action,
       userId: interaction.user.id,
       waitForReply: true,
+      client: interaction.client,
     });
 
     if (!result?.ok) {
@@ -140,6 +142,7 @@ export async function handleFleetMusicButton(interaction: any) {
     action,
     userId: interaction.user.id,
     waitForReply: false,
+    client: interaction.client,
   });
 
   await renderMasterPanel(interaction.client, interaction.guild.id, workerId);

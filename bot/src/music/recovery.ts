@@ -3,7 +3,8 @@ import { isNotNull } from 'drizzle-orm';
 
 import { db } from '@/db';
 import { musicSettings } from '@/db/schema';
-import { isFleetMode, isManagerBot } from '@/config/botRole';
+import { isManagerBot } from '@/config/botRole';
+import { getMusicSettings, isFleetMusicPanel } from '@/music/db/musicDb';
 import { syncMasterPanelIdle } from '@/music/fleet/masterPanel';
 import { syncPanelIdle } from '@/music/panel';
 import { getConnectedLavalinkNodes } from '@/music/riffyClient';
@@ -18,9 +19,6 @@ export function isMusicBootComplete() {
 }
 
 export function isMusicSystemReady(client: any) {
-  if (isManagerBot() && isFleetMode()) {
-    return musicBootComplete;
-  }
   return musicBootComplete && getConnectedLavalinkNodes(client).length > 0;
 }
 
@@ -79,7 +77,8 @@ async function resetAllMusicPanels(client: Client<true>) {
   for (const row of rows) {
     if (!row.panelChannelId || !row.panelMessageId) continue;
 
-    const ok = isManagerBot() && isFleetMode()
+    const settings = await getMusicSettings(row.guildId);
+    const ok = isFleetMusicPanel(settings)
       ? await syncMasterPanelIdle(client, row.guildId).catch(() => false)
       : await syncPanelIdle(client, row.guildId).catch(() => false);
     if (ok) count++;

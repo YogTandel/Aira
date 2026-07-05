@@ -5,6 +5,7 @@ import {
 
 import { icons } from '@/utils/icons';
 import { buildSimpleReply } from '@/ui/SimpleUI';
+import { isFleetMode, isManagerBot } from '@/config/botRole';
 import {
   deployFreshPanel,
   MUSIC_PANEL_CHANNEL_NAME,
@@ -19,7 +20,7 @@ import {
   canManageMusicTheme,
 } from '@/music/themePermission';
 
-function resolveCategoryFromArgs(guild: any, raw: string) {
+export function resolveCategoryFromArgs(guild: any, raw: string) {
   const trimmed = raw.trim();
   if (!trimmed) return null;
 
@@ -35,7 +36,7 @@ function resolveCategoryFromArgs(guild: any, raw: string) {
   );
 }
 
-async function resolvePanelChannel(guild: any, category?: any) {
+export async function resolvePanelChannel(guild: any, category?: any) {
   const categoryId =
     category?.type === ChannelType.GuildCategory ? category.id : undefined;
 
@@ -69,7 +70,7 @@ async function resolvePanelChannel(guild: any, category?: any) {
   });
 }
 
-function assertPanelPermissions(source: any, guild: any) {
+export function assertPanelPermissions(source: any, guild: any) {
   if (!canManageMusicTheme(source)) {
     return { ok: false as const, denied: true as const };
   }
@@ -101,6 +102,17 @@ function assertPanelPermissions(source: any, guild: any) {
 async function runSetup(source: any, category?: any) {
   const guild = source.guild;
   const isSlash = isMusicSlash(source);
+
+  if (isManagerBot() && isFleetMode()) {
+    return respondMusic(
+      source,
+      buildSimpleReply(
+        `${icons.cross} This bot uses the music fleet. Run \`/music fleet setup\` instead.`,
+        true,
+      ),
+    );
+  }
+
   const perms = assertPanelPermissions(source, guild);
 
   if (!perms.ok) {

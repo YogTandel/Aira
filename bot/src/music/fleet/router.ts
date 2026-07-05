@@ -2,6 +2,10 @@ import { icons } from '@/utils/icons';
 import { isFleetMode, isManagerBot } from '@/config/botRole';
 import { assignWorker, assignErrorText } from '@/music/fleet/assign';
 import {
+  handleManagerFleetControl,
+  disconnectManagerFleetPlayer,
+} from '@/music/fleet/managerFleetControl';
+import {
   createRequestId,
   publishFleetCommand,
   waitForFleetResult,
@@ -16,17 +20,22 @@ export async function fleetPlay(options: {
   textChannelId: string;
   query: string;
   requesterId: string;
+  guild?: any;
 }): Promise<FleetPlayResult> {
   if (!isFleetMode()) {
     return { ok: false, reason: 'no_workers' };
   }
 
-  const assigned = await assignWorker(options.guildId, options.voiceChannelId);
+  const assigned = await assignWorker(options.guildId, options.voiceChannelId, options.guild);
   if (!assigned.ok) {
     return {
       ok: false,
       reason: assigned.reason === 'all_busy' ? 'all_busy' : 'no_workers',
     };
+  }
+
+  if (assigned.workerId === '0') {
+    return { ok: false, reason: 'error' };
   }
 
   const requestId = createRequestId();
@@ -89,7 +98,12 @@ export async function fleetControl(options: {
   userId?: string;
   extra?: Record<string, unknown>;
   waitForReply?: boolean;
+  client?: any;
 }) {
+  if (options.workerId === '0' && isManagerBot() && options.client) {
+    return handleManagerFleetControl(options.client, options);
+  }
+
   const requestId = createRequestId();
 
   await publishFleetCommand(options.workerId, {
@@ -111,7 +125,12 @@ export async function fleetControl(options: {
   }
 }
 
-export async function fleetDisconnect(guildId: string, workerId: WorkerId) {
+export async function fleetDisconnect(guildId: string, workerId: WorkerId, client?: any) {
+  if (workerId === '0' && isManagerBot() && client) {
+    await disconnectManagerFleetPlayer(client, guildId);
+    return;
+  }
+
   const requestId = createRequestId();
   await publishFleetCommand(workerId, { type: 'DISCONNECT', guildId, requestId });
   try {
@@ -140,7 +159,7 @@ export async function assertFleetPlayVoice(member: any, guild: any) {
     return { ok: true as const, channel };
   }
 
-  const assigned = await assignWorker(guild.id, channel.id);
+  const assigned = await assignWorker(guild.id, channel.id, guild);
   if (!assigned.ok) {
     return {
       ok: false as const,
@@ -151,14 +170,14 @@ export async function assertFleetPlayVoice(member: any, guild: any) {
   return { ok: true as const, channel, workerId: assigned.workerId };
 }
 
-export function fleetPlayErrorText(reason: string) {
+export function fleetPlayErrorText(reason: string, playerCount = 4) {
   switch (reason) {
     case 'no_voice':
       return `${icons.cross} Join a voice channel first.`;
     case 'all_busy':
-      return `${icons.cross} All players are busy (3/3). Try again when a slot is free.`;
+      return `${icons.cross} All players are busy (${playerCount}/${playerCount}). Try again when a slot is free.`;
     case 'no_workers':
-      return `${icons.cross} Music fleet is not configured.`;
+      return `${icons.cross} No player bots in this server. Invite them and run \`/music fleet setup\`.`;
     case 'spotify_api':
       return `${icons.cross} Could not load that track. Try a YouTube link or search by song name.`;
     case 'play_failed':

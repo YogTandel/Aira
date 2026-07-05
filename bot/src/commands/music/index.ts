@@ -7,6 +7,7 @@ import * as reset from '@/commands/music/commands/reset';
 import * as theme from '@/commands/music/commands/theme';
 import * as help from '@/commands/music/commands/help';
 import * as listbots from '@/commands/music/commands/listbots';
+import * as fleetSetup from '@/commands/music/commands/fleetSetup';
 import { buildSimpleReply } from '@/ui/SimpleUI';
 
 export const aliases = [...MUSIC_ALIASES.music];
@@ -72,9 +73,35 @@ export const data = new SlashCommandBuilder()
   )
   .addSubcommand((sub) =>
     sub.setName('listbots').setDescription('List music fleet players and their status'),
+  )
+  .addSubcommandGroup((group) =>
+    group
+      .setName('fleet')
+      .setDescription('Multi-player music fleet')
+      .addSubcommand((sub) =>
+        sub
+          .setName('setup')
+          .setDescription('Create fleet panel with player selector (admin only)')
+          .addChannelOption((opt) =>
+            opt
+              .setName('category')
+              .setDescription('Category to create the channel under (e.g. Music)')
+              .setRequired(false)
+              .addChannelTypes(ChannelType.GuildCategory),
+          ),
+      ),
   );
 
 export async function execute(interaction: any) {
+  const group = interaction.options.getSubcommandGroup(false);
+  if (group === 'fleet') {
+    const sub = interaction.options.getSubcommand();
+    if (sub === 'setup') {
+      const category = interaction.options.getChannel('category');
+      return fleetSetup.execute(interaction, category);
+    }
+  }
+
   const sub = interaction.options.getSubcommand();
   if (sub === 'theme') return theme.execute(interaction);
   if (sub === 'setup') {
@@ -88,6 +115,10 @@ export async function execute(interaction: any) {
 
 export async function executePrefix(message: any, args: string[]) {
   const sub = args[0]?.toLowerCase();
+
+  if (sub === 'fleet' && args[1]?.toLowerCase() === 'setup') {
+    return fleetSetup.executePrefix(message, args.slice(2));
+  }
 
   if (sub === 'theme') {
     return theme.executePrefix(message, args.slice(1));
@@ -111,7 +142,7 @@ export async function executePrefix(message: any, args: string[]) {
 
   return message.reply(
     buildSimpleReply(
-      'Use `music help`, `music setup [category]`, `music reset`, or `music theme <melt|bloom|...> [light|dark] [preview]`.',
+      'Use `music help`, `music setup [category]`, `music fleet setup [category]`, `music reset`, or `music theme <melt|bloom|...> [light|dark] [preview]`.',
       false,
     ),
   );

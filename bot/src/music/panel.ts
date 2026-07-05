@@ -1,7 +1,6 @@
 import { buildNowPlayingControlsOnly, buildNowPlayingEditPayload } from '@/commands/music/ui/buildNowPlayingUI';
-import { isFleetMode, isManagerBot } from '@/config/botRole';
 import { deployMasterPanel, syncMasterPanelIdle } from '@/music/fleet/masterPanel';
-import { hasMusicPanel, getMusicSettings, setMusicPanel } from '@/music/db/musicDb';
+import { hasMusicPanel, getMusicSettings, setMusicPanel, isFleetMusicPanel } from '@/music/db/musicDb';
 import { renderMusicCard } from '@/music/musicardRender';
 import { getPlayerControlState } from '@/music/playerControls';
 import { buildIdleMusicControlRows } from '@/music/ui/buildMusicControls';
@@ -63,7 +62,8 @@ export async function fetchPanelMessage(client: any, guildId: string) {
 }
 
 export async function syncPanelIdle(client: any, guildId: string) {
-  if (isManagerBot() && isFleetMode()) {
+  const settings = await getMusicSettings(guildId);
+  if (isFleetMusicPanel(settings)) {
     return syncMasterPanelIdle(client, guildId);
   }
 
@@ -144,18 +144,22 @@ export async function purgePanelChannel(channel: any) {
 
 /** Clear the panel channel and post a new idle panel message. */
 export async function deployFreshPanel(client: any, guildId: string, channel: any) {
-  if (isManagerBot() && isFleetMode()) {
-    return deployMasterPanel(client, guildId, channel);
-  }
-
   await purgePanelChannel(channel);
 
   const { payload, musicard } = await createInitialPanelPayload(client, guildId);
   const message = await channel.send(payload);
   cacheMusicard(message.id, musicard);
-  await setMusicPanel(guildId, channel.id, message.id);
+  await setMusicPanel(guildId, channel.id, message.id, 'standard');
 
   return message;
+}
+
+export async function redeployMusicPanel(client: any, guildId: string, channel: any) {
+  const settings = await getMusicSettings(guildId);
+  if (isFleetMusicPanel(settings)) {
+    return deployMasterPanel(client, guildId, channel);
+  }
+  return deployFreshPanel(client, guildId, channel);
 }
 
 /** Re-bind active panel-mode player to the new panel message after a reset. */

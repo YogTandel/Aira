@@ -1,6 +1,9 @@
 import { icons } from '@/utils/icons';
 import { buildSimpleReply } from '@/ui/SimpleUI';
 import { buildPlaySuccessPayload } from '@/music/ui/buildPlaylistUI';
+import { isFleetMode, isManagerBot } from '@/config/botRole';
+import { buildFleetPlayReplyPayload } from '@/music/fleet/renderFleetCard';
+import { renderMasterPanel } from '@/music/fleet/masterPanel';
 import { isMusicUrl, searchMusicSuggestions } from '@/music/resolve';
 import { playErrorText, playMusicFromMember } from '@/music/playMusic';
 import { logger } from '@/utils/logger';
@@ -29,6 +32,20 @@ async function playQuery(source: any, query: string, requester: any) {
       return isSlash ? source.editReply(err) : source.reply(err);
     }
 
+    if (isManagerBot() && isFleetMode() && result.workerId) {
+      void renderMasterPanel(source.client, source.guild.id, result.workerId).catch(() => null);
+
+      const cardPayload = await buildFleetPlayReplyPayload(
+        source.client,
+        source.guild.id,
+        result.workerId,
+      );
+
+      if (cardPayload) {
+        return isSlash ? source.editReply(cardPayload) : source.reply(cardPayload);
+      }
+    }
+
     let message: string;
     let showPlaylistButton = false;
 
@@ -43,10 +60,11 @@ async function playQuery(source: any, query: string, requester: any) {
     return isSlash ? source.editReply(payload) : source.reply(payload);
   } catch (err: any) {
     logger.error(`[Music] play command error: ${err?.message ?? err}`);
-    const reply = buildSimpleReply(
-      `${icons.cross} Failed to play. Check that at least one Lavalink node is online.`,
-      false,
-    );
+    const lavalinkHint =
+      isManagerBot() && isFleetMode()
+        ? 'Player bots may still be starting — try again in a few seconds.'
+        : 'Check that at least one Lavalink node is online.';
+    const reply = buildSimpleReply(`${icons.cross} Failed to play. ${lavalinkHint}`, false);
     return isSlash ? source.editReply(reply) : source.reply(reply);
   }
 }
@@ -68,6 +86,10 @@ export async function autocomplete(interaction: any) {
   }
 
   if (!isMusicUrl(query) && query.length < 2) {
+    return interaction.respond([]);
+  }
+
+  if (isManagerBot() && isFleetMode()) {
     return interaction.respond([]);
   }
 

@@ -4,6 +4,8 @@ import {
   stopNowPlayingUpdater,
 } from '@/music/nowPlayingCard';
 import { syncPanelIdle } from '@/music/panel';
+import { isWorkerBot } from '@/config/botRole';
+import { syncFleetPlayerState } from '@/music/fleet/workerControl';
 import {
   getMusicSettings,
   hasMusicPanel,
@@ -28,6 +30,15 @@ export async function stopPlaybackClearQueue(client: any, player: any, destroy =
 
   if (player.playing || player.paused) {
     player.stop();
+  }
+
+  if (isWorkerBot()) {
+    await setIdleVoiceStatus(client, player);
+    void syncFleetPlayerState(client, player.guildId);
+    if (destroy) {
+      player.destroy();
+    }
+    return;
   }
 
   const settings = await getMusicSettings(player.guildId);

@@ -1,15 +1,9 @@
 import { LAVALINK_DEFAULT_SEARCH, lavalinkNodes } from '@/config/lavalink';
-import { isFleetMode, isManagerBot } from '@/config/botRole';
 import { logger } from '@/utils/logger';
 import { sendLavalinkStatusLog } from '@/utils/webhookLogger';
 import { Riffy } from 'riffy';
 
 export function setupRiffy(client: any) {
-  if (isManagerBot() && isFleetMode()) {
-    logger.info('🎵 Manager fleet mode — Riffy disabled on manager bot');
-    return;
-  }
-
   const nodes = lavalinkNodes.map((node) => ({
     name: node.name,
     host: node.host,

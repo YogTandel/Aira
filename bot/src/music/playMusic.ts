@@ -2,6 +2,7 @@ import { icons } from '@/utils/icons';
 import { buildSimpleReply } from '@/ui/SimpleUI';
 import { isFleetMode, isManagerBot } from '@/config/botRole';
 import { fleetPlay, fleetPlayErrorText } from '@/music/fleet/router';
+import { publishManagerFleetState } from '@/music/fleet/managerFleetControl';
 import { tryFleetPlayVoice } from '@/music/fleet/commandBridge';
 import { getConnectedLavalinkNodes } from '@/music/riffyClient';
 import {
@@ -20,8 +21,10 @@ import { startPlayerPlayback } from '@/music/playerConnection';
 import { waitForMusicBoot } from '@/music/recovery';
 import { logger } from '@/utils/logger';
 
+import type { WorkerId } from '@/music/fleet/types';
+
 export type PlayMusicResult =
-  | { ok: true; title?: string; count?: number; type: 'track' | 'playlist' }
+  | { ok: true; title?: string; count?: number; type: 'track' | 'playlist'; workerId?: WorkerId }
   | {
       ok: false;
       reason:
@@ -168,16 +171,38 @@ export async function playMusicFromMember(
       return { ok: false, reason: reason as any };
     }
 
+    if (voice.workerId === '0') {
+      const local = await playMusicFromQuery({
+        client,
+        guildId: member.guild.id,
+        voiceChannelId: voice.channel.id,
+        textChannelId: channelId,
+        query,
+        requester: member.user ?? member,
+        usePanelMessage,
+      });
+      if (!local.ok) return local;
+      void publishManagerFleetState(client, member.guild.id);
+      return { ...local, workerId: '0' as const };
+    }
+
     const result = await fleetPlay({
       guildId: member.guild.id,
       voiceChannelId: voice.channel.id,
       textChannelId: channelId,
       query,
       requesterId: member.user?.id ?? member.id,
+      guild: member.guild,
     });
 
     if (!result.ok) return result;
-    return { ok: true, type: result.type, title: result.title, count: result.count };
+    return {
+      ok: true,
+      type: result.type,
+      title: result.title,
+      count: result.count,
+      workerId: result.workerId,
+    };
   }
 
   const voice = assertPlayVoice(member, member.guild, client);
@@ -199,6 +224,10 @@ export function playErrorText(
 ) {
   if (reason === 'all_busy' || reason === 'no_workers' || reason === 'timeout') {
     return fleetPlayErrorText(reason);
+  }
+
+  if (reason === 'no_lavalink' && isManagerBot() && isFleetMode()) {
+    return `${icons.cross} Lavalink is not connected. Check that aira-lavalink and the manager bot are running.`;
   }
 
   switch (reason) {

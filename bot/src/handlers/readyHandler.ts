@@ -80,11 +80,7 @@ export async function handleReady(client: Client<true>) {
     `🎵 Lavalink nodes configured: ${getLavalinkNodeSummary().join(', ')}`,
   );
 
-  if (!isFleetMode()) {
-    void connectRiffyWhenReady(client);
-  } else {
-    logger.info('🎵 Fleet manager mode — playback runs on worker bots');
-  }
+  void connectRiffyWhenReady(client);
 
   ensureMusicRecovery(client);
   await startManagerFleetListener(client);
