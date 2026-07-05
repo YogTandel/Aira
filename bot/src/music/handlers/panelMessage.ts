@@ -53,14 +53,21 @@ export async function handleMusicPanelMessage(message: any, client: any) {
     }
 
     if (isFleetMusicPanel(settings)) {
+      if (result.workerId) {
+        void renderMasterPanel(client, message.guild.id, result.workerId).catch(() => null);
+      }
       const voiceId = message.member?.voice?.channelId;
-      void renderMasterPanel(client, message.guild.id).catch(() => null);
       const slot = voiceId ? await getWorkerForMember(message.guild.id, voiceId) : null;
-      const playerLabel = slot ? `Player ${slot.workerId}` : 'a player';
+      const label =
+        slot?.workerId === '0'
+          ? 'Main Aira'
+          : slot
+            ? `Player ${slot.workerId}`
+            : 'a player';
       const channelName = message.member?.voice?.channel?.name ?? 'your channel';
       await sendTempSuccess(
         message.channel,
-        `${icons.music} Assigned to **${playerLabel}** in **${channelName}**.`,
+        `${icons.music} Assigned to **${label}** in **${channelName}**.`,
       );
     }
 

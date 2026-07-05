@@ -17,6 +17,12 @@ import {
   getOrCreateMusicPlayer,
 } from '@/music/utils';
 import { fetchPanelMessage } from '@/music/panel';
+import {
+  getMusicPanel,
+  getMusicSettings,
+  hasMusicPanel,
+  isFleetMusicPanel,
+} from '@/music/db/musicDb';
 import { startPlayerPlayback } from '@/music/playerConnection';
 import { waitForMusicBoot } from '@/music/recovery';
 import { logger } from '@/utils/logger';
@@ -172,14 +178,18 @@ export async function playMusicFromMember(
     }
 
     if (voice.workerId === '0') {
+      const settings = await getMusicSettings(member.guild.id);
+      const panel = hasMusicPanel(settings) ? await getMusicPanel(member.guild.id) : null;
+      const textChannelId = panel?.channelId ?? channelId;
+
       const local = await playMusicFromQuery({
         client,
         guildId: member.guild.id,
         voiceChannelId: voice.channel.id,
-        textChannelId: channelId,
+        textChannelId,
         query,
         requester: member.user ?? member,
-        usePanelMessage,
+        usePanelMessage: isFleetMusicPanel(settings) || Boolean(panel),
       });
       if (!local.ok) return local;
       void publishManagerFleetState(client, member.guild.id);

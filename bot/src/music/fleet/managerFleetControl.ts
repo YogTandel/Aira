@@ -70,7 +70,7 @@ export function startManagerFleetStateUpdater(player: any, client: any) {
       const settings = await getMusicSettings(player.guildId);
       if (!isFleetMusicPanel(settings)) return;
       const { renderMasterPanel } = await import('@/music/fleet/masterPanel');
-      await renderMasterPanel(client, player.guildId, '0').catch(() => null);
+      await renderMasterPanel(client, player.guildId).catch(() => null);
     })();
   }, FLEET_STATE_INTERVAL_MS);
 }

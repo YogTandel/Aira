@@ -83,17 +83,32 @@ export function registerMusicEvents(client: any) {
         void publishManagerFleetState(client, player.guildId);
       }
 
-      if (fleetPanel && guildHasPanel) {
+      if (isManagerBot() && isFleetMode() && guildHasPanel) {
         const panelMessage = await fetchPanelMessage(client, player.guildId);
-        if (panelMessage) player.message = panelMessage;
-        await renderMasterPanel(client, player.guildId, '0');
-        startManagerFleetStateUpdater(player, client);
+        if (panelMessage) {
+          player.message = panelMessage;
+          if (settings.panelChannelId) {
+            player.textChannel = settings.panelChannelId;
+          }
+        }
+        if (fleetPanel) {
+          await renderMasterPanel(client, player.guildId, '0');
+          startManagerFleetStateUpdater(player, client);
+        } else {
+          await syncPanelPlaying(player, client, track);
+          startNowPlayingUpdater(player, client);
+        }
         await checkEmptyVoiceChannel(client, player.guildId);
         return;
       }
 
       const channel = client.channels.cache.get(player.textChannel);
       if (!channel?.isTextBased?.()) return;
+
+      if (isManagerBot() && isFleetMode()) {
+        await checkEmptyVoiceChannel(client, player.guildId);
+        return;
+      }
 
       const panelMode = isMusicPanelChannel(settings, player.textChannel);
 

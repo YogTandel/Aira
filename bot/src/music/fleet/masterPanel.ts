@@ -13,6 +13,10 @@ import {
 } from '@/music/fleet/renderFleetCard';
 import type { MusicPlayerControlState } from '@/music/playerControls';
 import { cacheMusicard } from '@/music/nowPlayingCard';
+import {
+  getFleetPanelSelection,
+  setFleetPanelSelection,
+} from '@/music/fleet/panelSelection';
 import type { ActionRowBuilder, ButtonBuilder, StringSelectMenuBuilder } from 'discord.js';
 
 function buildFleetPanelComponents(
@@ -87,7 +91,12 @@ export async function renderMasterPanel(client: any, guildId: string, preferredW
     : await resolvePresentWorkers(client, guildId);
 
   const state = await getFleetState(guildId);
-  const workerId = resolvePanelWorkerId(state, presentWorkers, preferredWorkerId);
+  const workerId = resolvePanelWorkerId(
+    state,
+    presentWorkers,
+    preferredWorkerId ?? getFleetPanelSelection(guildId),
+  );
+  setFleetPanelSelection(guildId, workerId);
   const slot = state.slots.find((s) => s.workerId === workerId);
   const controllable = isSlotControllable(slot);
   const emptyState: MusicPlayerControlState = {
