@@ -152,7 +152,7 @@ const CATEGORY_COMMANDS: Record<string, string[]> = {
     'playlist',
     'music',
   ],
-  f1: [],
+  f1: ['f1'],
   temp_voice: ['tempvoice'],
   ticket: [],
   logger: ['logsetup'],

@@ -33,6 +33,8 @@ import {
 import { handleTempVoiceButton } from '@/tempvoice/handlers/buttons';
 import { handleTempVoiceSelect } from '@/tempvoice/handlers/selects';
 import { handleTempVoiceModal } from '@/tempvoice/handlers/modals';
+import { handleF1PredictionModal } from '@/commands/f1/handlers/modals';
+import { handleF1Button } from '@/commands/f1/handlers/buttons';
 import {
   handleLoggerButton,
   handleLoggerChannelSelect,
@@ -90,6 +92,8 @@ async function handleButtonInteraction(interaction: any) {
   if (await handleMusicButton(interaction)) return true;
 
   if (await handleTempVoiceButton(interaction)) return true;
+
+  if (await handleF1Button(interaction)) return true;
 
   if (await handleLoggerButton(interaction)) return true;
 
@@ -353,6 +357,8 @@ async function handleModalSubmit(interaction: any) {
   const id = interaction.customId;
 
   if (await handleTempVoiceModal(interaction)) return true;
+
+  if (await handleF1PredictionModal(interaction)) return true;
 
   if (!id.startsWith('antinuke_limit_modal_')) return false;
   if (!interaction.guild) return true;

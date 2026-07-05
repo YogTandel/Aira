@@ -574,3 +574,95 @@ export const loggerSettings = sqliteTable('logger_settings', {
     .default(sql`(CURRENT_TIMESTAMP)`)
     .notNull(),
 });
+
+export const f1PredictionRounds = sqliteTable(
+  'f1_prediction_rounds',
+  {
+    id: text('id')
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    guildId: text('guild_id').notNull(),
+    season: text('season').notNull(),
+    round: text('round').notNull(),
+    raceName: text('race_name').notNull(),
+    status: text('status').notNull().default('open'),
+    openedBy: text('opened_by'),
+    openedAt: text('opened_at')
+      .default(sql`(CURRENT_TIMESTAMP)`)
+      .notNull(),
+    closedAt: text('closed_at'),
+    scoredAt: text('scored_at'),
+  },
+  (table) => ({
+    guildSeasonRound: uniqueIndex('f1_rounds_guild_season_round').on(
+      table.guildId,
+      table.season,
+      table.round,
+    ),
+    guildIdx: index('f1_rounds_guild_idx').on(table.guildId),
+  }),
+);
+
+export const f1Predictions = sqliteTable(
+  'f1_predictions',
+  {
+    id: text('id')
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    guildId: text('guild_id').notNull(),
+    season: text('season').notNull(),
+    round: text('round').notNull(),
+    userId: text('user_id').notNull(),
+    p1: text('p1').notNull(),
+    p2: text('p2').notNull(),
+    p3: text('p3').notNull(),
+    superHit: text('super_hit').notNull(),
+    superFlop: text('super_flop').notNull(),
+    wild: text('wild').notNull(),
+    p1DriverId: text('p1_driver_id'),
+    p2DriverId: text('p2_driver_id'),
+    p3DriverId: text('p3_driver_id'),
+    superHitDriverId: text('super_hit_driver_id'),
+    superFlopDriverId: text('super_flop_driver_id'),
+    wildDriverId: text('wild_driver_id'),
+    points: integer('points').default(0).notNull(),
+    breakdown: text('breakdown'),
+    submittedAt: text('submitted_at')
+      .default(sql`(CURRENT_TIMESTAMP)`)
+      .notNull(),
+    scoredAt: text('scored_at'),
+  },
+  (table) => ({
+    uniquePick: uniqueIndex('f1_predictions_guild_round_user').on(
+      table.guildId,
+      table.season,
+      table.round,
+      table.userId,
+    ),
+    guildIdx: index('f1_predictions_guild_idx').on(table.guildId),
+  }),
+);
+
+export const f1PredictionTotals = sqliteTable(
+  'f1_prediction_totals',
+  {
+    id: text('id')
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    guildId: text('guild_id').notNull(),
+    userId: text('user_id').notNull(),
+    season: text('season').notNull(),
+    totalPoints: integer('total_points').default(0).notNull(),
+    racesScored: integer('races_scored').default(0).notNull(),
+    updatedAt: text('updated_at')
+      .default(sql`(CURRENT_TIMESTAMP)`)
+      .notNull(),
+  },
+  (table) => ({
+    uniqueTotal: uniqueIndex('f1_totals_guild_user_season').on(
+      table.guildId,
+      table.userId,
+      table.season,
+    ),
+  }),
+);
