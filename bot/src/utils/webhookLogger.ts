@@ -26,11 +26,15 @@ const CHANNELS = {
  *  SEND HELPER (MULTI CHANNEL)
  */
 async function send(client: any, container: ContainerBuilder, channelId: string) {
-  try {
-    const channel = client.channels.cache.get(channelId);
+  if (!channelId?.trim()) return;
 
-    if (!channel) {
-      logger.error(`❌ Log channel not found: ${channelId}`);
+  try {
+    const channel =
+      client.channels.cache.get(channelId) ??
+      (await client.channels.fetch(channelId).catch(() => null));
+
+    if (!channel?.isTextBased?.()) {
+      logger.error(`❌ Log channel not found or not text: ${channelId}`);
       return;
     }
 
