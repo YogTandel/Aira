@@ -683,6 +683,7 @@ export const ticketPanels = sqliteTable(
     supportRoleIds: text('support_role_ids'),
     title: text('title'),
     description: text('description'),
+    panelImageUrl: text('panel_image_url'),
     systemMessage: text('system_message'),
     createdBy: text('created_by'),
     createdAt: text('created_at')

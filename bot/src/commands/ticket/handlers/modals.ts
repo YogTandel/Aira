@@ -126,7 +126,7 @@ export function buildAddItemModal(messageId: string, kind: 'button' | 'option') 
 
 export function buildPanelMessageModal(
   messageId: string,
-  session: { panelTitle?: string; panelDescription?: string },
+  session: { panelTitle?: string; panelDescription?: string; panelImageUrl?: string },
 ) {
   return new ModalBuilder()
     .setCustomId(`ticket:modal_panel_message:${messageId}`)
@@ -151,6 +151,16 @@ export function buildPanelMessageModal(
           .setStyle(TextInputStyle.Paragraph)
           .setRequired(true)
           .setMaxLength(500),
+      ),
+      new ActionRowBuilder<TextInputBuilder>().addComponents(
+        new TextInputBuilder()
+          .setCustomId('panel_image_url')
+          .setLabel('Image URL (optional)')
+          .setPlaceholder('https://example.com/banner.png')
+          .setValue(session.panelImageUrl ?? '')
+          .setStyle(TextInputStyle.Short)
+          .setRequired(false)
+          .setMaxLength(512),
       ),
     );
 }
@@ -195,6 +205,14 @@ export async function handleTicketModal(interaction: any): Promise<boolean> {
 
     session.panelTitle = interaction.fields.getTextInputValue('panel_title').trim();
     session.panelDescription = interaction.fields.getTextInputValue('panel_description').trim();
+    const imageUrl = interaction.fields.getTextInputValue('panel_image_url')?.trim() || undefined;
+    if (imageUrl && !/^https?:\/\//i.test(imageUrl)) {
+      await interaction.reply(
+        buildSimpleReply(`${icons.cross} Image URL must start with \`http://\` or \`https://\`.`, true),
+      );
+      return true;
+    }
+    session.panelImageUrl = imageUrl;
     session.panelMessageCustomized = true;
     await saveSetupSession(messageId, session);
 

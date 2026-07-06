@@ -31,6 +31,7 @@ export type TicketSetupSession = {
   supportRoleIds?: string[];
   panelTitle?: string;
   panelDescription?: string;
+  panelImageUrl?: string;
   systemMessage?: string;
   panelMessageCustomized?: boolean;
   systemMessageCustomized?: boolean;

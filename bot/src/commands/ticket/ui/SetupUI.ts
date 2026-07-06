@@ -398,6 +398,11 @@ export function buildCustomizeMessagesUI(session: TicketSetupSession, avatar: st
       `${icons.tick} Panel Message (Customized)`
     : `${icons.warn} Panel Message (Using Default)`;
 
+  const imageStatus =
+    session.panelImageUrl?.trim() ?
+      `${icons.tick} Panel Image (Set)`
+    : `${icons.warn} Panel Image (None)`;
+
   const systemStatus =
     session.systemMessageCustomized ?
       `${icons.tick} System Message (Customized)`
@@ -420,7 +425,7 @@ export function buildCustomizeMessagesUI(session: TicketSetupSession, avatar: st
     .addTextDisplayComponents(
       new TextDisplayBuilder().setContent(
         [
-          `**Panel Message** – The embed shown in the panel channel.`,
+          `**Panel Message** – Title, description, and optional banner image.`,
           `**System Message** – The embed shown when a ticket is created.`,
           `**Send Panel** – Send the panel with current configuration.`,
         ].join('\n'),
@@ -431,6 +436,7 @@ export function buildCustomizeMessagesUI(session: TicketSetupSession, avatar: st
     )
     .addTextDisplayComponents(
       new TextDisplayBuilder().setContent(`> ${panelStatus}`),
+      new TextDisplayBuilder().setContent(`> ${imageStatus}`),
       new TextDisplayBuilder().setContent(`> ${systemStatus}`),
     )
     .addSeparatorComponents(

@@ -4,6 +4,7 @@ import { TICKET_ALIASES } from '@/commands/ticket/aliases';
 import * as add from '@/commands/ticket/commands/add';
 import * as close from '@/commands/ticket/commands/close';
 import * as deleteCmd from '@/commands/ticket/commands/delete';
+import * as deletePanelCmd from '@/commands/ticket/commands/deletePanel';
 import * as help from '@/commands/ticket/commands/help';
 import * as leaderboard from '@/commands/ticket/commands/leaderboard';
 import * as naming from '@/commands/ticket/commands/naming';
@@ -27,6 +28,9 @@ export const data = new SlashCommandBuilder()
   )
   .addSubcommand((sub) => sub.setName('setup').setDescription('Start panel setup workflow'))
   .addSubcommand((sub) => sub.setName('settings').setDescription('Manage existing panels'))
+  .addSubcommand((sub) =>
+    sub.setName('delete-panel').setDescription('Delete a ticket panel from this server'),
+  )
   .addSubcommand((sub) =>
     sub
       .setName('add')
@@ -80,6 +84,7 @@ const HANDLERS: Record<string, (interaction: any) => Promise<unknown>> = {
   help: help.execute,
   setup: setup.execute,
   settings: settings.execute,
+  'delete-panel': deletePanelCmd.execute,
   add: add.execute,
   remove: remove.execute,
   close: close.execute,

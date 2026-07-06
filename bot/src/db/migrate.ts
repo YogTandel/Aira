@@ -152,6 +152,11 @@ const COLUMN_MIGRATIONS: ColumnMigration[] = [
     column: 'system_message',
     sql: `ALTER TABLE ticket_panels ADD COLUMN system_message TEXT`,
   },
+  {
+    table: 'ticket_panels',
+    column: 'panel_image_url',
+    sql: `ALTER TABLE ticket_panels ADD COLUMN panel_image_url TEXT`,
+  },
 ];
 
 function rowColumnName(row: Record<string, unknown>): string | null {

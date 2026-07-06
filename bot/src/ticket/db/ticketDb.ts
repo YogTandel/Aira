@@ -40,6 +40,22 @@ export async function getPanelItems(panelId: string) {
     .orderBy(asc(ticketPanelItems.position));
 }
 
+export async function getPanelById(guildId: string, panelId: string) {
+  const rows = await db
+    .select()
+    .from(ticketPanels)
+    .where(and(eq(ticketPanels.guildId, guildId), eq(ticketPanels.id, panelId)))
+    .limit(1);
+  return rows[0] ?? null;
+}
+
+export async function deletePanel(guildId: string, panelId: string) {
+  await db.delete(ticketPanelItems).where(eq(ticketPanelItems.panelId, panelId));
+  await db
+    .delete(ticketPanels)
+    .where(and(eq(ticketPanels.guildId, guildId), eq(ticketPanels.id, panelId)));
+}
+
 export async function createPanel(input: {
   guildId: string;
   panelType: TicketPanelType;
@@ -51,6 +67,7 @@ export async function createPanel(input: {
   supportRoleIds?: string[];
   title?: string;
   description?: string;
+  panelImageUrl?: string;
   systemMessage?: string;
   createdBy: string;
   items: TicketItemDraft[];
@@ -71,6 +88,7 @@ export async function createPanel(input: {
     : null,
     title: input.title ?? null,
     description: input.description ?? null,
+    panelImageUrl: input.panelImageUrl ?? null,
     systemMessage: input.systemMessage ?? null,
     createdBy: input.createdBy,
   });

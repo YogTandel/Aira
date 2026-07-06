@@ -3,6 +3,7 @@ import {
   ButtonBuilder,
   ButtonStyle,
   ContainerBuilder,
+  MediaGalleryBuilder,
   SeparatorBuilder,
   SeparatorSpacingSize,
   StringSelectMenuBuilder,
@@ -17,15 +18,30 @@ export function buildPublicPanelMessage(
   items: TicketItemDraft[],
   title = 'Support Tickets',
   description = 'Click below to open a ticket with our team.',
+  imageUrl?: string,
 ) {
   const container = new ContainerBuilder()
     .addTextDisplayComponents(
       new TextDisplayBuilder().setContent(`${icons.ticket} **${title}**`),
       new TextDisplayBuilder().setContent(description),
-    )
-    .addSeparatorComponents(
-      new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small),
     );
+
+  const image = imageUrl?.trim();
+  if (image) {
+    container
+      .addSeparatorComponents(
+        new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small),
+      )
+      .addMediaGalleryComponents(
+        new MediaGalleryBuilder().addItems({
+          media: { url: image },
+        }),
+      );
+  }
+
+  container.addSeparatorComponents(
+    new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small),
+  );
 
   if (panelType === 'button') {
     const row = new ActionRowBuilder<ButtonBuilder>();

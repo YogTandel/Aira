@@ -13,7 +13,17 @@ import {
 } from '@/ticket/types';
 import { buildNamingModal } from '@/commands/ticket/commands/naming';
 import { buildPublicPanelMessage } from '@/commands/ticket/ui/PanelUI';
-import { countGuildPanels, createPanel } from '@/ticket/db/ticketDb';
+import {
+  buildDeletePanelConfirmUI,
+  buildDeletePanelSelectUI,
+} from '@/commands/ticket/ui/DeletePanelUI';
+import {
+  countGuildPanels,
+  createPanel,
+  deletePanel,
+  getPanelById,
+  listGuildPanels,
+} from '@/ticket/db/ticketDb';
 import { openTicketFromPanel } from '@/ticket/openTicket';
 import { canManageTickets } from '@/ticket/permissions';
 import {
@@ -22,7 +32,7 @@ import {
   saveSetupSession,
 } from '@/ticket/session';
 import { MAX_TICKET_PANELS } from '@/ticket/types';
-import { buildSimpleReply } from '@/ui/SimpleUI';
+import { buildSimpleReply, buildSimpleUI } from '@/ui/SimpleUI';
 import { getBotAvatar } from '@/utils/getBotProfile';
 import { icons } from '@/utils/icons';
 import { MessageFlags } from 'discord.js';
@@ -88,6 +98,77 @@ export async function handleTicketButton(interaction: any): Promise<boolean> {
     if (!(await guard(interaction))) return true;
     const panelCount = await countGuildPanels(interaction.guild.id);
     await editSetupMessage(interaction, buildPanelManagementUI(panelCount, av));
+    return true;
+  }
+
+  if (id.startsWith('ticket:delete_panel_confirm:')) {
+    if (!(await guard(interaction))) return true;
+
+    const parts = id.split(':');
+    const userId = parts[2];
+    const panelId = parts[3];
+    if (interaction.user.id !== userId) {
+      await interaction.reply(
+        buildSimpleReply(`${icons.cross} Only the user who started this can confirm.`, true),
+      );
+      return true;
+    }
+
+    const panel = await getPanelById(interaction.guild.id, panelId);
+    if (!panel) {
+      await interaction.reply(
+        buildSimpleReply(`${icons.cross} Panel not found. It may have already been deleted.`, true),
+      );
+      return true;
+    }
+
+    await interaction.deferUpdate();
+
+    if (panel.channelId && panel.messageId) {
+      const channel = await interaction.guild.channels.fetch(panel.channelId).catch(() => null);
+      if (channel?.isTextBased()) {
+        const msg = await channel.messages.fetch(panel.messageId).catch(() => null);
+        await msg?.delete().catch(() => null);
+      }
+    }
+
+    await deletePanel(interaction.guild.id, panelId);
+
+    await interaction.editReply({
+      components: [
+        buildSimpleUI(
+          `${icons.tick} Panel **${panel.title?.trim() || 'Untitled'}** deleted successfully.`,
+        ),
+      ],
+      flags: MessageFlags.IsComponentsV2,
+    });
+    return true;
+  }
+
+  if (id.startsWith('ticket:delete_panel_cancel:')) {
+    if (!(await guard(interaction))) return true;
+
+    const userId = id.slice('ticket:delete_panel_cancel:'.length);
+    if (interaction.user.id !== userId) {
+      await interaction.reply(
+        buildSimpleReply(`${icons.cross} Only the user who started this can cancel.`, true),
+      );
+      return true;
+    }
+
+    const panels = await listGuildPanels(interaction.guild.id);
+    if (!panels.length) {
+      await interaction.update({
+        components: [buildSimpleUI(`${icons.info} No panels remain on this server.`)],
+        flags: MessageFlags.IsComponentsV2,
+      });
+      return true;
+    }
+
+    await interaction.update({
+      components: [buildDeletePanelSelectUI(panels, av, interaction.user.id)],
+      flags: MessageFlags.IsComponentsV2,
+    });
     return true;
   }
 
@@ -215,11 +296,20 @@ export async function handleTicketButton(interaction: any): Promise<boolean> {
     const title = session.panelTitle ?? DEFAULT_PANEL_TITLE;
     const description = session.panelDescription ?? DEFAULT_PANEL_DESCRIPTION;
     const systemMessage = session.systemMessage ?? DEFAULT_SYSTEM_MESSAGE;
+    const panelImageUrl = session.panelImageUrl?.trim() || undefined;
 
     let panelMsg;
     try {
       panelMsg = await channel.send({
-        components: [buildPublicPanelMessage(session.panelType, session.items, title, description)],
+        components: [
+          buildPublicPanelMessage(
+            session.panelType,
+            session.items,
+            title,
+            description,
+            panelImageUrl,
+          ),
+        ],
         flags: MessageFlags.IsComponentsV2,
       });
     } catch (err: any) {
@@ -243,6 +333,7 @@ export async function handleTicketButton(interaction: any): Promise<boolean> {
       supportRoleIds: session.supportRoleIds,
       title,
       description,
+      panelImageUrl,
       systemMessage,
       createdBy: interaction.user.id,
       items: session.items,
@@ -314,6 +405,34 @@ export async function handleTicketRoleSelect(interaction: any): Promise<boolean>
 }
 
 export async function handleTicketSelect(interaction: any): Promise<boolean> {
+  if (interaction.customId?.startsWith('ticket:select_delete_panel:')) {
+    if (!(await guard(interaction))) return true;
+
+    const userId = interaction.customId.slice('ticket:select_delete_panel:'.length);
+    if (interaction.user.id !== userId) {
+      await interaction.reply(
+        buildSimpleReply(`${icons.cross} Only the user who started this can select a panel.`, true),
+      );
+      return true;
+    }
+
+    const panelId = interaction.values[0];
+    const panel = await getPanelById(interaction.guild.id, panelId);
+    if (!panel) {
+      await interaction.reply(
+        buildSimpleReply(`${icons.cross} Panel not found.`, true),
+      );
+      return true;
+    }
+
+    const av = avatar(interaction);
+    await interaction.update({
+      components: [buildDeletePanelConfirmUI(panel, av, interaction.user.id)],
+      flags: MessageFlags.IsComponentsV2,
+    });
+    return true;
+  }
+
   if (interaction.customId === 'ticket:open_select') {
     const categoryName = interaction.values[0];
     await openTicketFromPanel(interaction, categoryName);
