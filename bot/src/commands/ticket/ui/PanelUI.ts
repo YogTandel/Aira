@@ -3,7 +3,6 @@ import {
   ButtonBuilder,
   ButtonStyle,
   ContainerBuilder,
-  SectionBuilder,
   SeparatorBuilder,
   SeparatorSpacingSize,
   StringSelectMenuBuilder,
@@ -20,11 +19,9 @@ export function buildPublicPanelMessage(
   description = 'Click below to open a ticket with our team.',
 ) {
   const container = new ContainerBuilder()
-    .addSectionComponents(
-      new SectionBuilder().addTextDisplayComponents(
-        new TextDisplayBuilder().setContent(`${icons.ticket} **${title}**`),
-        new TextDisplayBuilder().setContent(description),
-      ),
+    .addTextDisplayComponents(
+      new TextDisplayBuilder().setContent(`${icons.ticket} **${title}**`),
+      new TextDisplayBuilder().setContent(description),
     )
     .addSeparatorComponents(
       new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small),

@@ -200,11 +200,13 @@ export async function handleTicketButton(interaction: any): Promise<boolean> {
       return true;
     }
 
+    await interaction.deferUpdate();
+
     const channel = await interaction.guild.channels
       .fetch(session.panelChannelId)
       .catch(() => null);
     if (!channel?.isTextBased()) {
-      await interaction.reply(
+      await interaction.followUp(
         buildSimpleReply(`${icons.cross} Invalid panel channel.`, true),
       );
       return true;
@@ -214,10 +216,21 @@ export async function handleTicketButton(interaction: any): Promise<boolean> {
     const description = session.panelDescription ?? DEFAULT_PANEL_DESCRIPTION;
     const systemMessage = session.systemMessage ?? DEFAULT_SYSTEM_MESSAGE;
 
-    const panelMsg = await channel.send({
-      components: [buildPublicPanelMessage(session.panelType, session.items, title, description)],
-      flags: MessageFlags.IsComponentsV2,
-    });
+    let panelMsg;
+    try {
+      panelMsg = await channel.send({
+        components: [buildPublicPanelMessage(session.panelType, session.items, title, description)],
+        flags: MessageFlags.IsComponentsV2,
+      });
+    } catch (err: any) {
+      await interaction.followUp(
+        buildSimpleReply(
+          `${icons.cross} Failed to send panel: ${err?.message ?? 'Unknown error'}`,
+          true,
+        ),
+      );
+      return true;
+    }
 
     await createPanel({
       guildId: interaction.guild.id,
@@ -238,7 +251,10 @@ export async function handleTicketButton(interaction: any): Promise<boolean> {
     await clearSetupSession(messageId);
 
     const panelCount = await countGuildPanels(interaction.guild.id);
-    await editSetupMessage(interaction, buildPanelManagementUI(panelCount, av));
+    await interaction.editReply({
+      components: [buildPanelManagementUI(panelCount, av)],
+      flags: MessageFlags.IsComponentsV2,
+    });
 
     await interaction.followUp(
       buildSimpleReply(
