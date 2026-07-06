@@ -40,6 +40,7 @@ import {
 } from '@/music/voiceChannelStatus';
 import { logger } from '@/utils/logger';
 import { buildSimpleReply } from '@/ui/SimpleUI';
+import { formatTrackPlaybackError } from '@/music/trackErrors';
 import { rememberCurrentTrack } from '@/music/trackHistory';
 import { checkEmptyVoiceChannel } from '@/music/voiceMonitor';
 import { getPlayer } from '@/music/utils';
@@ -272,27 +273,20 @@ export function registerMusicEvents(client: any) {
 
   riffy.on('trackError', async (player: any, track: any, payload: any) => {
     const message = payload?.exception?.message ?? payload?.message ?? 'Unknown playback error';
-    logger.error(
-      `[Music] track error in ${player.guildId}: ${message}`,
-      track?.info?.title,
-    );
+    const title = track?.info?.title ?? 'Unknown';
+    logger.error(`[Music] track error in ${player.guildId}: ${message}`, title);
 
     const settings = await getMusicSettings(player.guildId);
-    const panelMode = isMusicPanelChannel(settings, player.textChannel);
+    const hasQueue = (player.queue?.length ?? 0) > 0;
+    const notice = formatTrackPlaybackError(title, message);
 
-    if (!panelMode) {
-      const channel = client.channels.cache.get(player.textChannel);
-      if (channel?.isTextBased?.()) {
-        await channel
-          .send(
-            buildSimpleReply(
-              `${icons.cross} Failed to play **${track?.info?.title ?? 'that track'}**. Skipping…`,
-              false,
-            ),
-          )
-          .catch(() => null);
-      }
-    } else if (hasMusicPanel(settings)) {
+    const channelId = player.textChannel ?? settings.panelChannelId;
+    const channel = channelId ? client.channels.cache.get(channelId) : null;
+    if (channel?.isTextBased?.()) {
+      await channel.send(buildSimpleReply(notice, false)).catch(() => null);
+    }
+
+    if (hasMusicPanel(settings) && !hasQueue) {
       if (isWorkerBot()) {
         void syncFleetPlayerState(client, player.guildId);
       } else {
@@ -300,7 +294,7 @@ export function registerMusicEvents(client: any) {
       }
     }
 
-    if (player.queue?.length > 0) {
+    if (hasQueue) {
       try {
         player.stop();
       } catch {
@@ -310,21 +304,37 @@ export function registerMusicEvents(client: any) {
     }
 
     await setIdleVoiceStatus(client, player);
-    if (hasMusicPanel(settings)) {
-      if (isWorkerBot()) {
-        void syncFleetPlayerState(client, player.guildId);
-      } else {
-        await syncPanelIdle(client, player.guildId).catch(() => null);
-      }
-    }
   });
 
   riffy.on('trackStuck', async (player: any, track: any) => {
-    logger.warn(`[Music] track stuck in ${player.guildId}: ${track?.info?.title ?? 'unknown'}`);
+    const title = track?.info?.title ?? 'Unknown';
+    logger.warn(`[Music] track stuck in ${player.guildId}: ${title}`);
+
+    const settings = await getMusicSettings(player.guildId);
+    const hasQueue = (player.queue?.length ?? 0) > 0;
+    const notice = formatTrackPlaybackError(title, 'Playback timed out');
+
+    const channelId = player.textChannel ?? settings.panelChannelId;
+    const channel = channelId ? client.channels.cache.get(channelId) : null;
+    if (channel?.isTextBased?.()) {
+      await channel.send(buildSimpleReply(notice, false)).catch(() => null);
+    }
+
     try {
       player.stop();
     } catch {
       // ignore
+    }
+
+    if (!hasQueue) {
+      await setIdleVoiceStatus(client, player);
+      if (hasMusicPanel(settings)) {
+        if (isWorkerBot()) {
+          void syncFleetPlayerState(client, player.guildId);
+        } else {
+          await syncPanelIdle(client, player.guildId).catch(() => null);
+        }
+      }
     }
   });
 }

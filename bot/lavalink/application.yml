@@ -99,11 +99,12 @@ plugins:
     allowSearch: true
     allowDirectVideoIds: true
     allowDirectPlaylistIds: true
-    # Query order: IOS/MWEB/TV often work when WEB fails; OAuth still required for many tracks.
+    # TV / embedded clients first — better for age-restricted and bot-flagged IPs (see youtube-source OAuth docs).
     clients:
+      - TV
+      - TVHTML5EMBEDDED
       - IOS
       - MWEB
-      - TV
       - MUSIC
       - ANDROID_VR
       - WEB
