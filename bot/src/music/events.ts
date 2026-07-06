@@ -34,6 +34,7 @@ import { buildIdleFleetSlot } from '@/music/fleet/workerState';
 import { updateFleetSlot } from '@/music/fleet/state';
 import { publishFleetEvent } from '@/music/fleet/publish';
 import { prefetchLyricsForSlot } from '@/music/lyrics/fetchLyricsForTrack';
+import { refreshLiveLyricsForGuild } from '@/music/lyrics/liveLyrics';
 import {
   setIdleVoiceStatus,
   setPlayingVoiceStatus,
@@ -52,6 +53,8 @@ export function registerMusicEvents(client: any) {
 
   riffy.on('playerUpdate', (player: any) => {
     if (!player?.current || (!player.playing && !player.paused)) return;
+
+    refreshLiveLyricsForGuild(player.guildId);
 
     if (isWorkerBot()) {
       void syncFleetPlayingUi(client, player.guildId, { player, vcOnly: true }).catch(() => null);
