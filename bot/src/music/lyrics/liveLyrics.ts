@@ -3,7 +3,6 @@ import {
   ButtonBuilder,
   ButtonStyle,
   EmbedBuilder,
-  MessageFlags,
   Routes,
 } from 'discord.js';
 
@@ -106,7 +105,6 @@ async function editLiveMessage(session: LiveSession, embed: EmbedBuilder) {
       body: {
         embeds: [embed.toJSON()],
         components: liveComponents(session.workerId).map((row) => row.toJSON()),
-        flags: MessageFlags.Ephemeral,
       },
     },
   );
@@ -117,7 +115,7 @@ export async function startLiveLyrics(interaction: any, workerId: WorkerId) {
 
   if (!resolved || (resolved.status !== 'playing' && resolved.status !== 'paused') || !resolved.trackTitle) {
     await interaction.reply(
-      buildSimpleReply(`${icons.cross} Start playback on Player ${workerId} first.`, true),
+      buildSimpleReply(`${icons.cross} Start playback on Player ${workerId} first.`),
     );
     return;
   }
@@ -125,7 +123,7 @@ export async function startLiveLyrics(interaction: any, workerId: WorkerId) {
   const liveSlot = resolved;
   const trackTitle = liveSlot.trackTitle!;
 
-  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+  await interaction.deferReply();
 
   try {
     const lyrics = await fetchLyricsForSlot({
@@ -141,7 +139,6 @@ export async function startLiveLyrics(interaction: any, workerId: WorkerId) {
       await interaction.editReply({
         ...buildSimpleReply(
           `${icons.cross} Live sync unavailable for **${liveSlot.trackTitle}**. Try Current Lyrics.`,
-          true,
         ),
       });
       return;
@@ -163,7 +160,6 @@ export async function startLiveLyrics(interaction: any, workerId: WorkerId) {
     await interaction.editReply({
       embeds: [embed],
       components: liveComponents(workerId),
-      flags: MessageFlags.Ephemeral,
     });
 
     const session: LiveSession = {
@@ -187,7 +183,7 @@ export async function startLiveLyrics(interaction: any, workerId: WorkerId) {
   } catch (err) {
     logger.error('[LiveLyrics] start error:', err);
     await interaction.editReply({
-      ...buildSimpleReply(`${icons.cross} Could not start live lyrics.`, true),
+      ...buildSimpleReply(`${icons.cross} Could not start live lyrics.`),
     });
   }
 }

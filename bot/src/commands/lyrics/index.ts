@@ -34,7 +34,7 @@ export const data = new SlashCommandBuilder()
 export async function execute(interaction: any) {
   if (!isManagerBot() || !isFleetMode()) {
     await interaction.reply(
-      buildSimpleReply(`${icons.cross} Lyrics require the music fleet (manager bot).`, true),
+      buildSimpleReply(`${icons.cross} Lyrics require the music fleet (manager bot).`),
     );
     return;
   }

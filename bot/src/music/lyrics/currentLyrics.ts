@@ -3,7 +3,6 @@ import {
   ButtonBuilder,
   ButtonStyle,
   EmbedBuilder,
-  MessageFlags,
 } from 'discord.js';
 
 import { icons } from '@/utils/icons';
@@ -17,11 +16,11 @@ const PAGE_SIZE = 3500;
 export async function showCurrentLyrics(interaction: any, workerId: WorkerId) {
   const slot = await getSlotForWorker(interaction.guild.id, workerId);
   if (!slot?.trackTitle) {
-    await interaction.reply(buildSimpleReply(`${icons.cross} Nothing is playing on Player ${workerId}.`, true));
+    await interaction.reply(buildSimpleReply(`${icons.cross} Nothing is playing on Player ${workerId}.`));
     return;
   }
 
-  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+  await interaction.deferReply();
 
   try {
     const lyrics = await fetchLyricsForSlot({
@@ -36,7 +35,7 @@ export async function showCurrentLyrics(interaction: any, workerId: WorkerId) {
     const text = lyrics.plainLyrics?.trim();
     if (!text) {
       await interaction.editReply(
-        buildSimpleReply(`${icons.cross} No lyrics found for **${slot.trackTitle}**.`, true),
+        buildSimpleReply(`${icons.cross} No lyrics found for **${slot.trackTitle}**.`),
       );
       return;
     }
@@ -68,7 +67,7 @@ export async function showCurrentLyrics(interaction: any, workerId: WorkerId) {
     await interaction.editReply({ embeds: [embed], components: [row] });
   } catch {
     await interaction.editReply(
-      buildSimpleReply(`${icons.cross} Could not fetch lyrics right now.`, true),
+      buildSimpleReply(`${icons.cross} Could not fetch lyrics right now.`),
     );
   }
 }
@@ -76,7 +75,7 @@ export async function showCurrentLyrics(interaction: any, workerId: WorkerId) {
 export async function showCurrentLyricsEmbed(interaction: any, workerId: WorkerId, page = 0) {
   const slot = await getSlotForWorker(interaction.guild.id, workerId);
   if (!slot?.trackTitle) {
-    await interaction.reply(buildSimpleReply(`${icons.cross} Nothing is playing on Player ${workerId}.`, true));
+    await interaction.reply(buildSimpleReply(`${icons.cross} Nothing is playing on Player ${workerId}.`));
     return;
   }
 
@@ -114,6 +113,6 @@ export async function showCurrentLyricsEmbed(interaction: any, workerId: WorkerI
   if (interaction.deferred || interaction.replied) {
     await interaction.editReply({ embeds: [embed], components: [row] });
   } else {
-    await interaction.reply({ embeds: [embed], components: [row], flags: MessageFlags.Ephemeral });
+    await interaction.reply({ embeds: [embed], components: [row] });
   }
 }
