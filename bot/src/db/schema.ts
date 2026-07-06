@@ -666,3 +666,102 @@ export const f1PredictionTotals = sqliteTable(
     ),
   }),
 );
+
+export const ticketPanels = sqliteTable(
+  'ticket_panels',
+  {
+    id: text('id')
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    guildId: text('guild_id').notNull(),
+    panelType: text('panel_type').notNull(),
+    channelId: text('channel_id'),
+    messageId: text('message_id'),
+    ticketCategoryId: text('ticket_category_id'),
+    transcriptChannelId: text('transcript_channel_id'),
+    logChannelId: text('log_channel_id'),
+    supportRoleIds: text('support_role_ids'),
+    title: text('title'),
+    description: text('description'),
+    systemMessage: text('system_message'),
+    createdBy: text('created_by'),
+    createdAt: text('created_at')
+      .default(sql`(CURRENT_TIMESTAMP)`)
+      .notNull(),
+  },
+  (table) => ({
+    guildIdx: index('ticket_panels_guild_idx').on(table.guildId),
+  }),
+);
+
+export const ticketPanelItems = sqliteTable(
+  'ticket_panel_items',
+  {
+    id: text('id')
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    panelId: text('panel_id').notNull(),
+    label: text('label').notNull(),
+    emoji: text('emoji'),
+    description: text('description'),
+    categoryName: text('category_name').notNull(),
+    customMessage: text('custom_message'),
+    imageUrl: text('image_url'),
+    position: integer('position').notNull().default(0),
+  },
+  (table) => ({
+    panelIdx: index('ticket_panel_items_panel_idx').on(table.panelId),
+  }),
+);
+
+export const ticketGuildSettings = sqliteTable('ticket_guild_settings', {
+  guildId: text('guild_id').primaryKey(),
+  namingFormat: text('naming_format').default('ticket-{number}').notNull(),
+  ticketCounter: integer('ticket_counter').default(0).notNull(),
+  updatedAt: text('updated_at')
+    .default(sql`(CURRENT_TIMESTAMP)`)
+    .notNull(),
+});
+
+export const tickets = sqliteTable(
+  'tickets',
+  {
+    id: text('id')
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    guildId: text('guild_id').notNull(),
+    channelId: text('channel_id').notNull(),
+    openerId: text('opener_id').notNull(),
+    categoryName: text('category_name').notNull(),
+    panelId: text('panel_id'),
+    status: text('status').notNull().default('open'),
+    openedAt: text('opened_at')
+      .default(sql`(CURRENT_TIMESTAMP)`)
+      .notNull(),
+    closedAt: text('closed_at'),
+    closedBy: text('closed_by'),
+  },
+  (table) => ({
+    channelUnique: uniqueIndex('tickets_channel_unique').on(table.channelId),
+    guildIdx: index('tickets_guild_idx').on(table.guildId),
+    openerIdx: index('tickets_opener_idx').on(table.openerId),
+  }),
+);
+
+export const ticketStaffStats = sqliteTable(
+  'ticket_staff_stats',
+  {
+    id: text('id')
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    guildId: text('guild_id').notNull(),
+    userId: text('user_id').notNull(),
+    ticketsClosed: integer('tickets_closed').default(0).notNull(),
+    updatedAt: text('updated_at')
+      .default(sql`(CURRENT_TIMESTAMP)`)
+      .notNull(),
+  },
+  (table) => ({
+    uniqueStaff: uniqueIndex('ticket_staff_guild_user').on(table.guildId, table.userId),
+  }),
+);

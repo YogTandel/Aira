@@ -1,0 +1,316 @@
+import {
+  buildButtonPanelEditorUI,
+  buildChannelConfigUI,
+  buildCustomizeMessagesUI,
+  buildPanelManagementUI,
+  buildPanelTypeUI,
+  buildSelectMenuPanelEditorUI,
+} from '@/commands/ticket/ui/SetupUI';
+import {
+  DEFAULT_PANEL_DESCRIPTION,
+  DEFAULT_PANEL_TITLE,
+  DEFAULT_SYSTEM_MESSAGE,
+} from '@/ticket/types';
+import { buildNamingModal } from '@/commands/ticket/commands/naming';
+import { buildPublicPanelMessage } from '@/commands/ticket/ui/PanelUI';
+import { countGuildPanels, createPanel } from '@/ticket/db/ticketDb';
+import { openTicketFromPanel } from '@/ticket/openTicket';
+import { canManageTickets } from '@/ticket/permissions';
+import {
+  clearSetupSession,
+  getSetupSession,
+  saveSetupSession,
+} from '@/ticket/session';
+import { MAX_TICKET_PANELS } from '@/ticket/types';
+import { buildSimpleReply } from '@/ui/SimpleUI';
+import { getBotAvatar } from '@/utils/getBotProfile';
+import { icons } from '@/utils/icons';
+import { MessageFlags } from 'discord.js';
+
+function avatar(interaction: any) {
+  return getBotAvatar(interaction.client, undefined, interaction.guild);
+}
+
+async function guard(interaction: any): Promise<boolean> {
+  if (!interaction.guild || !interaction.member) {
+    await interaction.reply(
+      buildSimpleReply(`${icons.cross} This only works in a server.`, true),
+    );
+    return false;
+  }
+
+  if (!canManageTickets(interaction.member)) {
+    await interaction.reply(
+      buildSimpleReply(`${icons.cross} You need **Manage Server** to manage tickets.`, true),
+    );
+    return false;
+  }
+
+  return true;
+}
+
+async function editSetupMessage(interaction: any, container: any) {
+  await interaction.deferUpdate();
+  await interaction.editReply({
+    components: [container],
+    flags: MessageFlags.IsComponentsV2,
+  });
+}
+
+async function loadSession(interaction: any, messageId: string) {
+  const session = await getSetupSession(messageId);
+  if (!session || session.userId !== interaction.user.id) {
+    await interaction.reply(
+      buildSimpleReply(`${icons.cross} This setup session has expired. Run \`/ticket setup\` again.`, true),
+    );
+    return null;
+  }
+  return session;
+}
+
+export async function handleTicketButton(interaction: any): Promise<boolean> {
+  const id = interaction.customId;
+  if (!id.startsWith('ticket:')) return false;
+
+  if (id.startsWith('ticket:preview_')) return true;
+
+  const av = avatar(interaction);
+
+  if (id.startsWith('ticket:open')) {
+    const categoryName = id === 'ticket:open_select' ? null : id.slice('ticket:open:'.length);
+    if (categoryName) {
+      await openTicketFromPanel(interaction, categoryName);
+    }
+    return true;
+  }
+
+  if (id === 'ticket:goto_setup') {
+    if (!(await guard(interaction))) return true;
+    const panelCount = await countGuildPanels(interaction.guild.id);
+    await editSetupMessage(interaction, buildPanelManagementUI(panelCount, av));
+    return true;
+  }
+
+  if (id === 'ticket:edit_naming') {
+    if (!(await guard(interaction))) return true;
+    const { getGuildSettings } = await import('@/ticket/db/ticketDb');
+    const settings = await getGuildSettings(interaction.guild.id);
+    await interaction.showModal(buildNamingModal(settings.namingFormat));
+    return true;
+  }
+
+  if (!(await guard(interaction))) return true;
+
+  const action = id.slice('ticket:'.length);
+  const messageId = interaction.message?.id;
+  if (!messageId) return true;
+
+  if (action === 'setup_panel') {
+    const panelCount = await countGuildPanels(interaction.guild.id);
+    if (panelCount >= MAX_TICKET_PANELS) {
+      await interaction.reply(
+        buildSimpleReply(
+          `${icons.cross} Maximum **${MAX_TICKET_PANELS}** panels per server.`,
+          true,
+        ),
+      );
+      return true;
+    }
+
+    await editSetupMessage(interaction, buildPanelTypeUI(av));
+    return true;
+  }
+
+  if (action === 'panel_type_button') {
+    await saveSetupSession(messageId, {
+      guildId: interaction.guild.id,
+      userId: interaction.user.id,
+      step: 'button_editor',
+      panelType: 'button',
+      items: [],
+    });
+    await editSetupMessage(interaction, buildButtonPanelEditorUI([], av));
+    return true;
+  }
+
+  if (action === 'panel_type_select') {
+    await saveSetupSession(messageId, {
+      guildId: interaction.guild.id,
+      userId: interaction.user.id,
+      step: 'select_editor',
+      panelType: 'select',
+      items: [],
+    });
+    await editSetupMessage(interaction, buildSelectMenuPanelEditorUI([], av));
+    return true;
+  }
+
+  const session = await loadSession(interaction, messageId);
+  if (!session) return true;
+
+  if (action === 'add_button' || action === 'add_option') {
+    const { buildAddItemModal } = await import('@/commands/ticket/handlers/modals');
+    const kind = action === 'add_button' ? 'button' : 'option';
+    await interaction.showModal(buildAddItemModal(messageId, kind));
+    return true;
+  }
+
+  if (action === 'remove_button' || action === 'remove_option') {
+    session.items.pop();
+    await saveSetupSession(messageId, session);
+    const ui =
+      session.panelType === 'button' ?
+        buildButtonPanelEditorUI(session.items, av)
+      : buildSelectMenuPanelEditorUI(session.items, av);
+    await editSetupMessage(interaction, ui);
+    return true;
+  }
+
+  if (action === 'continue_button' || action === 'continue_select') {
+    session.step = 'channel_config';
+    await saveSetupSession(messageId, session);
+    await editSetupMessage(interaction, buildChannelConfigUI(session, av));
+    return true;
+  }
+
+  if (action === 'continue_message_editor') {
+    session.step = 'message_editor';
+    await saveSetupSession(messageId, session);
+    await editSetupMessage(interaction, buildCustomizeMessagesUI(session, av));
+    return true;
+  }
+
+  if (action === 'edit_panel_message') {
+    const { buildPanelMessageModal } = await import('@/commands/ticket/handlers/modals');
+    await interaction.showModal(buildPanelMessageModal(messageId, session));
+    return true;
+  }
+
+  if (action === 'edit_system_message') {
+    const { buildSystemMessageModal } = await import('@/commands/ticket/handlers/modals');
+    await interaction.showModal(buildSystemMessageModal(messageId, session));
+    return true;
+  }
+
+  if (action === 'send_panel' || action === 'publish_panel') {
+    if (!session.panelChannelId) {
+      await interaction.reply(
+        buildSimpleReply(`${icons.cross} Panel channel not configured.`, true),
+      );
+      return true;
+    }
+
+    const channel = await interaction.guild.channels
+      .fetch(session.panelChannelId)
+      .catch(() => null);
+    if (!channel?.isTextBased()) {
+      await interaction.reply(
+        buildSimpleReply(`${icons.cross} Invalid panel channel.`, true),
+      );
+      return true;
+    }
+
+    const title = session.panelTitle ?? DEFAULT_PANEL_TITLE;
+    const description = session.panelDescription ?? DEFAULT_PANEL_DESCRIPTION;
+    const systemMessage = session.systemMessage ?? DEFAULT_SYSTEM_MESSAGE;
+
+    const panelMsg = await channel.send({
+      components: [buildPublicPanelMessage(session.panelType, session.items, title, description)],
+      flags: MessageFlags.IsComponentsV2,
+    });
+
+    await createPanel({
+      guildId: interaction.guild.id,
+      panelType: session.panelType,
+      channelId: channel.id,
+      messageId: panelMsg.id,
+      ticketCategoryId: session.ticketCategoryId,
+      transcriptChannelId: session.transcriptChannelId,
+      logChannelId: session.logChannelId,
+      supportRoleIds: session.supportRoleIds,
+      title,
+      description,
+      systemMessage,
+      createdBy: interaction.user.id,
+      items: session.items,
+    });
+
+    await clearSetupSession(messageId);
+
+    const panelCount = await countGuildPanels(interaction.guild.id);
+    await editSetupMessage(interaction, buildPanelManagementUI(panelCount, av));
+
+    await interaction.followUp(
+      buildSimpleReply(
+        `${icons.tick} Panel sent to <#${channel.id}> with **${session.items.length}** categor${session.items.length === 1 ? 'y' : 'ies'}.`,
+        true,
+      ),
+    );
+    return true;
+  }
+
+  return false;
+}
+
+export async function handleTicketConfigSelect(interaction: any): Promise<boolean> {
+  const id = interaction.customId;
+  if (!id.startsWith('ticket:cfg_')) return false;
+
+  if (!(await guard(interaction))) return true;
+
+  const messageId = interaction.message?.id;
+  if (!messageId) return true;
+
+  const session = await loadSession(interaction, messageId);
+  if (!session) return true;
+
+  const value = interaction.values[0];
+
+  if (id === 'ticket:cfg_panel_channel') session.panelChannelId = value;
+  if (id === 'ticket:cfg_ticket_category') session.ticketCategoryId = value;
+  if (id === 'ticket:cfg_transcript_channel') session.transcriptChannelId = value;
+  if (id === 'ticket:cfg_log_channel') session.logChannelId = value;
+
+  await saveSetupSession(messageId, session);
+
+  const av = avatar(interaction);
+  await editSetupMessage(interaction, buildChannelConfigUI(session, av));
+  return true;
+}
+
+export async function handleTicketRoleSelect(interaction: any): Promise<boolean> {
+  if (interaction.customId !== 'ticket:cfg_support_roles') return false;
+
+  if (!(await guard(interaction))) return true;
+
+  const messageId = interaction.message?.id;
+  if (!messageId) return true;
+
+  const session = await loadSession(interaction, messageId);
+  if (!session) return true;
+
+  session.supportRoleIds = interaction.values;
+  await saveSetupSession(messageId, session);
+
+  const av = avatar(interaction);
+  await editSetupMessage(interaction, buildChannelConfigUI(session, av));
+  return true;
+}
+
+export async function handleTicketSelect(interaction: any): Promise<boolean> {
+  if (interaction.customId === 'ticket:open_select') {
+    const categoryName = interaction.values[0];
+    await openTicketFromPanel(interaction, categoryName);
+    return true;
+  }
+
+  if (interaction.isChannelSelectMenu?.() && interaction.customId.startsWith('ticket:cfg_')) {
+    return handleTicketConfigSelect(interaction);
+  }
+
+  if (interaction.isRoleSelectMenu?.()) {
+    return handleTicketRoleSelect(interaction);
+  }
+
+  return false;
+}

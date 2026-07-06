@@ -36,6 +36,11 @@ import { handleTempVoiceModal } from '@/tempvoice/handlers/modals';
 import { handleF1PredictionModal } from '@/commands/f1/handlers/modals';
 import { handleF1Button } from '@/commands/f1/handlers/buttons';
 import {
+  handleTicketButton,
+  handleTicketSelect,
+} from '@/commands/ticket/handlers/interactions';
+import { handleTicketModal } from '@/commands/ticket/handlers/modals';
+import {
   handleLoggerButton,
   handleLoggerChannelSelect,
   handleLoggerStringSelect,
@@ -94,6 +99,8 @@ async function handleButtonInteraction(interaction: any) {
   if (await handleTempVoiceButton(interaction)) return true;
 
   if (await handleF1Button(interaction)) return true;
+
+  if (await handleTicketButton(interaction)) return true;
 
   if (await handleLoggerButton(interaction)) return true;
 
@@ -360,6 +367,8 @@ async function handleModalSubmit(interaction: any) {
 
   if (await handleF1PredictionModal(interaction)) return true;
 
+  if (await handleTicketModal(interaction)) return true;
+
   if (!id.startsWith('antinuke_limit_modal_')) return false;
   if (!interaction.guild) return true;
 
@@ -472,7 +481,19 @@ export function createInteractionHandler(commands: any, client: Client) {
         return;
       }
 
+      if (interaction.isChannelSelectMenu() && (await handleTicketSelect(interaction))) {
+        return;
+      }
+
+      if (interaction.isRoleSelectMenu() && (await handleTicketSelect(interaction))) {
+        return;
+      }
+
       if (interaction.isChannelSelectMenu() && (await handleLoggerChannelSelect(interaction))) {
+        return;
+      }
+
+      if (interaction.isStringSelectMenu() && (await handleTicketSelect(interaction))) {
         return;
       }
 

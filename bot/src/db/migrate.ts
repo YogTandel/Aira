@@ -58,6 +58,57 @@ const TABLE_MIGRATIONS: string[] = [
     updated_at TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP)
   )`,
   `CREATE UNIQUE INDEX IF NOT EXISTS f1_totals_guild_user_season ON f1_prediction_totals (guild_id, user_id, season)`,
+  `CREATE TABLE IF NOT EXISTS ticket_panels (
+    id TEXT PRIMARY KEY,
+    guild_id TEXT NOT NULL,
+    panel_type TEXT NOT NULL,
+    channel_id TEXT,
+    message_id TEXT,
+    title TEXT,
+    description TEXT,
+    created_by TEXT,
+    created_at TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP)
+  )`,
+  `CREATE INDEX IF NOT EXISTS ticket_panels_guild_idx ON ticket_panels (guild_id)`,
+  `CREATE TABLE IF NOT EXISTS ticket_panel_items (
+    id TEXT PRIMARY KEY,
+    panel_id TEXT NOT NULL,
+    label TEXT NOT NULL,
+    emoji TEXT,
+    description TEXT,
+    category_name TEXT NOT NULL,
+    position INTEGER NOT NULL DEFAULT 0
+  )`,
+  `CREATE INDEX IF NOT EXISTS ticket_panel_items_panel_idx ON ticket_panel_items (panel_id)`,
+  `CREATE TABLE IF NOT EXISTS ticket_guild_settings (
+    guild_id TEXT PRIMARY KEY,
+    naming_format TEXT NOT NULL DEFAULT 'ticket-{number}',
+    ticket_counter INTEGER NOT NULL DEFAULT 0,
+    updated_at TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP)
+  )`,
+  `CREATE TABLE IF NOT EXISTS tickets (
+    id TEXT PRIMARY KEY,
+    guild_id TEXT NOT NULL,
+    channel_id TEXT NOT NULL,
+    opener_id TEXT NOT NULL,
+    category_name TEXT NOT NULL,
+    panel_id TEXT,
+    status TEXT NOT NULL DEFAULT 'open',
+    opened_at TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP),
+    closed_at TEXT,
+    closed_by TEXT
+  )`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS tickets_channel_unique ON tickets (channel_id)`,
+  `CREATE INDEX IF NOT EXISTS tickets_guild_idx ON tickets (guild_id)`,
+  `CREATE INDEX IF NOT EXISTS tickets_opener_idx ON tickets (opener_id)`,
+  `CREATE TABLE IF NOT EXISTS ticket_staff_stats (
+    id TEXT PRIMARY KEY,
+    guild_id TEXT NOT NULL,
+    user_id TEXT NOT NULL,
+    tickets_closed INTEGER NOT NULL DEFAULT 0,
+    updated_at TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP)
+  )`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS ticket_staff_guild_user ON ticket_staff_stats (guild_id, user_id)`,
 ];
 
 const COLUMN_MIGRATIONS: ColumnMigration[] = [
@@ -65,6 +116,41 @@ const COLUMN_MIGRATIONS: ColumnMigration[] = [
     table: 'music_settings',
     column: 'panel_mode',
     sql: `ALTER TABLE music_settings ADD COLUMN panel_mode TEXT NOT NULL DEFAULT 'standard'`,
+  },
+  {
+    table: 'ticket_panel_items',
+    column: 'custom_message',
+    sql: `ALTER TABLE ticket_panel_items ADD COLUMN custom_message TEXT`,
+  },
+  {
+    table: 'ticket_panel_items',
+    column: 'image_url',
+    sql: `ALTER TABLE ticket_panel_items ADD COLUMN image_url TEXT`,
+  },
+  {
+    table: 'ticket_panels',
+    column: 'ticket_category_id',
+    sql: `ALTER TABLE ticket_panels ADD COLUMN ticket_category_id TEXT`,
+  },
+  {
+    table: 'ticket_panels',
+    column: 'transcript_channel_id',
+    sql: `ALTER TABLE ticket_panels ADD COLUMN transcript_channel_id TEXT`,
+  },
+  {
+    table: 'ticket_panels',
+    column: 'log_channel_id',
+    sql: `ALTER TABLE ticket_panels ADD COLUMN log_channel_id TEXT`,
+  },
+  {
+    table: 'ticket_panels',
+    column: 'support_role_ids',
+    sql: `ALTER TABLE ticket_panels ADD COLUMN support_role_ids TEXT`,
+  },
+  {
+    table: 'ticket_panels',
+    column: 'system_message',
+    sql: `ALTER TABLE ticket_panels ADD COLUMN system_message TEXT`,
   },
 ];
 

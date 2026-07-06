@@ -154,7 +154,7 @@ const CATEGORY_COMMANDS: Record<string, string[]> = {
   ],
   f1: ['f1'],
   temp_voice: ['tempvoice'],
-  ticket: [],
+  ticket: ['ticket'],
   logger: ['logsetup'],
   others: [],
   fun: [],
