@@ -62,6 +62,21 @@ export function buildLyricsWindow(lines: LrcLine[], activeIndex: number, radius 
   }));
 }
 
+export function estimateSyncedLines(plainLyrics: string, durationMs: number): LrcLine[] {
+  const textLines = plainLyrics
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean);
+
+  if (!textLines.length || durationMs <= 0) return [];
+
+  const step = durationMs / textLines.length;
+  return textLines.map((text, index) => ({
+    timeMs: Math.round(index * step),
+    text,
+  }));
+}
+
 export function buildTrackSignature(input: {
   title: string;
   artist: string;

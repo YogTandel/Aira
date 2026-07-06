@@ -3,6 +3,7 @@ import {
   ButtonBuilder,
   ButtonStyle,
   EmbedBuilder,
+  MessageFlags,
 } from 'discord.js';
 
 import { icons } from '@/utils/icons';
@@ -20,7 +21,7 @@ export async function showCurrentLyrics(interaction: any, workerId: WorkerId) {
     return;
   }
 
-  await interaction.deferReply({ ephemeral: true });
+  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
 
   try {
     const lyrics = await fetchLyricsForSlot({
@@ -113,6 +114,6 @@ export async function showCurrentLyricsEmbed(interaction: any, workerId: WorkerI
   if (interaction.deferred || interaction.replied) {
     await interaction.editReply({ embeds: [embed], components: [row] });
   } else {
-    await interaction.reply({ embeds: [embed], components: [row], ephemeral: true });
+    await interaction.reply({ embeds: [embed], components: [row], flags: MessageFlags.Ephemeral });
   }
 }

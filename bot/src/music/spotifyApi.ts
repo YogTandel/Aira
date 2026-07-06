@@ -10,6 +10,7 @@ export type SpotifyTrackMeta = {
   id: string;
   title: string;
   artist: string;
+  album: string;
   durationMs: number;
   thumbnail: string;
   explicit: boolean;
@@ -19,6 +20,7 @@ export type EnrichedTrackMeta = {
   thumbnail?: string;
   title?: string;
   author?: string;
+  album?: string;
   length?: number;
   isExplicit?: boolean;
 };
@@ -112,7 +114,7 @@ export async function fetchSpotifyTrackMeta(trackId: string): Promise<SpotifyTra
     explicit?: boolean;
     duration_ms?: number;
     artists?: Array<{ name?: string }>;
-    album?: { images?: Array<{ url?: string }> };
+    album?: { name?: string; images?: Array<{ url?: string }> };
     error?: { message?: string };
   };
 
@@ -125,6 +127,7 @@ export async function fetchSpotifyTrackMeta(trackId: string): Promise<SpotifyTra
     id: data.id,
     title: data.name ?? 'Unknown Track',
     artist: data.artists?.[0]?.name ?? 'Unknown Artist',
+    album: data.album?.name ?? '',
     durationMs: data.duration_ms ?? 0,
     thumbnail,
     explicit: Boolean(data.explicit),
@@ -149,6 +152,7 @@ export async function enrichTrackFromSpotify(track: any) {
     thumbnail: meta.thumbnail || undefined,
     title: meta.title,
     author: meta.artist,
+    album: meta.album || undefined,
     length: meta.durationMs > 0 ? meta.durationMs : undefined,
     isExplicit: meta.explicit,
   } satisfies EnrichedTrackMeta;

@@ -50,6 +50,19 @@ export function registerMusicEvents(client: any) {
   const riffy = client.riffy;
   if (!riffy) return;
 
+  riffy.on('playerUpdate', (player: any) => {
+    if (!player?.current || (!player.playing && !player.paused)) return;
+
+    if (isWorkerBot()) {
+      void syncFleetPlayingUi(client, player.guildId, { player, vcOnly: true }).catch(() => null);
+      return;
+    }
+
+    if (isManagerBot() && isFleetMode()) {
+      void syncFleetPlayingUi(client, player.guildId, { player }).catch(() => null);
+    }
+  });
+
   riffy.on('trackStart', async (player: any, track: any) => {
     try {
       stopNowPlayingUpdater(player);

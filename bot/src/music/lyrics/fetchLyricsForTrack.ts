@@ -1,12 +1,17 @@
 import { cacheGetJson, cacheSet } from '@/lib/cache';
 import { fetchLyricsFromLrcLib } from '@/music/lyrics/lrcLibClient';
-import { buildTrackSignature, parseLrc, type LyricsPayload } from '@/music/lyrics/parseLrc';
+import {
+  buildTrackSignature,
+  estimateSyncedLines,
+  parseLrc,
+  type LyricsPayload,
+} from '@/music/lyrics/parseLrc';
 import type { WorkerId } from '@/music/fleet/types';
 
 const LYRICS_TTL_SEC = 86_400;
 
 function lyricsCacheKey(guildId: string, workerId: WorkerId, signature: string) {
-  return `aira:lyrics:${guildId}:${workerId}:${signature}`;
+  return `aira:lyrics:v2:${guildId}:${workerId}:${signature}`;
 }
 
 export async function fetchLyricsForSlot(input: {
@@ -36,9 +41,16 @@ export async function fetchLyricsForSlot(input: {
     durationSec,
   });
 
+  let syncedLines = remote.syncedLyrics ? parseLrc(remote.syncedLyrics) : [];
+  const plainLyrics = remote.plainLyrics;
+
+  if (!syncedLines.length && plainLyrics && input.durationMs && input.durationMs > 0) {
+    syncedLines = estimateSyncedLines(plainLyrics, input.durationMs);
+  }
+
   const payload: LyricsPayload = {
-    plainLyrics: remote.plainLyrics,
-    syncedLines: remote.syncedLyrics ? parseLrc(remote.syncedLyrics) : [],
+    plainLyrics,
+    syncedLines,
     trackSignature,
   };
 

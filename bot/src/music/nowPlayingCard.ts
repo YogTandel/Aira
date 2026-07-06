@@ -13,9 +13,10 @@ import { isWorkerBot } from '@/config/botRole';
 import { renderMusicCard } from '@/music/musicardRender';
 import { formatTrackTime } from '@/music/utils';
 import { getPlayerVolumePercent } from '@/music/volume';
+import { getPlayerPositionMs } from '@/music/playerPosition';
 import { logger } from '@/utils/logger';
 
-const UPDATE_INTERVAL_MS = 10_000;
+const UPDATE_INTERVAL_MS = 5_000;
 const messageCardCache = new Map<string, Buffer>();
 
 export type NowPlayingTrackInput = {
@@ -48,7 +49,7 @@ export function resolveMusicardBuffer(player: any, message?: { id?: string }) {
 export function trackInfoToCardInput(player: any, track: any): NowPlayingTrackInput {
   const info = getEnrichedTrackInfo(track);
   const lengthMs = info.length ?? 0;
-  const position = player?.position ?? 0;
+  const position = getPlayerPositionMs(player);
   const progressPercent = lengthMs
     ? Math.min(100, Math.round((position / lengthMs) * 100))
     : 0;

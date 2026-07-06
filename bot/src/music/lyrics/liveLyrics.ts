@@ -1,10 +1,11 @@
-import { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder } from 'discord.js';
+import { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, MessageFlags } from 'discord.js';
 
 import { icons } from '@/utils/icons';
 import { buildSimpleReply } from '@/ui/SimpleUI';
 import { fetchLyricsForSlot } from '@/music/lyrics/fetchLyricsForTrack';
 import {
   buildLyricsWindow,
+  buildTrackSignature,
   findActiveLineIndex,
   type LrcLine,
 } from '@/music/lyrics/parseLrc';
@@ -80,7 +81,7 @@ export async function startLiveLyrics(interaction: any, workerId: WorkerId) {
     return;
   }
 
-  await interaction.deferReply({ ephemeral: true });
+  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
 
   try {
     const lyrics = await fetchLyricsForSlot({
@@ -146,9 +147,13 @@ async function tickLiveLyrics(userId: string) {
     return;
   }
 
-  const signature = `${slot.trackTitle}|${slot.trackAuthor}|${slot.durationMs}`;
-  if (!signature.includes(slot.trackTitle)) {
-    // track changed — end session
+  const currentSignature = buildTrackSignature({
+    title: slot.trackTitle,
+    artist: slot.trackAuthor ?? 'Unknown',
+    album: slot.trackAlbum,
+    durationMs: slot.durationMs,
+  });
+  if (currentSignature !== session.trackSignature) {
     endLiveLyricsSession(userId);
     return;
   }

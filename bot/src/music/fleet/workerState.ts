@@ -1,6 +1,7 @@
 import { normalizeAlbumArt } from '@/music/albumArt';
 import { getPlayerControlState } from '@/music/playerControls';
 import { getEnrichedTrackInfo } from '@/music/spotifyApi';
+import { getPlayerPositionMs } from '@/music/playerPosition';
 import type { FleetSlot, FleetSlotStatus, WorkerId } from '@/music/fleet/types';
 import { env } from '@/config/env';
 
@@ -37,9 +38,9 @@ export function buildFleetSlotFromPlayer(
     voiceChannelName: voiceChannel?.name ?? null,
     trackTitle: info?.title ?? track?.info?.title ?? null,
     trackAuthor: info?.author ?? track?.info?.author ?? null,
-    trackAlbum: track?.info?.sourceName ?? null,
+    trackAlbum: track?.spotifyMeta?.album ?? null,
     trackArtUrl: normalizeAlbumArt(info?.thumbnail) || null,
-    positionMs: player?.position ?? 0,
+    positionMs: getPlayerPositionMs(player),
     durationMs: info?.length ?? track?.info?.duration ?? 0,
     memberCount: members,
     paused: Boolean(player?.paused),
