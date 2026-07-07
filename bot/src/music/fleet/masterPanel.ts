@@ -2,7 +2,8 @@ import { getFleetState } from '@/music/fleet/state';
 import { buildFleetSlotFromPlayer, buildIdleFleetSlot } from '@/music/fleet/workerState';
 import type { FleetSlot, FleetState, WorkerId } from '@/music/fleet/types';
 import { getGuildPresentPlayers, playerBotId } from '@/music/fleet/guildWorkers';
-import { renderFleetSlotMusicard } from '@/music/fleet/renderFleetCard';
+import { renderFleetSlotMusicard, fleetSlotToControlState } from '@/music/fleet/renderFleetCard';
+import type { MusicPlayerControlState } from '@/music/playerControls';
 import { cacheMusicard } from '@/music/nowPlayingCard';
 import { fetchUnifiedFleetPanelMessage } from '@/music/fleet/fleetPanelFetch';
 import { setFleetMusicPanel } from '@/music/db/musicDb';
@@ -31,6 +32,33 @@ export function isSlotControllable(slot: FleetSlot | null | undefined) {
       slot.voiceChannelId &&
       (slot.status === 'playing' || slot.status === 'paused'),
   );
+}
+
+export function hasFleetMusicActive(slots: FleetSlot[]) {
+  return slots.some(isSlotControllable);
+}
+
+function emptyControlState(): MusicPlayerControlState {
+  return {
+    paused: false,
+    volume: 100,
+    loop: 'none',
+    isAutoplay: false,
+    activeFilter: null,
+  };
+}
+
+function pickFleetPanelControlState(slots: FleetSlot[]): MusicPlayerControlState {
+  const active = slots.find(isSlotControllable);
+  return active ? fleetSlotToControlState(active) : emptyControlState();
+}
+
+function buildPanelControlOptions(slots: FleetSlot[]) {
+  const controllable = hasFleetMusicActive(slots);
+  return {
+    controllable,
+    controlState: pickFleetPanelControlState(slots),
+  };
 }
 
 async function resolvePresentWorkers(client: any, guildId: string) {
@@ -118,15 +146,19 @@ export async function renderUnifiedFleetPanel(
     : await resolvePresentWorkers(client, guildId);
 
   const { state, map } = await buildSlotMap(client, guildId, presentWorkers, options?.slotOverrides);
+  const displaySlots = presentWorkers
+    .map((id) => map.get(id))
+    .filter((slot): slot is FleetSlot => Boolean(slot));
+  const controlOptions = buildPanelControlOptions(displaySlots);
   const refreshImage = options?.refreshImage !== false;
 
   if (!refreshImage) {
-    await message.edit(buildFleetPanelControlsOnlyPayload({ slots: state.slots }));
+    await message.edit(buildFleetPanelControlsOnlyPayload(controlOptions));
     return true;
   }
 
   const cards = await buildFleetCards(client, guildId, presentWorkers, map);
-  await message.edit(buildFleetPanelPayload({ cards }));
+  await message.edit(buildFleetPanelPayload({ cards, ...controlOptions }));
 
   if (cards[0]) cacheMusicard(message.id, cards[0].buffer);
   return true;
@@ -188,9 +220,14 @@ export async function deployMasterPanel(client: any, guildId: string, channel: a
     : await resolvePresentWorkers(client, guildId);
 
   const { map } = await buildSlotMap(client, guildId, presentWorkers);
+  const displaySlots = presentWorkers
+    .map((id) => map.get(id))
+    .filter((slot): slot is FleetSlot => Boolean(slot));
   const cards = await buildFleetCards(client, guildId, presentWorkers, map);
 
-  const message = await channel.send(buildFleetPanelPayload({ cards }));
+  const message = await channel.send(
+    buildFleetPanelPayload({ cards, ...buildPanelControlOptions(displaySlots) }),
+  );
 
   if (cards[0]) cacheMusicard(message.id, cards[0].buffer);
   await setFleetMusicPanel(guildId, channel.id, message.id);

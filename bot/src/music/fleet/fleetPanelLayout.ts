@@ -2,6 +2,7 @@ import { AttachmentBuilder, EmbedBuilder } from 'discord.js';
 
 import type { FleetSlot, WorkerId } from '@/music/fleet/types';
 import { buildFleetSharedPanelComponents } from '@/music/fleet/buildFleetControls';
+import type { MusicPlayerControlState } from '@/music/playerControls';
 
 export type FleetCardAttachment = {
   workerId: WorkerId;
@@ -15,9 +16,20 @@ function toAttachments(cards: FleetCardAttachment[]) {
   );
 }
 
+function buildPanelComponents(options: {
+  controllable: boolean;
+  controlState: MusicPlayerControlState;
+}) {
+  return buildFleetSharedPanelComponents(options);
+}
+
 /** Image-only embeds (no accent bar) stacked vertically + shared controls. */
-export function buildFleetPanelPayload(options: { cards: FleetCardAttachment[] }) {
-  const { cards } = options;
+export function buildFleetPanelPayload(options: {
+  cards: FleetCardAttachment[];
+  controllable: boolean;
+  controlState: MusicPlayerControlState;
+}) {
+  const { cards, controllable, controlState } = options;
 
   const embeds = cards.map((card) =>
     new EmbedBuilder().setImage(`attachment://${card.name}`),
@@ -27,15 +39,16 @@ export function buildFleetPanelPayload(options: { cards: FleetCardAttachment[] }
     content: null,
     embeds,
     files: toAttachments(cards),
-    components: buildFleetSharedPanelComponents(),
+    components: buildPanelComponents({ controllable, controlState }),
     allowedMentions: { parse: [] as const },
   };
 }
 
-export function buildFleetPanelControlsOnlyPayload(_options?: {
-  slots?: FleetSlot[];
+export function buildFleetPanelControlsOnlyPayload(options: {
+  controllable: boolean;
+  controlState: MusicPlayerControlState;
 }) {
   return {
-    components: buildFleetSharedPanelComponents(),
+    components: buildPanelComponents(options),
   };
 }

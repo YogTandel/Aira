@@ -122,11 +122,12 @@ export function buildFleetFeaturesRow(workerId: WorkerId, enabled: boolean) {
   );
 }
 
-export function buildFleetSharedFeaturesRow() {
+export function buildFleetSharedFeaturesRow(enabled = false) {
   return new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(
     new StringSelectMenuBuilder()
       .setCustomId('music:fleet:features')
       .setPlaceholder('More Features…')
+      .setDisabled(!enabled)
       .addOptions(
         new StringSelectMenuOptionBuilder()
           .setLabel('Current Lyrics')
@@ -183,41 +184,63 @@ function extraRow(workerId: WorkerId, disabled: boolean) {
   );
 }
 
-function sharedPlaybackRow() {
+function sharedPlaybackRow(disabled: boolean, state: MusicPlayerControlState) {
   return new ActionRowBuilder<ButtonBuilder>().addComponents(
-    fleetSharedBtn('previous', musicIcons.previous, 'Previous'),
-    fleetSharedBtn('pause', musicIcons.pause, 'Pause'),
-    fleetSharedBtn('forward', musicIcons.skip, 'Forward'),
-    fleetSharedBtn('skip', musicIcons.next, 'Skip'),
-    fleetSharedBtn('replay', musicIcons.replay, 'Replay'),
+    fleetSharedBtn('previous', musicIcons.previous, 'Previous', disabled),
+    fleetSharedBtn(
+      'pause',
+      musicIcons.pause,
+      state.paused ? 'Resume' : 'Pause',
+      disabled,
+    ),
+    fleetSharedBtn('forward', musicIcons.skip, 'Forward', disabled),
+    fleetSharedBtn('skip', musicIcons.next, 'Skip', disabled),
+    fleetSharedBtn('replay', musicIcons.replay, 'Replay', disabled),
   );
 }
 
-function sharedUtilityRow() {
+function sharedUtilityRow(disabled: boolean, state: MusicPlayerControlState) {
+  const loopStyle =
+    state.loop === 'none'
+      ? ButtonStyle.Secondary
+      : state.loop === 'track'
+        ? ButtonStyle.Primary
+        : ButtonStyle.Success;
+
   return new ActionRowBuilder<ButtonBuilder>().addComponents(
-    fleetSharedBtn('voldown', musicIcons.volDown, 'Vol −'),
-    fleetSharedBtn('loop', musicIcons.loop, 'Loop'),
-    fleetSharedBtn('stop', musicIcons.stop, 'Stop'),
-    fleetSharedBtn('shuffle', musicIcons.shuffle, 'Shuffle'),
-    fleetSharedBtn('volup', musicIcons.volUp, 'Vol +'),
+    fleetSharedBtn('voldown', musicIcons.volDown, 'Vol −', disabled),
+    fleetSharedBtn('loop', musicIcons.loop, getLoopLabel(state.loop), disabled, loopStyle),
+    fleetSharedBtn('stop', musicIcons.stop, 'Stop', disabled),
+    fleetSharedBtn('shuffle', musicIcons.shuffle, 'Shuffle', disabled),
+    fleetSharedBtn('volup', musicIcons.volUp, 'Vol +', disabled),
   );
 }
 
-function sharedExtraRow() {
+function sharedExtraRow(disabled: boolean) {
   return new ActionRowBuilder<ButtonBuilder>().addComponents(
-    fleetSharedBtn('queue', musicIcons.queue, 'Queue'),
-    fleetSharedBtn('favorite', musicIcons.favorite, 'Favorite'),
-    fleetSharedBtn('playlist', musicIcons.playlist, 'Playlist'),
+    fleetSharedBtn('queue', musicIcons.queue, 'Queue', disabled),
+    fleetSharedBtn('favorite', musicIcons.favorite, 'Favorite', disabled),
+    fleetSharedBtn('playlist', musicIcons.playlist, 'Playlist', disabled),
   );
 }
 
-export function buildFleetSharedControlRows() {
-  return [sharedPlaybackRow(), sharedUtilityRow(), sharedExtraRow()];
+export function buildFleetSharedControlRows(
+  disabled: boolean,
+  state: MusicPlayerControlState,
+) {
+  return [sharedPlaybackRow(disabled, state), sharedUtilityRow(disabled, state), sharedExtraRow(disabled)];
 }
 
 /** Panel controls — routes to the player in the user's voice channel. */
-export function buildFleetSharedPanelComponents() {
-  return [buildFleetSharedFeaturesRow(), ...buildFleetSharedControlRows()];
+export function buildFleetSharedPanelComponents(options: {
+  controllable: boolean;
+  controlState: MusicPlayerControlState;
+}) {
+  const disabled = !options.controllable;
+  return [
+    buildFleetSharedFeaturesRow(options.controllable),
+    ...buildFleetSharedControlRows(disabled, options.controlState),
+  ];
 }
 
 export function buildFleetControlRows(
@@ -243,10 +266,10 @@ export function buildFleetPanelComponents(
   _selectedWorkerId: WorkerId,
   _presentWorkers: WorkerId[],
   _slots: FleetSlot[],
-  _controlState: MusicPlayerControlState,
-  _controllable: boolean,
+  controlState: MusicPlayerControlState,
+  controllable: boolean,
 ) {
-  return buildFleetSharedPanelComponents();
+  return buildFleetSharedPanelComponents({ controllable, controlState });
 }
 
 /** @deprecated use buildFleetPanelComponents */
