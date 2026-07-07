@@ -1,5 +1,7 @@
 import { MessageFlags } from 'discord.js';
 
+import { isUnknownInteractionError, safeDeferReply, safeDeferUpdate } from '@/music/slashRespond';
+
 import { isFleetMode, isManagerBot } from '@/config/botRole';
 import { buildSimpleReply } from '@/ui/SimpleUI';
 import { icons } from '@/utils/icons';
@@ -96,6 +98,14 @@ function resolveSharedAction(action: string, slot: { paused?: boolean }) {
   return action;
 }
 
+async function replyFleetError(interaction: any, payload: any, deferred: boolean) {
+  if (deferred) {
+    await interaction.followUp(payload).catch(() => null);
+    return;
+  }
+  await interaction.reply(payload).catch(() => null);
+}
+
 export async function handleFleetMusicButton(interaction: any) {
   if (!isManagerBot() || !isFleetMode()) return false;
 
@@ -106,71 +116,101 @@ export async function handleFleetMusicButton(interaction: any) {
     const action = id.slice('music:fleet:'.length);
     if (action === 'features') return false;
 
-    const resolved = await resolveFleetWorkerForInteraction(interaction);
-    if (!resolved.ok) {
-      await interaction.reply(resolved.error);
-      return true;
-    }
+    if (action === 'playlist') {
+      const deferred = await safeDeferReply(interaction, { ephemeral: true });
+      const resolved = await resolveFleetWorkerForInteraction(interaction);
+      if (!resolved.ok) {
+        if (deferred) {
+          await interaction.editReply(resolved.error);
+        } else {
+          await interaction.reply(resolved.error).catch(() => null);
+        }
+        return true;
+      }
 
-    const { workerId, slot } = resolved;
-    const fleetAction = resolveSharedAction(action, slot);
-
-    if (fleetAction === 'playlist') {
+      const { slot } = resolved;
       if (!slot?.trackTitle) {
-        await interaction.reply(
-          buildSimpleReply(`${icons.cross} Nothing is playing in your voice channel.`, true),
+        const payload = buildSimpleReply(
+          `${icons.cross} Nothing is playing in your voice channel.`,
+          true,
         );
+        if (deferred) await interaction.editReply(payload);
+        else await interaction.reply(payload).catch(() => null);
         return true;
       }
 
       const selectRow = await buildPlaylistSelectRow(interaction.user.id);
       if (!selectRow) {
-        await interaction.reply({
+        const payload = {
           content: `${icons.music} Create a playlist first with \`/playlist create <name>\`.`,
           flags: MessageFlags.Ephemeral,
-        });
+        };
+        if (deferred) await interaction.editReply(payload);
+        else await interaction.reply(payload).catch(() => null);
         return true;
       }
 
-      await interaction.reply({
+      const payload = {
         content: `${icons.music} Add **${slot.trackTitle}** to a playlist:`,
         components: [selectRow],
         flags: MessageFlags.Ephemeral,
-      });
+      };
+      if (deferred) await interaction.editReply(payload);
+      else await interaction.reply(payload).catch(() => null);
       return true;
     }
 
-    if (fleetAction === 'queue' || fleetAction === 'favorite') {
-      await interaction.deferReply({ ephemeral: true });
+    if (action === 'queue' || action === 'favorite') {
+      const deferred = await safeDeferReply(interaction, { ephemeral: true });
+      const resolved = await resolveFleetWorkerForInteraction(interaction);
+      if (!resolved.ok) {
+        if (deferred) await interaction.editReply(resolved.error);
+        else await interaction.reply(resolved.error).catch(() => null);
+        return true;
+      }
+
+      const { workerId } = resolved;
       const result = await fleetControl({
         guildId: interaction.guild.id,
         workerId,
-        action: fleetAction,
+        action,
         userId: interaction.user.id,
         waitForReply: true,
         client: interaction.client,
       });
 
       if (!result?.ok) {
-        await interaction.editReply(
-          buildSimpleReply(result?.error ?? `${icons.cross} Action failed.`, true),
-        );
+        if (deferred) {
+          await interaction.editReply(
+            buildSimpleReply(result?.error ?? `${icons.cross} Action failed.`, true),
+          );
+        }
         return true;
       }
 
-      if (fleetAction === 'queue' && result.data) {
-        await interaction.editReply(result.data as any);
+      if (action === 'queue' && result.data) {
+        if (deferred) await interaction.editReply(result.data as any);
         return true;
       }
 
-      await interaction.editReply({
-        content: result.message ?? `${icons.music} Done.`,
-        flags: MessageFlags.Ephemeral,
-      });
+      if (deferred) {
+        await interaction.editReply({
+          content: result.message ?? `${icons.music} Done.`,
+          flags: MessageFlags.Ephemeral,
+        });
+      }
       return true;
     }
 
-    await interaction.deferUpdate();
+    const deferred = await safeDeferUpdate(interaction);
+    const resolved = await resolveFleetWorkerForInteraction(interaction);
+    if (!resolved.ok) {
+      await replyFleetError(interaction, resolved.error, deferred);
+      return true;
+    }
+
+    const { workerId, slot } = resolved;
+    const fleetAction = resolveSharedAction(action, slot);
 
     await fleetControl({
       guildId: interaction.guild.id,
@@ -186,7 +226,7 @@ export async function handleFleetMusicButton(interaction: any) {
         ? getPlayer(interaction.client, interaction.guild.id)
         : undefined;
 
-    await syncFleetPlayingUi(interaction.client, interaction.guild.id, {
+    void syncFleetPlayingUi(interaction.client, interaction.guild.id, {
       workerId,
       player: localPlayer,
       forceImage:
@@ -194,7 +234,7 @@ export async function handleFleetMusicButton(interaction: any) {
         fleetAction === 'previous' ||
         fleetAction === 'replay' ||
         fleetAction === 'stop',
-    });
+    }).catch(() => null);
     return true;
   }
 
@@ -210,46 +250,56 @@ export async function handleFleetMusicButton(interaction: any) {
 
   if (action.startsWith('lyrics:page:')) {
     const page = Number(action.split(':')[2] ?? '0');
-    await interaction.deferUpdate();
+    const deferred = await safeDeferUpdate(interaction);
+    if (!deferred && interaction.deferred === false && interaction.replied === false) return true;
     await showCurrentLyricsEmbed(interaction, workerId, page);
     return true;
   }
 
   if (action === 'playlist') {
+    const deferred = await safeDeferReply(interaction, { ephemeral: true });
     const state = await getFleetState(interaction.guild.id);
     const slot = state.slots.find((s) => s.workerId === workerId);
     if (!slot?.trackTitle) {
-      await interaction.reply(
-        buildSimpleReply(`${icons.cross} Nothing is playing on Player ${workerId}.`, true),
+      const payload = buildSimpleReply(
+        `${icons.cross} Nothing is playing on Player ${workerId}.`,
+        true,
       );
+      if (deferred) await interaction.editReply(payload);
+      else await interaction.reply(payload).catch(() => null);
       return true;
     }
 
     const selectRow = await buildPlaylistSelectRow(interaction.user.id);
     if (!selectRow) {
-      await interaction.reply({
+      const payload = {
         content: `${icons.music} Create a playlist first with \`/playlist create <name>\`.`,
         flags: MessageFlags.Ephemeral,
-      });
+      };
+      if (deferred) await interaction.editReply(payload);
+      else await interaction.reply(payload).catch(() => null);
       return true;
     }
 
-    await interaction.reply({
+    const payload = {
       content: `${icons.music} Add **${slot.trackTitle}** to a playlist:`,
       components: [selectRow],
       flags: MessageFlags.Ephemeral,
-    });
-    return true;
-  }
-
-  const voiceCheck = await assertSameVoiceAsSlot(interaction, workerId);
-  if (!voiceCheck.ok) {
-    await interaction.reply(voiceCheck.error);
+    };
+    if (deferred) await interaction.editReply(payload);
+    else await interaction.reply(payload).catch(() => null);
     return true;
   }
 
   if (action === 'queue' || action === 'favorite') {
-    await interaction.deferReply({ ephemeral: true });
+    const deferred = await safeDeferReply(interaction, { ephemeral: true });
+    const voiceCheck = await assertSameVoiceAsSlot(interaction, workerId);
+    if (!voiceCheck.ok) {
+      if (deferred) await interaction.editReply(voiceCheck.error);
+      else await interaction.reply(voiceCheck.error).catch(() => null);
+      return true;
+    }
+
     const result = await fleetControl({
       guildId: interaction.guild.id,
       workerId,
@@ -260,25 +310,34 @@ export async function handleFleetMusicButton(interaction: any) {
     });
 
     if (!result?.ok) {
-      await interaction.editReply(
-        buildSimpleReply(result?.error ?? `${icons.cross} Action failed.`, true),
-      );
+      if (deferred) {
+        await interaction.editReply(
+          buildSimpleReply(result?.error ?? `${icons.cross} Action failed.`, true),
+        );
+      }
       return true;
     }
 
     if (action === 'queue' && result.data) {
-      await interaction.editReply(result.data as any);
+      if (deferred) await interaction.editReply(result.data as any);
       return true;
     }
 
-    await interaction.editReply({
-      content: result.message ?? `${icons.music} Done.`,
-      flags: MessageFlags.Ephemeral,
-    });
+    if (deferred) {
+      await interaction.editReply({
+        content: result.message ?? `${icons.music} Done.`,
+        flags: MessageFlags.Ephemeral,
+      });
+    }
     return true;
   }
 
-  await interaction.deferUpdate();
+  const deferred = await safeDeferUpdate(interaction);
+  const voiceCheck = await assertSameVoiceAsSlot(interaction, workerId);
+  if (!voiceCheck.ok) {
+    await replyFleetError(interaction, voiceCheck.error, deferred);
+    return true;
+  }
 
   await fleetControl({
     guildId: interaction.guild.id,
@@ -294,11 +353,11 @@ export async function handleFleetMusicButton(interaction: any) {
       ? getPlayer(interaction.client, interaction.guild.id)
       : undefined;
 
-  await syncFleetPlayingUi(interaction.client, interaction.guild.id, {
+  void syncFleetPlayingUi(interaction.client, interaction.guild.id, {
     workerId,
     player: localPlayer,
     forceImage: action === 'skip' || action === 'previous' || action === 'replay' || action === 'stop',
-  });
+  }).catch(() => null);
   return true;
 }
 
@@ -308,9 +367,10 @@ export async function handleFleetMusicSelect(interaction: any) {
   const id = interaction.customId;
 
   if (id === 'music:fleet:features') {
+    const deferred = await safeDeferUpdate(interaction);
     const resolved = await resolveFleetWorkerForInteraction(interaction);
     if (!resolved.ok) {
-      await interaction.reply(resolved.error);
+      await replyFleetError(interaction, resolved.error, deferred);
       return true;
     }
 
@@ -320,11 +380,13 @@ export async function handleFleetMusicSelect(interaction: any) {
     const slot = state.slots.find((s) => s.workerId === workerId);
 
     if (!isSlotControllable(slot)) {
-      await interaction.reply(
+      await replyFleetError(
+        interaction,
         buildSimpleReply(
           `${icons.cross} ${playerLabel(workerId)} has nothing playing in your voice channel.`,
           true,
         ),
+        deferred,
       );
       return true;
     }

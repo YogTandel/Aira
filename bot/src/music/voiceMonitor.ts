@@ -64,7 +64,8 @@ export async function stopPlaybackClearQueue(client: any, player: any, destroy =
 
 export async function checkEmptyVoiceChannel(client: any, guildId: string) {
   const player = getPlayer(client, guildId);
-  if (!player) return;
+  if (!player?.connected) return;
+  if (!player.current || (!player.playing && !player.paused)) return;
 
   const guild = client.guilds.cache.get(guildId) ?? (await client.guilds.fetch(guildId).catch(() => null));
   if (!guild) return;

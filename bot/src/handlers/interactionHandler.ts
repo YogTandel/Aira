@@ -514,6 +514,10 @@ export function createInteractionHandler(commands: any, client: Client) {
       if (!interaction.isChatInputCommand()) return;
       await handleChatInputCommand(interaction, commands, client);
     } catch (err) {
+      if (isUnknownInteractionError(err)) {
+        logger.warn('Interaction expired before handler finished');
+        return;
+      }
       logger.error('Interaction global error:', err);
       Sentry.setContext('interaction', {
         userId: interaction.user?.id,

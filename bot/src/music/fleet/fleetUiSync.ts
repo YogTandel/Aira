@@ -34,6 +34,10 @@ export function resetFleetPanelUi(guildId: string) {
   }
 }
 
+export function resetFleetSlotPanelUi(guildId: string, workerId: WorkerId) {
+  panelUiByScope.delete(scopeKey(guildId, workerId));
+}
+
 export function resetFleetVcUi(player: object) {
   vcUiByPlayer.delete(player);
 }

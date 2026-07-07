@@ -29,3 +29,27 @@ export function respondMusic(source: any, payload: any) {
 export function isUnknownInteractionError(err: unknown) {
   return (err as { code?: number })?.code === 10062;
 }
+
+export async function safeDeferUpdate(interaction: any) {
+  if (interaction.deferred || interaction.replied) return false;
+  try {
+    await interaction.deferUpdate();
+    return true;
+  } catch (err) {
+    if (isUnknownInteractionError(err)) return false;
+    throw err;
+  }
+}
+
+export async function safeDeferReply(interaction: any, options?: { ephemeral?: boolean }) {
+  if (interaction.deferred || interaction.replied) return false;
+  try {
+    await interaction.deferReply({
+      flags: options?.ephemeral ? MessageFlags.Ephemeral : undefined,
+    });
+    return true;
+  } catch (err) {
+    if (isUnknownInteractionError(err)) return false;
+    throw err;
+  }
+}

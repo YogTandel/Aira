@@ -8,7 +8,10 @@ import type { FleetEvent } from '@/music/fleet/protocol';
 import { fleetEvtPattern, fleetEvtChannel } from '@/music/fleet/protocol';
 import { resolveFleetResult } from '@/music/fleet/publish';
 import { updateFleetSlot, markStaleSlotsIdle, getFleetState } from '@/music/fleet/state';
-import { syncFleetPanelFromSlot, syncFleetPanelIdle, resetFleetPlayingUi } from '@/music/fleet/syncFleetPlayingUi';
+import { syncFleetPanelFromSlot } from '@/music/fleet/syncFleetPlayingUi';
+import { resetFleetSlotPanelUi } from '@/music/fleet/fleetUiSync';
+import { publishManagerFleetState } from '@/music/fleet/managerFleetControl';
+import { getPlayer } from '@/music/utils';
 import { endLiveLyricsForWorker } from '@/music/lyrics/liveLyrics';
 import { playerLabel } from '@/music/fleet/guildWorkers';
 import { sendFleetBotGuildLog } from '@/utils/webhookLogger';
@@ -24,7 +27,7 @@ async function handleFleetEvent(client: any, event: FleetEvent) {
 
     const isIdle = event.slot.status === 'idle' || !event.slot.trackTitle;
     if (isIdle) {
-      resetFleetPlayingUi(event.guildId);
+      resetFleetSlotPanelUi(event.guildId, event.slot.workerId);
     }
 
     await syncFleetPanelFromSlot(client, event.guildId, event.slot, {
@@ -129,13 +132,26 @@ export async function startManagerFleetListener(client: any) {
 
   setInterval(() => {
     for (const guild of client.guilds.cache.values()) {
-      void markStaleSlotsIdle(guild.id).then(async (changed) => {
+      void (async () => {
+        const player = getPlayer(client, guild.id);
+        if (player?.connected && player.current && (player.playing || player.paused)) {
+          await publishManagerFleetState(client, guild.id).catch(() => null);
+        }
+
+        const changed = await markStaleSlotsIdle(guild.id);
         if (!changed) return;
+
         const settings = await getMusicSettings(guild.id);
         if (!isFleetMusicPanel(settings)) return;
-        resetFleetPlayingUi(guild.id);
-        await syncFleetPanelIdle(client, guild.id).catch(() => null);
-      });
+        const state = await getFleetState(guild.id);
+        for (const slot of state.slots) {
+          if (slot.status !== 'idle') continue;
+          resetFleetSlotPanelUi(guild.id, slot.workerId);
+          await syncFleetPanelFromSlot(client, guild.id, slot, { forceImage: true }).catch(
+            () => null,
+          );
+        }
+      })();
     }
   }, 30_000);
 }
