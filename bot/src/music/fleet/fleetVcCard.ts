@@ -1,4 +1,3 @@
-import { buildFleetControlRows } from '@/music/fleet/buildFleetControls';
 import { buildFleetVcCardPayload } from '@/music/fleet/renderFleetCard';
 import { isFleetMode, isManagerBot, isWorkerBot, getWorkerId } from '@/config/botRole';
 import type { WorkerId } from '@/music/fleet/types';
@@ -30,6 +29,18 @@ function resolveWorkerId(player: any, workerId?: WorkerId): WorkerId | null {
   return null;
 }
 
+function isPlayerActivelyPlaying(player: any) {
+  return Boolean(player?.current && (player.playing || player.paused));
+}
+
+export function markFleetVcCardFinalized(player: any) {
+  if (player) player._vcCardFinalized = true;
+}
+
+export function markFleetVcCardActive(player: any) {
+  if (player) player._vcCardFinalized = false;
+}
+
 /** Post or refresh the now-playing card in the voice channel's text chat. */
 export async function syncFleetVoiceChannelCard(
   client: any,
@@ -40,9 +51,17 @@ export async function syncFleetVoiceChannelCard(
 ) {
   if (!isFleetMode() && !isWorkerBot()) return false;
   if (!player?.voiceChannel) return false;
+  if (player._vcCardFinalized) return false;
 
   const slotId = resolveWorkerId(player, workerId);
   if (!slotId) return false;
+
+  if (!isPlayerActivelyPlaying(player)) {
+    if (player.vcMessage) {
+      await endFleetVoiceChannelCard(player, slotId);
+    }
+    return false;
+  }
 
   const guild = client.guilds.cache.get(guildId);
   if (!guild) return false;
@@ -54,7 +73,12 @@ export async function syncFleetVoiceChannelCard(
   if (settings.panelChannelId && channel.id === settings.panelChannelId) return false;
 
   const payload = await buildFleetVcCardPayload(client, guildId, slotId, player);
-  if (!payload) return false;
+  if (!payload) {
+    if (player.vcMessage) {
+      await endFleetVoiceChannelCard(player, slotId);
+    }
+    return false;
+  }
 
   try {
     if (player.vcMessage?.channelId === channel.id) {
@@ -91,6 +115,7 @@ export async function syncFleetVoiceChannelCard(
   }
 }
 
+/** Strip controls from the VC card — image only. */
 export async function endFleetVoiceChannelCard(
   player: any,
   workerId: WorkerId,
@@ -98,26 +123,20 @@ export async function endFleetVoiceChannelCard(
 ) {
   if (!message) return false;
 
+  markFleetVcCardFinalized(player);
+
   const musicard =
     getCachedMusicard(message.id) ?? resolveMusicardBuffer(player, message) ?? undefined;
-
-  const emptyState = {
-    paused: false,
-    volume: 100,
-    loop: 'none' as const,
-    isAutoplay: false,
-    activeFilter: null,
-  };
 
   await message
     .edit({
       ...(musicard ? { files: [{ attachment: musicard, name: 'nowplaying.png' }] } : {}),
-      components: buildFleetControlRows(workerId, emptyState, true),
+      components: [],
     })
     .catch(() => null);
 
-  if (player?.vcMessage?.id === message.id) {
-    player.vcMessage = null;
+  if (player && player.vcMessage?.id === message.id) {
+    player.vcMessage = message;
   }
 
   return true;

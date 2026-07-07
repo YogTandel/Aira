@@ -29,7 +29,7 @@ import {
   startWorkerFleetStateUpdater,
 } from '@/music/fleet/managerFleetControl';
 import { syncFleetPlayingUi, syncFleetPanelIdle, resetFleetPlayingUi } from '@/music/fleet/syncFleetPlayingUi';
-import { endFleetVoiceChannelCard } from '@/music/fleet/fleetVcCard';
+import { endFleetVoiceChannelCard, markFleetVcCardActive, markFleetVcCardFinalized } from '@/music/fleet/fleetVcCard';
 import { buildIdleFleetSlot } from '@/music/fleet/workerState';
 import { updateFleetSlot } from '@/music/fleet/state';
 import { publishFleetEvent } from '@/music/fleet/publish';
@@ -52,6 +52,7 @@ export function registerMusicEvents(client: any) {
   if (!riffy) return;
 
   riffy.on('playerUpdate', (player: any) => {
+    if (player?._vcCardFinalized) return;
     if (!player?.current || (!player.playing && !player.paused)) return;
 
     refreshLiveLyricsForGuild(player.guildId);
@@ -70,6 +71,7 @@ export function registerMusicEvents(client: any) {
     try {
       stopNowPlayingUpdater(player);
       player.queueEndedByUser = undefined;
+      markFleetVcCardActive(player);
 
       rememberCurrentTrack(player, track);
       await syncPlayerAudioState(player);
@@ -195,6 +197,7 @@ export function registerMusicEvents(client: any) {
           player.autoplay(player);
           return;
         }
+        markFleetVcCardFinalized(player);
         if (workerId) {
           await endFleetVoiceChannelCard(player, workerId).catch(() => null);
           resetFleetPlayingUi(player.guildId, player);
@@ -221,6 +224,7 @@ export function registerMusicEvents(client: any) {
       const guildHasPanel = hasMusicPanel(settings);
 
       if (isManagerBot() && isFleetMode()) {
+        markFleetVcCardFinalized(player);
         const idleSlot = buildIdleFleetSlot('0', client.user?.id ?? '');
         await updateFleetSlot(player.guildId, idleSlot);
         await publishFleetEvent(player.guildId, {
