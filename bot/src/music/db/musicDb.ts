@@ -209,7 +209,12 @@ export async function setFleetMusicPanels(
 }
 
 export async function setFleetMusicPanel(guildId: string, channelId: string, messageId: string) {
-  await setFleetMusicPanels(guildId, channelId, { '0': messageId });
+  await setMusicSettings(guildId, {
+    panelChannelId: channelId,
+    panelMessageId: messageId,
+    panelMessageIds: {},
+    panelMode: 'fleet',
+  });
 }
 
 export async function setMusicTheme(guildId: string, theme: MusicTheme) {

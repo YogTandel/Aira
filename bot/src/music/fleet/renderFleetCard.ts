@@ -1,4 +1,5 @@
 import { renderFleetIdlePanelCard } from '@/music/panel';
+import sharp from 'sharp';
 import { getFleetState } from '@/music/fleet/state';
 import { buildFleetSlotFromPlayer } from '@/music/fleet/workerState';
 import type { FleetSlot, WorkerId } from '@/music/fleet/types';
@@ -152,5 +153,51 @@ export async function renderFleetWorkerIdleCard(
     },
     mode,
   );
+}
+
+const FLEET_CARD_WIDTH = 1415;
+const FLEET_CARD_HEIGHT = 477;
+
+/** Stack player cards vertically into one image. */
+export async function renderFleetColumnMusicard(
+  client: any,
+  guildId: string,
+  workers: WorkerId[],
+  slots: Map<WorkerId, FleetSlot | undefined>,
+) {
+  if (!workers.length) {
+    return renderFleetSlotMusicard(client, guildId, undefined, { workerId: '0' });
+  }
+
+  const buffers = await Promise.all(
+    workers.map(async (workerId) => {
+      const card = await renderFleetSlotMusicard(client, guildId, slots.get(workerId), {
+        workerId,
+      });
+      return sharp(card)
+        .resize(FLEET_CARD_WIDTH, FLEET_CARD_HEIGHT, { fit: 'cover', position: 'centre' })
+        .png()
+        .toBuffer();
+    }),
+  );
+
+  const totalHeight = FLEET_CARD_HEIGHT * workers.length;
+  const overlays = buffers.map((input, index) => ({
+    input,
+    left: 0,
+    top: index * FLEET_CARD_HEIGHT,
+  }));
+
+  return sharp({
+    create: {
+      width: FLEET_CARD_WIDTH,
+      height: totalHeight,
+      channels: 4,
+      background: { r: 0, g: 0, b: 0, alpha: 0 },
+    },
+  })
+    .composite(overlays)
+    .png()
+    .toBuffer();
 }
 

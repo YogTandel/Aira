@@ -167,7 +167,28 @@ export function buildFleetPlayerPanelComponents(
   ];
 }
 
-/** @deprecated per-player panels use buildFleetPlayerPanelComponents */
+export function buildFleetPanelComponents(
+  selectedWorkerId: WorkerId,
+  presentWorkers: WorkerId[],
+  slots: FleetSlot[],
+  controlState: MusicPlayerControlState,
+  controllable: boolean,
+) {
+  const rows: (
+    | ActionRowBuilder<StringSelectMenuBuilder>
+    | ActionRowBuilder<ButtonBuilder>
+  )[] = [];
+
+  const slotSelect = buildFleetSlotSelectRow(selectedWorkerId, presentWorkers, slots);
+  if (slotSelect) rows.push(slotSelect);
+
+  rows.push(buildFleetFeaturesRow(selectedWorkerId, controllable));
+  rows.push(...buildFleetControlRows(selectedWorkerId, controlState, !controllable));
+
+  return rows;
+}
+
+/** @deprecated use buildFleetPanelComponents */
 export function buildUnifiedFleetPanelComponents(
   selectedWorkerId: WorkerId,
   presentWorkers: WorkerId[],
