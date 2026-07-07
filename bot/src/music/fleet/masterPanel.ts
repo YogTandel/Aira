@@ -5,7 +5,7 @@ import { buildFleetPanelComponents } from '@/music/fleet/buildFleetControls';
 import { getGuildPresentPlayers, playerBotId } from '@/music/fleet/guildWorkers';
 import {
   fleetSlotToControlState,
-  renderFleetColumnMusicard,
+  renderFleetSlotMusicard,
 } from '@/music/fleet/renderFleetCard';
 import type { MusicPlayerControlState } from '@/music/playerControls';
 import { cacheMusicard } from '@/music/nowPlayingCard';
@@ -107,7 +107,23 @@ async function buildSlotMap(
   return { state, map };
 }
 
-/** Vertical player cards + one shared control block at the bottom. */
+async function buildFleetCardFiles(
+  client: any,
+  guildId: string,
+  presentWorkers: WorkerId[],
+  map: Map<WorkerId, FleetSlot | undefined>,
+) {
+  return Promise.all(
+    presentWorkers.map(async (workerId) => {
+      const buffer = await renderFleetSlotMusicard(client, guildId, map.get(workerId), {
+        workerId,
+      });
+      return { attachment: buffer, name: `fleet-${workerId}.png` };
+    }),
+  );
+}
+
+/** Separate player card images + one shared control block at the bottom. */
 export async function renderUnifiedFleetPanel(
   client: any,
   guildId: string,
@@ -153,14 +169,14 @@ export async function renderUnifiedFleetPanel(
     return true;
   }
 
-  const musicard = await renderFleetColumnMusicard(client, guildId, presentWorkers, map);
+  const files = await buildFleetCardFiles(client, guildId, presentWorkers, map);
   await message.edit({
     content: null,
     embeds: [],
-    files: [{ attachment: musicard, name: 'fleet-stack.png' }],
+    files,
     components,
   });
-  cacheMusicard(message.id, musicard);
+  if (files[0]) cacheMusicard(message.id, files[0].attachment as Buffer);
   return true;
 }
 
@@ -227,12 +243,12 @@ export async function deployMasterPanel(client: any, guildId: string, channel: a
   const controlState =
     selectedSlot && controllable ? fleetSlotToControlState(selectedSlot) : emptyControlState();
 
-  const musicard = await renderFleetColumnMusicard(client, guildId, presentWorkers, map);
+  const files = await buildFleetCardFiles(client, guildId, presentWorkers, map);
 
   const message = await channel.send({
     content: null,
     embeds: [],
-    files: [{ attachment: musicard, name: 'fleet-stack.png' }],
+    files,
     components: buildFleetPanelComponents(
       selectedWorkerId,
       presentWorkers,
@@ -242,7 +258,7 @@ export async function deployMasterPanel(client: any, guildId: string, channel: a
     ),
   });
 
-  cacheMusicard(message.id, musicard);
+  if (files[0]) cacheMusicard(message.id, files[0].attachment as Buffer);
   setFleetPanelSelection(guildId, selectedWorkerId);
   await setFleetMusicPanel(guildId, channel.id, message.id);
   return message;
