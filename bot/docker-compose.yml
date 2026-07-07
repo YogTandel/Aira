@@ -67,6 +67,7 @@ services:
     environment:
       NODE_ENV: production
       LOG_LEVEL: info
+      NODE_OPTIONS: '--max-old-space-size=896'
       BOT_ROLE: manager
       REDIS_URL: redis://redis:6379
       LAVALINK_HOST: lavalink

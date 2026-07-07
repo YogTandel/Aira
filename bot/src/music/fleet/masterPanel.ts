@@ -145,6 +145,8 @@ async function buildFleetCards(
 }
 
 const panelRenderLocks = new Map<string, Promise<boolean>>();
+const lastPanelImageEditAt = new Map<string, number>();
+const PANEL_IMAGE_MIN_MS = 2_500;
 
 /** Separate card embeds (stacked) + one shared control block at the bottom. */
 export async function renderUnifiedFleetPanel(
@@ -152,6 +154,7 @@ export async function renderUnifiedFleetPanel(
   guildId: string,
   options?: {
     refreshImage?: boolean;
+    forcePanelUpdate?: boolean;
     imageWorkerIds?: WorkerId[];
     selectedWorkerId?: WorkerId;
     slotOverrides?: Partial<Record<WorkerId, FleetSlot>>;
@@ -179,6 +182,7 @@ async function renderUnifiedFleetPanelInner(
   guildId: string,
   options?: {
     refreshImage?: boolean;
+    forcePanelUpdate?: boolean;
     imageWorkerIds?: WorkerId[];
     selectedWorkerId?: WorkerId;
     slotOverrides?: Partial<Record<WorkerId, FleetSlot>>;
@@ -197,7 +201,17 @@ async function renderUnifiedFleetPanelInner(
     .map((id) => map.get(id))
     .filter((slot): slot is FleetSlot => Boolean(slot));
   const controlOptions = buildPanelControlOptions(displaySlots);
-  const refreshImage = options?.refreshImage !== false;
+  let refreshImage = options?.refreshImage !== false;
+
+  const now = Date.now();
+  const lastImageEdit = lastPanelImageEditAt.get(guildId) ?? 0;
+  if (
+    refreshImage &&
+    !options?.forcePanelUpdate &&
+    now - lastImageEdit < PANEL_IMAGE_MIN_MS
+  ) {
+    refreshImage = false;
+  }
 
   if (!refreshImage) {
     await message.edit(buildFleetPanelControlsOnlyPayload(controlOptions));
@@ -208,6 +222,7 @@ async function renderUnifiedFleetPanelInner(
     rerenderWorkerIds: options?.imageWorkerIds,
   });
   await message.edit(buildFleetPanelPayload({ cards, ...controlOptions }));
+  lastPanelImageEditAt.set(guildId, Date.now());
 
   if (cards[0]) cacheMusicard(message.id, cards[0].buffer);
   return true;

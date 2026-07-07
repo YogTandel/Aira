@@ -34,6 +34,10 @@ async function runFleetSetup(source: any) {
   const guild = source.guild;
   const isSlash = isMusicSlash(source);
 
+  if (isSlash) {
+    await ackMusicSlash(source);
+  }
+
   if (!isManagerBot()) {
     return respondMusic(
       source,
@@ -61,10 +65,6 @@ async function runFleetSetup(source: any) {
       );
     }
     return isSlash ? respondMusic(source, perms.error) : source.channel.send(perms.error);
-  }
-
-  if (isSlash) {
-    await ackMusicSlash(source);
   }
 
   const present = await getGuildPresentPlayers(guild);

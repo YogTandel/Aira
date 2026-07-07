@@ -70,7 +70,7 @@ export async function playMusicFromQuery(options: {
   const riffy = client.riffy;
   if (!riffy) return { ok: false, reason: 'no_riffy' };
 
-  if (!(await waitForMusicBoot(client))) {
+  if (!(await waitForMusicBoot(client, 15_000))) {
     return { ok: false, reason: 'music_booting' };
   }
 

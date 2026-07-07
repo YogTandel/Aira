@@ -60,10 +60,19 @@ export async function syncFleetPanelIdle(
 
   await renderUnifiedFleetPanel(client, guildId, {
     refreshImage: true,
+    forcePanelUpdate: true,
     imageWorkerIds: [workerId],
     slotOverrides: { [workerId]: idleSlot },
   });
   markFleetSlotUi(guildId, workerId, idleSlot, { image: true, controls: true });
+}
+
+/** Update shared fleet panel buttons only (no canvas renders). */
+export async function syncFleetPanelControlsOnly(client: any, guildId: string) {
+  const settings = await getMusicSettings(guildId);
+  if (!isFleetMusicPanel(settings)) return;
+
+  await renderUnifiedFleetPanel(client, guildId, { refreshImage: false });
 }
 
 /** Idle all fleet player cards in the panel channel. */
@@ -117,6 +126,7 @@ export async function syncFleetPlayingUi(
   if (!options?.vcOnly && (forceImage || trackChanged)) {
     await renderUnifiedFleetPanel(client, guildId, {
       refreshImage: true,
+      forcePanelUpdate: true,
       imageWorkerIds: [workerId],
       slotOverrides: slot ? { [workerId]: slot } : undefined,
     });
@@ -178,6 +188,7 @@ export async function syncFleetPanelFromSlot(
     clearFleetCardCache(guildId, workerId);
     await renderUnifiedFleetPanel(client, guildId, {
       refreshImage: true,
+      forcePanelUpdate: true,
       imageWorkerIds: [workerId],
       slotOverrides: { [workerId]: eventSlot },
     });
@@ -188,6 +199,7 @@ export async function syncFleetPanelFromSlot(
   if (trackChanged) {
     await renderUnifiedFleetPanel(client, guildId, {
       refreshImage: true,
+      forcePanelUpdate: true,
       imageWorkerIds: [eventSlot.workerId],
       slotOverrides: { [eventSlot.workerId]: eventSlot },
     });

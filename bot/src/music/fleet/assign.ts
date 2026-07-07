@@ -13,6 +13,11 @@ async function resolvePresentWorkers(_guildId: string, guild?: any): Promise<Wor
   return [];
 }
 
+function isAssignableFleetSlot(slot: { status: string; trackTitle: string | null; voiceChannelId: string | null }) {
+  if (slot.status === 'idle') return true;
+  return !slot.trackTitle && !slot.voiceChannelId;
+}
+
 export async function assignWorker(
   guildId: string,
   voiceChannelId: string,
@@ -33,7 +38,7 @@ export async function assignWorker(
   }
 
   const idle = state.slots.find(
-    (s) => s.status === 'idle' && s.botUserId && present.has(s.workerId),
+    (s) => isAssignableFleetSlot(s) && s.botUserId && present.has(s.workerId),
   );
   if (!idle) {
     const anyPresent = presentWorkers.length > 0;

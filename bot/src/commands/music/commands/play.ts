@@ -6,16 +6,26 @@ import { isMusicUrl, searchMusicSuggestions } from '@/music/resolve';
 import { playErrorText, playMusicFromMember } from '@/music/playMusic';
 import { getConnectedLavalinkNodes } from '@/music/riffyClient';
 import { waitForMusicBoot } from '@/music/recovery';
+import { isUnknownInteractionError } from '@/music/slashRespond';
 import { logger } from '@/utils/logger';
 
-async function playQuery(source: any, query: string, requester: any) {
+async function playQuery(
+  source: any,
+  query: string,
+  requester: any,
+  options?: { slashDeferred?: boolean },
+) {
   if (!query.trim()) {
     return source.reply(buildSimpleReply(`${icons.cross} Provide a song name or URL.`, false));
   }
 
   const isSlash = Boolean(source.deferReply);
-  if (isSlash) {
-    await source.deferReply();
+  if (isSlash && !options?.slashDeferred) {
+    try {
+      await source.deferReply();
+    } catch (err) {
+      if (!isUnknownInteractionError(err)) throw err;
+    }
   }
 
   try {
@@ -68,8 +78,14 @@ async function playQuery(source: any, query: string, requester: any) {
 }
 
 export async function execute(interaction: any) {
+  try {
+    await interaction.deferReply();
+  } catch (err) {
+    if (!isUnknownInteractionError(err)) throw err;
+  }
+
   const query = interaction.options.getString('query', true);
-  return playQuery(interaction, query, interaction.user);
+  return playQuery(interaction, query, interaction.user, { slashDeferred: true });
 }
 
 export async function executePrefix(message: any, args: string[]) {

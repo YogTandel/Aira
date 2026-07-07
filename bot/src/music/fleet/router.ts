@@ -51,7 +51,7 @@ export async function fleetPlay(options: {
       requestId,
     });
 
-    const result = await waitForFleetResult(requestId, 45_000);
+    const result = await waitForFleetResult(requestId, 25_000);
 
     if (result.type !== 'COMMAND_RESULT') {
       return { ok: false, reason: 'timeout' };
