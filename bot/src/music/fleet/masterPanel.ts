@@ -11,6 +11,11 @@ import { isManagerBot } from '@/config/botRole';
 import { getPlayer } from '@/music/utils';
 import { clearFleetPanelSelection } from '@/music/fleet/panelSelection';
 import {
+  clearFleetCardCache,
+  getCachedFleetCardBuffer,
+  setCachedFleetCardBuffer,
+} from '@/music/fleet/fleetCardCache';
+import {
   buildFleetPanelControlsOnlyPayload,
   buildFleetPanelPayload,
   type FleetCardAttachment,
@@ -115,17 +120,31 @@ async function buildFleetCards(
   guildId: string,
   presentWorkers: WorkerId[],
   map: Map<WorkerId, FleetSlot | undefined>,
-): Promise<FleetCardAttachment[]> {
-  return Promise.all(
-    presentWorkers.map(async (workerId) => {
-      const name = `fleet-${workerId}.png`;
-      const buffer = await renderFleetSlotMusicard(client, guildId, map.get(workerId), {
-        workerId,
-      });
-      return { workerId, name, buffer };
-    }),
-  );
+  options?: { rerenderWorkerIds?: WorkerId[] },
+) {
+  const rerenderAll = !options?.rerenderWorkerIds?.length;
+  const rerenderSet = rerenderAll ? null : new Set(options!.rerenderWorkerIds);
+
+  const cards: FleetCardAttachment[] = [];
+
+  for (const workerId of presentWorkers) {
+    const slot = map.get(workerId);
+    const name = `fleet-${workerId}.png`;
+    const mustRender = rerenderAll || rerenderSet!.has(workerId);
+
+    let buffer = mustRender ? null : getCachedFleetCardBuffer(guildId, workerId, slot);
+    if (!buffer) {
+      buffer = await renderFleetSlotMusicard(client, guildId, slot, { workerId });
+      setCachedFleetCardBuffer(guildId, workerId, slot, buffer);
+    }
+
+    cards.push({ workerId, name, buffer });
+  }
+
+  return cards;
 }
+
+const panelRenderLocks = new Map<string, Promise<boolean>>();
 
 /** Separate card embeds (stacked) + one shared control block at the bottom. */
 export async function renderUnifiedFleetPanel(
@@ -133,6 +152,34 @@ export async function renderUnifiedFleetPanel(
   guildId: string,
   options?: {
     refreshImage?: boolean;
+    imageWorkerIds?: WorkerId[];
+    selectedWorkerId?: WorkerId;
+    slotOverrides?: Partial<Record<WorkerId, FleetSlot>>;
+  },
+) {
+  const prev = panelRenderLocks.get(guildId);
+  const run = async () => {
+    if (prev) await prev.catch(() => null);
+    return renderUnifiedFleetPanelInner(client, guildId, options);
+  };
+
+  const promise = run();
+  panelRenderLocks.set(guildId, promise);
+  try {
+    return await promise;
+  } finally {
+    if (panelRenderLocks.get(guildId) === promise) {
+      panelRenderLocks.delete(guildId);
+    }
+  }
+}
+
+async function renderUnifiedFleetPanelInner(
+  client: any,
+  guildId: string,
+  options?: {
+    refreshImage?: boolean;
+    imageWorkerIds?: WorkerId[];
     selectedWorkerId?: WorkerId;
     slotOverrides?: Partial<Record<WorkerId, FleetSlot>>;
   },
@@ -157,7 +204,9 @@ export async function renderUnifiedFleetPanel(
     return true;
   }
 
-  const cards = await buildFleetCards(client, guildId, presentWorkers, map);
+  const cards = await buildFleetCards(client, guildId, presentWorkers, map, {
+    rerenderWorkerIds: options?.imageWorkerIds,
+  });
   await message.edit(buildFleetPanelPayload({ cards, ...controlOptions }));
 
   if (cards[0]) cacheMusicard(message.id, cards[0].buffer);
@@ -213,6 +262,7 @@ export async function deployMasterPanel(client: any, guildId: string, channel: a
 
   await purgePanelChannel(channel);
   clearFleetPanelSelection(guildId);
+  clearFleetCardCache(guildId);
 
   const guild = channel.guild ?? client.guilds.cache.get(guildId);
   const presentWorkers = guild

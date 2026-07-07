@@ -66,6 +66,7 @@ services:
       - .env
     environment:
       NODE_ENV: production
+      LOG_LEVEL: info
       BOT_ROLE: manager
       REDIS_URL: redis://redis:6379
       LAVALINK_HOST: lavalink
@@ -77,7 +78,7 @@ services:
       WORKER_3_BOT_ID: '${WORKER_3_BOT_ID:-}'
     networks:
       - aira
-    mem_limit: 768m
+    mem_limit: 1024m
 
   aira-worker-1:
     build:

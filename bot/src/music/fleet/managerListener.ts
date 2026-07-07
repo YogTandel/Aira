@@ -10,6 +10,7 @@ import { resolveFleetResult } from '@/music/fleet/publish';
 import { updateFleetSlot, markStaleSlotsIdle, getFleetState } from '@/music/fleet/state';
 import { syncFleetPanelFromSlot } from '@/music/fleet/syncFleetPlayingUi';
 import { resetFleetSlotPanelUi } from '@/music/fleet/fleetUiSync';
+import { clearFleetCardCache } from '@/music/fleet/fleetCardCache';
 import { publishManagerFleetState } from '@/music/fleet/managerFleetControl';
 import { getPlayer } from '@/music/utils';
 import { endLiveLyricsForWorker } from '@/music/lyrics/liveLyrics';
@@ -28,6 +29,7 @@ async function handleFleetEvent(client: any, event: FleetEvent) {
     const isIdle = event.slot.status === 'idle' || !event.slot.trackTitle;
     if (isIdle) {
       resetFleetSlotPanelUi(event.guildId, event.slot.workerId);
+      clearFleetCardCache(event.guildId, event.slot.workerId);
     }
 
     await syncFleetPanelFromSlot(client, event.guildId, event.slot, {
@@ -147,6 +149,7 @@ export async function startManagerFleetListener(client: any) {
         for (const slot of state.slots) {
           if (slot.status !== 'idle') continue;
           resetFleetSlotPanelUi(guild.id, slot.workerId);
+          clearFleetCardCache(guild.id, slot.workerId);
           await syncFleetPanelFromSlot(client, guild.id, slot, { forceImage: true }).catch(
             () => null,
           );
