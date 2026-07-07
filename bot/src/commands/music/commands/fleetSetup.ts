@@ -2,9 +2,12 @@ import { icons } from '@/utils/icons';
 import { buildSimpleReply } from '@/ui/SimpleUI';
 import { isFleetMode, isManagerBot } from '@/config/botRole';
 import { deployMasterPanel } from '@/music/fleet/masterPanel';
-import { getGuildPresentPlayers } from '@/music/fleet/guildWorkers';
+import { getGuildPresentPlayers, hasFleetWorkerInGuild } from '@/music/fleet/guildWorkers';
 import { buildFleetWorkerInviteRows } from '@/music/fleet/inviteLinks';
-import { buildFleetSetupCompletePayload } from '@/commands/music/ui/buildFleetSetupUI';
+import {
+  buildFleetSetupCompletePayload,
+  buildFleetSetupMissingWorkersPayload,
+} from '@/commands/music/ui/buildFleetSetupUI';
 import {
   ackMusicSlash,
   isMusicSlash,
@@ -72,6 +75,17 @@ async function runFleetSetup(source: any) {
         `${icons.cross} Main Aira must be in this server before running fleet setup.`,
         true,
       ),
+    );
+  }
+
+  if (!hasFleetWorkerInGuild(present)) {
+    const missingWorkers = buildFleetWorkerInviteRows(present).filter((row) => !row.inGuild);
+    return respondMusic(
+      source,
+      buildFleetSetupMissingWorkersPayload({
+        inviteRows: missingWorkers,
+        ephemeral: isSlash,
+      }),
     );
   }
 

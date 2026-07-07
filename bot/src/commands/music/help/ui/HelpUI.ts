@@ -66,6 +66,8 @@ export function buildMusicHelpUI(client: any, guild: any, user: any, prefix: str
             `**- ${icons.paintbrush} Panel & theme**`,
             `> \`/music setup [category]\` → Create the #aira-music channel (admin)`,
             `> \`/music fleet setup\` → Deploy fleet player cards in that channel (admin)`,
+            `> \`/music fleet invite\` → Get invite links for Player 1–3 worker bots`,
+            `> \`/music listbots\` → Fleet player status and invite links`,
             `> \`/music reset\` → Reset the music panel (admin)`,
             `> \`/music theme [theme] [light|dark] [preview]\` → Card theme (${themes})`,
             `> \`/music help\` → Show this menu`,

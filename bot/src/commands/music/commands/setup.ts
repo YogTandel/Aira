@@ -143,7 +143,7 @@ async function runSetup(source: any, category?: any) {
     return respondMusic(
       source,
       buildSimpleReply(
-        `${icons.tick} Music channel ready: ${panelChannel}${categoryNote}. Run \`/music fleet setup\` to deploy fleet player cards.`,
+        `${icons.tick} Music channel ready: ${panelChannel}${categoryNote}. Invite workers with \`/music fleet invite\`, then run \`/music fleet setup\`.`,
         true,
       ),
     );

@@ -2,7 +2,7 @@ import { buildMusicQueryFromMessage } from '@/music/resolve';
 import { getMusicSettings, isFleetMusicPanel, isMusicPanelChannel } from '@/music/db/musicDb';
 import { playErrorText, playMusicFromMember } from '@/music/playMusic';
 import { getWorkerForMember } from '@/music/fleet/assign';
-import { renderFleetPlayerPanel } from '@/music/fleet/masterPanel';
+import { renderUnifiedFleetPanel } from '@/music/fleet/masterPanel';
 import { icons } from '@/utils/icons';
 import { logger } from '@/utils/logger';
 
@@ -54,13 +54,13 @@ export async function handleMusicPanelMessage(message: any, client: any) {
 
     if (isFleetMusicPanel(settings)) {
       if (result.workerId) {
-        void renderFleetPlayerPanel(client, message.guild.id, result.workerId).catch(() => null);
+        void renderUnifiedFleetPanel(client, message.guild.id).catch(() => null);
       }
       const voiceId = message.member?.voice?.channelId;
       const slot = voiceId ? await getWorkerForMember(message.guild.id, voiceId, client) : null;
       const label =
         slot?.workerId === '0'
-          ? 'Main Aira'
+          ? 'Aira'
           : slot
             ? `Player ${slot.workerId}`
             : 'a player';

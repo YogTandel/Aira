@@ -8,6 +8,7 @@ import * as theme from '@/commands/music/commands/theme';
 import * as help from '@/commands/music/commands/help';
 import * as listbots from '@/commands/music/commands/listbots';
 import * as fleetSetup from '@/commands/music/commands/fleetSetup';
+import * as fleetInvite from '@/commands/music/commands/fleetInvite';
 import { buildSimpleReply } from '@/ui/SimpleUI';
 
 export const aliases = [...MUSIC_ALIASES.music];
@@ -82,6 +83,11 @@ export const data = new SlashCommandBuilder()
         sub
           .setName('setup')
           .setDescription('Deploy fleet player cards in the music channel (admin only)'),
+      )
+      .addSubcommand((sub) =>
+        sub
+          .setName('invite')
+          .setDescription('Get invite links for fleet worker bots (Player 1–3)'),
       ),
   );
 
@@ -91,6 +97,9 @@ export async function execute(interaction: any) {
     const sub = interaction.options.getSubcommand();
     if (sub === 'setup') {
       return fleetSetup.execute(interaction);
+    }
+    if (sub === 'invite') {
+      return fleetInvite.execute(interaction);
     }
   }
 
@@ -110,6 +119,9 @@ export async function executePrefix(message: any, args: string[]) {
 
   if (sub === 'fleet' && args[1]?.toLowerCase() === 'setup') {
     return fleetSetup.executePrefix(message, args.slice(2));
+  }
+  if (sub === 'fleet' && args[1]?.toLowerCase() === 'invite') {
+    return fleetInvite.executePrefix(message, args.slice(2));
   }
   if (sub === 'theme') {
     return theme.executePrefix(message, args.slice(1));
@@ -133,7 +145,7 @@ export async function executePrefix(message: any, args: string[]) {
 
   return message.reply(
     buildSimpleReply(
-      'Use `music help`, `music setup [category]`, `music fleet setup`, `music reset`, or `music theme <melt|bloom|...> [light|dark] [preview]`.',
+      'Use `music help`, `music setup [category]`, `music fleet setup`, `music fleet invite`, `music reset`, or `music theme <melt|bloom|...> [light|dark] [preview]`.',
       false,
     ),
   );

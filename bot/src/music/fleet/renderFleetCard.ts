@@ -1,4 +1,5 @@
 import { renderFleetIdlePanelCard } from '@/music/panel';
+import sharp from 'sharp';
 import { getFleetState } from '@/music/fleet/state';
 import { buildFleetSlotFromPlayer } from '@/music/fleet/workerState';
 import type { FleetSlot, WorkerId } from '@/music/fleet/types';
@@ -152,4 +153,51 @@ export async function renderFleetWorkerIdleCard(
     },
     mode,
   );
+}
+
+const FLEET_ROW_CARD_WIDTH = 1415;
+const FLEET_ROW_CARD_HEIGHT = 477;
+
+/** Stitch player cards side-by-side into one row image. */
+export async function renderFleetRowMusicard(
+  client: any,
+  guildId: string,
+  workers: WorkerId[],
+  slots: Map<WorkerId, FleetSlot | undefined>,
+) {
+  if (!workers.length) {
+    return renderFleetSlotMusicard(client, guildId, undefined, { workerId: '0' });
+  }
+
+  const segmentWidth = Math.floor(FLEET_ROW_CARD_WIDTH / workers.length);
+  const buffers = await Promise.all(
+    workers.map(async (workerId) => {
+      const card = await renderFleetSlotMusicard(client, guildId, slots.get(workerId), {
+        workerId,
+      });
+      return sharp(card)
+        .resize(segmentWidth, FLEET_ROW_CARD_HEIGHT, { fit: 'cover', position: 'centre' })
+        .png()
+        .toBuffer();
+    }),
+  );
+
+  const totalWidth = segmentWidth * workers.length;
+  const overlays = buffers.map((input, index) => ({
+    input,
+    left: index * segmentWidth,
+    top: 0,
+  }));
+
+  return sharp({
+    create: {
+      width: totalWidth,
+      height: FLEET_ROW_CARD_HEIGHT,
+      channels: 4,
+      background: { r: 0, g: 0, b: 0, alpha: 0 },
+    },
+  })
+    .composite(overlays)
+    .png()
+    .toBuffer();
 }

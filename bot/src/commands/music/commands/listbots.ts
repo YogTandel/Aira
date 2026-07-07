@@ -9,6 +9,7 @@ import {
   playerBotId,
   playerLabel,
 } from '@/music/fleet/guildWorkers';
+import { buildFleetWorkerInviteUrl } from '@/music/fleet/inviteLinks';
 import { buildSimpleReply } from '@/ui/SimpleUI';
 import { icons } from '@/utils/icons';
 import type { FleetSlotStatus } from '@/music/fleet/types';
@@ -47,16 +48,18 @@ async function buildListbotsEmbed(guild: any) {
     const botId = playerBotId(workerId);
 
     const status = formatFleetBotStatus(inGuild, slot?.status);
+    const inviteUrl = !inGuild ? buildFleetWorkerInviteUrl(workerId) : null;
 
     const channel = slot?.voiceChannelName ? `#${slot.voiceChannelName}` : '—';
     const track = slot?.trackTitle ? `${slot.trackTitle} — ${slot.trackAuthor ?? ''}` : '—';
 
+    let value = `${status}\nChannel: **${channel}**\nTrack: ${track}`;
+    if (botId) value += `\nBot: <@${botId}>`;
+    if (inviteUrl) value += `\nInvite: ${inviteUrl}`;
+
     embed.addFields({
       name: playerLabel(workerId),
-      value: `${status}\nChannel: **${channel}**\nTrack: ${track}${botId ? `\nBot: <@${botId}>` : ''}`.slice(
-        0,
-        1024,
-      ),
+      value: value.slice(0, 1024),
       inline: true,
     });
   }

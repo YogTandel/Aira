@@ -92,6 +92,14 @@ export function workerLabel(playerId: WorkerId) {
   return playerLabel(playerId);
 }
 
+export function getPresentFleetWorkers(present: WorkerId[]) {
+  return present.filter((id) => id !== '0');
+}
+
+export function hasFleetWorkerInGuild(present: WorkerId[]) {
+  return getPresentFleetWorkers(present).length > 0;
+}
+
 export function buildFleetPresenceNote(present: WorkerId[]) {
   const labels = present.map(playerLabel);
   const extraWorkers = present.filter((id) => id !== '0');

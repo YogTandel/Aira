@@ -155,3 +155,25 @@ export function buildFleetControlRows(
 ) {
   return [playbackRow(workerId, state, disabled), utilityRow(workerId, state, disabled), extraRow(workerId, disabled)];
 }
+
+/** One shared control block for the unified fleet panel (player select + actions). */
+export function buildUnifiedFleetPanelComponents(
+  selectedWorkerId: WorkerId,
+  presentWorkers: WorkerId[],
+  slots: FleetSlot[],
+  controlState: MusicPlayerControlState,
+  controllable: boolean,
+) {
+  const rows: (
+    | ActionRowBuilder<StringSelectMenuBuilder>
+    | ActionRowBuilder<ButtonBuilder>
+  )[] = [];
+
+  const slotSelect = buildFleetSlotSelectRow(selectedWorkerId, presentWorkers, slots);
+  if (slotSelect) rows.push(slotSelect);
+
+  rows.push(buildFleetFeaturesRow(selectedWorkerId, controllable));
+  rows.push(...buildFleetControlRows(selectedWorkerId, controlState, !controllable));
+
+  return rows;
+}

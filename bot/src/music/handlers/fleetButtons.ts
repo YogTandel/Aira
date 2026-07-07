@@ -6,7 +6,8 @@ import { icons } from '@/utils/icons';
 import { getFleetState } from '@/music/fleet/state';
 import { fleetControl } from '@/music/fleet/router';
 import { syncFleetPlayingUi } from '@/music/fleet/syncFleetPlayingUi';
-import { isSlotControllable } from '@/music/fleet/masterPanel';
+import { isSlotControllable, renderUnifiedFleetPanel } from '@/music/fleet/masterPanel';
+import { setFleetPanelSelection } from '@/music/fleet/panelSelection';
 import type { WorkerId } from '@/music/fleet/types';
 import { playerLabel } from '@/music/fleet/guildWorkers';
 import { buildPlaylistSelectRow } from '@/music/ui/buildPlaylistUI';
@@ -177,7 +178,13 @@ export async function handleFleetMusicSelect(interaction: any) {
   const id = interaction.customId;
 
   if (id === 'music:fleet:slot') {
+    const workerId = interaction.values[0] as WorkerId;
+    setFleetPanelSelection(interaction.guild.id, workerId);
     await interaction.deferUpdate();
+    await renderUnifiedFleetPanel(interaction.client, interaction.guild.id, {
+      refreshImage: false,
+      selectedWorkerId: workerId,
+    });
     return true;
   }
 
