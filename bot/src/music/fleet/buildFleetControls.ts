@@ -59,6 +59,21 @@ function fleetBtn(
     .setDisabled(disabled);
 }
 
+function fleetSharedBtn(
+  action: string,
+  icon: { id: string; name: string },
+  label: string,
+  disabled = false,
+  style = ButtonStyle.Secondary,
+) {
+  return new ButtonBuilder()
+    .setCustomId(`music:fleet:${action}`)
+    .setStyle(style)
+    .setLabel(label)
+    .setEmoji({ id: icon.id, name: icon.name })
+    .setDisabled(disabled);
+}
+
 export function buildFleetSlotSelectRow(
   selectedWorkerId: WorkerId,
   presentWorkers: WorkerId[],
@@ -92,6 +107,26 @@ export function buildFleetFeaturesRow(workerId: WorkerId, enabled: boolean) {
       .setCustomId(`music:${workerId}:features`)
       .setPlaceholder('More Features…')
       .setDisabled(!enabled)
+      .addOptions(
+        new StringSelectMenuOptionBuilder()
+          .setLabel('Current Lyrics')
+          .setDescription('Find the current track lyrics')
+          .setValue('current')
+          .setEmoji('📄'),
+        new StringSelectMenuOptionBuilder()
+          .setLabel('Live Lyrics')
+          .setDescription('Sync lyrics with the playing track')
+          .setValue('live')
+          .setEmoji('🎤'),
+      ),
+  );
+}
+
+export function buildFleetSharedFeaturesRow() {
+  return new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(
+    new StringSelectMenuBuilder()
+      .setCustomId('music:fleet:features')
+      .setPlaceholder('More Features…')
       .addOptions(
         new StringSelectMenuOptionBuilder()
           .setLabel('Current Lyrics')
@@ -148,6 +183,43 @@ function extraRow(workerId: WorkerId, disabled: boolean) {
   );
 }
 
+function sharedPlaybackRow() {
+  return new ActionRowBuilder<ButtonBuilder>().addComponents(
+    fleetSharedBtn('previous', musicIcons.previous, 'Previous'),
+    fleetSharedBtn('pause', musicIcons.pause, 'Pause'),
+    fleetSharedBtn('forward', musicIcons.skip, 'Forward'),
+    fleetSharedBtn('skip', musicIcons.next, 'Skip'),
+    fleetSharedBtn('replay', musicIcons.replay, 'Replay'),
+  );
+}
+
+function sharedUtilityRow() {
+  return new ActionRowBuilder<ButtonBuilder>().addComponents(
+    fleetSharedBtn('voldown', musicIcons.volDown, 'Vol −'),
+    fleetSharedBtn('loop', musicIcons.loop, 'Loop'),
+    fleetSharedBtn('stop', musicIcons.stop, 'Stop'),
+    fleetSharedBtn('shuffle', musicIcons.shuffle, 'Shuffle'),
+    fleetSharedBtn('volup', musicIcons.volUp, 'Vol +'),
+  );
+}
+
+function sharedExtraRow() {
+  return new ActionRowBuilder<ButtonBuilder>().addComponents(
+    fleetSharedBtn('queue', musicIcons.queue, 'Queue'),
+    fleetSharedBtn('favorite', musicIcons.favorite, 'Favorite'),
+    fleetSharedBtn('playlist', musicIcons.playlist, 'Playlist'),
+  );
+}
+
+export function buildFleetSharedControlRows() {
+  return [sharedPlaybackRow(), sharedUtilityRow(), sharedExtraRow()];
+}
+
+/** Panel controls — routes to the player in the user's voice channel. */
+export function buildFleetSharedPanelComponents() {
+  return [buildFleetSharedFeaturesRow(), ...buildFleetSharedControlRows()];
+}
+
 export function buildFleetControlRows(
   workerId: WorkerId,
   state: MusicPlayerControlState,
@@ -168,24 +240,13 @@ export function buildFleetPlayerPanelComponents(
 }
 
 export function buildFleetPanelComponents(
-  selectedWorkerId: WorkerId,
-  presentWorkers: WorkerId[],
-  slots: FleetSlot[],
-  controlState: MusicPlayerControlState,
-  controllable: boolean,
+  _selectedWorkerId: WorkerId,
+  _presentWorkers: WorkerId[],
+  _slots: FleetSlot[],
+  _controlState: MusicPlayerControlState,
+  _controllable: boolean,
 ) {
-  const rows: (
-    | ActionRowBuilder<StringSelectMenuBuilder>
-    | ActionRowBuilder<ButtonBuilder>
-  )[] = [];
-
-  const slotSelect = buildFleetSlotSelectRow(selectedWorkerId, presentWorkers, slots);
-  if (slotSelect) rows.push(slotSelect);
-
-  rows.push(buildFleetFeaturesRow(selectedWorkerId, controllable));
-  rows.push(...buildFleetControlRows(selectedWorkerId, controlState, !controllable));
-
-  return rows;
+  return buildFleetSharedPanelComponents();
 }
 
 /** @deprecated use buildFleetPanelComponents */

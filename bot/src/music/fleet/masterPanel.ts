@@ -2,21 +2,14 @@ import { getFleetState } from '@/music/fleet/state';
 import { buildFleetSlotFromPlayer, buildIdleFleetSlot } from '@/music/fleet/workerState';
 import type { FleetSlot, FleetState, WorkerId } from '@/music/fleet/types';
 import { getGuildPresentPlayers, playerBotId } from '@/music/fleet/guildWorkers';
-import {
-  fleetSlotToControlState,
-  renderFleetSlotMusicard,
-} from '@/music/fleet/renderFleetCard';
+import { renderFleetSlotMusicard } from '@/music/fleet/renderFleetCard';
 import type { MusicPlayerControlState } from '@/music/playerControls';
 import { cacheMusicard } from '@/music/nowPlayingCard';
 import { fetchUnifiedFleetPanelMessage } from '@/music/fleet/fleetPanelFetch';
 import { setFleetMusicPanel } from '@/music/db/musicDb';
 import { isManagerBot } from '@/config/botRole';
 import { getPlayer } from '@/music/utils';
-import {
-  getFleetPanelSelection,
-  setFleetPanelSelection,
-  clearFleetPanelSelection,
-} from '@/music/fleet/panelSelection';
+import { clearFleetPanelSelection } from '@/music/fleet/panelSelection';
 import {
   buildFleetPanelControlsOnlyPayload,
   buildFleetPanelEmbedPayload,
@@ -83,17 +76,6 @@ function emptyControlState(): MusicPlayerControlState {
     isAutoplay: false,
     activeFilter: null,
   };
-}
-
-function resolveSelectedWorker(
-  guildId: string,
-  presentWorkers: WorkerId[],
-  state: FleetState,
-  preferred?: WorkerId,
-) {
-  const selected = preferred ?? getFleetPanelSelection(guildId);
-  if (selected && presentWorkers.includes(selected)) return selected;
-  return pickDefaultWorkerId(state, presentWorkers);
 }
 
 async function buildSlotMap(
@@ -172,21 +154,16 @@ export async function renderUnifiedFleetPanel(
     : await resolvePresentWorkers(client, guildId);
 
   const { state, map } = await buildSlotMap(client, guildId, presentWorkers, options?.slotOverrides);
-  const selectedWorkerId = resolveSelectedWorker(
-    guildId,
-    presentWorkers,
-    state,
-    options?.selectedWorkerId,
-  );
-  setFleetPanelSelection(guildId, selectedWorkerId);
-
-  const selectedSlot = map.get(selectedWorkerId);
-  const controllable = isSlotControllable(selectedSlot);
-  const controlState =
-    selectedSlot && controllable ? fleetSlotToControlState(selectedSlot) : emptyControlState();
 
   const useV2 = fleetPanelUsesV2.get(guildId) ?? true;
   const refreshImage = options?.refreshImage !== false;
+  const panelControlOptions = {
+    selectedWorkerId: '0' as WorkerId,
+    presentWorkers,
+    slots: state.slots,
+    controlState: emptyControlState(),
+    controllable: true,
+  };
 
   if (!refreshImage) {
     const cardRefs = presentWorkers.map((workerId) => ({
@@ -198,11 +175,7 @@ export async function renderUnifiedFleetPanel(
       buildFleetPanelControlsOnlyPayload({
         useV2,
         cards: cardRefs,
-        selectedWorkerId,
-        presentWorkers,
-        slots: state.slots,
-        controlState,
-        controllable,
+        ...panelControlOptions,
       }),
     );
     return true;
@@ -211,11 +184,11 @@ export async function renderUnifiedFleetPanel(
   const cards = await buildFleetCards(client, guildId, presentWorkers, map);
   const payload = buildPanelPayload(
     cards,
-    selectedWorkerId,
+    panelControlOptions.selectedWorkerId,
     presentWorkers,
     state.slots,
-    controlState,
-    controllable,
+    panelControlOptions.controlState,
+    panelControlOptions.controllable,
     useV2,
   );
 
@@ -228,11 +201,7 @@ export async function renderUnifiedFleetPanel(
     await message.edit(
       buildFleetPanelEmbedPayload({
         cards,
-        selectedWorkerId,
-        presentWorkers,
-        slots: state.slots,
-        controlState,
-        controllable,
+        ...panelControlOptions,
       }),
     );
   }
@@ -298,20 +267,13 @@ export async function deployMasterPanel(client: any, guildId: string, channel: a
     : await resolvePresentWorkers(client, guildId);
 
   const { state, map } = await buildSlotMap(client, guildId, presentWorkers);
-  const selectedWorkerId = pickDefaultWorkerId(state, presentWorkers);
-  const selectedSlot = map.get(selectedWorkerId);
-  const controllable = isSlotControllable(selectedSlot);
-  const controlState =
-    selectedSlot && controllable ? fleetSlotToControlState(selectedSlot) : emptyControlState();
-
-  const cards = await buildFleetCards(client, guildId, presentWorkers, map);
   const panelOptions = {
-    cards,
-    selectedWorkerId,
+    cards: await buildFleetCards(client, guildId, presentWorkers, map),
+    selectedWorkerId: '0' as WorkerId,
     presentWorkers,
     slots: state.slots,
-    controlState,
-    controllable,
+    controlState: emptyControlState(),
+    controllable: true,
   };
 
   let message;
@@ -324,8 +286,7 @@ export async function deployMasterPanel(client: any, guildId: string, channel: a
     fleetPanelUsesV2.set(guildId, false);
   }
 
-  if (cards[0]) cacheMusicard(message.id, cards[0].buffer);
-  setFleetPanelSelection(guildId, selectedWorkerId);
+  if (panelOptions.cards[0]) cacheMusicard(message.id, panelOptions.cards[0].buffer);
   await setFleetMusicPanel(guildId, channel.id, message.id);
   return message;
 }
