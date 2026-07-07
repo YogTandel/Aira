@@ -1,11 +1,10 @@
 import type { Client } from 'discord.js';
-import { isNotNull } from 'drizzle-orm';
 
 import { db } from '@/db';
 import { musicSettings } from '@/db/schema';
 import { isManagerBot } from '@/config/botRole';
-import { getMusicSettings, isFleetMusicPanel } from '@/music/db/musicDb';
-import { syncFleetPanelIdle } from '@/music/fleet/syncFleetPlayingUi';
+import { getMusicSettings, isFleetMusicPanel, hasMusicPanel } from '@/music/db/musicDb';
+import { syncFleetPanelIdle, syncAllFleetPanelsIdle } from '@/music/fleet/syncFleetPlayingUi';
 import { syncPanelIdle } from '@/music/panel';
 import { getConnectedLavalinkNodes } from '@/music/riffyClient';
 import { destroyGuildPlayer } from '@/music/playerConnection';
@@ -68,18 +67,17 @@ export async function disconnectBotFromAllVoiceChannels(client: Client<true>) {
 }
 
 async function resetAllMusicPanels(client: Client<true>) {
-  const rows = await db
-    .select()
-    .from(musicSettings)
-    .where(isNotNull(musicSettings.panelMessageId));
+  const rows = await db.select().from(musicSettings);
 
   let count = 0;
   for (const row of rows) {
-    if (!row.panelChannelId || !row.panelMessageId) continue;
+    if (!row.panelChannelId) continue;
 
     const settings = await getMusicSettings(row.guildId);
+    if (!hasMusicPanel(settings) && !isFleetMusicPanel(settings)) continue;
+
     const ok = isFleetMusicPanel(settings)
-      ? await syncFleetPanelIdle(client, row.guildId).catch(() => false)
+      ? await syncAllFleetPanelsIdle(client, row.guildId).catch(() => false)
       : await syncPanelIdle(client, row.guildId).catch(() => false);
     if (ok) count++;
   }

@@ -9,6 +9,7 @@ import { getMusicSettings } from '@/music/db/musicDb';
 import { renderMusicCard } from '@/music/musicardRender';
 import { formatTrackTime } from '@/music/utils';
 import { getBotAvatar, getBotProfile } from '@/utils/getBotProfile';
+import { playerBotId, playerLabel } from '@/music/fleet/guildWorkers';
 
 export function fleetSlotToControlState(slot: FleetSlot): MusicPlayerControlState {
   return {
@@ -24,9 +25,14 @@ export async function renderFleetSlotMusicard(
   client: any,
   guildId: string,
   slot: FleetSlot | undefined,
-  options?: { multiplePlayers?: boolean },
+  options?: { multiplePlayers?: boolean; workerId?: WorkerId },
 ) {
+  const workerId = options?.workerId ?? slot?.workerId;
+
   if (!slot?.trackTitle || (slot.status !== 'playing' && slot.status !== 'paused')) {
+    if (workerId) {
+      return renderFleetWorkerIdleCard(client, guildId, workerId);
+    }
     if (options?.multiplePlayers) {
       return renderFleetIdlePanelCard(client, guildId);
     }
@@ -109,4 +115,41 @@ export async function buildFleetPlayReplyPayload(
 
 export async function fetchFleetSlot(guildId: string, workerId: WorkerId) {
   return loadFleetSlot(guildId, workerId);
+}
+
+async function resolveWorkerAvatar(client: any, guildId: string, workerId: WorkerId) {
+  const guild = client.guilds.cache.get(guildId);
+  const botId = playerBotId(workerId);
+  if (guild && botId) {
+    const member = await guild.members.fetch(botId).catch(() => null);
+    if (member) {
+      return member.displayAvatarURL({ extension: 'png', size: 512 });
+    }
+  }
+
+  const profile = await getBotProfile(guildId);
+  return getBotAvatar(client, profile, guild);
+}
+
+export async function renderFleetWorkerIdleCard(
+  client: any,
+  guildId: string,
+  workerId: WorkerId,
+) {
+  const { theme, mode } = await getMusicSettings(guildId);
+  const albumArt = await resolveWorkerAvatar(client, guildId, workerId);
+
+  return renderMusicCard(
+    theme,
+    {
+      trackName: playerLabel(workerId),
+      artistName: 'Ready for Requests · Type a song name or /play',
+      albumArt,
+      timeStart: '0:00',
+      timeEnd: '0:00',
+      progressBar: 0,
+      volumeBar: 100,
+    },
+    mode,
+  );
 }

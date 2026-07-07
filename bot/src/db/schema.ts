@@ -432,6 +432,7 @@ export const musicSettings = sqliteTable('music_settings', {
   mode: text('mode').default('dark').notNull(),
   panelChannelId: text('panel_channel_id'),
   panelMessageId: text('panel_message_id'),
+  panelMessageIds: text('panel_message_ids'),
   panelMode: text('panel_mode').default('standard').notNull(),
   stay247: integer('stay247').default(0).notNull(),
   updatedAt: text('updated_at')

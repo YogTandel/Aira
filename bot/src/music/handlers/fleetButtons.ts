@@ -177,12 +177,7 @@ export async function handleFleetMusicSelect(interaction: any) {
   const id = interaction.customId;
 
   if (id === 'music:fleet:slot') {
-    const workerId = interaction.values[0] as WorkerId;
     await interaction.deferUpdate();
-    await syncFleetPlayingUi(interaction.client, interaction.guild.id, {
-      workerId,
-      forceImage: true,
-    });
     return true;
   }
 

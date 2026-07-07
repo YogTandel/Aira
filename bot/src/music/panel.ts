@@ -1,6 +1,5 @@
 import { buildNowPlayingControlsOnly, buildNowPlayingEditPayload } from '@/commands/music/ui/buildNowPlayingUI';
 import { deployMasterPanel } from '@/music/fleet/masterPanel';
-import { syncFleetPanelIdle } from '@/music/fleet/syncFleetPlayingUi';
 import { hasMusicPanel, getMusicSettings, setMusicPanel, isFleetMusicPanel } from '@/music/db/musicDb';
 import { renderMusicCard } from '@/music/musicardRender';
 import { getPlayerControlState } from '@/music/playerControls';
@@ -86,7 +85,8 @@ export async function fetchPanelMessage(client: any, guildId: string) {
 export async function syncPanelIdle(client: any, guildId: string) {
   const settings = await getMusicSettings(guildId);
   if (isFleetMusicPanel(settings)) {
-    return syncFleetPanelIdle(client, guildId);
+    const { syncAllFleetPanelsIdle } = await import('@/music/fleet/syncFleetPlayingUi');
+    return syncAllFleetPanelsIdle(client, guildId);
   }
 
   const message = await fetchPanelMessage(client, guildId);
@@ -104,8 +104,8 @@ export async function syncPanelPlaying(player: any, client: any, track?: any) {
   if (!hasMusicPanel(settings)) return false;
 
   if (isFleetMusicPanel(settings)) {
-    const { renderMasterPanel } = await import('@/music/fleet/masterPanel');
-    return renderMasterPanel(client, player.guildId);
+    const { renderFleetPlayerPanel } = await import('@/music/fleet/masterPanel');
+    return renderFleetPlayerPanel(client, player.guildId, '0');
   }
 
   const message = await fetchPanelMessage(client, player.guildId);
@@ -215,6 +215,16 @@ export async function rebindPlayerToPanel(client: any, guildId: string) {
 export async function refreshPanelForTheme(client: any, guildId: string) {
   const settings = await getMusicSettings(guildId);
   if (!hasMusicPanel(settings)) return false;
+
+  if (isFleetMusicPanel(settings)) {
+    const player = getPlayer(client, guildId);
+    if (player?.current) {
+      await syncPanelPlaying(player, client, player.current);
+      return true;
+    }
+    const { syncAllFleetPanelsIdle } = await import('@/music/fleet/syncFleetPlayingUi');
+    return syncAllFleetPanelsIdle(client, guildId);
+  }
 
   const player = getPlayer(client, guildId);
 

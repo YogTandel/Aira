@@ -6,10 +6,8 @@ import {
 import { icons } from '@/utils/icons';
 import { buildSimpleReply } from '@/ui/SimpleUI';
 import { isFleetMode, isManagerBot } from '@/config/botRole';
-import {
-  deployFreshPanel,
-  MUSIC_PANEL_CHANNEL_NAME,
-} from '@/music/panel';
+import { setMusicPanelChannel } from '@/music/db/musicDb';
+import { deployFreshPanel, MUSIC_PANEL_CHANNEL_NAME } from '@/music/panel';
 import {
   ackMusicSlash,
   isMusicSlash,
@@ -103,16 +101,6 @@ async function runSetup(source: any, category?: any) {
   const guild = source.guild;
   const isSlash = isMusicSlash(source);
 
-  if (isManagerBot() && isFleetMode()) {
-    return respondMusic(
-      source,
-      buildSimpleReply(
-        `${icons.cross} This bot uses the music fleet. Run \`/music fleet setup\` instead.`,
-        true,
-      ),
-    );
-  }
-
   const perms = assertPanelPermissions(source, guild);
 
   if (!perms.ok) {
@@ -141,6 +129,25 @@ async function runSetup(source: any, category?: any) {
       ReadMessageHistory: true,
     })
     .catch(() => null);
+
+  if (isManagerBot() && isFleetMode()) {
+    await setMusicPanelChannel(guild.id, panelChannel.id);
+
+    const categoryNote =
+      category?.type === ChannelType.GuildCategory
+        ? ` under **${category.name}**`
+        : panelChannel.parent
+          ? ` under **${panelChannel.parent.name}**`
+          : '';
+
+    return respondMusic(
+      source,
+      buildSimpleReply(
+        `${icons.tick} Music channel ready: ${panelChannel}${categoryNote}. Run \`/music fleet setup\` to deploy fleet player cards.`,
+        true,
+      ),
+    );
+  }
 
   await deployFreshPanel(source.client, guild.id, panelChannel);
 

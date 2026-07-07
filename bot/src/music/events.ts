@@ -111,14 +111,13 @@ export function registerMusicEvents(client: any) {
       }
 
       if (isManagerBot() && isFleetMode() && guildHasPanel) {
-        const panelMessage = await fetchPanelMessage(client, player.guildId);
-        if (panelMessage) {
-          player.message = panelMessage;
-          if (settings.panelChannelId) {
-            player.textChannel = settings.panelChannelId;
-          }
+        if (settings.panelChannelId) {
+          player.textChannel = settings.panelChannelId;
         }
         if (fleetPanel) {
+          const { fetchFleetPanelMessage } = await import('@/music/fleet/fleetPanelFetch');
+          const panelMessage = await fetchFleetPanelMessage(client, player.guildId, '0');
+          if (panelMessage) player.message = panelMessage;
           resetFleetPlayingUi(player.guildId, player);
           await syncFleetPlayingUi(client, player.guildId, {
             player,

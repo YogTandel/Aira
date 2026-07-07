@@ -11,6 +11,12 @@ import {
   type MusicCardMode,
   type MusicTheme,
 } from '@/music/themes';
+import type { WorkerId } from '@/music/fleet/types';
+import {
+  parseFleetPanelMessageIds,
+  serializeFleetPanelMessageIds,
+  type FleetPanelMessageIds,
+} from '@/music/fleet/panelMessages';
 
 export type MusicPanelMode = 'standard' | 'fleet';
 
@@ -19,6 +25,7 @@ export type MusicCardSettings = {
   mode: MusicCardMode;
   panelChannelId: string | null;
   panelMessageId: string | null;
+  panelMessageIds: FleetPanelMessageIds;
   panelMode: MusicPanelMode;
   stay247: boolean;
 };
@@ -53,6 +60,7 @@ function parseSettingsRow(row: typeof musicSettings.$inferSelect | undefined): M
     mode,
     panelChannelId: row?.panelChannelId ?? null,
     panelMessageId: row?.panelMessageId ?? null,
+    panelMessageIds: parseFleetPanelMessageIds(row?.panelMessageIds),
     panelMode: parsePanelMode(row?.panelMode),
     stay247: Boolean(row?.stay247),
   };
@@ -80,7 +88,15 @@ export async function setStay247(guildId: string, enabled: boolean) {
 
 export async function getMusicPanel(guildId: string): Promise<MusicPanelConfig | null> {
   const settings = await getMusicSettings(guildId);
-  if (!settings.panelChannelId || !settings.panelMessageId) return null;
+  if (!settings.panelChannelId) return null;
+
+  if (isFleetMusicPanel(settings)) {
+    const firstId = Object.values(settings.panelMessageIds)[0];
+    if (!firstId) return null;
+    return { channelId: settings.panelChannelId, messageId: firstId };
+  }
+
+  if (!settings.panelMessageId) return null;
   return { channelId: settings.panelChannelId, messageId: settings.panelMessageId };
 }
 
@@ -88,12 +104,22 @@ export function isFleetMusicPanel(settings: MusicCardSettings) {
   return settings.panelMode === 'fleet';
 }
 
+export function hasFleetPanelMessages(settings: MusicCardSettings) {
+  return Object.keys(settings.panelMessageIds).length > 0;
+}
+
 export function hasMusicPanel(settings: MusicCardSettings) {
-  return Boolean(settings.panelChannelId && settings.panelMessageId);
+  if (!settings.panelChannelId) return false;
+  if (isFleetMusicPanel(settings)) return hasFleetPanelMessages(settings);
+  return Boolean(settings.panelMessageId);
 }
 
 export function isMusicPanelChannel(settings: MusicCardSettings, channelId: string) {
   return Boolean(settings.panelChannelId && settings.panelChannelId === channelId);
+}
+
+export function getFleetPanelMessageId(settings: MusicCardSettings, workerId: WorkerId) {
+  return settings.panelMessageIds[workerId] ?? null;
 }
 
 export async function getMusicTheme(guildId: string): Promise<MusicTheme> {
@@ -112,9 +138,11 @@ export async function setMusicSettings(
     updates.panelChannelId !== undefined ? updates.panelChannelId : current.panelChannelId;
   const panelMessageId =
     updates.panelMessageId !== undefined ? updates.panelMessageId : current.panelMessageId;
+  const panelMessageIds = updates.panelMessageIds ?? current.panelMessageIds;
   const panelMode = updates.panelMode ?? current.panelMode;
   const stay247 = updates.stay247 !== undefined ? (updates.stay247 ? 1 : 0) : (current.stay247 ? 1 : 0);
   const now = new Date().toISOString();
+  const serializedIds = serializeFleetPanelMessageIds(panelMessageIds);
 
   await db
     .insert(musicSettings)
@@ -124,13 +152,23 @@ export async function setMusicSettings(
       mode,
       panelChannelId,
       panelMessageId,
+      panelMessageIds: serializedIds,
       panelMode,
       stay247,
       updatedAt: now,
     })
     .onConflictDoUpdate({
       target: musicSettings.guildId,
-      set: { theme, mode, panelChannelId, panelMessageId, panelMode, stay247, updatedAt: now },
+      set: {
+        theme,
+        mode,
+        panelChannelId,
+        panelMessageId,
+        panelMessageIds: serializedIds,
+        panelMode,
+        stay247,
+        updatedAt: now,
+      },
     });
 
   await invalidateMusicSettingsCache(guildId);
@@ -145,7 +183,26 @@ export async function setMusicPanel(
   await setMusicSettings(guildId, {
     panelChannelId: channelId,
     panelMessageId: messageId,
+    panelMessageIds: {},
     ...(panelMode ? { panelMode } : {}),
+  });
+}
+
+export async function setMusicPanelChannel(guildId: string, channelId: string) {
+  await setMusicSettings(guildId, { panelChannelId: channelId });
+}
+
+export async function setFleetMusicPanels(
+  guildId: string,
+  channelId: string,
+  messageIds: FleetPanelMessageIds,
+) {
+  const firstMessageId = Object.values(messageIds)[0] ?? null;
+  await setMusicSettings(guildId, {
+    panelChannelId: channelId,
+    panelMessageId: firstMessageId,
+    panelMessageIds: messageIds,
+    panelMode: 'fleet',
   });
 }
 

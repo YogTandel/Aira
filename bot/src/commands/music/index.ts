@@ -81,14 +81,7 @@ export const data = new SlashCommandBuilder()
       .addSubcommand((sub) =>
         sub
           .setName('setup')
-          .setDescription('Create fleet panel with player selector (admin only)')
-          .addChannelOption((opt) =>
-            opt
-              .setName('category')
-              .setDescription('Category to create the channel under (e.g. Music)')
-              .setRequired(false)
-              .addChannelTypes(ChannelType.GuildCategory),
-          ),
+          .setDescription('Deploy fleet player cards in the music channel (admin only)'),
       ),
   );
 
@@ -97,8 +90,7 @@ export async function execute(interaction: any) {
   if (group === 'fleet') {
     const sub = interaction.options.getSubcommand();
     if (sub === 'setup') {
-      const category = interaction.options.getChannel('category');
-      return fleetSetup.execute(interaction, category);
+      return fleetSetup.execute(interaction);
     }
   }
 
@@ -119,7 +111,6 @@ export async function executePrefix(message: any, args: string[]) {
   if (sub === 'fleet' && args[1]?.toLowerCase() === 'setup') {
     return fleetSetup.executePrefix(message, args.slice(2));
   }
-
   if (sub === 'theme') {
     return theme.executePrefix(message, args.slice(1));
   }
@@ -142,7 +133,7 @@ export async function executePrefix(message: any, args: string[]) {
 
   return message.reply(
     buildSimpleReply(
-      'Use `music help`, `music setup [category]`, `music fleet setup [category]`, `music reset`, or `music theme <melt|bloom|...> [light|dark] [preview]`.',
+      'Use `music help`, `music setup [category]`, `music fleet setup`, `music reset`, or `music theme <melt|bloom|...> [light|dark] [preview]`.',
       false,
     ),
   );

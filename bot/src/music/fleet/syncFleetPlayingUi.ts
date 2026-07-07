@@ -2,7 +2,6 @@ import { getMusicSettings, isFleetMusicPanel } from '@/music/db/musicDb';
 import { syncFleetVoiceChannelCard } from '@/music/fleet/fleetVcCard';
 import {
   didFleetSlotTrackChange,
-  didFleetTrackChange,
   markFleetSlotUi,
   markFleetUiRefreshed,
   resetFleetPanelUi,
@@ -11,9 +10,9 @@ import {
   shouldRefreshFleetImage,
   shouldRefreshFleetSlotImage,
 } from '@/music/fleet/fleetUiSync';
-import { renderMasterPanel, pickDefaultWorkerId } from '@/music/fleet/masterPanel';
-import { getFleetPanelSelection } from '@/music/fleet/panelSelection';
+import { renderFleetPlayerPanel } from '@/music/fleet/masterPanel';
 import { buildFleetSlotFromPlayer, buildIdleFleetSlot } from '@/music/fleet/workerState';
+import { playerBotId } from '@/music/fleet/guildWorkers';
 import type { FleetSlot, WorkerId } from '@/music/fleet/types';
 import { getFleetState } from '@/music/fleet/state';
 import { getGuildPresentPlayersSync } from '@/music/fleet/guildWorkers';
@@ -22,15 +21,6 @@ import { isManagerBot } from '@/config/botRole';
 
 function isIdleSlot(slot: FleetSlot | undefined) {
   return !slot?.trackTitle || slot.status === 'idle';
-}
-
-async function resolveViewingWorker(client: any, guildId: string) {
-  const guild = client.guilds.cache.get(guildId);
-  const presentWorkers = guild ? getGuildPresentPlayersSync(guild) : [];
-  const state = await getFleetState(guildId);
-  const selected = getFleetPanelSelection(guildId);
-  if (selected && presentWorkers.includes(selected)) return selected;
-  return pickDefaultWorkerId(state, presentWorkers);
 }
 
 async function resolveSlot(
@@ -54,7 +44,7 @@ async function resolveSlot(
   return state.slots.find((slot) => slot.workerId === workerId);
 }
 
-/** Instant idle panel — no waiting for Redis or stale live player. */
+/** Instant idle card for one fleet player. */
 export async function syncFleetPanelIdle(
   client: any,
   guildId: string,
@@ -64,16 +54,29 @@ export async function syncFleetPanelIdle(
   if (!isFleetMusicPanel(settings)) return;
 
   resetFleetPanelUi(guildId);
-  const idleSlot = buildIdleFleetSlot(workerId, client.user?.id ?? '');
+  const idleSlot = buildIdleFleetSlot(workerId, playerBotId(workerId));
 
-  await renderMasterPanel(client, guildId, workerId, {
+  await renderFleetPlayerPanel(client, guildId, workerId, {
     refreshImage: true,
     slotOverride: idleSlot,
   });
   markFleetSlotUi(guildId, workerId, idleSlot, { image: true, controls: true });
 }
 
-/** Smart panel + VC refresh — instant on track/idle change; image every 10s for progress only. */
+/** Idle all fleet player cards in the panel channel. */
+export async function syncAllFleetPanelsIdle(client: any, guildId: string) {
+  const settings = await getMusicSettings(guildId);
+  if (!isFleetMusicPanel(settings)) return;
+
+  const guild = client.guilds.cache.get(guildId);
+  const presentWorkers = guild ? getGuildPresentPlayersSync(guild) : (['0'] as WorkerId[]);
+
+  for (const workerId of presentWorkers) {
+    await syncFleetPanelIdle(client, guildId, workerId);
+  }
+}
+
+/** Smart panel + VC refresh — each player card updates independently. */
 export async function syncFleetPlayingUi(
   client: any,
   guildId: string,
@@ -89,12 +92,12 @@ export async function syncFleetPlayingUi(
   const settings = await getMusicSettings(guildId);
   if (!isFleetMusicPanel(settings)) return;
 
-  const viewingWorker = await resolveViewingWorker(client, guildId);
   const workerId =
     options?.workerId ??
     options?.slotOverride?.workerId ??
-    (options?.player && isManagerBot() ? ('0' as WorkerId) : undefined) ??
-    viewingWorker;
+    (options?.player && isManagerBot() ? ('0' as WorkerId) : undefined);
+
+  if (!workerId) return;
 
   const slot =
     options?.slotOverride ??
@@ -103,7 +106,7 @@ export async function syncFleetPlayingUi(
       : await resolveSlot(client, guildId, workerId));
 
   if (isIdleSlot(slot)) {
-    if (!options?.vcOnly && workerId === viewingWorker) {
+    if (!options?.vcOnly) {
       await syncFleetPanelIdle(client, guildId, workerId);
     }
     return;
@@ -112,8 +115,8 @@ export async function syncFleetPlayingUi(
   const forceImage = Boolean(options?.forceImage);
   const trackChanged = didFleetSlotTrackChange(guildId, workerId, slot!);
 
-  if (!options?.vcOnly && workerId === viewingWorker && (forceImage || trackChanged)) {
-    await renderMasterPanel(client, guildId, viewingWorker, {
+  if (!options?.vcOnly && (forceImage || trackChanged)) {
+    await renderFleetPlayerPanel(client, guildId, workerId, {
       refreshImage: true,
       slotOverride: slot,
     });
@@ -127,13 +130,11 @@ export async function syncFleetPlayingUi(
     return;
   }
 
-  const refreshImage =
-    workerId === viewingWorker &&
-    shouldRefreshFleetSlotImage(guildId, workerId, slot, forceImage);
+  const refreshImage = shouldRefreshFleetSlotImage(guildId, workerId, slot, forceImage);
   const refreshControls = shouldRefreshFleetControls({ guildId, workerId }, slot);
 
-  if (!options?.vcOnly && workerId === viewingWorker && (refreshImage || refreshControls)) {
-    await renderMasterPanel(client, guildId, viewingWorker, {
+  if (!options?.vcOnly && (refreshImage || refreshControls)) {
+    await renderFleetPlayerPanel(client, guildId, workerId, {
       refreshImage,
       slotOverride: slot,
     });
@@ -156,7 +157,7 @@ export async function syncFleetPlayingUi(
   }
 }
 
-/** Manager panel sync from a worker Redis event — respects selected player in dropdown. */
+/** Manager panel sync from a worker Redis event — updates that player's card only. */
 export async function syncFleetPanelFromSlot(
   client: any,
   guildId: string,
@@ -166,51 +167,39 @@ export async function syncFleetPanelFromSlot(
   const settings = await getMusicSettings(guildId);
   if (!isFleetMusicPanel(settings)) return;
 
-  const viewingWorker = await resolveViewingWorker(client, guildId);
-  const viewing = viewingWorker === eventSlot.workerId;
+  const workerId = eventSlot.workerId;
   const isIdle = isIdleSlot(eventSlot);
   const trackChanged =
-    didFleetSlotTrackChange(guildId, eventSlot.workerId, eventSlot) || Boolean(options?.forceImage);
+    didFleetSlotTrackChange(guildId, workerId, eventSlot) || Boolean(options?.forceImage);
 
-  if (isIdle && viewing) {
+  if (isIdle) {
     resetFleetPanelUi(guildId);
-    await renderMasterPanel(client, guildId, viewingWorker, {
+    await renderFleetPlayerPanel(client, guildId, workerId, {
       refreshImage: true,
       slotOverride: eventSlot,
     });
-    markFleetSlotUi(guildId, eventSlot.workerId, eventSlot, { image: true, controls: true });
-    return;
-  }
-
-  if (!viewing) {
-    if (trackChanged || isIdle) {
-      markFleetSlotUi(guildId, eventSlot.workerId, eventSlot, { image: false, controls: true });
-      await renderMasterPanel(client, guildId, viewingWorker, { refreshImage: false });
-    }
+    markFleetSlotUi(guildId, workerId, eventSlot, { image: true, controls: true });
     return;
   }
 
   if (trackChanged) {
-    await renderMasterPanel(client, guildId, viewingWorker, {
+    await renderFleetPlayerPanel(client, guildId, workerId, {
       refreshImage: true,
       slotOverride: eventSlot,
     });
-    markFleetSlotUi(guildId, eventSlot.workerId, eventSlot, { image: true, controls: true });
+    markFleetSlotUi(guildId, workerId, eventSlot, { image: true, controls: true });
     return;
   }
 
-  const refreshImage = shouldRefreshFleetSlotImage(guildId, eventSlot.workerId, eventSlot, false);
-  const refreshControls = shouldRefreshFleetControls(
-    { guildId, workerId: eventSlot.workerId },
-    eventSlot,
-  );
+  const refreshImage = shouldRefreshFleetSlotImage(guildId, workerId, eventSlot, false);
+  const refreshControls = shouldRefreshFleetControls({ guildId, workerId }, eventSlot);
   if (!refreshImage && !refreshControls) return;
 
-  await renderMasterPanel(client, guildId, viewingWorker, {
+  await renderFleetPlayerPanel(client, guildId, workerId, {
     refreshImage,
     slotOverride: eventSlot,
   });
-  markFleetSlotUi(guildId, eventSlot.workerId, eventSlot, { image: refreshImage, controls: true });
+  markFleetSlotUi(guildId, workerId, eventSlot, { image: refreshImage, controls: true });
 }
 
 export function resetFleetPlayingUi(guildId: string, player?: any) {
