@@ -42,22 +42,27 @@ export function getLoopLabel(loop: LoopMode) {
   return 'Off';
 }
 
+export function normalizeLoopMode(loop: unknown): LoopMode {
+  if (loop === 'track' || loop === 'queue') return loop;
+  return 'none';
+}
+
 export function getPlayerControlState(player: any): MusicPlayerControlState {
   return {
     paused: Boolean(player?.paused),
     volume: getPlayerVolumePercent(player),
-    loop: (player?.loop ?? 'none') as LoopMode,
+    loop: normalizeLoopMode(player?.loop),
     isAutoplay: Boolean(player?.isAutoplay),
     activeFilter: (player?.activeFilter ?? null) as MusicFilterId | null,
   };
 }
 
 export function cycleLoop(player: any): LoopMode {
-  const current = (player.loop ?? 'none') as LoopMode;
+  const current = normalizeLoopMode(player?.loop);
   const index = LOOP_CYCLE.indexOf(current);
-  const next = LOOP_CYCLE[(index + 1) % LOOP_CYCLE.length];
+  const next = index < 0 ? 'track' : LOOP_CYCLE[(index + 1) % LOOP_CYCLE.length];
   player.setLoop(next);
-  return next;
+  return normalizeLoopMode(player?.loop ?? next);
 }
 
 export function toggleAutoplay(player: any) {

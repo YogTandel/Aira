@@ -140,9 +140,9 @@ export async function fleetDisconnect(guildId: string, workerId: WorkerId, clien
   }
 }
 
-export async function resolveWorkerForMember(guildId: string, voiceChannelId: string | null | undefined) {
+export async function resolveWorkerForMember(guildId: string, voiceChannelId: string | null | undefined, client?: any) {
   if (!voiceChannelId) return null;
-  const slot = await getWorkerForMember(guildId, voiceChannelId);
+  const slot = await getWorkerForMember(guildId, voiceChannelId, client);
   return slot?.workerId ?? null;
 }
 

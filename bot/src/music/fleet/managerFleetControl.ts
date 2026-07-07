@@ -18,7 +18,7 @@ import { buildFleetSlotFromPlayer, buildIdleFleetSlot } from '@/music/fleet/work
 import { publishFleetEvent } from '@/music/fleet/publish';
 import { updateFleetSlot } from '@/music/fleet/state';
 import { destroyGuildPlayer } from '@/music/playerConnection';
-import { syncFleetPlayingUi, resetFleetPlayingUi } from '@/music/fleet/syncFleetPlayingUi';
+import { syncFleetPlayingUi, resetFleetPlayingUi, syncFleetPanelIdle } from '@/music/fleet/syncFleetPlayingUi';
 import { logger } from '@/utils/logger';
 
 const SEEK_STEP_MS = 10_000;
@@ -137,6 +137,8 @@ export async function handleManagerFleetControl(
         player.queueEndedByUser = 'stop';
         await stopPlaybackClearQueue(client, player, false);
         await publishManagerFleetState(client, guildId);
+        resetFleetPlayingUi(guildId, player);
+        await syncFleetPanelIdle(client, guildId, '0').catch(() => null);
         return { ok: true, message: 'Stopped and cleared the queue.' };
       }
       case 'voldown':
@@ -219,4 +221,6 @@ export async function disconnectManagerFleetPlayer(client: any, guildId: string)
   }
 
   await publishManagerFleetState(client, guildId);
+  resetFleetPlayingUi(guildId, player ?? undefined);
+  await syncFleetPanelIdle(client, guildId, '0').catch(() => null);
 }

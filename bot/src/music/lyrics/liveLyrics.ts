@@ -6,12 +6,12 @@ import {
   Routes,
 } from 'discord.js';
 
-import { isManagerBot } from '@/config/botRole';
 import { icons } from '@/utils/icons';
 import { buildSimpleReply } from '@/ui/SimpleUI';
-import { buildFleetSlotFromPlayer } from '@/music/fleet/workerState';
-import { getSlotForWorker } from '@/music/fleet/router';
+import { getLyricsSlot } from '@/music/lyrics/resolveLyricsWorker';
 import type { FleetSlot, WorkerId } from '@/music/fleet/types';
+import { playerLabel } from '@/music/fleet/guildWorkers';
+
 import { fetchLyricsForSlot } from '@/music/lyrics/fetchLyricsForTrack';
 import {
   buildLyricsWindow,
@@ -19,8 +19,6 @@ import {
   findActiveLineIndex,
   type LrcLine,
 } from '@/music/lyrics/parseLrc';
-import { getSlotPositionMs } from '@/music/playerPosition';
-import { getPlayer } from '@/music/utils';
 import { logger } from '@/utils/logger';
 
 type LiveSession = {
@@ -30,8 +28,9 @@ type LiveSession = {
   client: any;
   lines: LrcLine[];
   trackSignature: string;
-  interactionToken: string;
-  applicationId: string;
+  interactionToken?: string;
+  applicationId?: string;
+  message?: any;
   interval: ReturnType<typeof setInterval>;
   frozen: boolean;
   lastPositionMs: number;
@@ -73,32 +72,23 @@ function liveComponents(workerId: WorkerId) {
   ];
 }
 
-async function getLiveSlot(
-  client: any,
-  guildId: string,
-  workerId: WorkerId,
-): Promise<FleetSlot | null> {
-  if (workerId === '0' && isManagerBot()) {
-    const player = getPlayer(client, guildId);
-    if (player?.current && (player.playing || player.paused)) {
-      return buildFleetSlotFromPlayer('0', guildId, client, player);
-    }
-  }
-
-  const slot = await getSlotForWorker(guildId, workerId);
-  if (!slot?.trackTitle) return null;
-
-  return {
-    ...slot,
-    positionMs: getSlotPositionMs(slot),
-  };
-}
-
 async function resolveLiveSlot(session: LiveSession): Promise<FleetSlot | null> {
-  return getLiveSlot(session.client, session.guildId, session.workerId);
+  return getLyricsSlot(session.client, session.guildId, session.workerId);
 }
 
 async function editLiveMessage(session: LiveSession, embed: EmbedBuilder) {
+  const payload = {
+    embeds: [embed],
+    components: liveComponents(session.workerId),
+  };
+
+  if (session.message) {
+    await session.message.edit(payload);
+    return;
+  }
+
+  if (!session.interactionToken || !session.applicationId) return;
+
   await session.client.rest.patch(
     Routes.webhookMessage(session.applicationId, session.interactionToken, '@original'),
     {
@@ -111,11 +101,11 @@ async function editLiveMessage(session: LiveSession, embed: EmbedBuilder) {
 }
 
 export async function startLiveLyrics(interaction: any, workerId: WorkerId) {
-  const resolved = await getLiveSlot(interaction.client, interaction.guild.id, workerId);
+  const resolved = await getLyricsSlot(interaction.client, interaction.guild.id, workerId);
 
   if (!resolved || (resolved.status !== 'playing' && resolved.status !== 'paused') || !resolved.trackTitle) {
     await interaction.reply(
-      buildSimpleReply(`${icons.cross} Start playback on Player ${workerId} first.`),
+      buildSimpleReply(`${icons.cross} Start playback on ${playerLabel(workerId)} first.`),
     );
     return;
   }
@@ -169,8 +159,9 @@ export async function startLiveLyrics(interaction: any, workerId: WorkerId) {
       client: interaction.client,
       lines: lyrics.syncedLines,
       trackSignature,
-      interactionToken: interaction.token,
+      interactionToken: interaction.token || undefined,
       applicationId: interaction.applicationId,
+      message: interaction._lyricsMessage,
       frozen: liveSlot.paused,
       lastPositionMs: liveSlot.positionMs,
       lastActiveIndex: activeIndex,

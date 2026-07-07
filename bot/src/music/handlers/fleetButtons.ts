@@ -15,6 +15,18 @@ import {
   showCurrentLyrics,
   showCurrentLyricsEmbed,
 } from '@/music/lyrics/currentLyrics';
+import { resolveLyricsWorkerId } from '@/music/lyrics/resolveLyricsWorker';
+import { getPlayer } from '@/music/utils';
+
+const CONTROL_ACTIONS_AWAIT_STATE = new Set([
+  'pause',
+  'resume',
+  'loop',
+  'voldown',
+  'volup',
+  'shuffle',
+  'stop',
+]);
 
 function parseFleetButtonId(id: string): { workerId: WorkerId; action: string } | null {
   const parts = id.split(':');
@@ -142,12 +154,18 @@ export async function handleFleetMusicButton(interaction: any) {
     workerId,
     action,
     userId: interaction.user.id,
-    waitForReply: false,
+    waitForReply: CONTROL_ACTIONS_AWAIT_STATE.has(action),
     client: interaction.client,
   });
 
+  const localPlayer =
+    workerId === '0' && isManagerBot()
+      ? getPlayer(interaction.client, interaction.guild.id)
+      : undefined;
+
   await syncFleetPlayingUi(interaction.client, interaction.guild.id, {
     workerId,
+    player: localPlayer,
     forceImage: action === 'skip' || action === 'previous' || action === 'replay' || action === 'stop',
   });
   return true;
@@ -198,19 +216,13 @@ export async function handleFleetMusicSelect(interaction: any) {
 
 export async function handleFleetLyricsCommand(interaction: any) {
   const mode = interaction.options.getString('mode', true);
-  const playerOpt = interaction.options.getString('player');
-  let workerId = (playerOpt as WorkerId | null) ?? null;
-
-  if (!workerId) {
-    const voiceId = interaction.member?.voice?.channelId;
-    if (voiceId) {
-      const state = await getFleetState(interaction.guild.id);
-      const slot = state.slots.find((s) => s.voiceChannelId === voiceId && s.status !== 'idle');
-      workerId = slot?.workerId ?? null;
-    }
-  }
-
-  workerId = workerId ?? '1';
+  const playerOpt = interaction.options.getString('player') as WorkerId | null;
+  const workerId = await resolveLyricsWorkerId(
+    interaction.client,
+    interaction.guild.id,
+    interaction.member,
+    playerOpt,
+  );
 
   if (mode === 'live') {
     await startLiveLyrics(interaction, workerId);

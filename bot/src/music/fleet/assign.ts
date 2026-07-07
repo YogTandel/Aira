@@ -1,6 +1,8 @@
+import { isManagerBot } from '@/config/botRole';
 import { getFleetState } from '@/music/fleet/state';
 import type { FleetPlayResult, WorkerId } from '@/music/fleet/types';
 import { getConfiguredPlayerIds, getGuildPresentPlayers } from '@/music/fleet/guildWorkers';
+import { getPlayer } from '@/music/utils';
 
 export type AssignResult =
   | { ok: true; workerId: WorkerId; alreadyAssigned: boolean }
@@ -46,9 +48,52 @@ export async function getWorkerForVoice(guildId: string, voiceChannelId: string)
   return state.slots.find((s) => s.voiceChannelId === voiceChannelId && s.status !== 'idle') ?? null;
 }
 
-export async function getWorkerForMember(guildId: string, voiceChannelId: string | null | undefined) {
+/** Resolve which fleet player is active in a voice channel (Redis + local manager player). */
+export async function resolveFleetWorkerForVoice(
+  client: any,
+  guildId: string,
+  voiceChannelId: string,
+): Promise<WorkerId | null> {
+  const fromRedis = await getWorkerForVoice(guildId, voiceChannelId);
+  if (fromRedis) return fromRedis.workerId;
+
+  if (isManagerBot()) {
+    const player = getPlayer(client, guildId);
+    if (
+      player?.connected &&
+      player.voiceChannel === voiceChannelId &&
+      player.current &&
+      (player.playing || player.paused)
+    ) {
+      return '0';
+    }
+  }
+
+  return null;
+}
+
+export async function getWorkerForMember(
+  guildId: string,
+  voiceChannelId: string | null | undefined,
+  client?: any,
+) {
   if (!voiceChannelId) return null;
-  return getWorkerForVoice(guildId, voiceChannelId);
+
+  const fromRedis = await getWorkerForVoice(guildId, voiceChannelId);
+  if (fromRedis) return fromRedis;
+
+  if (client && isManagerBot()) {
+    const workerId = await resolveFleetWorkerForVoice(client, guildId, voiceChannelId);
+    if (workerId === '0') {
+      const player = getPlayer(client, guildId);
+      if (player?.current && (player.playing || player.paused)) {
+        const { buildFleetSlotFromPlayer } = await import('@/music/fleet/workerState');
+        return buildFleetSlotFromPlayer('0', guildId, client, player);
+      }
+    }
+  }
+
+  return null;
 }
 
 export function assignErrorText(

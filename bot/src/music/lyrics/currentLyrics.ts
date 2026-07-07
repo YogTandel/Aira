@@ -9,14 +9,17 @@ import { icons } from '@/utils/icons';
 import { buildSimpleReply } from '@/ui/SimpleUI';
 import { fetchLyricsForSlot } from '@/music/lyrics/fetchLyricsForTrack';
 import type { WorkerId } from '@/music/fleet/types';
-import { getSlotForWorker } from '@/music/fleet/router';
+import { getLyricsSlot } from '@/music/lyrics/resolveLyricsWorker';
+import { playerLabel } from '@/music/fleet/guildWorkers';
 
 const PAGE_SIZE = 3500;
 
 export async function showCurrentLyrics(interaction: any, workerId: WorkerId) {
-  const slot = await getSlotForWorker(interaction.guild.id, workerId);
+  const slot = await getLyricsSlot(interaction.client, interaction.guild.id, workerId);
   if (!slot?.trackTitle) {
-    await interaction.reply(buildSimpleReply(`${icons.cross} Nothing is playing on Player ${workerId}.`));
+    await interaction.reply(
+      buildSimpleReply(`${icons.cross} Nothing is playing on ${playerLabel(workerId)}.`),
+    );
     return;
   }
 
@@ -73,9 +76,11 @@ export async function showCurrentLyrics(interaction: any, workerId: WorkerId) {
 }
 
 export async function showCurrentLyricsEmbed(interaction: any, workerId: WorkerId, page = 0) {
-  const slot = await getSlotForWorker(interaction.guild.id, workerId);
+  const slot = await getLyricsSlot(interaction.client, interaction.guild.id, workerId);
   if (!slot?.trackTitle) {
-    await interaction.reply(buildSimpleReply(`${icons.cross} Nothing is playing on Player ${workerId}.`));
+    await interaction.reply(
+      buildSimpleReply(`${icons.cross} Nothing is playing on ${playerLabel(workerId)}.`),
+    );
     return;
   }
 

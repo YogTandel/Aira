@@ -7,8 +7,8 @@ import { playerLabel } from '@/music/fleet/guildWorkers';
 import { assertVoice } from '@/music/utils';
 import type { WorkerId } from '@/music/fleet/types';
 
-async function workerInMemberVoice(guildId: string, voiceChannelId: string) {
-  const slot = await getWorkerForMember(guildId, voiceChannelId);
+async function workerInMemberVoice(guildId: string, voiceChannelId: string, client?: any) {
+  const slot = await getWorkerForMember(guildId, voiceChannelId, client);
   return slot?.workerId ?? null;
 }
 
@@ -25,7 +25,7 @@ export async function tryFleetMusicAction(
     return { handled: true, reply: source.reply(voice.error) };
   }
 
-  const workerId = await workerInMemberVoice(source.guild.id, voice.channel.id);
+  const workerId = await workerInMemberVoice(source.guild.id, voice.channel.id, source.client);
   if (!workerId) {
     return {
       handled: true,

@@ -57,7 +57,7 @@ export async function handleMusicPanelMessage(message: any, client: any) {
         void renderMasterPanel(client, message.guild.id, result.workerId).catch(() => null);
       }
       const voiceId = message.member?.voice?.channelId;
-      const slot = voiceId ? await getWorkerForMember(message.guild.id, voiceId) : null;
+      const slot = voiceId ? await getWorkerForMember(message.guild.id, voiceId, client) : null;
       const label =
         slot?.workerId === '0'
           ? 'Main Aira'

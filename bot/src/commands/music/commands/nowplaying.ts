@@ -14,7 +14,7 @@ export async function run(source: any) {
     const voice = assertVoice(member);
     if (!voice.ok) return source.reply(voice.error);
 
-    const slot = await getWorkerForMember(source.guild.id, voice.channel.id);
+    const slot = await getWorkerForMember(source.guild.id, voice.channel.id, source.client);
     if (!slot?.trackTitle) {
       return source.reply(buildSimpleReply(`${icons.cross} No track is currently playing.`, false));
     }
