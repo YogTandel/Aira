@@ -1,22 +1,20 @@
 import { getFleetState } from '@/music/fleet/state';
 import { buildFleetSlotFromPlayer, buildIdleFleetSlot } from '@/music/fleet/workerState';
 import type { FleetSlot, FleetState, WorkerId } from '@/music/fleet/types';
-import { buildUnifiedFleetPanelComponents } from '@/music/fleet/buildFleetControls';
+import { FLEET_PLAYER_IDS } from '@/music/fleet/types';
+import { buildFleetPlayerPanelComponents } from '@/music/fleet/buildFleetControls';
 import { getGuildPresentPlayers, playerBotId } from '@/music/fleet/guildWorkers';
 import {
   fleetSlotToControlState,
-  renderFleetRowMusicard,
+  renderFleetSlotMusicard,
 } from '@/music/fleet/renderFleetCard';
 import type { MusicPlayerControlState } from '@/music/playerControls';
 import { cacheMusicard } from '@/music/nowPlayingCard';
-import { fetchUnifiedFleetPanelMessage } from '@/music/fleet/fleetPanelFetch';
-import { setFleetMusicPanel } from '@/music/db/musicDb';
+import { fetchFleetPlayerPanelMessage } from '@/music/fleet/fleetPanelFetch';
+import { getFleetPanelMessageId, getMusicSettings, setFleetMusicPanels } from '@/music/db/musicDb';
 import { isManagerBot } from '@/config/botRole';
 import { getPlayer } from '@/music/utils';
-import {
-  getFleetPanelSelection,
-  setFleetPanelSelection,
-} from '@/music/fleet/panelSelection';
+import { clearFleetPanelSelection } from '@/music/fleet/panelSelection';
 
 export function pickDefaultWorkerId(state: FleetState, presentWorkers: WorkerId[]): WorkerId {
   const present = new Set(presentWorkers);
@@ -76,37 +74,102 @@ function emptyControlState(): MusicPlayerControlState {
   };
 }
 
-function resolveSelectedWorker(
-  guildId: string,
-  presentWorkers: WorkerId[],
-  state: FleetState,
-  preferred?: WorkerId,
-) {
-  const selected = preferred ?? getFleetPanelSelection(guildId);
-  if (selected && presentWorkers.includes(selected)) return selected;
-  return pickDefaultWorkerId(state, presentWorkers);
-}
-
-async function buildSlotMap(
+async function buildSlotForWorker(
   client: any,
   guildId: string,
-  presentWorkers: WorkerId[],
+  workerId: WorkerId,
   overrides?: Partial<Record<WorkerId, FleetSlot>>,
 ) {
   const state = await getFleetState(guildId);
-  const map = new Map<WorkerId, FleetSlot | undefined>();
-
-  for (const workerId of presentWorkers) {
-    const slot =
-      resolveDisplaySlot(client, guildId, workerId, state, overrides) ??
-      buildIdleFleetSlot(workerId, playerBotId(workerId));
-    map.set(workerId, slot);
-  }
-
-  return { state, map };
+  return (
+    resolveDisplaySlot(client, guildId, workerId, state, overrides) ??
+    buildIdleFleetSlot(workerId, playerBotId(workerId))
+  );
 }
 
-/** Render the unified fleet panel — cards in one row + single shared controls. */
+function panelWorkerOrder(presentWorkers: WorkerId[], storedIds: WorkerId[]) {
+  const ordered = FLEET_PLAYER_IDS.filter(
+    (id) => presentWorkers.includes(id) || storedIds.includes(id),
+  );
+  return ordered.length ? ordered : presentWorkers;
+}
+
+async function editFleetPlayerMessage(
+  message: any,
+  client: any,
+  guildId: string,
+  workerId: WorkerId,
+  options?: {
+    refreshImage?: boolean;
+    slotOverride?: FleetSlot;
+  },
+) {
+  const slot = await buildSlotForWorker(
+    client,
+    guildId,
+    workerId,
+    options?.slotOverride ? { [workerId]: options.slotOverride } : undefined,
+  );
+  const controllable = isSlotControllable(slot);
+  const controlState =
+    slot && controllable ? fleetSlotToControlState(slot) : emptyControlState();
+  const components = buildFleetPlayerPanelComponents(workerId, controlState, controllable);
+
+  if (options?.refreshImage === false) {
+    await message.edit({ components });
+    return true;
+  }
+
+  const musicard = await renderFleetSlotMusicard(client, guildId, slot, { workerId });
+  await message.edit({
+    content: null,
+    embeds: [],
+    files: [{ attachment: musicard, name: `fleet-${workerId}.png` }],
+    components,
+  });
+  cacheMusicard(message.id, musicard);
+  return true;
+}
+
+/** Update one player's stacked card + controls. */
+export async function renderFleetPlayerPanel(
+  client: any,
+  guildId: string,
+  workerId: WorkerId,
+  options?: { refreshImage?: boolean; slotOverride?: FleetSlot },
+) {
+  const message = await fetchFleetPlayerPanelMessage(client, guildId, workerId);
+  if (!message) return false;
+
+  return editFleetPlayerMessage(message, client, guildId, workerId, options);
+}
+
+/** Update every deployed fleet player message. */
+export async function renderAllFleetPlayerPanels(
+  client: any,
+  guildId: string,
+  options?: {
+    refreshImage?: boolean;
+    slotOverrides?: Partial<Record<WorkerId, FleetSlot>>;
+  },
+) {
+  const settings = await getMusicSettings(guildId);
+  const storedIds = FLEET_PLAYER_IDS.filter((id) => getFleetPanelMessageId(settings, id));
+  if (!storedIds.length) return false;
+
+  let updated = false;
+  for (const workerId of storedIds) {
+    const ok = await renderFleetPlayerPanel(client, guildId, workerId, {
+      refreshImage: options?.refreshImage,
+      slotOverride: options?.slotOverrides?.[workerId],
+    });
+    if (ok) updated = true;
+  }
+
+  return updated;
+}
+
+/** @deprecated use renderFleetPlayerPanel or renderAllFleetPlayerPanels */
 export async function renderUnifiedFleetPanel(
   client: any,
   guildId: string,
@@ -116,68 +179,30 @@ export async function renderUnifiedFleetPanel(
     slotOverrides?: Partial<Record<WorkerId, FleetSlot>>;
   },
 ) {
-  const message = await fetchUnifiedFleetPanelMessage(client, guildId);
-  if (!message) return false;
+  const settings = await getMusicSettings(guildId);
+  const hasPerPlayerPanels = FLEET_PLAYER_IDS.some((id) => getFleetPanelMessageId(settings, id));
 
-  const guild = client.guilds.cache.get(guildId);
-  const presentWorkers = guild
-    ? await getGuildPresentPlayers(guild)
-    : await resolvePresentWorkers(client, guildId);
+  if (hasPerPlayerPanels) {
+    if (options?.slotOverrides) {
+      const entries = Object.entries(options.slotOverrides) as [WorkerId, FleetSlot][];
+      let updated = false;
+      for (const [workerId, slot] of entries) {
+        const ok = await renderFleetPlayerPanel(client, guildId, workerId, {
+          refreshImage: options.refreshImage,
+          slotOverride: slot,
+        });
+        if (ok) updated = true;
+      }
+      return updated;
+    }
 
-  const { state, map } = await buildSlotMap(client, guildId, presentWorkers, options?.slotOverrides);
-  const selectedWorkerId = resolveSelectedWorker(
-    guildId,
-    presentWorkers,
-    state,
-    options?.selectedWorkerId,
-  );
-  setFleetPanelSelection(guildId, selectedWorkerId);
-
-  const selectedSlot = map.get(selectedWorkerId);
-  const controllable = isSlotControllable(selectedSlot);
-  const controlState =
-    selectedSlot && controllable ? fleetSlotToControlState(selectedSlot) : emptyControlState();
-  const components = buildUnifiedFleetPanelComponents(
-    selectedWorkerId,
-    presentWorkers,
-    state.slots,
-    controlState,
-    controllable,
-  );
-
-  const refreshImage = options?.refreshImage !== false;
-
-  if (!refreshImage) {
-    await message.edit({ components });
-    return true;
+    return renderAllFleetPlayerPanels(client, guildId, {
+      refreshImage: options?.refreshImage,
+      slotOverrides: options?.slotOverrides,
+    });
   }
 
-  const musicard = await renderFleetRowMusicard(client, guildId, presentWorkers, map);
-  await message.edit({
-    content: null,
-    embeds: [],
-    files: [{ attachment: musicard, name: 'fleet-row.png' }],
-    components,
-  });
-  cacheMusicard(message.id, musicard);
-  return true;
-}
-
-/** Update panel when one player's slot changed (re-renders full row). */
-export async function renderFleetPlayerPanel(
-  client: any,
-  guildId: string,
-  workerId: WorkerId,
-  options?: { refreshImage?: boolean; slotOverride?: FleetSlot },
-) {
-  const overrides = options?.slotOverride
-    ? { [workerId]: options.slotOverride }
-    : undefined;
-
-  return renderUnifiedFleetPanel(client, guildId, {
-    refreshImage: options?.refreshImage,
-    slotOverrides: overrides,
-  });
+  return false;
 }
 
 export async function renderMasterPanel(
@@ -186,51 +211,52 @@ export async function renderMasterPanel(
   preferredWorkerId?: WorkerId,
   options?: { refreshImage?: boolean; slotOverride?: FleetSlot },
 ) {
-  const overrides = options?.slotOverride
-    ? { [options.slotOverride.workerId]: options.slotOverride }
-    : undefined;
+  if (preferredWorkerId) {
+    return renderFleetPlayerPanel(client, guildId, preferredWorkerId, {
+      refreshImage: options?.refreshImage,
+      slotOverride: options?.slotOverride,
+    });
+  }
 
-  return renderUnifiedFleetPanel(client, guildId, {
+  return renderAllFleetPlayerPanels(client, guildId, {
     refreshImage: options?.refreshImage,
-    selectedWorkerId: preferredWorkerId,
-    slotOverrides: overrides,
+    slotOverrides: options?.slotOverride
+      ? { [options.slotOverride.workerId]: options.slotOverride }
+      : undefined,
   });
 }
 
 export async function deployMasterPanel(client: any, guildId: string, channel: any) {
   const { purgePanelChannel } = await import('@/music/panel');
-  const { clearFleetPanelSelection } = await import('@/music/fleet/panelSelection');
 
   await purgePanelChannel(channel);
   clearFleetPanelSelection(guildId);
 
   const guild = channel.guild ?? client.guilds.cache.get(guildId);
-  const presentWorkers = guild ? await getGuildPresentPlayers(guild) : await resolvePresentWorkers(client, guildId);
-  const { map } = await buildSlotMap(client, guildId, presentWorkers);
-  const selectedWorkerId = pickDefaultWorkerId(await getFleetState(guildId), presentWorkers);
+  const presentWorkers = guild
+    ? await getGuildPresentPlayers(guild)
+    : await resolvePresentWorkers(client, guildId);
 
-  const musicard = await renderFleetRowMusicard(client, guildId, presentWorkers, map);
-  const state = await getFleetState(guildId);
-  const selectedSlot = map.get(selectedWorkerId);
-  const controllable = isSlotControllable(selectedSlot);
-  const controlState =
-    selectedSlot && controllable ? fleetSlotToControlState(selectedSlot) : emptyControlState();
+  const messageIds: Partial<Record<WorkerId, string>> = {};
 
-  const message = await channel.send({
-    content: null,
-    embeds: [],
-    files: [{ attachment: musicard, name: 'fleet-row.png' }],
-    components: buildUnifiedFleetPanelComponents(
-      selectedWorkerId,
-      presentWorkers,
-      state.slots,
-      controlState,
-      controllable,
-    ),
-  });
+  for (const workerId of panelWorkerOrder(presentWorkers, [])) {
+    const slot = await buildSlotForWorker(client, guildId, workerId);
+    const controllable = isSlotControllable(slot);
+    const controlState =
+      slot && controllable ? fleetSlotToControlState(slot) : emptyControlState();
+    const musicard = await renderFleetSlotMusicard(client, guildId, slot, { workerId });
 
-  cacheMusicard(message.id, musicard);
-  setFleetPanelSelection(guildId, selectedWorkerId);
-  await setFleetMusicPanel(guildId, channel.id, message.id);
-  return message;
+    const message = await channel.send({
+      content: null,
+      embeds: [],
+      files: [{ attachment: musicard, name: `fleet-${workerId}.png` }],
+      components: buildFleetPlayerPanelComponents(workerId, controlState, controllable),
+    });
+
+    cacheMusicard(message.id, musicard);
+    messageIds[workerId] = message.id;
+  }
+
+  await setFleetMusicPanels(guildId, channel.id, messageIds);
+  return messageIds;
 }

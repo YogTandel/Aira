@@ -156,7 +156,18 @@ export function buildFleetControlRows(
   return [playbackRow(workerId, state, disabled), utilityRow(workerId, state, disabled), extraRow(workerId, disabled)];
 }
 
-/** One shared control block for the unified fleet panel (player select + actions). */
+export function buildFleetPlayerPanelComponents(
+  workerId: WorkerId,
+  controlState: MusicPlayerControlState,
+  controllable: boolean,
+) {
+  return [
+    buildFleetFeaturesRow(workerId, controllable),
+    ...buildFleetControlRows(workerId, controlState, !controllable),
+  ];
+}
+
+/** @deprecated per-player panels use buildFleetPlayerPanelComponents */
 export function buildUnifiedFleetPanelComponents(
   selectedWorkerId: WorkerId,
   presentWorkers: WorkerId[],

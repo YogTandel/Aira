@@ -10,7 +10,7 @@ import {
   shouldRefreshFleetImage,
   shouldRefreshFleetSlotImage,
 } from '@/music/fleet/fleetUiSync';
-import { renderUnifiedFleetPanel } from '@/music/fleet/masterPanel';
+import { renderAllFleetPlayerPanels, renderFleetPlayerPanel } from '@/music/fleet/masterPanel';
 import { buildFleetSlotFromPlayer, buildIdleFleetSlot } from '@/music/fleet/workerState';
 import { playerBotId } from '@/music/fleet/guildWorkers';
 import type { FleetSlot, WorkerId } from '@/music/fleet/types';
@@ -43,7 +43,7 @@ async function resolveSlot(
   return state.slots.find((slot) => slot.workerId === workerId);
 }
 
-/** Instant idle panel — re-render full row. */
+/** Instant idle panel for one player card. */
 export async function syncFleetPanelIdle(
   client: any,
   guildId: string,
@@ -55,9 +55,9 @@ export async function syncFleetPanelIdle(
   resetFleetPanelUi(guildId);
   const idleSlot = buildIdleFleetSlot(workerId, playerBotId(workerId));
 
-  await renderUnifiedFleetPanel(client, guildId, {
+  await renderFleetPlayerPanel(client, guildId, workerId, {
     refreshImage: true,
-    slotOverrides: { [workerId]: idleSlot },
+    slotOverride: idleSlot,
   });
   markFleetSlotUi(guildId, workerId, idleSlot, { image: true, controls: true });
 }
@@ -68,7 +68,7 @@ export async function syncAllFleetPanelsIdle(client: any, guildId: string) {
   if (!isFleetMusicPanel(settings)) return;
 
   resetFleetPanelUi(guildId);
-  await renderUnifiedFleetPanel(client, guildId, { refreshImage: true });
+  await renderAllFleetPlayerPanels(client, guildId, { refreshImage: true });
 }
 
 /** Smart panel + VC refresh — each player card updates independently. */
@@ -111,9 +111,9 @@ export async function syncFleetPlayingUi(
   const trackChanged = didFleetSlotTrackChange(guildId, workerId, slot!);
 
   if (!options?.vcOnly && (forceImage || trackChanged)) {
-    await renderUnifiedFleetPanel(client, guildId, {
+    await renderFleetPlayerPanel(client, guildId, workerId, {
       refreshImage: true,
-      slotOverrides: slot ? { [workerId]: slot } : undefined,
+      slotOverride: slot,
     });
     markFleetSlotUi(guildId, workerId, slot, { image: true, controls: true });
     if (!options?.panelOnly && options?.player) {
@@ -129,9 +129,9 @@ export async function syncFleetPlayingUi(
   const refreshControls = shouldRefreshFleetControls({ guildId, workerId }, slot);
 
   if (!options?.vcOnly && (refreshImage || refreshControls)) {
-    await renderUnifiedFleetPanel(client, guildId, {
+    await renderFleetPlayerPanel(client, guildId, workerId, {
       refreshImage,
-      slotOverrides: slot ? { [workerId]: slot } : undefined,
+      slotOverride: slot,
     });
     markFleetSlotUi(guildId, workerId, slot, { image: refreshImage, controls: true });
   }
@@ -169,18 +169,18 @@ export async function syncFleetPanelFromSlot(
 
   if (isIdle) {
     resetFleetPanelUi(guildId);
-    await renderUnifiedFleetPanel(client, guildId, {
+    await renderFleetPlayerPanel(client, guildId, workerId, {
       refreshImage: true,
-      slotOverrides: { [workerId]: eventSlot },
+      slotOverride: eventSlot,
     });
     markFleetSlotUi(guildId, workerId, eventSlot, { image: true, controls: true });
     return;
   }
 
   if (trackChanged) {
-    await renderUnifiedFleetPanel(client, guildId, {
+    await renderFleetPlayerPanel(client, guildId, workerId, {
       refreshImage: true,
-      slotOverrides: { [eventSlot.workerId]: eventSlot },
+      slotOverride: eventSlot,
     });
     markFleetSlotUi(guildId, workerId, eventSlot, { image: true, controls: true });
     return;
@@ -190,9 +190,9 @@ export async function syncFleetPanelFromSlot(
   const refreshControls = shouldRefreshFleetControls({ guildId, workerId }, eventSlot);
   if (!refreshImage && !refreshControls) return;
 
-  await renderUnifiedFleetPanel(client, guildId, {
+  await renderFleetPlayerPanel(client, guildId, workerId, {
     refreshImage,
-    slotOverrides: { [eventSlot.workerId]: eventSlot },
+    slotOverride: eventSlot,
   });
   markFleetSlotUi(guildId, workerId, eventSlot, { image: refreshImage, controls: true });
 }

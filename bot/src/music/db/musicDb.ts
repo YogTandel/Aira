@@ -194,24 +194,22 @@ export async function setMusicPanelChannel(guildId: string, channelId: string) {
   await setMusicSettings(guildId, { panelChannelId: channelId });
 }
 
-export async function setFleetMusicPanel(guildId: string, channelId: string, messageId: string) {
-  await setMusicSettings(guildId, {
-    panelChannelId: channelId,
-    panelMessageId: messageId,
-    panelMessageIds: {},
-    panelMode: 'fleet',
-  });
-}
-
-/** @deprecated use setFleetMusicPanel */
 export async function setFleetMusicPanels(
   guildId: string,
   channelId: string,
   messageIds: FleetPanelMessageIds,
 ) {
-  const firstMessageId = Object.values(messageIds)[0] ?? null;
-  if (!firstMessageId) return;
-  await setFleetMusicPanel(guildId, channelId, firstMessageId);
+  const firstMessageId = messageIds['0'] ?? Object.values(messageIds).find(Boolean) ?? null;
+  await setMusicSettings(guildId, {
+    panelChannelId: channelId,
+    panelMessageId: firstMessageId,
+    panelMessageIds: messageIds,
+    panelMode: 'fleet',
+  });
+}
+
+export async function setFleetMusicPanel(guildId: string, channelId: string, messageId: string) {
+  await setFleetMusicPanels(guildId, channelId, { '0': messageId });
 }
 
 export async function setMusicTheme(guildId: string, theme: MusicTheme) {

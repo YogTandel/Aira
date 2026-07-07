@@ -115,8 +115,8 @@ export function registerMusicEvents(client: any) {
           player.textChannel = settings.panelChannelId;
         }
         if (fleetPanel) {
-          const { fetchUnifiedFleetPanelMessage } = await import('@/music/fleet/fleetPanelFetch');
-          const panelMessage = await fetchUnifiedFleetPanelMessage(client, player.guildId);
+          const { fetchFleetPlayerPanelMessage } = await import('@/music/fleet/fleetPanelFetch');
+          const panelMessage = await fetchFleetPlayerPanelMessage(client, player.guildId, '0');
           if (panelMessage) player.message = panelMessage;
           resetFleetPlayingUi(player.guildId, player);
           await syncFleetPlayingUi(client, player.guildId, {
