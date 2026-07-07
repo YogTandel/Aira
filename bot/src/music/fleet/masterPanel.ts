@@ -1,7 +1,6 @@
 import { getFleetState } from '@/music/fleet/state';
 import { buildFleetSlotFromPlayer, buildIdleFleetSlot } from '@/music/fleet/workerState';
 import type { FleetSlot, FleetState, WorkerId } from '@/music/fleet/types';
-import { buildFleetPanelComponents } from '@/music/fleet/buildFleetControls';
 import { getGuildPresentPlayers, playerBotId } from '@/music/fleet/guildWorkers';
 import {
   fleetSlotToControlState,
@@ -18,6 +17,15 @@ import {
   setFleetPanelSelection,
   clearFleetPanelSelection,
 } from '@/music/fleet/panelSelection';
+import {
+  buildFleetPanelControlsOnlyPayload,
+  buildFleetPanelEmbedPayload,
+  buildFleetPanelV2Payload,
+  type FleetCardAttachment,
+} from '@/music/fleet/fleetPanelLayout';
+import { logger } from '@/utils/logger';
+
+const fleetPanelUsesV2 = new Map<string, boolean>();
 
 export function pickDefaultWorkerId(state: FleetState, presentWorkers: WorkerId[]): WorkerId {
   const present = new Set(presentWorkers);
@@ -107,23 +115,45 @@ async function buildSlotMap(
   return { state, map };
 }
 
-async function buildFleetCardFiles(
+async function buildFleetCards(
   client: any,
   guildId: string,
   presentWorkers: WorkerId[],
   map: Map<WorkerId, FleetSlot | undefined>,
-) {
+): Promise<FleetCardAttachment[]> {
   return Promise.all(
     presentWorkers.map(async (workerId) => {
+      const name = `fleet-${workerId}.png`;
       const buffer = await renderFleetSlotMusicard(client, guildId, map.get(workerId), {
         workerId,
       });
-      return { attachment: buffer, name: `fleet-${workerId}.png` };
+      return { workerId, name, buffer };
     }),
   );
 }
 
-/** Separate player card images + one shared control block at the bottom. */
+function buildPanelPayload(
+  cards: FleetCardAttachment[],
+  selectedWorkerId: WorkerId,
+  presentWorkers: WorkerId[],
+  slots: FleetSlot[],
+  controlState: MusicPlayerControlState,
+  controllable: boolean,
+  useV2: boolean,
+) {
+  const options = {
+    cards,
+    selectedWorkerId,
+    presentWorkers,
+    slots,
+    controlState,
+    controllable,
+  };
+
+  return useV2 ? buildFleetPanelV2Payload(options) : buildFleetPanelEmbedPayload(options);
+}
+
+/** Separate card images (stacked) + one shared control block at the bottom. */
 export async function renderUnifiedFleetPanel(
   client: any,
   guildId: string,
@@ -154,33 +184,63 @@ export async function renderUnifiedFleetPanel(
   const controllable = isSlotControllable(selectedSlot);
   const controlState =
     selectedSlot && controllable ? fleetSlotToControlState(selectedSlot) : emptyControlState();
-  const components = buildFleetPanelComponents(
+
+  const useV2 = fleetPanelUsesV2.get(guildId) ?? true;
+  const refreshImage = options?.refreshImage !== false;
+
+  if (!refreshImage) {
+    const cardRefs = presentWorkers.map((workerId) => ({
+      workerId,
+      name: `fleet-${workerId}.png`,
+      buffer: Buffer.alloc(0),
+    }));
+    await message.edit(
+      buildFleetPanelControlsOnlyPayload({
+        useV2,
+        cards: cardRefs,
+        selectedWorkerId,
+        presentWorkers,
+        slots: state.slots,
+        controlState,
+        controllable,
+      }),
+    );
+    return true;
+  }
+
+  const cards = await buildFleetCards(client, guildId, presentWorkers, map);
+  const payload = buildPanelPayload(
+    cards,
     selectedWorkerId,
     presentWorkers,
     state.slots,
     controlState,
     controllable,
+    useV2,
   );
 
-  const refreshImage = options?.refreshImage !== false;
-
-  if (!refreshImage) {
-    await message.edit({ components });
-    return true;
+  try {
+    await message.edit(payload);
+  } catch (err) {
+    if (!useV2) throw err;
+    logger.warn('[Music] fleet V2 panel edit failed, falling back to embeds:', err);
+    fleetPanelUsesV2.set(guildId, false);
+    await message.edit(
+      buildFleetPanelEmbedPayload({
+        cards,
+        selectedWorkerId,
+        presentWorkers,
+        slots: state.slots,
+        controlState,
+        controllable,
+      }),
+    );
   }
 
-  const files = await buildFleetCardFiles(client, guildId, presentWorkers, map);
-  await message.edit({
-    content: null,
-    embeds: [],
-    files,
-    components,
-  });
-  if (files[0]) cacheMusicard(message.id, files[0].attachment as Buffer);
+  if (cards[0]) cacheMusicard(message.id, cards[0].buffer);
   return true;
 }
 
-/** Update panel when one player's slot changed (re-renders full stack). */
 export async function renderFleetPlayerPanel(
   client: any,
   guildId: string,
@@ -230,6 +290,7 @@ export async function deployMasterPanel(client: any, guildId: string, channel: a
 
   await purgePanelChannel(channel);
   clearFleetPanelSelection(guildId);
+  fleetPanelUsesV2.set(guildId, true);
 
   const guild = channel.guild ?? client.guilds.cache.get(guildId);
   const presentWorkers = guild
@@ -243,22 +304,27 @@ export async function deployMasterPanel(client: any, guildId: string, channel: a
   const controlState =
     selectedSlot && controllable ? fleetSlotToControlState(selectedSlot) : emptyControlState();
 
-  const files = await buildFleetCardFiles(client, guildId, presentWorkers, map);
+  const cards = await buildFleetCards(client, guildId, presentWorkers, map);
+  const panelOptions = {
+    cards,
+    selectedWorkerId,
+    presentWorkers,
+    slots: state.slots,
+    controlState,
+    controllable,
+  };
 
-  const message = await channel.send({
-    content: null,
-    embeds: [],
-    files,
-    components: buildFleetPanelComponents(
-      selectedWorkerId,
-      presentWorkers,
-      state.slots,
-      controlState,
-      controllable,
-    ),
-  });
+  let message;
+  try {
+    message = await channel.send(buildFleetPanelV2Payload(panelOptions));
+    fleetPanelUsesV2.set(guildId, true);
+  } catch (err) {
+    logger.warn('[Music] fleet V2 panel deploy failed, falling back to embeds:', err);
+    message = await channel.send(buildFleetPanelEmbedPayload(panelOptions));
+    fleetPanelUsesV2.set(guildId, false);
+  }
 
-  if (files[0]) cacheMusicard(message.id, files[0].attachment as Buffer);
+  if (cards[0]) cacheMusicard(message.id, cards[0].buffer);
   setFleetPanelSelection(guildId, selectedWorkerId);
   await setFleetMusicPanel(guildId, channel.id, message.id);
   return message;
