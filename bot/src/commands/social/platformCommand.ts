@@ -1,9 +1,7 @@
 import {
-  ContainerBuilder,
   MessageFlags,
   PermissionFlagsBits,
   SlashCommandBuilder,
-  TextDisplayBuilder,
 } from 'discord.js';
 
 import {
@@ -26,6 +24,7 @@ import { testSubscription } from '@/social/notify/poller';
 import { searchCreators } from '@/social/notify/search';
 import { subscribeCreator } from '@/social/notify/subscribeCreator';
 import { buildCreatorPickerUI } from '@/social/notify/ui/buildCreatorPicker';
+import { buildSubscriptionListUI } from '@/social/notify/ui/buildSubscriptionList';
 import { buildPrefixMentionReply, buildSimpleReply } from '@/ui/SimpleUI';
 import { icons } from '@/utils/icons';
 import { env } from '@/config/env';
@@ -128,32 +127,6 @@ function buildPrefixHelp(config: PlatformConfig): string {
   ].join('\n');
 }
 
-function buildListContent(
-  platform: PlatformConfig,
-  subs: Awaited<ReturnType<typeof listGuildSubscriptions>>,
-): string {
-  const filtered = subs.filter((s) => s.platform === platform.platform && s.enabled);
-  const lines = [`${platformIcon(platform)} **${platform.label} subscriptions**`, ''];
-
-  if (!filtered.length) {
-    lines.push('> No active subscriptions in this server.');
-  } else {
-    for (const sub of filtered) {
-      lines.push(`> <#${sub.channelId}> — \`${sub.target}\``);
-    }
-  }
-
-  return lines.join('\n');
-}
-
-function buildListUI(platform: PlatformConfig, subs: Awaited<ReturnType<typeof listGuildSubscriptions>>) {
-  const container = new ContainerBuilder().addTextDisplayComponents(
-    new TextDisplayBuilder().setContent(buildListContent(platform, subs)),
-  );
-
-  return { components: [container], flags: MessageFlags.IsComponentsV2 };
-}
-
 function addTargetOption(sub: any, config: PlatformConfig) {
   return sub.addStringOption((opt: any) =>
     opt
@@ -221,7 +194,7 @@ export function buildPlatformCommand(config: PlatformConfig) {
 
     if (sub === 'list') {
       const subs = await listGuildSubscriptions(interaction.guild.id);
-      return interaction.reply(buildListUI(config, subs));
+      return interaction.reply(await buildSubscriptionListUI(config, subs));
     }
 
     if (!canManage(interaction)) {
@@ -384,9 +357,7 @@ export function buildPlatformCommand(config: PlatformConfig) {
 
     if (sub === 'list') {
       const subs = await listGuildSubscriptions(message.guild.id);
-      return message.reply(
-        buildPrefixMentionReply(message.author, buildListContent(config, subs)),
-      );
+      return message.reply(await buildSubscriptionListUI(config, subs, message.author.id));
     }
 
     if (!canManageMessage(message)) {

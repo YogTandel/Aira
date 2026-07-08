@@ -15,10 +15,39 @@ export type FixedLink = {
   authorLabel?: string;
 };
 
-function swapHost(url: string, newHost: string): string {
+const TRACKING_PARAMS = new Set([
+  'utm_source',
+  'utm_medium',
+  'utm_campaign',
+  'utm_term',
+  'utm_content',
+  'si',
+  'feature',
+  'igsh',
+  'igshid',
+  's',
+  'ref_src',
+  'ref_url',
+]);
+
+function stripTrackingSearch(parsed: URL, keep = new Set<string>()): void {
+  for (const key of [...parsed.searchParams.keys()]) {
+    if (keep.has(key)) continue;
+    if (TRACKING_PARAMS.has(key) || key.startsWith('utm_')) {
+      parsed.searchParams.delete(key);
+    }
+  }
+  if (!parsed.searchParams.toString()) {
+    parsed.search = '';
+  }
+}
+
+function swapHost(url: string, newHost: string, keepParams = new Set<string>()): string {
   const parsed = new URL(url);
   const base = newHost.replace(/^https?:\/\//, '').replace(/\/$/, '');
   parsed.hostname = base.split('/')[0];
+  parsed.protocol = 'https:';
+  stripTrackingSearch(parsed, keepParams);
   return parsed.toString();
 }
 
@@ -31,11 +60,20 @@ function rewriteYoutube(url: string): string | null {
     if (host === 'youtu.be') {
       const id = parsed.pathname.replace(/^\//, '').split('/')[0];
       if (!id) return null;
-      return `https://${fixHost}/watch?v=${id}${parsed.search}`;
+      const out = new URL(`https://${fixHost}/watch`);
+      out.searchParams.set('v', id);
+      stripTrackingSearch(out, new Set(['v', 't', 'list', 'start']));
+      return out.toString();
     }
 
-    if (host.endsWith('youtube.com') || host === 'music.youtube.com') {
-      return swapHost(url, fixHost);
+    if (host.endsWith('youtube.com') || host === 'music.youtube.com' || host === 'm.youtube.com') {
+      const shorts = parsed.pathname.match(/^\/shorts\/([\w-]{11})/);
+      if (shorts) {
+        const out = new URL(`https://${fixHost}/watch`);
+        out.searchParams.set('v', shorts[1]);
+        return out.toString();
+      }
+      return swapHost(url, fixHost, new Set(['v', 't', 'list', 'start', 'index']));
     }
   } catch {
     return null;
@@ -47,7 +85,14 @@ function rewriteTwitter(url: string): string | null {
   try {
     const parsed = new URL(url);
     const host = parsed.hostname.replace(/^www\./i, '').toLowerCase();
-    if (host !== 'twitter.com' && host !== 'x.com') return null;
+    if (
+      host !== 'twitter.com' &&
+      host !== 'x.com' &&
+      host !== 'mobile.twitter.com' &&
+      host !== 'mobile.x.com'
+    ) {
+      return null;
+    }
     return swapHost(url, socialEmbedConfig.fixers.twitter);
   } catch {
     return null;
@@ -57,8 +102,14 @@ function rewriteTwitter(url: string): string | null {
 function rewriteTwitch(url: string): string | null {
   try {
     const parsed = new URL(url);
-    if (parsed.hostname.replace(/^www\./i, '') !== 'twitch.tv') return null;
-    return swapHost(url, socialEmbedConfig.fixers.twitch);
+    const host = parsed.hostname.replace(/^www\./i, '').toLowerCase();
+    if (host !== 'twitch.tv' && host !== 'm.twitch.tv' && host !== 'www.twitch.tv') {
+      return null;
+    }
+    parsed.hostname = socialEmbedConfig.fixers.twitch.split('/')[0];
+    parsed.protocol = 'https:';
+    stripTrackingSearch(parsed);
+    return parsed.toString();
   } catch {
     return null;
   }
@@ -67,7 +118,8 @@ function rewriteTwitch(url: string): string | null {
 function rewriteKick(url: string): string | null {
   try {
     const parsed = new URL(url);
-    if (parsed.hostname.replace(/^www\./i, '') !== 'kick.com') return null;
+    const host = parsed.hostname.replace(/^www\./i, '').toLowerCase();
+    if (host !== 'kick.com' && host !== 'www.kick.com') return null;
     return swapHost(url, socialEmbedConfig.fixers.kick);
   } catch {
     return null;
@@ -77,9 +129,20 @@ function rewriteKick(url: string): string | null {
 function rewriteInstagram(url: string): string | null {
   try {
     const parsed = new URL(url);
-    if (parsed.hostname.replace(/^www\./i, '') !== 'instagram.com') return null;
-    const base = socialEmbedConfig.ogInstagramBaseUrl.replace(/^https?:\/\//, '');
+    const host = parsed.hostname.replace(/^www\./i, '').toLowerCase();
+    if (host !== 'instagram.com' && host !== 'm.instagram.com') return null;
+
+    const segments = parsed.pathname
+      .split('/')
+      .filter(Boolean)
+      .map((segment) => (segment === 'reels' ? 'reel' : segment));
+
+    const base = socialEmbedConfig.ogInstagramBaseUrl.replace(/^https?:\/\//, '').replace(/\/$/, '');
     parsed.hostname = base.split('/')[0];
+    parsed.protocol = 'https:';
+    parsed.search = '';
+    parsed.hash = '';
+    parsed.pathname = segments.length ? `/${segments.join('/')}/` : '/';
     return parsed.toString();
   } catch {
     return null;

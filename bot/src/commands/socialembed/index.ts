@@ -6,7 +6,8 @@ import {
   TextDisplayBuilder,
 } from 'discord.js';
 
-import { setEmbedEnabled, isEmbedEnabledForGuild } from '@/social/embed/db';
+import { invalidateEmbedSettingsCache } from '@/social/embed/cache';
+import { isEmbedEnabledForGuild, setEmbedEnabled } from '@/social/embed/db';
 import { renderFixedLinkContent } from '@/social/embed/render';
 import { rewriteUrl } from '@/social/embed/rewrite';
 import { buildPrefixMentionReply, buildSimpleReply } from '@/ui/SimpleUI';
@@ -101,6 +102,7 @@ export async function execute(interaction: any) {
 
     const currently = await isEmbedEnabledForGuild(interaction.guild.id);
     await setEmbedEnabled(interaction.guild.id, !currently);
+    invalidateEmbedSettingsCache(interaction.guild.id);
 
     return interaction.reply(
       buildSimpleReply(
@@ -142,6 +144,7 @@ export async function executePrefix(message: any, args: string[]) {
     );
     const currently = await isEmbedEnabledForGuild(message.guild.id);
     await setEnabled(message.guild.id, !currently);
+    invalidateEmbedSettingsCache(message.guild.id);
     return message.reply(
       buildPrefixMentionReply(
         message.author,
