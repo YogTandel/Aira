@@ -14,7 +14,7 @@ import {
   respondMusic,
 } from '@/music/slashRespond';
 import {
-  buildMusicThemeDeniedReply,
+  buildMusicSetupDeniedReply,
   canManageMusicTheme,
 } from '@/music/themePermission';
 
@@ -40,7 +40,7 @@ async function runReset(source: any) {
   if (!canManageMusicTheme(source)) {
     return respondMusic(
       source,
-      buildSimpleReply(`${icons.cross} ${buildMusicThemeDeniedReply().content}`, true),
+      buildSimpleReply(`${icons.cross} ${buildMusicSetupDeniedReply().content}`, true),
     );
   }
 

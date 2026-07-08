@@ -14,7 +14,7 @@ import {
   respondMusic,
 } from '@/music/slashRespond';
 import {
-  buildMusicThemeDeniedReply,
+  buildMusicSetupDeniedReply,
   canManageMusicTheme,
 } from '@/music/themePermission';
 
@@ -107,7 +107,7 @@ async function runSetup(source: any, category?: any) {
     if (perms.denied) {
       return respondMusic(
         source,
-        buildSimpleReply(`${icons.cross} ${buildMusicThemeDeniedReply().content}`, true),
+        buildSimpleReply(`${icons.cross} ${buildMusicSetupDeniedReply().content}`, true),
       );
     }
     return isSlash ? respondMusic(source, perms.error) : source.channel.send(perms.error);
@@ -140,12 +140,44 @@ async function runSetup(source: any, category?: any) {
           ? ` under **${panelChannel.parent.name}**`
           : '';
 
+    const { getGuildPresentPlayers, hasFleetWorkerInGuild } = await import('@/music/fleet/guildWorkers');
+    const { deployMasterPanel } = await import('@/music/fleet/masterPanel');
+    const { buildFleetWorkerInviteRows } = await import('@/music/fleet/inviteLinks');
+    const { buildFleetSetupCompletePayload, buildFleetSetupMissingWorkersPayload } = await import(
+      '@/commands/music/ui/buildFleetSetupUI'
+    );
+
+    const present = await getGuildPresentPlayers(guild);
+
+    if (!hasFleetWorkerInGuild(present)) {
+      const missingWorkers = buildFleetWorkerInviteRows(present).filter((row) => !row.inGuild);
+      return respondMusic(
+        source,
+        buildFleetSetupMissingWorkersPayload({ inviteRows: missingWorkers, ephemeral: isSlash }),
+      );
+    }
+
+    try {
+      await deployMasterPanel(source.client, guild.id, panelChannel);
+    } catch {
+      return respondMusic(
+        source,
+        buildSimpleReply(
+          `${icons.cross} Could not create the fleet panel. Check my channel permissions and try again.`,
+          true,
+        ),
+      );
+    }
+
+    const inviteRows = buildFleetWorkerInviteRows(present);
     return respondMusic(
       source,
-      buildSimpleReply(
-        `${icons.tick} Music channel ready: ${panelChannel}${categoryNote}. Invite workers with \`/music fleet invite\`, then run \`/music fleet setup\`.`,
-        true,
-      ),
+      buildFleetSetupCompletePayload({
+        panelChannelMention: `${panelChannel}`,
+        categoryNote,
+        inviteRows,
+        ephemeral: isSlash,
+      }),
     );
   }
 
@@ -158,12 +190,13 @@ async function runSetup(source: any, category?: any) {
         ? ` under **${panelChannel.parent.name}**`
         : '';
 
-  const success = buildSimpleReply(
-    `${icons.tick} Music panel ready in ${panelChannel}${categoryNote}. Send song names or links there.`,
-    true,
+  return respondMusic(
+    source,
+    buildSimpleReply(
+      `${icons.tick} Music panel ready in ${panelChannel}${categoryNote}. Send song names or links there.`,
+      true,
+    ),
   );
-
-  return respondMusic(source, success);
 }
 
 export async function execute(interaction: any, category?: any) {

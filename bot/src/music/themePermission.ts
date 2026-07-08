@@ -30,3 +30,13 @@ export function buildMusicThemeDeniedReply() {
     ].join('\n'),
   };
 }
+
+export function buildMusicSetupDeniedReply() {
+  return {
+    content: [
+      '**Music setup** requires one of the following:',
+      '> Server **owner**',
+      '> Server **administrator**',
+    ].join('\n'),
+  };
+}
