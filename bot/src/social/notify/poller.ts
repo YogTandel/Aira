@@ -1,0 +1,121 @@
+import type { Client } from 'discord.js';
+
+import { socialNotifyConfig } from '@/social/embed/config';
+import type { NotifyPlatform } from '@/social/notify/db';
+import {
+  listEnabledSubscriptions,
+  updateSubscriptionState,
+  type NotifySubscription,
+} from '@/social/notify/db';
+import { fetchPlatformContent } from '@/social/notify/fetchers';
+import { buildAlertPayload } from '@/social/notify/ui/buildAlertEmbed';
+import type { NotifyContent } from '@/social/notify/types';
+import { logger } from '@/utils/logger';
+
+let pollerTimer: ReturnType<typeof setInterval> | null = null;
+let polling = false;
+
+function eventAllowed(
+  sub: NotifySubscription,
+  content: NotifyContent,
+): boolean {
+  const events = sub.events ?? {};
+  switch (content.kind) {
+    case 'live':
+      return events.live !== false;
+    case 'upload':
+      return events.upload !== false;
+    case 'tweet':
+      return events.tweet !== false;
+    case 'post':
+      return events.post !== false;
+    default:
+      return true;
+  }
+}
+
+async function shouldAlert(
+  sub: NotifySubscription,
+  content: NotifyContent,
+  live: boolean,
+): Promise<boolean> {
+  if (!eventAllowed(sub, content)) return false;
+
+  if (content.kind === 'live') {
+    if (sub.lastLive && live) return false;
+    return true;
+  }
+
+  if (sub.lastSeenId === content.contentId) return false;
+  return true;
+}
+
+async function postAlert(client: Client, sub: NotifySubscription, content: NotifyContent) {
+  const channel = await client.channels.fetch(sub.channelId).catch(() => null);
+  if (!channel || !('send' in channel) || typeof channel.send !== 'function') return;
+
+  const payload = buildAlertPayload(content);
+  await channel.send(payload);
+}
+
+async function processSubscription(client: Client, sub: NotifySubscription) {
+  try {
+    const result = await fetchPlatformContent(sub.platform as NotifyPlatform, sub.target);
+
+    for (const content of result.contents) {
+      if (!(await shouldAlert(sub, content, result.live))) continue;
+      await postAlert(client, sub, content);
+    }
+
+    const latest = result.contents[0];
+    await updateSubscriptionState(sub.id, {
+      lastLive: result.live,
+      lastSeenId: latest?.contentId ?? sub.lastSeenId,
+    });
+  } catch (err) {
+    logger.warn(
+      `[SocialNotify] ${sub.platform}/${sub.target} in ${sub.guildId}: ${(err as Error).message}`,
+    );
+  }
+}
+
+async function pollOnce(client: Client) {
+  if (polling) return;
+  polling = true;
+  try {
+    const subs = await listEnabledSubscriptions();
+    for (const sub of subs) {
+      await processSubscription(client, sub);
+    }
+  } finally {
+    polling = false;
+  }
+}
+
+export function startSocialNotifyPoller(client: Client) {
+  if (!socialNotifyConfig.enabled) {
+    logger.info('[SocialNotify] Poller disabled (SOCIAL_NOTIFY_ENABLED=false)');
+    return;
+  }
+
+  if (pollerTimer) return;
+
+  logger.info(`[SocialNotify] Poller started (every ${socialNotifyConfig.pollMs}ms)`);
+  void pollOnce(client);
+  pollerTimer = setInterval(() => void pollOnce(client), socialNotifyConfig.pollMs);
+}
+
+export function stopSocialNotifyPoller() {
+  if (pollerTimer) {
+    clearInterval(pollerTimer);
+    pollerTimer = null;
+  }
+}
+
+export async function testSubscription(client: Client, sub: NotifySubscription) {
+  const result = await fetchPlatformContent(sub.platform as NotifyPlatform, sub.target);
+  if (!result.contents.length) {
+    throw new Error('No content found for this subscription');
+  }
+  await postAlert(client, sub, result.contents[0]);
+}

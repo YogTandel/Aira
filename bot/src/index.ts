@@ -13,6 +13,7 @@ import { handlePrefix } from '@/handlers/prefixHandler';
 import { handleMusicPanelMessage } from '@/music/handlers/panelMessage';
 import { loadCommands } from '@/handlers/commandHandler';
 import { createShutdownHandler } from '@/utils/shutdown';
+import { handleSocialEmbedMessage } from '@/social/embed/handler';
 import { handleMention } from '@/handlers/mentionHandler';
 import { handleAfkMessage } from '@/handlers/afkHandler';
 import { cacheSentMessage } from '@/utils/snipeCache';
@@ -26,6 +27,7 @@ import { stopWorkerFleetListener } from '@/music/fleet/workerListener';
 import { stopManagerFleetListener } from '@/music/fleet/managerListener';
 import { rejectAllFleetResults } from '@/music/fleet/publish';
 import { shutdownLiveLyrics } from '@/music/lyrics/liveLyrics';
+import { stopSocialNotifyPoller } from '@/social/notify/poller';
 import {
   handleWorkerFleetGuildJoin,
   handleWorkerFleetGuildLeave,
@@ -98,6 +100,7 @@ if (isManagerBot()) {
 
   client.on('messageCreate', async (message) => {
     if (await handleMusicPanelMessage(message, client)) return;
+    if (await handleSocialEmbedMessage(message)) return;
     handlePrefix(message, commands!, client);
     handleMention(message, client);
     handleAfkMessage(message);
@@ -168,6 +171,7 @@ const baseShutdown = createShutdownHandler(client);
 async function shutdown(signal: string) {
   rejectAllFleetResults();
   shutdownLiveLyrics();
+  stopSocialNotifyPoller();
   await stopWorkerFleetListener().catch(() => null);
   await stopManagerFleetListener().catch(() => null);
   await baseShutdown(signal);

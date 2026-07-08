@@ -1,0 +1,43 @@
+export const socialEmbedConfig = {
+  enabled: process.env.SOCIAL_EMBED_ENABLED !== 'false',
+  ogInstagramBaseUrl: (process.env.OGINSTAGRAM_BASE_URL || 'https://oginstagram.com').replace(
+    /\/$/,
+    '',
+  ),
+  fixers: {
+    youtube: 'koutube.com',
+    twitch: 'fxtwitch.seria.moe',
+    twitter: 'fxtwitter.com',
+    kick: 'clkick.com',
+  },
+} as const;
+
+export const socialNotifyConfig = {
+  enabled: process.env.SOCIAL_NOTIFY_ENABLED !== 'false',
+  pollMs: Number(process.env.SOCIAL_NOTIFY_POLL_MS) || 180_000,
+  maxPerGuild: Number(process.env.SOCIAL_NOTIFY_MAX_PER_GUILD) || 25,
+  twitchClientId: process.env.TWITCH_CLIENT_ID?.trim() || '',
+  twitchClientSecret: process.env.TWITCH_CLIENT_SECRET?.trim() || '',
+  youtubeApiKey: process.env.YOUTUBE_API_KEY?.trim() || '',
+  xBearerToken: readBearerToken(process.env.X_BEARER_TOKEN),
+  instagramProxyUrl: process.env.INSTAGRAM_PROXY_URL?.trim() || '',
+} as const;
+
+function readBearerToken(raw: string | undefined): string {
+  const trimmed = raw?.trim() || '';
+  if (!trimmed) return '';
+  if (!trimmed.includes('%')) return trimmed;
+  try {
+    return decodeURIComponent(trimmed);
+  } catch {
+    return trimmed;
+  }
+}
+
+export const platformColors = {
+  youtube: 0xff0000,
+  twitch: 0x9146ff,
+  kick: 0x53fc18,
+  x: 0x1d9bf0,
+  instagram: 0xff0069,
+} as const;

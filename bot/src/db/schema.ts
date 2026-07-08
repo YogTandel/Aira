@@ -767,3 +767,54 @@ export const ticketStaffStats = sqliteTable(
     uniqueStaff: uniqueIndex('ticket_staff_guild_user').on(table.guildId, table.userId),
   }),
 );
+
+/* ── SOCIAL EMBED + NOTIFY ───────────────────────────────────────────────── */
+
+export type SocialNotifyEvents = {
+  live?: boolean;
+  upload?: boolean;
+  post?: boolean;
+  tweet?: boolean;
+};
+
+export const socialEmbedSettings = sqliteTable('social_embed_settings', {
+  guildId: text('guild_id').primaryKey(),
+  embedEnabled: integer('embed_enabled', { mode: 'boolean' }).default(true).notNull(),
+  suppressOriginal: integer('suppress_original', { mode: 'boolean' }).default(true).notNull(),
+  updatedAt: text('updated_at')
+    .default(sql`(CURRENT_TIMESTAMP)`)
+    .notNull(),
+});
+
+export const socialNotifySubscriptions = sqliteTable(
+  'social_notify_subscriptions',
+  {
+    id: text('id')
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    guildId: text('guild_id').notNull(),
+    channelId: text('channel_id').notNull(),
+    platform: text('platform').notNull(),
+    target: text('target').notNull(),
+    events: jsonField<SocialNotifyEvents>()('events').notNull(),
+    lastSeenId: text('last_seen_id'),
+    lastLive: integer('last_live', { mode: 'boolean' }).default(false).notNull(),
+    enabled: integer('enabled', { mode: 'boolean' }).default(true).notNull(),
+    createdBy: text('created_by'),
+    createdAt: text('created_at')
+      .default(sql`(CURRENT_TIMESTAMP)`)
+      .notNull(),
+    updatedAt: text('updated_at')
+      .default(sql`(CURRENT_TIMESTAMP)`)
+      .notNull(),
+  },
+  (table) => ({
+    uniqueSub: uniqueIndex('social_notify_guild_platform_target_channel').on(
+      table.guildId,
+      table.platform,
+      table.target,
+      table.channelId,
+    ),
+    guildIdx: index('social_notify_guild_idx').on(table.guildId),
+  }),
+);

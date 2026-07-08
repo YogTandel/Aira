@@ -16,6 +16,7 @@ import { connectRiffyWhenReady } from '@/music/lavalinkReachability';
 import { getLavalinkNodeSummary } from '@/config/lavalink';
 import { startWorkerFleetListener } from '@/music/fleet/workerListener';
 import { startManagerFleetListener } from '@/music/fleet/managerListener';
+import { startSocialNotifyPoller } from '@/social/notify/poller';
 
 /**
  * Ensure every guild the bot is in has a row in the guild_prefixes table.
@@ -97,5 +98,6 @@ export async function handleReady(client: Client<true>) {
 
   connectWS(client);
   await applyStoredPresence(client).catch(() => {});
+  startSocialNotifyPoller(client);
   sendStartupLog(client);
 }

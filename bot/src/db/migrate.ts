@@ -109,6 +109,28 @@ const TABLE_MIGRATIONS: string[] = [
     updated_at TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP)
   )`,
   `CREATE UNIQUE INDEX IF NOT EXISTS ticket_staff_guild_user ON ticket_staff_stats (guild_id, user_id)`,
+  `CREATE TABLE IF NOT EXISTS social_embed_settings (
+    guild_id TEXT PRIMARY KEY,
+    embed_enabled INTEGER NOT NULL DEFAULT 1,
+    suppress_original INTEGER NOT NULL DEFAULT 1,
+    updated_at TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP)
+  )`,
+  `CREATE TABLE IF NOT EXISTS social_notify_subscriptions (
+    id TEXT PRIMARY KEY,
+    guild_id TEXT NOT NULL,
+    channel_id TEXT NOT NULL,
+    platform TEXT NOT NULL,
+    target TEXT NOT NULL,
+    events TEXT NOT NULL,
+    last_seen_id TEXT,
+    last_live INTEGER NOT NULL DEFAULT 0,
+    enabled INTEGER NOT NULL DEFAULT 1,
+    created_by TEXT,
+    created_at TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP),
+    updated_at TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP)
+  )`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS social_notify_guild_platform_target_channel ON social_notify_subscriptions (guild_id, platform, target, channel_id)`,
+  `CREATE INDEX IF NOT EXISTS social_notify_guild_idx ON social_notify_subscriptions (guild_id)`,
 ];
 
 const COLUMN_MIGRATIONS: ColumnMigration[] = [
