@@ -19,6 +19,7 @@ import { publishFleetEvent } from '@/music/fleet/publish';
 import { updateFleetSlot } from '@/music/fleet/state';
 import { destroyGuildPlayer } from '@/music/playerConnection';
 import { syncFleetPlayingUi, resetFleetPlayingUi, syncFleetPanelIdle } from '@/music/fleet/syncFleetPlayingUi';
+import { syncFleetPlayReplyCard } from '@/music/fleet/fleetPlayReply';
 import { logger } from '@/utils/logger';
 
 const SEEK_STEP_MS = 10_000;
@@ -71,6 +72,7 @@ export function startManagerFleetStateUpdater(player: any, client: any) {
     }
     void publishManagerFleetState(client, player.guildId);
     void syncFleetPlayingUi(client, player.guildId, { player }).catch(() => null);
+    void syncFleetPlayReplyCard(client, player.guildId, '0', { player }).catch(() => null);
   }, FLEET_STATE_INTERVAL_MS);
 }
 

@@ -12,6 +12,7 @@ import {
   buildFleetVcCardPayload,
 } from '@/music/fleet/renderFleetCard';
 import type { WorkerId } from '@/music/fleet/types';
+import { registerFleetPlayReply, syncFleetPlayReplyCard } from '@/music/fleet/fleetPlayReply';
 import { getPlayer } from '@/music/utils';
 import { logger } from '@/utils/logger';
 
@@ -86,7 +87,15 @@ async function playQuery(
           result.type === 'playlist'
             ? { content: fleetPlayAddedText(result), ...cardPayload }
             : cardPayload;
-        return isSlash ? source.editReply(replyPayload) : source.reply(replyPayload);
+        const sent = isSlash ? await source.editReply(replyPayload) : await source.reply(replyPayload);
+        if (sent?.id) {
+          registerFleetPlayReply(source.guild.id, result.workerId, sent);
+          void syncFleetPlayReplyCard(source.client, source.guild.id, result.workerId, {
+            player: result.workerId === '0' ? getPlayer(source.client, source.guild.id) : undefined,
+            forceImage: true,
+          }).catch(() => null);
+        }
+        return sent;
       }
 
       const payload = buildSimpleReply(fleetPlayAddedText(result), false);

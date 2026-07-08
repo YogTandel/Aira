@@ -30,6 +30,11 @@ import {
 } from '@/music/fleet/managerFleetControl';
 import { syncFleetPlayingUi, syncFleetPanelIdle, resetFleetPlayingUi } from '@/music/fleet/syncFleetPlayingUi';
 import { endFleetVoiceChannelCard, markFleetVcCardActive, markFleetVcCardFinalized } from '@/music/fleet/fleetVcCard';
+import {
+  endFleetPlayReplyCard,
+  markFleetPlayReplyActive,
+  syncFleetPlayReplyCard,
+} from '@/music/fleet/fleetPlayReply';
 import { buildIdleFleetSlot } from '@/music/fleet/workerState';
 import { updateFleetSlot } from '@/music/fleet/state';
 import { publishFleetEvent } from '@/music/fleet/publish';
@@ -64,6 +69,7 @@ export function registerMusicEvents(client: any) {
 
     if (isManagerBot() && isFleetMode()) {
       void syncFleetPlayingUi(client, player.guildId, { player }).catch(() => null);
+      void syncFleetPlayReplyCard(client, player.guildId, '0', { player }).catch(() => null);
     }
   });
 
@@ -72,6 +78,7 @@ export function registerMusicEvents(client: any) {
       stopNowPlayingUpdater(player);
       player.queueEndedByUser = undefined;
       markFleetVcCardActive(player);
+      markFleetPlayReplyActive(player.guildId, '0');
 
       rememberCurrentTrack(player, track);
       await syncPlayerAudioState(player);
@@ -110,6 +117,10 @@ export function registerMusicEvents(client: any) {
 
       if (isManagerBot() && isFleetMode()) {
         await publishManagerFleetState(client, player.guildId);
+        void syncFleetPlayReplyCard(client, player.guildId, '0', {
+          player,
+          forceImage: true,
+        }).catch(() => null);
       }
 
       if (isManagerBot() && isFleetMode() && guildHasPanel) {
@@ -234,6 +245,7 @@ export function registerMusicEvents(client: any) {
         });
         resetFleetPlayingUi(player.guildId, player);
         await endFleetVoiceChannelCard(player, '0').catch(() => null);
+        await endFleetPlayReplyCard(player.guildId, '0', player).catch(() => null);
         await syncFleetPanelIdle(client, player.guildId, '0');
       }
 

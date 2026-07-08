@@ -9,6 +9,7 @@ import { fleetEvtPattern, fleetEvtChannel } from '@/music/fleet/protocol';
 import { resolveFleetResult } from '@/music/fleet/publish';
 import { updateFleetSlot, markStaleSlotsIdle, getFleetState } from '@/music/fleet/state';
 import { syncFleetPanelFromSlot } from '@/music/fleet/syncFleetPlayingUi';
+import { endFleetPlayReplyCard, syncFleetPlayReplyCard } from '@/music/fleet/fleetPlayReply';
 import { resetFleetSlotPanelUi } from '@/music/fleet/fleetUiSync';
 import { clearFleetCardCache } from '@/music/fleet/fleetCardCache';
 import { publishManagerFleetState } from '@/music/fleet/managerFleetControl';
@@ -30,6 +31,11 @@ async function handleFleetEvent(client: any, event: FleetEvent) {
     if (isIdle) {
       resetFleetSlotPanelUi(event.guildId, event.slot.workerId);
       clearFleetCardCache(event.guildId, event.slot.workerId);
+      await endFleetPlayReplyCard(event.guildId, event.slot.workerId).catch(() => null);
+    } else {
+      void syncFleetPlayReplyCard(client, event.guildId, event.slot.workerId, {
+        slot: event.slot,
+      }).catch(() => null);
     }
 
     await syncFleetPanelFromSlot(client, event.guildId, event.slot, {
