@@ -1,4 +1,5 @@
 import { fetchJson, fetchText, normalizeTarget } from '@/social/notify/fetchers/http';
+import { splitEmbedText } from '@/social/notify/format';
 import type { FetchResult, NotifyContent } from '@/social/notify/types';
 import { socialNotifyConfig } from '@/social/embed/config';
 import type { CreatorSuggestion } from '@/social/notify/search/types';
@@ -15,8 +16,10 @@ async function fetchXViaApi(target: string): Promise<FetchResult> {
   const token = socialNotifyConfig.xBearerToken;
   const auth = { Authorization: `Bearer ${token}` };
 
-  const userRes = await fetchJson<{ data?: { id: string; name?: string } }>(
-    `https://api.twitter.com/2/users/by/username/${encodeURIComponent(target)}`,
+  const userRes = await fetchJson<{
+    data?: { id: string; name?: string; profile_image_url?: string };
+  }>(
+    `https://api.twitter.com/2/users/by/username/${encodeURIComponent(target)}?user.fields=profile_image_url`,
     { headers: auth },
   );
 
@@ -31,16 +34,20 @@ async function fetchXViaApi(target: string): Promise<FetchResult> {
   const tweet = tweetsRes.data?.[0];
   if (!tweet) return { contents: [], live: false };
 
+  const displayName = userRes.data?.name ?? `@${target}`;
+  const text = splitEmbedText(tweet.text);
+
   const contents: NotifyContent[] = [
     {
       kind: 'tweet',
       platform: 'x',
       target,
       contentId: tweet.id,
-      title: `@${target} posted`,
-      description: tweet.text,
+      title: text.title || `${displayName} posted`,
+      description: text.description,
       originalUrl: `https://x.com/${target}/status/${tweet.id}`,
-      authorName: userRes.data?.name ?? `@${target}`,
+      authorName: displayName,
+      authorIconUrl: userRes.data?.profile_image_url,
     },
   ];
 
@@ -70,17 +77,20 @@ export async function fetchX(username: string): Promise<FetchResult> {
 
   if (!tweet.id_str) return { contents: [], live: false };
 
+  const displayName = tweet.user?.name ?? `@${target}`;
+  const text = splitEmbedText(tweet.text ?? '');
+
   const contents: NotifyContent[] = [
     {
       kind: 'tweet',
       platform: 'x',
       target,
       contentId: tweet.id_str,
-      title: `@${target} posted`,
-      description: tweet.text,
+      title: text.title || `${displayName} posted`,
+      description: text.description,
       originalUrl: `https://x.com/${target}/status/${tweet.id_str}`,
       thumbnailUrl: tweet.entities?.media?.[0]?.media_url_https,
-      authorName: tweet.user?.name ?? `@${target}`,
+      authorName: displayName,
       authorIconUrl: tweet.user?.profile_image_url_https,
     },
   ];

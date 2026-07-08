@@ -22,16 +22,18 @@ export async function fetchKick(slug: string): Promise<FetchResult> {
   const live = data.livestream;
   if (!live) return { contents: [], live: false };
 
+  const authorName = data.user?.username ?? target;
+
   const contents: NotifyContent[] = [
     {
       kind: 'live',
       platform: 'kick',
       target,
       contentId: String(live.id),
-      title: live.session_title || `${target} is live`,
+      title: live.session_title || `${authorName} is live`,
       originalUrl: `https://kick.com/${target}`,
       thumbnailUrl: live.thumbnail?.src,
-      authorName: data.user?.username ?? target,
+      authorName,
       authorIconUrl: data.user?.profile_pic,
       isLive: true,
     },

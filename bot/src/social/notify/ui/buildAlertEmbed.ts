@@ -27,6 +27,23 @@ function liveDescription(content: NotifyContent): string {
   }
 }
 
+function authorUrl(content: NotifyContent): string {
+  switch (content.platform) {
+    case 'youtube':
+      return `https://www.youtube.com/channel/${content.target}`;
+    case 'twitch':
+      return `https://twitch.tv/${content.target}`;
+    case 'kick':
+      return `https://kick.com/${content.target}`;
+    case 'x':
+      return `https://x.com/${content.target}`;
+    case 'instagram':
+      return `https://www.instagram.com/${content.target}/`;
+    default:
+      return content.originalUrl;
+  }
+}
+
 export function buildAlertPayload(content: NotifyContent) {
   const fixed = fixedUrlFor(content.originalUrl);
   const color = platformColors[content.platform === 'x' ? 'x' : content.platform];
@@ -50,7 +67,7 @@ export function buildAlertPayload(content: NotifyContent) {
   if (content.authorName) {
     embed.setAuthor({
       name: content.authorName,
-      url: content.originalUrl,
+      url: authorUrl(content),
       iconURL: content.authorIconUrl,
     });
   }

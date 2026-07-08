@@ -16,18 +16,23 @@ type TwitchStream = {
 export async function fetchTwitch(login: string): Promise<FetchResult> {
   const userLogin = normalizeTarget(login);
   const token = await getTwitchToken();
+  const headers = {
+    'Client-Id': socialNotifyConfig.twitchClientId,
+    Authorization: `Bearer ${token}`,
+  };
 
-  const data = await fetchJson<{ data: TwitchStream[] }>(
-    `https://api.twitch.tv/helix/streams?user_login=${encodeURIComponent(userLogin)}`,
-    {
-      headers: {
-        'Client-Id': socialNotifyConfig.twitchClientId,
-        Authorization: `Bearer ${token}`,
-      },
-    },
-  );
+  const [streamRes, userRes] = await Promise.all([
+    fetchJson<{ data: TwitchStream[] }>(
+      `https://api.twitch.tv/helix/streams?user_login=${encodeURIComponent(userLogin)}`,
+      { headers },
+    ),
+    fetchJson<{ data?: { profile_image_url?: string }[] }>(
+      `https://api.twitch.tv/helix/users?login=${encodeURIComponent(userLogin)}`,
+      { headers },
+    ),
+  ]);
 
-  const stream = data.data?.[0];
+  const stream = streamRes.data?.[0];
   if (!stream) return { contents: [], live: false };
 
   const thumb = stream.thumbnail_url
@@ -44,6 +49,7 @@ export async function fetchTwitch(login: string): Promise<FetchResult> {
       originalUrl: `https://twitch.tv/${userLogin}`,
       thumbnailUrl: thumb,
       authorName: stream.user_name,
+      authorIconUrl: userRes.data?.[0]?.profile_image_url,
       isLive: true,
     },
   ];

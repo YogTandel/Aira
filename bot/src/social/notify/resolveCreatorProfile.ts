@@ -1,7 +1,8 @@
 import { socialNotifyConfig } from '@/social/embed/config';
 import type { NotifyPlatform } from '@/social/notify/db';
-import { fetchJson } from '@/social/notify/fetchers/http';
+import { fetchJson, fetchText } from '@/social/notify/fetchers/http';
 import { getTwitchToken } from '@/social/notify/fetchers/twitchAuth';
+import { unescapeJsonString } from '@/social/notify/format';
 
 export type CreatorProfile = {
   name: string;
@@ -146,7 +147,7 @@ async function resolveXProfiles(targets: string[]): Promise<Map<string, CreatorP
       try {
         const data = await fetchJson<{
           data?: { username: string; name: string; profile_image_url?: string };
-        }>(`https://api.twitter.com/2/users/by/username/${encodeURIComponent(key)}`, {
+        }>(`https://api.twitter.com/2/users/by/username/${encodeURIComponent(key)}?user.fields=profile_image_url`, {
           headers: { Authorization: `Bearer ${socialNotifyConfig.xBearerToken}` },
         });
 
@@ -168,16 +169,44 @@ async function resolveXProfiles(targets: string[]): Promise<Map<string, CreatorP
   return map;
 }
 
-function resolveInstagramProfiles(targets: string[]): Map<string, CreatorProfile> {
+async function resolveInstagramProfilesFromWeb(
+  targets: string[],
+): Promise<Map<string, CreatorProfile>> {
   const map = new Map<string, CreatorProfile>();
-  for (const target of targets) {
-    const key = target.toLowerCase();
-    map.set(key, {
-      name: `@${key}`,
-      iconUrl: FALLBACK_ICON,
-      subtitle: 'Instagram',
-    });
-  }
+
+  await Promise.all(
+    targets.map(async (target) => {
+      const key = target.toLowerCase();
+      try {
+        const profileUrl = `https://www.instagram.com/${encodeURIComponent(key)}/`;
+        const fetchUrl = socialNotifyConfig.instagramProxyUrl
+          ? `${socialNotifyConfig.instagramProxyUrl.replace(/\/$/, '')}/${encodeURIComponent(key)}`
+          : profileUrl;
+
+        const html = await fetchText(fetchUrl, {
+          headers: { Accept: 'text/html', 'Accept-Language': 'en-US,en;q=0.9' },
+        });
+
+        const fullName = html.match(/"full_name":"([^"]*)"/)?.[1];
+        const profilePic =
+          html.match(/"profile_pic_url_hd":"([^"]+)"/)?.[1] ??
+          html.match(/"profile_pic_url":"([^"]+)"/)?.[1];
+
+        map.set(key, {
+          name: fullName ? unescapeJsonString(fullName) : `@${key}`,
+          iconUrl: profilePic ? unescapeJsonString(profilePic) : FALLBACK_ICON,
+          subtitle: `@${key}`,
+        });
+      } catch {
+        map.set(key, {
+          name: `@${key}`,
+          iconUrl: FALLBACK_ICON,
+          subtitle: 'Instagram',
+        });
+      }
+    }),
+  );
+
   return map;
 }
 
@@ -198,7 +227,7 @@ export async function resolveCreatorProfiles(
     case 'x':
       return resolveXProfiles(unique);
     case 'instagram':
-      return resolveInstagramProfiles(unique);
+      return resolveInstagramProfilesFromWeb(unique);
     default:
       return new Map(unique.map((t) => [t, fallbackProfile(t)]));
   }

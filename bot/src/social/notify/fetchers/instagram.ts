@@ -1,5 +1,6 @@
 import { socialNotifyConfig } from '@/social/embed/config';
 import { fetchText, normalizeTarget } from '@/social/notify/fetchers/http';
+import { splitEmbedText, unescapeJsonString } from '@/social/notify/format';
 import type { FetchResult, NotifyContent } from '@/social/notify/types';
 import type { CreatorSuggestion } from '@/social/notify/search/types';
 import { truncateChoice } from '@/social/notify/search/types';
@@ -34,9 +35,17 @@ export async function fetchInstagram(username: string): Promise<FetchResult> {
     html.match(/"display_url":"([^"]+)"/)?.[1]?.replace(/\\u0026/g, '&') ??
     html.match(/property="og:image" content="([^"]+)"/)?.[1];
 
-  const caption =
-    html.match(/"edge_media_to_caption"[^}]*"text":"([^"]*)"/)?.[1]?.replace(/\\n/g, '\n') ??
+  const rawCaption =
+    html.match(/"edge_media_to_caption"[^}]*"text":"([^"]*)"/)?.[1] ??
     html.match(/property="og:description" content="([^"]+)"/)?.[1];
+  const caption = rawCaption ? unescapeJsonString(rawCaption) : undefined;
+
+  const fullName = html.match(/"full_name":"([^"]*)"/)?.[1];
+  const displayName = fullName ? unescapeJsonString(fullName) : `@${target}`;
+  const profilePic =
+    html.match(/"profile_pic_url_hd":"([^"]+)"/)?.[1] ??
+    html.match(/"profile_pic_url":"([^"]+)"/)?.[1];
+  const text = caption ? splitEmbedText(caption) : { title: `New post from ${displayName}` };
 
   const contents: NotifyContent[] = [
     {
@@ -44,11 +53,12 @@ export async function fetchInstagram(username: string): Promise<FetchResult> {
       platform: 'instagram',
       target,
       contentId: shortcode,
-      title: `@${target} posted`,
-      description: caption,
+      title: text.title,
+      description: text.description,
       originalUrl,
-      thumbnailUrl: thumb,
-      authorName: `@${target}`,
+      thumbnailUrl: thumb ? unescapeJsonString(thumb) : undefined,
+      authorName: displayName,
+      authorIconUrl: profilePic ? unescapeJsonString(profilePic) : undefined,
     },
   ];
 
