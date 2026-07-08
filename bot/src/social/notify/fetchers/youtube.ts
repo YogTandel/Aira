@@ -133,13 +133,50 @@ function decodeXml(value: string) {
     .replace(/&#39;/g, "'");
 }
 
+type YoutubeChannelInfo = {
+  name: string;
+  iconUrl?: string;
+};
+
+async function fetchYoutubeChannelInfo(channelId: string): Promise<YoutubeChannelInfo> {
+  if (!socialNotifyConfig.youtubeApiKey) {
+    return { name: channelId };
+  }
+
+  try {
+    const data = await fetchJson<{
+      items?: {
+        snippet?: {
+          title?: string;
+          thumbnails?: { default?: { url?: string } };
+        };
+      }[];
+    }>(
+      `https://www.googleapis.com/youtube/v3/channels?part=snippet&id=${channelId}&key=${socialNotifyConfig.youtubeApiKey}`,
+    );
+
+    const snippet = data.items?.[0]?.snippet;
+    if (snippet?.title) {
+      return {
+        name: snippet.title,
+        iconUrl: snippet.thumbnails?.default?.url,
+      };
+    }
+  } catch {
+    // fall through to channel ID
+  }
+
+  return { name: channelId };
+}
+
 export async function fetchYoutube(target: string): Promise<FetchResult> {
   const channelId = await resolveYoutubeChannelId(target);
   if (!channelId) throw new Error('Could not resolve YouTube channel');
 
-  const xml = await fetchText(
-    `https://www.youtube.com/feeds/videos.xml?channel_id=${channelId}`,
-  );
+  const [xml, channel] = await Promise.all([
+    fetchText(`https://www.youtube.com/feeds/videos.xml?channel_id=${channelId}`),
+    fetchYoutubeChannelInfo(channelId),
+  ]);
 
   const latest = parseRssEntry(xml, 0);
   if (!latest) return { contents: [], live: false };
@@ -160,7 +197,8 @@ export async function fetchYoutube(target: string): Promise<FetchResult> {
       title: latest.title,
       originalUrl: latest.link,
       thumbnailUrl: `https://i.ytimg.com/vi/${latest.id}/hqdefault.jpg`,
-      authorName: target,
+      authorName: channel.name,
+      authorIconUrl: channel.iconUrl,
       isLive: true,
     });
   } else {
@@ -172,7 +210,8 @@ export async function fetchYoutube(target: string): Promise<FetchResult> {
       title: latest.title,
       originalUrl: latest.link,
       thumbnailUrl: `https://i.ytimg.com/vi/${latest.id}/hqdefault.jpg`,
-      authorName: target,
+      authorName: channel.name,
+      authorIconUrl: channel.iconUrl,
     });
   }
 
