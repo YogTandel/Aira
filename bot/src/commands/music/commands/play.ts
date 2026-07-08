@@ -7,7 +7,39 @@ import { playErrorText, playMusicFromMember } from '@/music/playMusic';
 import { getConnectedLavalinkNodes } from '@/music/riffyClient';
 import { waitForMusicBoot } from '@/music/recovery';
 import { isUnknownInteractionError } from '@/music/slashRespond';
+import {
+  buildFleetPlayReplyPayload,
+  buildFleetVcCardPayload,
+} from '@/music/fleet/renderFleetCard';
+import type { WorkerId } from '@/music/fleet/types';
+import { getPlayer } from '@/music/utils';
 import { logger } from '@/utils/logger';
+
+async function buildFleetPlayChannelReply(
+  client: any,
+  guildId: string,
+  workerId: WorkerId,
+) {
+  const player = workerId === '0' ? getPlayer(client, guildId) : undefined;
+  if (player) {
+    return buildFleetVcCardPayload(client, guildId, workerId, player);
+  }
+
+  let payload = await buildFleetPlayReplyPayload(client, guildId, workerId);
+  if (!payload && workerId !== '0') {
+    await new Promise((resolve) => setTimeout(resolve, 800));
+    payload = await buildFleetPlayReplyPayload(client, guildId, workerId);
+  }
+  return payload;
+}
+
+function fleetPlayAddedText(result: { type: string; title?: string; count?: number; workerId?: WorkerId }) {
+  const label = result.workerId === '0' ? 'Main Aira' : `Player ${result.workerId}`;
+  if (result.type === 'playlist') {
+    return `${icons.music} Added **${result.count}** track${result.count === 1 ? '' : 's'}${result.title ? ` from **${result.title}**` : ''} on ${label}.`;
+  }
+  return `${icons.music} Added **${result.title}** to the queue on ${label}.`;
+}
 
 async function playQuery(
   source: any,
@@ -43,14 +75,21 @@ async function playQuery(
     }
 
     if (isManagerBot() && isFleetMode() && result.workerId) {
-      let message: string;
-      if (result.type === 'playlist') {
-        message = `${icons.music} Added **${result.count}** track${result.count === 1 ? '' : 's'}${result.title ? ` from **${result.title}**` : ''} on ${result.workerId === '0' ? 'Main Aira' : `Player ${result.workerId}`}.`;
-      } else {
-        message = `${icons.music} Added **${result.title}** to the queue on ${result.workerId === '0' ? 'Main Aira' : `Player ${result.workerId}`}.`;
+      const cardPayload = await buildFleetPlayChannelReply(
+        source.client,
+        source.guild.id,
+        result.workerId,
+      );
+
+      if (cardPayload) {
+        const replyPayload =
+          result.type === 'playlist'
+            ? { content: fleetPlayAddedText(result), ...cardPayload }
+            : cardPayload;
+        return isSlash ? source.editReply(replyPayload) : source.reply(replyPayload);
       }
 
-      const payload = buildSimpleReply(message, false);
+      const payload = buildSimpleReply(fleetPlayAddedText(result), false);
       return isSlash ? source.editReply(payload) : source.reply(payload);
     }
 
