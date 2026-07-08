@@ -23,6 +23,7 @@ export const HELP_CATEGORY_LINES = [
   `${icons.kick} **: Kick**`,
   `${icons.x} **: X**`,
   `${icons.instagram} **: Instagram**`,
+  `${icons.youtube} **: Social**`,
   `${icons.rank} **: Rank**`,
   `${icons.minecraft} **: Minecraft**`,
   `${icons.valorant} **: Valorant**`,
@@ -166,6 +167,12 @@ export const HELP_SELECT_OPTIONS = [
     value: 'instagram',
     description: 'Show all Instagram integration commands',
     emoji: { id: '1524418713149898823', name: 'instagram' },
+  },
+  {
+    label: 'Social',
+    value: 'social',
+    description: 'All social embed & notification commands',
+    emoji: { id: '1496479436156047553', name: 'youtube' },
   },
   {
     label: 'Rank',

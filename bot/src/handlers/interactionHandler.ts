@@ -247,6 +247,7 @@ async function handleSelectMenuInteraction(interaction: any) {
       Kick: 'kick',
       X: 'x',
       Instagram: 'instagram',
+      Social: 'social',
       Rank: 'rank',
       Minecraft: 'minecraft',
       Valorant: 'valorant',

@@ -165,7 +165,7 @@ export function buildPlatformCommand(config: PlatformConfig) {
         )
         .addChannelOption((opt) =>
           opt
-            .setName('channel')
+            .setName('alert_channel')
             .setDescription('Alert channel (defaults to current channel)'),
         ),
     )
@@ -217,7 +217,7 @@ export function buildPlatformCommand(config: PlatformConfig) {
 
     if (sub === 'subscribe') {
       const channel =
-        interaction.options.getChannel('channel') ?? interaction.channel;
+        interaction.options.getChannel('alert_channel') ?? interaction.channel;
       if (!channel || !('id' in channel)) {
         return interaction.reply(buildSimpleReply(`${icons.cross} Invalid channel.`, true));
       }

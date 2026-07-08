@@ -44,6 +44,8 @@ function buildHelpContent() {
     '> Use `/socialembed fix url:<link>` to fix a link manually.',
     '> Admins: `/socialembed toggle` to enable/disable in this server.',
     '',
+    '> See `/social` for all social commands.',
+    '',
     '> Prefix: `socialembed fix <url>` · `socialembed toggle`',
   ].join('\n');
 }
