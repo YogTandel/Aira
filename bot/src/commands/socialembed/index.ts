@@ -9,7 +9,7 @@ import {
 import { setEmbedEnabled, isEmbedEnabledForGuild } from '@/social/embed/db';
 import { renderFixedLinkContent } from '@/social/embed/render';
 import { rewriteUrl } from '@/social/embed/rewrite';
-import { buildSimpleReply } from '@/ui/SimpleUI';
+import { buildPrefixMentionReply, buildSimpleReply } from '@/ui/SimpleUI';
 import { icons } from '@/utils/icons';
 
 export const aliases = ['socialembed', 'fixlink', 'embedfix'];
@@ -32,21 +32,25 @@ export const data = new SlashCommandBuilder()
     sub.setName('toggle').setDescription('Enable or disable automatic link fixing in this server'),
   );
 
+function buildHelpContent() {
+  return [
+    `${icons.youtube} **Social Embed Fixer**`,
+    '',
+    '> Automatically rewrites social links so Discord shows rich previews.',
+    '',
+    '**Supported:** YouTube, Twitch, X/Twitter, Kick, Instagram',
+    '',
+    '> Add `fxignore` to your message to skip auto-fix.',
+    '> Use `/socialembed fix url:<link>` to fix a link manually.',
+    '> Admins: `/socialembed toggle` to enable/disable in this server.',
+    '',
+    '> Prefix: `socialembed fix <url>` · `socialembed toggle`',
+  ].join('\n');
+}
+
 function buildHelpUI() {
   const container = new ContainerBuilder().addTextDisplayComponents(
-    new TextDisplayBuilder().setContent(
-      [
-        `${icons.youtube} **Social Embed Fixer**`,
-        '',
-        '> Automatically rewrites social links so Discord shows rich previews.',
-        '',
-        '**Supported:** YouTube, Twitch, X/Twitter, Kick, Instagram',
-        '',
-        `> Add \`fxignore\` to your message to skip auto-fix.`,
-        `> Use \`/socialembed fix url:<link>\` to fix a link manually.`,
-        `> Admins: \`/socialembed toggle\` to enable/disable in this server.`,
-      ].join('\n'),
-    ),
+    new TextDisplayBuilder().setContent(buildHelpContent()),
   );
 
   return {
@@ -113,15 +117,22 @@ export async function executePrefix(message: any, args: string[]) {
   const sub = args[0]?.toLowerCase() ?? 'help';
 
   if (sub === 'help') {
-    return message.reply(buildHelpUI());
+    return message.reply(buildPrefixMentionReply(message.author, buildHelpContent()));
   }
 
   if (sub === 'toggle') {
-    if (!message.guild) return;
+    if (!message.guild) {
+      return message.reply(
+        buildPrefixMentionReply(message.author, `${icons.cross} Use this in a server.`),
+      );
+    }
     const member = message.member;
     if (!member?.permissions?.has(PermissionFlagsBits.ManageGuild)) {
       return message.reply(
-        buildSimpleReply(`${icons.cross} You need Manage Server to use this.`, true),
+        buildPrefixMentionReply(
+          message.author,
+          `${icons.cross} You need **Manage Server** to use this.`,
+        ),
       );
     }
     const { isEmbedEnabledForGuild, setEmbedEnabled: setEnabled } = await import(
@@ -130,24 +141,27 @@ export async function executePrefix(message: any, args: string[]) {
     const currently = await isEmbedEnabledForGuild(message.guild.id);
     await setEnabled(message.guild.id, !currently);
     return message.reply(
-      buildSimpleReply(
+      buildPrefixMentionReply(
+        message.author,
         currently
           ? `${icons.tick} Social embed auto-fix **disabled** for this server.`
           : `${icons.tick} Social embed auto-fix **enabled** for this server.`,
-        true,
       ),
     );
   }
 
   const url = sub === 'fix' ? args[1] : args.find((a) => a.startsWith('http'));
   if (!url) {
-    return message.reply(buildHelpUI());
+    return message.reply(buildPrefixMentionReply(message.author, buildHelpContent()));
   }
 
   const fixed = rewriteUrl(url);
   if (!fixed) {
     return message.reply(
-      buildSimpleReply(`${icons.cross} Unsupported social media URL.`, true),
+      buildPrefixMentionReply(
+        message.author,
+        `${icons.cross} Unsupported social media URL.`,
+      ),
     );
   }
 

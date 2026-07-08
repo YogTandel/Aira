@@ -23,7 +23,7 @@ import {
   normalizeYoutubeTarget,
 } from '@/social/notify/fetchers';
 import { testSubscription } from '@/social/notify/poller';
-import { buildSimpleReply } from '@/ui/SimpleUI';
+import { buildPrefixMentionReply, buildSimpleReply } from '@/ui/SimpleUI';
 import { icons } from '@/utils/icons';
 import { env } from '@/config/env';
 
@@ -92,12 +92,43 @@ function canManage(interaction: any): boolean {
   return member.permissions?.has(PermissionFlagsBits.ManageGuild) ?? false;
 }
 
-function buildListUI(platform: PlatformConfig, subs: Awaited<ReturnType<typeof listGuildSubscriptions>>) {
-  const filtered = subs.filter((s) => s.platform === platform.platform && s.enabled);
-  const lines = [
-    `${icons.youtube} **${platform.label} subscriptions**`,
+function canManageMessage(message: any): boolean {
+  if (!message.guild) return false;
+  if (message.guild.ownerId === message.author.id) return true;
+  if (env.DEVS_IDS.includes(message.author.id)) return true;
+  return message.member?.permissions?.has(PermissionFlagsBits.ManageGuild) ?? false;
+}
+
+function platformIcon(config: PlatformConfig): string {
+  const map: Record<NotifyPlatform, string> = {
+    youtube: icons.youtube,
+    twitch: icons.twitch,
+    kick: icons.kick,
+    x: icons.x,
+    instagram: icons.instagram,
+  };
+  return map[config.platform];
+}
+
+function buildPrefixHelp(config: PlatformConfig): string {
+  return [
+    `${platformIcon(config)} **${config.label} notifications**`,
     '',
-  ];
+    `> \`/${config.commandName} subscribe\` — track a creator`,
+    `> \`/${config.commandName} list\` — view subscriptions`,
+    `> \`/${config.commandName} unsubscribe\` — remove one`,
+    `> \`/${config.commandName} test\` — send a test alert`,
+    '',
+    `> Prefix: \`${config.commandName} list\` · \`${config.commandName} subscribe <target>\``,
+  ].join('\n');
+}
+
+function buildListContent(
+  platform: PlatformConfig,
+  subs: Awaited<ReturnType<typeof listGuildSubscriptions>>,
+): string {
+  const filtered = subs.filter((s) => s.platform === platform.platform && s.enabled);
+  const lines = [`${platformIcon(platform)} **${platform.label} subscriptions**`, ''];
 
   if (!filtered.length) {
     lines.push('> No active subscriptions in this server.');
@@ -107,8 +138,12 @@ function buildListUI(platform: PlatformConfig, subs: Awaited<ReturnType<typeof l
     }
   }
 
+  return lines.join('\n');
+}
+
+function buildListUI(platform: PlatformConfig, subs: Awaited<ReturnType<typeof listGuildSubscriptions>>) {
   const container = new ContainerBuilder().addTextDisplayComponents(
-    new TextDisplayBuilder().setContent(lines.join('\n')),
+    new TextDisplayBuilder().setContent(buildListContent(platform, subs)),
   );
 
   return { components: [container], flags: MessageFlags.IsComponentsV2 };
@@ -292,9 +327,170 @@ export function buildPlatformCommand(config: PlatformConfig) {
     return interaction.reply(buildSimpleReply(`${icons.cross} Unknown subcommand.`, true));
   }
 
+  async function executePrefix(message: any, args: string[]) {
+    if (!message.guild) {
+      return message.reply(
+        buildPrefixMentionReply(message.author, `${icons.cross} Use this in a server.`),
+      );
+    }
+
+    const sub = args[0]?.toLowerCase();
+    const targetRaw = args.slice(1).join(' ').trim();
+
+    if (!sub || sub === 'help') {
+      return message.reply(
+        buildPrefixMentionReply(message.author, buildPrefixHelp(config)),
+      );
+    }
+
+    if (sub === 'list') {
+      const subs = await listGuildSubscriptions(message.guild.id);
+      return message.reply(
+        buildPrefixMentionReply(message.author, buildListContent(config, subs)),
+      );
+    }
+
+    if (!canManageMessage(message)) {
+      return message.reply(
+        buildPrefixMentionReply(
+          message.author,
+          `${icons.cross} You need **Manage Server** for this.`,
+        ),
+      );
+    }
+
+    if (!targetRaw) {
+      return message.reply(
+        buildPrefixMentionReply(
+          message.author,
+          `${icons.cross} Missing ${config.targetOption}. Example: \`${config.commandName} ${sub} @creator\``,
+        ),
+      );
+    }
+
+    if (sub === 'subscribe') {
+      const count = await countGuildSubscriptions(message.guild.id);
+      if (!canAddMore(message.guild.id, count)) {
+        return message.reply(
+          buildPrefixMentionReply(
+            message.author,
+            `${icons.cross} Subscription limit reached for this server.`,
+          ),
+        );
+      }
+
+      let target: string;
+      try {
+        target = await Promise.resolve(config.normalize(targetRaw));
+      } catch (err) {
+        return message.reply(
+          buildPrefixMentionReply(message.author, `${icons.cross} ${(err as Error).message}`),
+        );
+      }
+
+      try {
+        await fetchPlatformContent(config.platform, target);
+      } catch (err) {
+        return message.reply(
+          buildPrefixMentionReply(
+            message.author,
+            `${icons.cross} Could not verify ${config.label} target: ${(err as Error).message}`,
+          ),
+        );
+      }
+
+      await addSubscription({
+        guildId: message.guild.id,
+        channelId: message.channel.id,
+        platform: config.platform,
+        target,
+        createdBy: message.author.id,
+      });
+
+      return message.reply(
+        buildPrefixMentionReply(
+          message.author,
+          `${icons.tick} Subscribed <#${message.channel.id}> to **${config.label}** \`${target}\`.`,
+        ),
+      );
+    }
+
+    if (sub === 'unsubscribe') {
+      let target: string;
+      try {
+        target = await Promise.resolve(config.normalize(targetRaw));
+      } catch {
+        target = targetRaw.toLowerCase();
+      }
+
+      const removed = await removeSubscription(
+        message.guild.id,
+        config.platform,
+        target,
+        message.channel.id,
+      );
+
+      return message.reply(
+        buildPrefixMentionReply(
+          message.author,
+          removed
+            ? `${icons.tick} Unsubscribed **${config.label}** \`${target}\`.`
+            : `${icons.cross} No matching subscription found.`,
+        ),
+      );
+    }
+
+    if (sub === 'test') {
+      let target: string;
+      try {
+        target = await Promise.resolve(config.normalize(targetRaw));
+      } catch (err) {
+        return message.reply(
+          buildPrefixMentionReply(message.author, `${icons.cross} ${(err as Error).message}`),
+        );
+      }
+
+      const subs = await listGuildSubscriptions(message.guild.id);
+      const match = subs.find(
+        (s) => s.platform === config.platform && s.target === target && s.enabled,
+      );
+
+      if (!match) {
+        return message.reply(
+          buildPrefixMentionReply(
+            message.author,
+            `${icons.cross} Subscribe first, then run test.`,
+          ),
+        );
+      }
+
+      try {
+        await testSubscription(message.client, match);
+        return message.reply(
+          buildPrefixMentionReply(
+            message.author,
+            `${icons.tick} Test alert sent to <#${match.channelId}>.`,
+          ),
+        );
+      } catch (err) {
+        return message.reply(
+          buildPrefixMentionReply(message.author, `${icons.cross} ${(err as Error).message}`),
+        );
+      }
+    }
+
+    return message.reply(
+      buildPrefixMentionReply(
+        message.author,
+        `${icons.cross} Unknown subcommand. Try \`${config.commandName} help\`.`,
+      ),
+    );
+  }
+
   return {
     data,
     execute,
+    executePrefix,
     aliases: config.aliases,
   };
 }

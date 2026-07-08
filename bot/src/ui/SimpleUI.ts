@@ -7,6 +7,20 @@ export function buildSimpleUI(content: string) {
   );
 }
 
+/** Prefix reply with a proper user mention (Components V2) */
+export function buildPrefixMentionReply(user: { id: string }, content: string) {
+  return {
+    components: [buildSimpleUI(`<@${user.id}>\n${content}`)],
+    flags: MessageFlags.IsComponentsV2,
+    allowedMentions: { users: [user.id] },
+  };
+}
+
+/** Prefix error reply mentioning the user */
+export function buildPrefixErrorReply(user: { id: string }, message: string) {
+  return buildPrefixMentionReply(user, message);
+}
+
 /** Wrap a container as a full interaction/message payload */
 export function wrapV2(container: ContainerBuilder, ephemeral = false) {
   return {
