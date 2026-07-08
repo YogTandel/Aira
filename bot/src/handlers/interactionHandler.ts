@@ -46,6 +46,7 @@ import {
   handleLoggerStringSelect,
 } from '@/logger/handlers/interactions';
 import { buildCategoryCommandListUI } from '@/commands/help/utils/helpCategoryHandler';
+import { handleSocialNotifyButton } from '@/handlers/socialNotifyButtons';
 import { Client, ContainerBuilder, MessageFlags, TextDisplayBuilder } from 'discord.js';
 import { buildSimpleReply } from '@/ui/SimpleUI';
 import { handleAntinukeCategory } from '@/commands/security/antinuke/utils/handleAntinukeCategory';
@@ -103,6 +104,8 @@ async function handleButtonInteraction(interaction: any) {
   if (await handleTicketButton(interaction)) return true;
 
   if (await handleLoggerButton(interaction)) return true;
+
+  if (await handleSocialNotifyButton(interaction)) return true;
 
   // ── Help buttons ────────────────────────────────────────────────────────
   if (id === 'help_close') {

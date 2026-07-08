@@ -49,26 +49,27 @@ export async function searchKickChannels(
 
   try {
     const data = await fetchJson<
-      | { slug?: string; user?: { username?: string } }[]
-      | { data?: { slug?: string; user?: { username?: string } }[] }
+      | { slug?: string; user?: { username?: string; profile_pic?: string } }[]
+      | { data?: { slug?: string; user?: { username?: string; profile_pic?: string } }[] }
     >(
       `https://kick.com/api/v2/channels/search?searchedValue=${encodeURIComponent(trimmed)}`,
     );
 
     const list = Array.isArray(data) ? data : (data.data ?? []);
 
-    return list
-      .slice(0, limit)
-      .map((channel) => {
-        const slug = channel.slug;
-        const username = channel.user?.username ?? slug;
-        if (!slug) return null;
-        return {
-          name: truncateChoice(String(username)),
-          value: String(slug).slice(0, 100),
-        };
-      })
-      .filter((item): item is CreatorSuggestion => item !== null);
+    const results: CreatorSuggestion[] = [];
+    for (const channel of list.slice(0, limit)) {
+      const slug = channel.slug;
+      const username = channel.user?.username ?? slug;
+      if (!slug) continue;
+      results.push({
+        name: truncateChoice(String(username)),
+        value: String(slug).slice(0, 100),
+        iconUrl: channel.user?.profile_pic,
+        subtitle: `@${slug}`,
+      });
+    }
+    return results;
   } catch {
     const slug = normalizeTarget(trimmed);
     if (/^[\w-]{2,25}$/.test(slug)) {

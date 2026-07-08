@@ -24,6 +24,8 @@ import {
 } from '@/social/notify/fetchers';
 import { testSubscription } from '@/social/notify/poller';
 import { searchCreators } from '@/social/notify/search';
+import { subscribeCreator } from '@/social/notify/subscribeCreator';
+import { buildCreatorPickerUI } from '@/social/notify/ui/buildCreatorPicker';
 import { buildPrefixMentionReply, buildSimpleReply } from '@/ui/SimpleUI';
 import { icons } from '@/utils/icons';
 import { env } from '@/config/env';
@@ -45,7 +47,7 @@ export const PLATFORM_CONFIGS: PlatformConfig[] = [
     commandName: 'youtube',
     label: 'YouTube',
     targetOption: 'channel',
-    targetDescription: 'Search channel name or paste URL/@handle',
+    targetDescription: 'Search name — use /youtube find to see avatars',
     normalize: normalizeYoutubeTarget,
     aliases: ['yt'],
   },
@@ -54,7 +56,7 @@ export const PLATFORM_CONFIGS: PlatformConfig[] = [
     commandName: 'twitch',
     label: 'Twitch',
     targetOption: 'user',
-    targetDescription: 'Search Twitch name or paste URL/@handle',
+    targetDescription: 'Search name — use /twitch find to see avatars',
     normalize: normalizeTwitchTarget,
   },
   {
@@ -62,7 +64,7 @@ export const PLATFORM_CONFIGS: PlatformConfig[] = [
     commandName: 'kicklive',
     label: 'Kick',
     targetOption: 'user',
-    targetDescription: 'Search Kick name or paste URL/@handle',
+    targetDescription: 'Search name — use /kicklive find to see avatars',
     normalize: normalizeKickTarget,
     aliases: ['kickstream'],
   },
@@ -71,7 +73,7 @@ export const PLATFORM_CONFIGS: PlatformConfig[] = [
     commandName: 'x',
     label: 'X',
     targetOption: 'user',
-    targetDescription: 'Search @username or paste profile URL',
+    targetDescription: 'Search @username — use /x find to see avatars',
     normalize: normalizeXTarget,
     aliases: ['twitter'],
   },
@@ -80,7 +82,7 @@ export const PLATFORM_CONFIGS: PlatformConfig[] = [
     commandName: 'instagram',
     label: 'Instagram',
     targetOption: 'user',
-    targetDescription: 'Search @username or paste profile URL',
+    targetDescription: 'Search @username — use /instagram find to see avatars',
     normalize: normalizeInstagramTarget,
     aliases: ['insta', 'ig'],
   },
@@ -116,7 +118,8 @@ function buildPrefixHelp(config: PlatformConfig): string {
   return [
     `${platformIcon(config)} **${config.label} notifications**`,
     '',
-    `> \`/${config.commandName} subscribe\` — search creator name, then pick from list`,
+    `> \`/${config.commandName} find\` — browse creators with profile pictures`,
+    `> \`/${config.commandName} subscribe\` — search name or pick from list`,
     `> \`/${config.commandName} list\` — view subscriptions`,
     `> \`/${config.commandName} unsubscribe\` — remove one`,
     `> \`/${config.commandName} test\` — send a test alert`,
@@ -195,6 +198,18 @@ export function buildPlatformCommand(config: PlatformConfig) {
           .setDescription(`Send a test alert for a ${config.label} subscription`),
         config,
       ),
+    )
+    .addSubcommand((sub) =>
+      sub
+        .setName('find')
+        .setDescription(`Browse ${config.label} creators with profile pictures`)
+        .addStringOption((opt: any) =>
+          opt
+            .setName('query')
+            .setDescription(`Search ${config.label} creator name`)
+            .setRequired(true)
+            .setAutocomplete(true),
+        ),
     );
 
   async function execute(interaction: any) {
@@ -215,7 +230,21 @@ export function buildPlatformCommand(config: PlatformConfig) {
       );
     }
 
-    const rawTarget = interaction.options.getString(config.targetOption, true);
+    const rawTarget =
+      sub === 'find'
+        ? interaction.options.getString('query', true)
+        : interaction.options.getString(config.targetOption, true);
+
+    if (sub === 'find') {
+      const results = await searchCreators(config.platform, rawTarget);
+      if (!results.length) {
+        return interaction.reply(
+          buildSimpleReply(`${icons.cross} No ${config.label} creators found for that search.`, true),
+        );
+      }
+
+      return interaction.reply(buildCreatorPickerUI(config, results));
+    }
 
     if (sub === 'subscribe') {
       const channel =
@@ -234,30 +263,38 @@ export function buildPlatformCommand(config: PlatformConfig) {
       let target: string;
       try {
         target = await Promise.resolve(config.normalize(rawTarget));
-      } catch (err) {
-        return interaction.reply(
-          buildSimpleReply(`${icons.cross} ${(err as Error).message}`, true),
-        );
-      }
+      } catch {
+        const results = await searchCreators(config.platform, rawTarget);
+        if (results.length) {
+          return interaction.reply(
+            buildCreatorPickerUI(
+              config,
+              results,
+              `**Pick a ${config.label} creator**\n> Discord's search dropdown cannot show avatars — choose the right profile below.`,
+            ),
+          );
+        }
 
-      try {
-        await fetchPlatformContent(config.platform, target);
-      } catch (err) {
         return interaction.reply(
           buildSimpleReply(
-            `${icons.cross} Could not verify ${config.label} target: ${(err as Error).message}`,
+            `${icons.cross} Could not find that ${config.label} creator. Try \`/${config.commandName} find\`.`,
             true,
           ),
         );
       }
 
-      await addSubscription({
+      const result = await subscribeCreator({
         guildId: interaction.guild.id,
         channelId: channel.id,
         platform: config.platform,
+        label: config.label,
         target,
         createdBy: interaction.user.id,
       });
+
+      if (!result.ok) {
+        return interaction.reply(buildSimpleReply(`${icons.cross} ${result.message}`, true));
+      }
 
       return interaction.reply(
         buildSimpleReply(
@@ -491,7 +528,7 @@ export function buildPlatformCommand(config: PlatformConfig) {
 
   async function autocomplete(interaction: any) {
     const focused = interaction.options.getFocused(true);
-    if (focused.name !== config.targetOption) {
+    if (focused.name !== config.targetOption && focused.name !== 'query') {
       return interaction.respond([]);
     }
 

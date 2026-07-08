@@ -89,7 +89,12 @@ export async function searchTwitchChannels(
 
   const token = await getTwitchToken();
   const data = await fetchJson<{
-    data?: { broadcaster_login: string; display_name: string }[];
+    data?: {
+      broadcaster_login: string;
+      display_name: string;
+      thumbnail_url?: string;
+      is_live?: boolean;
+    }[];
   }>(
     `https://api.twitch.tv/helix/search/channels?query=${encodeURIComponent(trimmed)}&first=${Math.min(limit, 25)}`,
     {
@@ -103,6 +108,8 @@ export async function searchTwitchChannels(
   return (data.data ?? []).map((channel) => ({
     name: truncateChoice(`${channel.display_name} (@${channel.broadcaster_login})`),
     value: channel.broadcaster_login.slice(0, 100),
+    iconUrl: channel.thumbnail_url?.replace('{width}', '72').replace('{height}', '72'),
+    subtitle: channel.is_live ? 'Live now' : `@${channel.broadcaster_login}`,
   }));
 }
 

@@ -3,6 +3,7 @@ import { fetchJson, fetchText, normalizeTarget } from '@/social/notify/fetchers/
 import type { FetchResult, NotifyContent } from '@/social/notify/types';
 import type { CreatorSuggestion } from '@/social/notify/search/types';
 import { truncateChoice } from '@/social/notify/search/types';
+import { formatAudienceCount } from '@/social/notify/search/format';
 
 const CHANNEL_ID_RE = /^UC[\w-]{22}$/;
 
@@ -16,27 +17,62 @@ export async function searchYoutubeChannels(
   const data = await fetchJson<{
     items?: {
       id?: { channelId?: string };
-      snippet?: { title?: string; customUrl?: string };
+      snippet?: {
+        title?: string;
+        customUrl?: string;
+        thumbnails?: { default?: { url?: string } };
+      };
     }[];
   }>(
     `https://www.googleapis.com/youtube/v3/search?part=snippet&type=channel&q=${encodeURIComponent(trimmed)}&maxResults=${Math.min(limit, 25)}&key=${socialNotifyConfig.youtubeApiKey}`,
   );
 
-  return (data.items ?? [])
-    .map((item) => {
-      const channelId = item.id?.channelId;
-      const title = item.snippet?.title;
-      if (!channelId || !title) return null;
+  const channelIds = (data.items ?? [])
+    .map((item) => item.id?.channelId)
+    .filter((id): id is string => Boolean(id));
 
-      const handle = item.snippet?.customUrl?.replace(/^@/, '');
-      const label = handle ? `${title} (@${handle})` : title;
+  if (!channelIds.length) return [];
 
-      return {
-        name: truncateChoice(label),
-        value: channelId.slice(0, 100),
+  const details = await fetchJson<{
+    items?: {
+      id: string;
+      snippet?: {
+        title?: string;
+        customUrl?: string;
+        thumbnails?: { default?: { url?: string } };
       };
-    })
-    .filter((item): item is CreatorSuggestion => item !== null);
+      statistics?: { subscriberCount?: string };
+    }[];
+  }>(
+    `https://www.googleapis.com/youtube/v3/channels?part=snippet,statistics&id=${channelIds.join(',')}&key=${socialNotifyConfig.youtubeApiKey}`,
+  );
+
+  const detailById = new Map((details.items ?? []).map((item) => [item.id, item]));
+
+  const results: CreatorSuggestion[] = [];
+  for (const channelId of channelIds) {
+    const detail = detailById.get(channelId);
+    const searchItem = data.items?.find((item) => item.id?.channelId === channelId);
+    const title = detail?.snippet?.title ?? searchItem?.snippet?.title;
+    if (!title) continue;
+
+    const handle = detail?.snippet?.customUrl?.replace(/^@/, '');
+    const subs = formatAudienceCount(detail?.statistics?.subscriberCount ?? '');
+    const label = handle ? `${title} (@${handle})` : title;
+    const name = subs ? `${label} · ${subs} subs` : label;
+    const iconUrl =
+      detail?.snippet?.thumbnails?.default?.url ??
+      searchItem?.snippet?.thumbnails?.default?.url;
+
+    results.push({
+      name: truncateChoice(name),
+      value: channelId.slice(0, 100),
+      iconUrl,
+      subtitle: subs ? `${subs} subscribers` : handle ? `@${handle}` : undefined,
+    });
+  }
+
+  return results;
 }
 
 export async function resolveYoutubeChannelId(input: string): Promise<string | null> {

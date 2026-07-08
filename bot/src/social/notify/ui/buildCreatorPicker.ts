@@ -1,0 +1,61 @@
+import {
+  ActionRowBuilder,
+  ButtonBuilder,
+  ButtonStyle,
+  ContainerBuilder,
+  MessageFlags,
+  SectionBuilder,
+  TextDisplayBuilder,
+  ThumbnailBuilder,
+} from 'discord.js';
+
+import type { NotifyPlatform } from '@/social/notify/db';
+import type { CreatorSuggestion } from '@/social/notify/search/types';
+
+const FALLBACK_ICON =
+  'https://cdn.discordapp.com/embed/avatars/0.png';
+
+type PickerConfig = {
+  platform: NotifyPlatform;
+  label: string;
+};
+
+export function buildCreatorPickerUI(
+  config: PickerConfig,
+  results: CreatorSuggestion[],
+  intro?: string,
+) {
+  const container = new ContainerBuilder().addTextDisplayComponents(
+    new TextDisplayBuilder().setContent(
+      intro ??
+        `**Pick a ${config.label} creator**\n> Discord search only shows names — here you can see profile pictures.`,
+    ),
+  );
+
+  for (const item of results.slice(0, 8)) {
+    const lines = [`**${item.name}**`];
+    if (item.subtitle) lines.push(`> ${item.subtitle}`);
+
+    container.addSectionComponents(
+      new SectionBuilder()
+        .addTextDisplayComponents(new TextDisplayBuilder().setContent(lines.join('\n')))
+        .setThumbnailAccessory(
+          new ThumbnailBuilder().setURL(item.iconUrl ?? FALLBACK_ICON),
+        ),
+    );
+
+    container.addActionRowComponents(
+      new ActionRowBuilder<ButtonBuilder>().addComponents(
+        new ButtonBuilder()
+          .setCustomId(`social_pick:${config.platform}:${encodeURIComponent(item.value)}`)
+          .setLabel('Subscribe')
+          .setStyle(ButtonStyle.Success),
+      ),
+    );
+  }
+
+  return {
+    components: [container],
+    flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral,
+  };
+}

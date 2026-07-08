@@ -105,6 +105,7 @@ export async function searchXUsers(query: string, limit = 25): Promise<CreatorSu
           {
             name: truncateChoice(`${lookup.data.name} (@${lookup.data.username})`),
             value: lookup.data.username.slice(0, 100),
+            subtitle: `@${lookup.data.username}`,
           },
         ];
       }
@@ -114,7 +115,7 @@ export async function searchXUsers(query: string, limit = 25): Promise<CreatorSu
 
     try {
       const data = await fetchJson<
-        { screen_name: string; name: string }[]
+        { screen_name: string; name: string; profile_image_url_https?: string }[]
       >(
         `https://api.twitter.com/1.1/users/search.json?q=${encodeURIComponent(target)}&count=${Math.min(limit, 20)}`,
         { headers: { Authorization: `Bearer ${socialNotifyConfig.xBearerToken}` } },
@@ -124,6 +125,8 @@ export async function searchXUsers(query: string, limit = 25): Promise<CreatorSu
         return data.slice(0, limit).map((user) => ({
           name: truncateChoice(`${user.name} (@${user.screen_name})`),
           value: String(user.screen_name).slice(0, 100),
+          iconUrl: user.profile_image_url_https,
+          subtitle: `@${user.screen_name}`,
         }));
       }
     } catch {
