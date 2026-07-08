@@ -87,13 +87,21 @@ export async function handleMusicButton(interaction: any) {
   const musicard = resolveMusicardBuffer(player, interaction.message);
 
   if (action === 'queue') {
-    const payload = buildQueueReply(interaction.guild, player);
+    const parts = id.split(':');
+    const isPage = parts[2] === 'page';
+    const page = isPage ? Math.max(0, parseInt(parts[3] ?? '0', 10)) : 0;
+
+    const payload = buildQueueReply(interaction.guild, player, page, 'music:queue');
     if (!payload) {
       await interaction.reply(buildSimpleReply(`${icons.cross} Nothing is playing.`, true));
       return true;
     }
 
-    await interaction.reply(payload);
+    if (isPage) {
+      await interaction.update(payload);
+    } else {
+      await interaction.reply(payload);
+    }
     return true;
   }
 

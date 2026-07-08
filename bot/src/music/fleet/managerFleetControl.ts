@@ -167,7 +167,8 @@ export async function handleManagerFleetControl(
           return { ok: false, error: 'Nothing is playing.' };
         }
         const guild = client.guilds.cache.get(guildId);
-        const payload = buildQueueReply(guild, player);
+        const page = typeof extra?.page === 'number' ? extra.page : 0;
+        const payload = buildQueueReply(guild, player, page, 'music:fleet:queue');
         return {
           ok: Boolean(payload),
           error: payload ? undefined : 'Nothing is playing.',

@@ -159,7 +159,8 @@ export async function handleFleetControl(client: any, command: Extract<FleetComm
           return;
         }
         const guild = client.guilds.cache.get(guildId);
-        const payload = buildQueueReply(guild, player);
+        const page = typeof extra?.page === 'number' ? extra.page : 0;
+        const payload = buildQueueReply(guild, player, page, 'music:fleet:queue');
         await publishResult(guildId, requestId, {
           ok: Boolean(payload),
           error: payload ? undefined : 'Nothing is playing.',

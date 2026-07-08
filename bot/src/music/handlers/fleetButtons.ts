@@ -160,12 +160,24 @@ export async function handleFleetMusicButton(interaction: any) {
       return true;
     }
 
-    if (action === 'queue' || action === 'favorite') {
-      const deferred = await safeDeferReply(interaction, { ephemeral: true });
+    if (action === 'queue' || action === 'favorite' || action.startsWith('queue:page:')) {
+      const isQueuePage = action.startsWith('queue:page:');
+      const queuePage = isQueuePage ? Math.max(0, parseInt(action.split(':')[2] ?? '0', 10)) : 0;
+      const baseAction = isQueuePage ? 'queue' : action;
+
+      const deferred = isQueuePage
+        ? await safeDeferUpdate(interaction)
+        : await safeDeferReply(interaction, { ephemeral: true });
+
       const resolved = await resolveFleetWorkerForInteraction(interaction);
       if (!resolved.ok) {
-        if (deferred) await interaction.editReply(resolved.error);
-        else await interaction.reply(resolved.error).catch(() => null);
+        if (deferred && isQueuePage) {
+          await interaction.followUp(resolved.error).catch(() => null);
+        } else if (deferred) {
+          await interaction.editReply(resolved.error);
+        } else {
+          await interaction.reply(resolved.error).catch(() => null);
+        }
         return true;
       }
 
@@ -173,8 +185,9 @@ export async function handleFleetMusicButton(interaction: any) {
       const result = await fleetControl({
         guildId: interaction.guild.id,
         workerId,
-        action,
+        action: baseAction,
         userId: interaction.user.id,
+        extra: isQueuePage ? { page: queuePage } : undefined,
         waitForReply: true,
         client: interaction.client,
       });
@@ -188,7 +201,7 @@ export async function handleFleetMusicButton(interaction: any) {
         return true;
       }
 
-      if (action === 'queue' && result.data) {
+      if ((baseAction === 'queue') && result.data) {
         if (deferred) await interaction.editReply(result.data as any);
         return true;
       }
@@ -291,20 +304,33 @@ export async function handleFleetMusicButton(interaction: any) {
     return true;
   }
 
-  if (action === 'queue' || action === 'favorite') {
-    const deferred = await safeDeferReply(interaction, { ephemeral: true });
+  if (action === 'queue' || action === 'favorite' || action.startsWith('queue:page:')) {
+    const isQueuePage = action.startsWith('queue:page:');
+    const queuePage = isQueuePage ? Math.max(0, parseInt(action.split(':')[2] ?? '0', 10)) : 0;
+    const baseAction = isQueuePage ? 'queue' : action;
+
+    const deferred = isQueuePage
+      ? await safeDeferUpdate(interaction)
+      : await safeDeferReply(interaction, { ephemeral: true });
+
     const voiceCheck = await assertSameVoiceAsSlot(interaction, workerId);
     if (!voiceCheck.ok) {
-      if (deferred) await interaction.editReply(voiceCheck.error);
-      else await interaction.reply(voiceCheck.error).catch(() => null);
+      if (deferred && isQueuePage) {
+        await interaction.followUp(voiceCheck.error).catch(() => null);
+      } else if (deferred) {
+        await interaction.editReply(voiceCheck.error);
+      } else {
+        await interaction.reply(voiceCheck.error).catch(() => null);
+      }
       return true;
     }
 
     const result = await fleetControl({
       guildId: interaction.guild.id,
       workerId,
-      action,
+      action: baseAction,
       userId: interaction.user.id,
+      extra: isQueuePage ? { page: queuePage } : undefined,
       waitForReply: true,
       client: interaction.client,
     });
@@ -318,7 +344,7 @@ export async function handleFleetMusicButton(interaction: any) {
       return true;
     }
 
-    if (action === 'queue' && result.data) {
+    if (baseAction === 'queue' && result.data) {
       if (deferred) await interaction.editReply(result.data as any);
       return true;
     }

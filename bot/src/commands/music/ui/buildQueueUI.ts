@@ -1,4 +1,7 @@
 import {
+  ActionRowBuilder,
+  ButtonBuilder,
+  ButtonStyle,
   ContainerBuilder,
   SectionBuilder,
   SeparatorBuilder,
@@ -9,6 +12,14 @@ import {
 
 import { icons } from '@/utils/icons';
 
+export interface QueuePagination {
+  page: number;
+  totalPages: number;
+  startIndex: number;
+  prevId: string | null;
+  nextId: string | null;
+}
+
 export function buildQueueUI(
   guild: any,
   current: any,
@@ -16,6 +27,7 @@ export function buildQueueUI(
   totalQueued: number,
   totalDurationMs: number,
   formatDuration: (ms: number) => string,
+  pagination?: QueuePagination,
 ) {
   const icon = guild.iconURL({ size: 1024 }) ?? undefined;
 
@@ -27,22 +39,28 @@ export function buildQueueUI(
 
   if (queue.length > 0) {
     lines.push('', '- **Up Next**');
+    const startIndex = pagination?.startIndex ?? 0;
     for (let i = 0; i < queue.length; i++) {
       const track = queue[i];
       lines.push(
-        `> \`${i + 1}.\` [${track.info.title}](${track.info.uri}) — \`${formatDuration(track.info.length)}\``,
+        `> \`${startIndex + i + 1}.\` [${track.info.title}](${track.info.uri}) — \`${formatDuration(track.info.length)}\``,
       );
     }
   } else {
     lines.push('', `> ${icons.info} No more tracks in queue.`);
   }
 
+  const pageInfo =
+    pagination && pagination.totalPages > 1
+      ? `Page \`${pagination.page + 1}/${pagination.totalPages}\` · `
+      : '';
+
   lines.push(
     '',
-    `-# Tracks queued: \`${totalQueued}\` · Total duration: \`${formatDuration(totalDurationMs)}\``,
+    `-# ${pageInfo}Tracks queued: \`${totalQueued}\` · Total duration: \`${formatDuration(totalDurationMs)}\``,
   );
 
-  return new ContainerBuilder()
+  const container = new ContainerBuilder()
     .addSectionComponents(
       new SectionBuilder()
         .addTextDisplayComponents(new TextDisplayBuilder().setContent(lines.join('\n')))
@@ -55,4 +73,28 @@ export function buildQueueUI(
     .addSeparatorComponents(
       new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small),
     );
+
+  if (pagination && pagination.totalPages > 1) {
+    const row = new ActionRowBuilder<ButtonBuilder>();
+
+    row.addComponents(
+      new ButtonBuilder()
+        .setCustomId(pagination.prevId ?? 'queue:prev:disabled')
+        .setLabel('◀ Prev')
+        .setStyle(ButtonStyle.Secondary)
+        .setDisabled(!pagination.prevId),
+    );
+
+    row.addComponents(
+      new ButtonBuilder()
+        .setCustomId(pagination.nextId ?? 'queue:next:disabled')
+        .setLabel('Next ▶')
+        .setStyle(ButtonStyle.Secondary)
+        .setDisabled(!pagination.nextId),
+    );
+
+    container.addActionRowComponents(row);
+  }
+
+  return container;
 }
