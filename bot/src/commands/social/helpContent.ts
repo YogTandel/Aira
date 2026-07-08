@@ -9,7 +9,7 @@ export function buildSocialHelpContent(): string {
     `> \`/socialembed fix url:<link>\` — rewrite one URL`,
     `> \`/socialembed toggle\` — enable/disable auto-fix (Manage Server)`,
     '',
-    '**Creator alerts** (subscribe · list · unsubscribe · test)',
+    '**Creator alerts** (type a name to search · subscribe · list · unsubscribe · test)',
     `> ${icons.youtube} \`/youtube\` — YouTube uploads & live`,
     `> ${icons.twitch} \`/twitch\` — Twitch live`,
     `> ${icons.kick} \`/kicklive\` — Kick live`,

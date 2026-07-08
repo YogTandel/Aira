@@ -1,6 +1,8 @@
 import { socialNotifyConfig } from '@/social/embed/config';
 import { fetchText, normalizeTarget } from '@/social/notify/fetchers/http';
 import type { FetchResult, NotifyContent } from '@/social/notify/types';
+import type { CreatorSuggestion } from '@/social/notify/search/types';
+import { truncateChoice } from '@/social/notify/search/types';
 
 export async function fetchInstagram(username: string): Promise<FetchResult> {
   const target = normalizeTarget(username);
@@ -51,6 +53,13 @@ export async function fetchInstagram(username: string): Promise<FetchResult> {
   ];
 
   return { contents, live: false };
+}
+
+export function suggestInstagramUsers(query: string): CreatorSuggestion[] {
+  const user = normalizeTarget(query);
+  if (user.length < 2 || !/^[\w.]{1,30}$/.test(user)) return [];
+
+  return [{ name: truncateChoice(`@${user}`), value: user.slice(0, 100) }];
 }
 
 export function normalizeInstagramTarget(input: string): string {

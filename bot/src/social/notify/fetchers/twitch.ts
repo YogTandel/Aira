@@ -1,6 +1,8 @@
 import { socialNotifyConfig } from '@/social/embed/config';
 import { fetchJson, normalizeTarget } from '@/social/notify/fetchers/http';
 import type { FetchResult, NotifyContent } from '@/social/notify/types';
+import type { CreatorSuggestion } from '@/social/notify/search/types';
+import { truncateChoice } from '@/social/notify/search/types';
 
 let cachedToken: { value: string; expiresAt: number } | null = null;
 
@@ -73,6 +75,35 @@ export async function fetchTwitch(login: string): Promise<FetchResult> {
   ];
 
   return { contents, live: true };
+}
+
+export async function searchTwitchChannels(
+  query: string,
+  limit = 25,
+): Promise<CreatorSuggestion[]> {
+  const trimmed = query.trim();
+  if (trimmed.length < 2) return [];
+  if (!socialNotifyConfig.twitchClientId || !socialNotifyConfig.twitchClientSecret) {
+    return [];
+  }
+
+  const token = await getTwitchToken();
+  const data = await fetchJson<{
+    data?: { broadcaster_login: string; display_name: string }[];
+  }>(
+    `https://api.twitch.tv/helix/search/channels?query=${encodeURIComponent(trimmed)}&first=${Math.min(limit, 25)}`,
+    {
+      headers: {
+        'Client-Id': socialNotifyConfig.twitchClientId,
+        Authorization: `Bearer ${token}`,
+      },
+    },
+  );
+
+  return (data.data ?? []).map((channel) => ({
+    name: truncateChoice(`${channel.display_name} (@${channel.broadcaster_login})`),
+    value: channel.broadcaster_login.slice(0, 100),
+  }));
 }
 
 export function normalizeTwitchTarget(input: string): string {

@@ -23,9 +23,11 @@ import {
   normalizeYoutubeTarget,
 } from '@/social/notify/fetchers';
 import { testSubscription } from '@/social/notify/poller';
+import { searchCreators } from '@/social/notify/search';
 import { buildPrefixMentionReply, buildSimpleReply } from '@/ui/SimpleUI';
 import { icons } from '@/utils/icons';
 import { env } from '@/config/env';
+import { logger } from '@/utils/logger';
 
 export type PlatformConfig = {
   platform: NotifyPlatform;
@@ -43,7 +45,7 @@ export const PLATFORM_CONFIGS: PlatformConfig[] = [
     commandName: 'youtube',
     label: 'YouTube',
     targetOption: 'channel',
-    targetDescription: 'Channel URL, @handle, or channel ID',
+    targetDescription: 'Search channel name or paste URL/@handle',
     normalize: normalizeYoutubeTarget,
     aliases: ['yt'],
   },
@@ -52,7 +54,7 @@ export const PLATFORM_CONFIGS: PlatformConfig[] = [
     commandName: 'twitch',
     label: 'Twitch',
     targetOption: 'user',
-    targetDescription: 'Twitch username or channel URL',
+    targetDescription: 'Search Twitch name or paste URL/@handle',
     normalize: normalizeTwitchTarget,
   },
   {
@@ -60,7 +62,7 @@ export const PLATFORM_CONFIGS: PlatformConfig[] = [
     commandName: 'kicklive',
     label: 'Kick',
     targetOption: 'user',
-    targetDescription: 'Kick username or channel URL',
+    targetDescription: 'Search Kick name or paste URL/@handle',
     normalize: normalizeKickTarget,
     aliases: ['kickstream'],
   },
@@ -69,7 +71,7 @@ export const PLATFORM_CONFIGS: PlatformConfig[] = [
     commandName: 'x',
     label: 'X',
     targetOption: 'user',
-    targetDescription: 'X/Twitter @username or profile URL',
+    targetDescription: 'Search @username or paste profile URL',
     normalize: normalizeXTarget,
     aliases: ['twitter'],
   },
@@ -78,7 +80,7 @@ export const PLATFORM_CONFIGS: PlatformConfig[] = [
     commandName: 'instagram',
     label: 'Instagram',
     targetOption: 'user',
-    targetDescription: 'Instagram @username or profile URL',
+    targetDescription: 'Search @username or paste profile URL',
     normalize: normalizeInstagramTarget,
     aliases: ['insta', 'ig'],
   },
@@ -114,7 +116,7 @@ function buildPrefixHelp(config: PlatformConfig): string {
   return [
     `${platformIcon(config)} **${config.label} notifications**`,
     '',
-    `> \`/${config.commandName} subscribe\` — track a creator`,
+    `> \`/${config.commandName} subscribe\` — search creator name, then pick from list`,
     `> \`/${config.commandName} list\` — view subscriptions`,
     `> \`/${config.commandName} unsubscribe\` — remove one`,
     `> \`/${config.commandName} test\` — send a test alert`,
@@ -149,50 +151,50 @@ function buildListUI(platform: PlatformConfig, subs: Awaited<ReturnType<typeof l
   return { components: [container], flags: MessageFlags.IsComponentsV2 };
 }
 
+function addTargetOption(sub: any, config: PlatformConfig) {
+  return sub.addStringOption((opt: any) =>
+    opt
+      .setName(config.targetOption)
+      .setDescription(config.targetDescription)
+      .setRequired(true)
+      .setAutocomplete(true),
+  );
+}
+
 export function buildPlatformCommand(config: PlatformConfig) {
   const data = new SlashCommandBuilder()
     .setName(config.commandName)
     .setDescription(`${config.label} live and content notifications`)
     .addSubcommand((sub) =>
-      sub
-        .setName('subscribe')
-        .setDescription(`Subscribe this channel to ${config.label} alerts`)
-        .addStringOption((opt) =>
-          opt
-            .setName(config.targetOption)
-            .setDescription(config.targetDescription)
-            .setRequired(true),
-        )
-        .addChannelOption((opt) =>
-          opt
-            .setName('alert_channel')
-            .setDescription('Alert channel (defaults to current channel)'),
-        ),
+      addTargetOption(
+        sub
+          .setName('subscribe')
+          .setDescription(`Subscribe this channel to ${config.label} alerts`),
+        config,
+      ).addChannelOption((opt: any) =>
+        opt
+          .setName('alert_channel')
+          .setDescription('Alert channel (defaults to current channel)'),
+      ),
     )
     .addSubcommand((sub) =>
-      sub
-        .setName('unsubscribe')
-        .setDescription(`Remove a ${config.label} subscription`)
-        .addStringOption((opt) =>
-          opt
-            .setName(config.targetOption)
-            .setDescription(config.targetDescription)
-            .setRequired(true),
-        ),
+      addTargetOption(
+        sub
+          .setName('unsubscribe')
+          .setDescription(`Remove a ${config.label} subscription`),
+        config,
+      ),
     )
     .addSubcommand((sub) =>
       sub.setName('list').setDescription(`List ${config.label} subscriptions in this server`),
     )
     .addSubcommand((sub) =>
-      sub
-        .setName('test')
-        .setDescription(`Send a test alert for a ${config.label} subscription`)
-        .addStringOption((opt) =>
-          opt
-            .setName(config.targetOption)
-            .setDescription(config.targetDescription)
-            .setRequired(true),
-        ),
+      addTargetOption(
+        sub
+          .setName('test')
+          .setDescription(`Send a test alert for a ${config.label} subscription`),
+        config,
+      ),
     );
 
   async function execute(interaction: any) {
@@ -487,10 +489,52 @@ export function buildPlatformCommand(config: PlatformConfig) {
     );
   }
 
+  async function autocomplete(interaction: any) {
+    const focused = interaction.options.getFocused(true);
+    if (focused.name !== config.targetOption) {
+      return interaction.respond([]);
+    }
+
+    const query = String(focused.value ?? '').trim();
+    const sub = interaction.options.getSubcommand();
+
+    if ((sub === 'unsubscribe' || sub === 'test') && interaction.guild) {
+      const subs = await listGuildSubscriptions(interaction.guild.id);
+      const platformSubs = subs.filter((s) => s.platform === config.platform && s.enabled);
+      const q = query.toLowerCase();
+      const matches = platformSubs
+        .filter((s) => !q || s.target.toLowerCase().includes(q))
+        .slice(0, 25)
+        .map((s) => ({
+          name: s.target.slice(0, 100),
+          value: s.target.slice(0, 100),
+        }));
+
+      if (sub === 'unsubscribe' || matches.length) {
+        return interaction.respond(matches);
+      }
+    }
+
+    if (query.length < 2) {
+      return interaction.respond([]);
+    }
+
+    try {
+      const results = await searchCreators(config.platform, query);
+      return interaction.respond(results.slice(0, 25));
+    } catch (err) {
+      logger.debug(
+        `[Social] ${config.commandName} autocomplete: ${(err as Error)?.message ?? err}`,
+      );
+      return interaction.respond([]);
+    }
+  }
+
   return {
     data,
     execute,
     executePrefix,
+    autocomplete,
     aliases: config.aliases,
   };
 }

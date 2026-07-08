@@ -1,8 +1,43 @@
 import { socialNotifyConfig } from '@/social/embed/config';
 import { fetchJson, fetchText, normalizeTarget } from '@/social/notify/fetchers/http';
 import type { FetchResult, NotifyContent } from '@/social/notify/types';
+import type { CreatorSuggestion } from '@/social/notify/search/types';
+import { truncateChoice } from '@/social/notify/search/types';
 
 const CHANNEL_ID_RE = /^UC[\w-]{22}$/;
+
+export async function searchYoutubeChannels(
+  query: string,
+  limit = 25,
+): Promise<CreatorSuggestion[]> {
+  const trimmed = query.trim();
+  if (!socialNotifyConfig.youtubeApiKey || trimmed.length < 2) return [];
+
+  const data = await fetchJson<{
+    items?: {
+      id?: { channelId?: string };
+      snippet?: { title?: string; customUrl?: string };
+    }[];
+  }>(
+    `https://www.googleapis.com/youtube/v3/search?part=snippet&type=channel&q=${encodeURIComponent(trimmed)}&maxResults=${Math.min(limit, 25)}&key=${socialNotifyConfig.youtubeApiKey}`,
+  );
+
+  return (data.items ?? [])
+    .map((item) => {
+      const channelId = item.id?.channelId;
+      const title = item.snippet?.title;
+      if (!channelId || !title) return null;
+
+      const handle = item.snippet?.customUrl?.replace(/^@/, '');
+      const label = handle ? `${title} (@${handle})` : title;
+
+      return {
+        name: truncateChoice(label),
+        value: channelId.slice(0, 100),
+      };
+    })
+    .filter((item): item is CreatorSuggestion => item !== null);
+}
 
 export async function resolveYoutubeChannelId(input: string): Promise<string | null> {
   const trimmed = input.trim();
@@ -32,6 +67,11 @@ export async function resolveYoutubeChannelId(input: string): Promise<string | n
     if (match) return match[1];
     const external = html.match(/"externalId":"(UC[\w-]{22})"/);
     if (external) return external[1];
+  }
+
+  if (trimmed.length >= 2 && socialNotifyConfig.youtubeApiKey && !trimmed.includes('/')) {
+    const results = await searchYoutubeChannels(trimmed, 1);
+    if (results[0]?.value) return results[0].value;
   }
 
   return null;

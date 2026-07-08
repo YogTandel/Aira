@@ -1,6 +1,8 @@
-import { socialNotifyConfig } from '@/social/embed/config';
 import { fetchJson, fetchText, normalizeTarget } from '@/social/notify/fetchers/http';
 import type { FetchResult, NotifyContent } from '@/social/notify/types';
+import { socialNotifyConfig } from '@/social/embed/config';
+import type { CreatorSuggestion } from '@/social/notify/search/types';
+import { truncateChoice } from '@/social/notify/search/types';
 
 type SyndicationTweet = {
   id_str?: string;
@@ -84,6 +86,56 @@ export async function fetchX(username: string): Promise<FetchResult> {
   ];
 
   return { contents, live: false };
+}
+
+export async function searchXUsers(query: string, limit = 25): Promise<CreatorSuggestion[]> {
+  const target = normalizeTarget(query);
+  if (target.length < 2) return [];
+
+  if (socialNotifyConfig.xBearerToken) {
+    try {
+      const lookup = await fetchJson<{
+        data?: { username: string; name: string };
+      }>(`https://api.twitter.com/2/users/by/username/${encodeURIComponent(target)}`, {
+        headers: { Authorization: `Bearer ${socialNotifyConfig.xBearerToken}` },
+      });
+
+      if (lookup.data?.username) {
+        return [
+          {
+            name: truncateChoice(`${lookup.data.name} (@${lookup.data.username})`),
+            value: lookup.data.username.slice(0, 100),
+          },
+        ];
+      }
+    } catch {
+      // fall through to search
+    }
+
+    try {
+      const data = await fetchJson<
+        { screen_name: string; name: string }[]
+      >(
+        `https://api.twitter.com/1.1/users/search.json?q=${encodeURIComponent(target)}&count=${Math.min(limit, 20)}`,
+        { headers: { Authorization: `Bearer ${socialNotifyConfig.xBearerToken}` } },
+      );
+
+      if (Array.isArray(data) && data.length) {
+        return data.slice(0, limit).map((user) => ({
+          name: truncateChoice(`${user.name} (@${user.screen_name})`),
+          value: String(user.screen_name).slice(0, 100),
+        }));
+      }
+    } catch {
+      // fall through
+    }
+  }
+
+  if (/^[\w]{2,15}$/.test(target)) {
+    return [{ name: truncateChoice(`@${target}`), value: target }];
+  }
+
+  return [];
 }
 
 export function normalizeXTarget(input: string): string {

@@ -1,5 +1,7 @@
 import { fetchJson, normalizeTarget } from '@/social/notify/fetchers/http';
 import type { FetchResult, NotifyContent } from '@/social/notify/types';
+import type { CreatorSuggestion } from '@/social/notify/search/types';
+import { truncateChoice } from '@/social/notify/search/types';
 
 type KickChannel = {
   slug: string;
@@ -36,6 +38,44 @@ export async function fetchKick(slug: string): Promise<FetchResult> {
   ];
 
   return { contents, live: true };
+}
+
+export async function searchKickChannels(
+  query: string,
+  limit = 25,
+): Promise<CreatorSuggestion[]> {
+  const trimmed = query.trim();
+  if (trimmed.length < 2) return [];
+
+  try {
+    const data = await fetchJson<
+      | { slug?: string; user?: { username?: string } }[]
+      | { data?: { slug?: string; user?: { username?: string } }[] }
+    >(
+      `https://kick.com/api/v2/channels/search?searchedValue=${encodeURIComponent(trimmed)}`,
+    );
+
+    const list = Array.isArray(data) ? data : (data.data ?? []);
+
+    return list
+      .slice(0, limit)
+      .map((channel) => {
+        const slug = channel.slug;
+        const username = channel.user?.username ?? slug;
+        if (!slug) return null;
+        return {
+          name: truncateChoice(String(username)),
+          value: String(slug).slice(0, 100),
+        };
+      })
+      .filter((item): item is CreatorSuggestion => item !== null);
+  } catch {
+    const slug = normalizeTarget(trimmed);
+    if (/^[\w-]{2,25}$/.test(slug)) {
+      return [{ name: truncateChoice(slug), value: slug.slice(0, 100) }];
+    }
+    return [];
+  }
 }
 
 export function normalizeKickTarget(input: string): string {
