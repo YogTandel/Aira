@@ -3,12 +3,19 @@ import type { NotifyPlatform } from '@/social/notify/db';
 import { fetchJson, fetchText } from '@/social/notify/fetchers/http';
 import { getTwitchToken } from '@/social/notify/fetchers/twitchAuth';
 import { unescapeJsonString } from '@/social/notify/format';
+import { resolveYoutubeChannelId } from '@/social/notify/youtube/resolveChannel';
 
 export type CreatorProfile = {
   name: string;
   iconUrl?: string;
   subtitle?: string;
+  url?: string;
 };
+
+function youtubeChannelUrl(channelId: string, customUrl?: string): string {
+  if (customUrl) return `https://www.youtube.com/@${customUrl}`;
+  return `https://www.youtube.com/channel/${channelId}`;
+}
 
 const FALLBACK_ICON = 'https://cdn.discordapp.com/embed/avatars/0.png';
 
@@ -23,41 +30,79 @@ function fallbackProfile(target: string): CreatorProfile {
 
 async function resolveYoutubeProfiles(targets: string[]): Promise<Map<string, CreatorProfile>> {
   const map = new Map<string, CreatorProfile>();
-  const ids = targets.filter((t) => /^UC[\w-]{22}$/i.test(t));
-  if (!ids.length || !socialNotifyConfig.youtubeApiKey) {
-    for (const target of targets) map.set(target.toLowerCase(), fallbackProfile(target));
-    return map;
-  }
+  const targetToChannelId = new Map<string, string>();
 
-  try {
-    const data = await fetchJson<{
-      items?: {
-        id: string;
-        snippet?: {
-          title?: string;
-          customUrl?: string;
-          thumbnails?: { default?: { url?: string } };
-        };
-      }[];
-    }>(
-      `https://www.googleapis.com/youtube/v3/channels?part=snippet&id=${ids.join(',')}&key=${socialNotifyConfig.youtubeApiKey}`,
-    );
+  await Promise.all(
+    targets.map(async (target) => {
+      const key = target.toLowerCase();
+      const channelId =
+        (await resolveYoutubeChannelId(target).catch(() => null)) ?? target;
+      targetToChannelId.set(key, channelId);
+    }),
+  );
 
-    for (const item of data.items ?? []) {
-      const handle = item.snippet?.customUrl?.replace(/^@/, '');
-      map.set(item.id.toLowerCase(), {
-        name: item.snippet?.title ?? item.id,
-        iconUrl: item.snippet?.thumbnails?.default?.url ?? FALLBACK_ICON,
-        subtitle: handle ? `@${handle}` : undefined,
-      });
+  const channelById = new Map<
+    string,
+    { id: string; title: string; handle?: string; iconUrl?: string }
+  >();
+
+  const channelIds = [
+    ...new Set(targetToChannelId.values().filter((id) => /^UC[\w-]{22}$/i.test(id))),
+  ];
+
+  if (channelIds.length && socialNotifyConfig.youtubeApiKey) {
+    try {
+      const data = await fetchJson<{
+        items?: {
+          id: string;
+          snippet?: {
+            title?: string;
+            customUrl?: string;
+            thumbnails?: { default?: { url?: string }; high?: { url?: string } };
+          };
+        }[];
+      }>(
+        `https://www.googleapis.com/youtube/v3/channels?part=snippet&id=${channelIds.join(',')}&key=${socialNotifyConfig.youtubeApiKey}`,
+      );
+
+      for (const item of data.items ?? []) {
+        const handle = item.snippet?.customUrl?.replace(/^@/, '');
+        channelById.set(item.id.toLowerCase(), {
+          id: item.id,
+          title: item.snippet?.title ?? item.id,
+          handle,
+          iconUrl:
+            item.snippet?.thumbnails?.high?.url ??
+            item.snippet?.thumbnails?.default?.url,
+        });
+      }
+    } catch {
+      // fall through to per-target defaults
     }
-  } catch {
-    // fall through to defaults
   }
 
   for (const target of targets) {
     const key = target.toLowerCase();
-    if (!map.has(key)) map.set(key, fallbackProfile(target));
+    const channelId = targetToChannelId.get(key) ?? target;
+    const channel = channelById.get(channelId.toLowerCase());
+
+    if (channel) {
+      map.set(key, {
+        name: channel.title,
+        iconUrl: channel.iconUrl ?? FALLBACK_ICON,
+        subtitle: channel.handle ? `@${channel.handle}` : undefined,
+        url: youtubeChannelUrl(channel.id, channel.handle),
+      });
+      continue;
+    }
+
+    const fallback = fallbackProfile(target);
+    map.set(key, {
+      ...fallback,
+      url: /^UC[\w-]{22}$/i.test(channelId)
+        ? youtubeChannelUrl(channelId)
+        : undefined,
+    });
   }
 
   return map;
@@ -93,6 +138,7 @@ async function resolveTwitchProfiles(targets: string[]): Promise<Map<string, Cre
         name: user.display_name,
         iconUrl: user.profile_image_url || FALLBACK_ICON,
         subtitle: `@${user.login}`,
+        url: `https://twitch.tv/${user.login}`,
       });
     }
   } catch {
@@ -101,7 +147,12 @@ async function resolveTwitchProfiles(targets: string[]): Promise<Map<string, Cre
 
   for (const target of targets) {
     const key = target.toLowerCase();
-    if (!map.has(key)) map.set(key, fallbackProfile(target));
+    if (!map.has(key)) {
+      map.set(key, {
+        ...fallbackProfile(target),
+        url: `https://twitch.tv/${target}`,
+      });
+    }
   }
 
   return map;
@@ -119,13 +170,18 @@ async function resolveKickProfiles(targets: string[]): Promise<Map<string, Creat
           user?: { username?: string; profile_pic?: string };
         }>(`https://kick.com/api/v2/channels/${encodeURIComponent(key)}`);
 
+        const slug = data.slug ?? target;
         map.set(key, {
-          name: data.user?.username ?? data.slug ?? target,
+          name: data.user?.username ?? slug,
           iconUrl: data.user?.profile_pic ?? FALLBACK_ICON,
-          subtitle: `@${data.slug ?? target}`,
+          subtitle: `@${slug}`,
+          url: `https://kick.com/${slug}`,
         });
       } catch {
-        map.set(key, fallbackProfile(target));
+        map.set(key, {
+          ...fallbackProfile(target),
+          url: `https://kick.com/${target}`,
+        });
       }
     }),
   );
@@ -156,6 +212,7 @@ async function resolveXProfiles(targets: string[]): Promise<Map<string, CreatorP
             name: data.data.name,
             iconUrl: data.data.profile_image_url ?? FALLBACK_ICON,
             subtitle: `@${data.data.username}`,
+            url: `https://x.com/${data.data.username}`,
           });
           return;
         }
@@ -196,6 +253,7 @@ async function resolveInstagramProfilesFromWeb(
           name: fullName ? unescapeJsonString(fullName) : `@${key}`,
           iconUrl: profilePic ? unescapeJsonString(profilePic) : FALLBACK_ICON,
           subtitle: `@${key}`,
+          url: profileUrl,
         });
       } catch {
         map.set(key, {

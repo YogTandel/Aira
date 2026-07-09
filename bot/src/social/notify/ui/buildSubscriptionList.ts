@@ -11,10 +11,16 @@ import type { NotifySubscription } from '@/social/notify/db';
 import {
   getCreatorProfile,
   resolveCreatorProfiles,
+  type CreatorProfile,
 } from '@/social/notify/resolveCreatorProfile';
 import { icons } from '@/utils/icons';
 
 const FALLBACK_ICON = 'https://cdn.discordapp.com/embed/avatars/0.png';
+
+function formatCreatorTitle(profile: CreatorProfile): string {
+  if (profile.url) return `[**${profile.name}**](${profile.url})`;
+  return `**${profile.name}**`;
+}
 
 function platformIcon(platform: PlatformConfig['platform']): string {
   const map = {
@@ -55,7 +61,7 @@ export async function buildSubscriptionListUI(
 
   for (const sub of filtered) {
     const profile = getCreatorProfile(profiles, sub.target);
-    const lines = [`**${profile.name}**`, `> Alerts in <#${sub.channelId}>`];
+    const lines = [formatCreatorTitle(profile), `> Alerts in <#${sub.channelId}>`];
     if (profile.subtitle) lines.push(`> ${profile.subtitle}`);
 
     container.addSectionComponents(
