@@ -184,6 +184,31 @@ const COLUMN_MIGRATIONS: ColumnMigration[] = [
     column: 'panel_message_ids',
     sql: `ALTER TABLE music_settings ADD COLUMN panel_message_ids TEXT`,
   },
+  {
+    table: 'social_notify_subscriptions',
+    column: 'stream_settings',
+    sql: `ALTER TABLE social_notify_subscriptions ADD COLUMN stream_settings TEXT`,
+  },
+  {
+    table: 'social_notify_subscriptions',
+    column: 'active_message_id',
+    sql: `ALTER TABLE social_notify_subscriptions ADD COLUMN active_message_id TEXT`,
+  },
+  {
+    table: 'social_notify_subscriptions',
+    column: 'active_stream_id',
+    sql: `ALTER TABLE social_notify_subscriptions ADD COLUMN active_stream_id TEXT`,
+  },
+  {
+    table: 'social_notify_subscriptions',
+    column: 'active_stream_started_at',
+    sql: `ALTER TABLE social_notify_subscriptions ADD COLUMN active_stream_started_at TEXT`,
+  },
+  {
+    table: 'social_notify_subscriptions',
+    column: 'stream_snapshot',
+    sql: `ALTER TABLE social_notify_subscriptions ADD COLUMN stream_snapshot TEXT`,
+  },
 ];
 
 function rowColumnName(row: Record<string, unknown>): string | null {

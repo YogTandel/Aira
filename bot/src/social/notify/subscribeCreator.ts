@@ -1,3 +1,4 @@
+import type { SocialStreamSettings } from '@/db/schema';
 import {
   addSubscription,
   canAddMore,
@@ -13,6 +14,7 @@ export async function subscribeCreator(options: {
   label: string;
   target: string;
   createdBy: string;
+  streamSettings?: SocialStreamSettings;
 }): Promise<{ ok: true } | { ok: false; message: string }> {
   const count = await countGuildSubscriptions(options.guildId);
   if (!canAddMore(options.guildId, count)) {
@@ -33,6 +35,7 @@ export async function subscribeCreator(options: {
     channelId: options.channelId,
     platform: options.platform,
     target: options.target,
+    streamSettings: options.streamSettings,
     createdBy: options.createdBy,
   });
 

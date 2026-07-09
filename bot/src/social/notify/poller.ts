@@ -3,11 +3,14 @@ import type { Client } from 'discord.js';
 import { socialNotifyConfig } from '@/social/embed/config';
 import type { NotifyPlatform } from '@/social/notify/db';
 import {
+  isStreamPlatform,
   listEnabledSubscriptions,
   updateSubscriptionState,
   type NotifySubscription,
 } from '@/social/notify/db';
 import { fetchPlatformContent } from '@/social/notify/fetchers';
+import { processStreamSubscription } from '@/social/notify/stream/processStreamSubscription';
+import { processYoutubeSubscription } from '@/social/notify/youtube/processYoutubeSubscription';
 import { buildAlertPayload } from '@/social/notify/ui/buildAlertEmbed';
 import type { NotifyContent } from '@/social/notify/types';
 import { logger } from '@/utils/logger';
@@ -25,6 +28,10 @@ function eventAllowed(
       return events.live !== false;
     case 'upload':
       return events.upload !== false;
+    case 'premiere':
+      return events.premiere !== false;
+    case 'short':
+      return events.short !== false;
     case 'tweet':
       return events.tweet !== false;
     case 'post':
@@ -58,20 +65,32 @@ async function postAlert(client: Client, sub: NotifySubscription, content: Notif
   await channel.send(payload);
 }
 
+async function processContentSubscription(client: Client, sub: NotifySubscription) {
+  const result = await fetchPlatformContent(sub.platform as NotifyPlatform, sub.target);
+
+  for (const content of result.contents) {
+    if (!(await shouldAlert(sub, content, result.live))) continue;
+    await postAlert(client, sub, content);
+  }
+
+  const latest = result.contents[0];
+  await updateSubscriptionState(sub.id, {
+    lastLive: result.live,
+    lastSeenId: latest?.contentId ?? sub.lastSeenId,
+  });
+}
+
 async function processSubscription(client: Client, sub: NotifySubscription) {
   try {
-    const result = await fetchPlatformContent(sub.platform as NotifyPlatform, sub.target);
-
-    for (const content of result.contents) {
-      if (!(await shouldAlert(sub, content, result.live))) continue;
-      await postAlert(client, sub, content);
+    if (sub.platform === 'youtube') {
+      await processYoutubeSubscription(client, sub);
+      return;
     }
-
-    const latest = result.contents[0];
-    await updateSubscriptionState(sub.id, {
-      lastLive: result.live,
-      lastSeenId: latest?.contentId ?? sub.lastSeenId,
-    });
+    if (isStreamPlatform(sub.platform as NotifyPlatform)) {
+      await processStreamSubscription(client, sub);
+      return;
+    }
+    await processContentSubscription(client, sub);
   } catch (err) {
     logger.warn(
       `[SocialNotify] ${sub.platform}/${sub.target} in ${sub.guildId}: ${(err as Error).message}`,
@@ -112,7 +131,24 @@ export function stopSocialNotifyPoller() {
   }
 }
 
-export async function testSubscription(client: Client, sub: NotifySubscription) {
+export async function testSubscription(
+  client: Client,
+  sub: NotifySubscription,
+  messageType?: 'online' | 'offline',
+) {
+  if (sub.platform === 'youtube') {
+    const { testYoutubeSubscription } = await import(
+      '@/social/notify/youtube/processYoutubeSubscription'
+    );
+    return testYoutubeSubscription(client, sub, messageType);
+  }
+  if (isStreamPlatform(sub.platform as NotifyPlatform)) {
+    const { testStreamSubscription } = await import(
+      '@/social/notify/stream/processStreamSubscription'
+    );
+    return testStreamSubscription(client, sub, messageType);
+  }
+
   const result = await fetchPlatformContent(sub.platform as NotifyPlatform, sub.target);
   if (!result.contents.length) {
     throw new Error('No content found for this subscription');

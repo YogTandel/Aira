@@ -1,6 +1,6 @@
 import type { NotifyPlatform } from '@/social/notify/db';
 
-export type NotifyEventKind = 'live' | 'upload' | 'tweet' | 'post';
+export type NotifyEventKind = 'live' | 'premiere' | 'upload' | 'short' | 'tweet' | 'post';
 
 export type NotifyContent = {
   kind: NotifyEventKind;

@@ -56,6 +56,10 @@ export function buildAlertPayload(content: NotifyContent) {
   if (content.kind === 'live') {
     const liveText = liveDescription(content);
     if (liveText) embed.setDescription(liveText);
+  } else if (content.kind === 'premiere' && content.description) {
+    embed.setDescription(content.description);
+  } else if (content.kind === 'short' && content.description) {
+    embed.setDescription(content.description);
   } else if (content.description) {
     embed.setDescription(
       content.description.length > 4096

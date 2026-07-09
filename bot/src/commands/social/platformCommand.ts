@@ -10,8 +10,10 @@ import {
   countGuildSubscriptions,
   listGuildSubscriptions,
   removeSubscription,
+  updateStreamSettings,
   type NotifyPlatform,
 } from '@/social/notify/db';
+import type { SocialStreamSettings } from '@/db/schema';
 import {
   fetchPlatformContent,
   normalizeInstagramTarget,
@@ -38,6 +40,8 @@ export type PlatformConfig = {
   targetDescription: string;
   normalize: (input: string) => string | Promise<string>;
   aliases?: string[];
+  /** Twitch/Kick: DinkDonk-style live embeds with offline updates */
+  streamAlerts?: boolean;
 };
 
 export const PLATFORM_CONFIGS: PlatformConfig[] = [
@@ -49,6 +53,7 @@ export const PLATFORM_CONFIGS: PlatformConfig[] = [
     targetDescription: 'Search name — use /youtube find to see avatars',
     normalize: normalizeYoutubeTarget,
     aliases: ['yt'],
+    streamAlerts: true,
   },
   {
     platform: 'twitch',
@@ -57,6 +62,7 @@ export const PLATFORM_CONFIGS: PlatformConfig[] = [
     targetOption: 'user',
     targetDescription: 'Search name — use /twitch find to see avatars',
     normalize: normalizeTwitchTarget,
+    streamAlerts: true,
   },
   {
     platform: 'kick',
@@ -66,6 +72,7 @@ export const PLATFORM_CONFIGS: PlatformConfig[] = [
     targetDescription: 'Search name — use /kicklive find to see avatars',
     normalize: normalizeKickTarget,
     aliases: ['kickstream'],
+    streamAlerts: true,
   },
   {
     platform: 'x',
@@ -114,6 +121,16 @@ function platformIcon(config: PlatformConfig): string {
 }
 
 function buildPrefixHelp(config: PlatformConfig): string {
+  const streamExtra = config.streamAlerts
+    ? [
+        '',
+        '**Stream alert options** (subscribe / edit):',
+        '> `ping_role` · `live_message` · `offline_message` · `cleanup`',
+        '> Templates: `{{name}}` `{{url}}` `{{title}}` `{{game}}`',
+        `> \`/${config.commandName} edit\` — change alert settings`,
+      ]
+    : [];
+
   return [
     `${platformIcon(config)} **${config.label} notifications**`,
     '',
@@ -122,9 +139,68 @@ function buildPrefixHelp(config: PlatformConfig): string {
     `> \`/${config.commandName} list\` — view subscriptions`,
     `> \`/${config.commandName} unsubscribe\` — remove one`,
     `> \`/${config.commandName} test\` — send a test alert`,
+    ...streamExtra,
     '',
     `> Prefix: \`${config.commandName} list\` · \`${config.commandName} subscribe <target>\``,
   ].join('\n');
+}
+
+function addStreamSubscribeOptions(sub: any) {
+  return sub
+    .addRoleOption((opt: any) =>
+      opt.setName('ping_role').setDescription('Role to ping when they go live'),
+    )
+    .addStringOption((opt: any) =>
+      opt
+        .setName('live_message')
+        .setDescription('Custom live message ({{name}} {{url}} {{title}} {{game}})'),
+    )
+    .addStringOption((opt: any) =>
+      opt
+        .setName('offline_message')
+        .setDescription('Custom offline message ({{name}} {{url}} {{title}})'),
+    )
+    .addBooleanOption((opt: any) =>
+      opt
+        .setName('cleanup')
+        .setDescription('Delete the alert message when the stream ends'),
+    );
+}
+
+function streamSettingsFromInteraction(interaction: any): SocialStreamSettings | undefined {
+  const pingRole = interaction.options.getRole('ping_role');
+  const liveMessage = interaction.options.getString('live_message');
+  const offlineMessage = interaction.options.getString('offline_message');
+  const cleanup = interaction.options.getBoolean('cleanup');
+
+  if (!pingRole && !liveMessage && !offlineMessage && cleanup == null) return undefined;
+
+  const settings: SocialStreamSettings = {};
+  if (pingRole) settings.pingRoleId = pingRole.id;
+  if (liveMessage) settings.liveMessage = liveMessage;
+  if (offlineMessage) settings.offlineMessage = offlineMessage;
+  if (cleanup != null) settings.cleanup = cleanup;
+  return settings;
+}
+
+function streamSettingsFromEditInteraction(
+  interaction: any,
+  existing?: SocialStreamSettings | null,
+): SocialStreamSettings {
+  const merged: SocialStreamSettings = { ...(existing ?? {}) };
+  const pingRole = interaction.options.getRole('ping_role');
+  const removePing = interaction.options.getBoolean('remove_ping_role');
+  const liveMessage = interaction.options.getString('live_message');
+  const offlineMessage = interaction.options.getString('offline_message');
+  const cleanup = interaction.options.getBoolean('cleanup');
+
+  if (removePing) delete merged.pingRoleId;
+  else if (pingRole) merged.pingRoleId = pingRole.id;
+  if (liveMessage != null) merged.liveMessage = liveMessage || undefined;
+  if (offlineMessage != null) merged.offlineMessage = offlineMessage || undefined;
+  if (cleanup != null) merged.cleanup = cleanup;
+
+  return merged;
 }
 
 function addTargetOption(sub: any, config: PlatformConfig) {
@@ -141,18 +217,19 @@ export function buildPlatformCommand(config: PlatformConfig) {
   const data = new SlashCommandBuilder()
     .setName(config.commandName)
     .setDescription(`${config.label} live and content notifications`)
-    .addSubcommand((sub) =>
-      addTargetOption(
-        sub
-          .setName('subscribe')
-          .setDescription(`Subscribe this channel to ${config.label} alerts`),
-        config,
-      ).addChannelOption((opt: any) =>
+    .addSubcommand((sub) => {
+      let s = sub
+        .setName('subscribe')
+        .setDescription(`Subscribe this channel to ${config.label} alerts`);
+      s = addTargetOption(s, config);
+      s = s.addChannelOption((opt: any) =>
         opt
           .setName('alert_channel')
           .setDescription('Alert channel (defaults to current channel)'),
-      ),
-    )
+      );
+      if (config.streamAlerts) s = addStreamSubscribeOptions(s);
+      return s;
+    })
     .addSubcommand((sub) =>
       addTargetOption(
         sub
@@ -164,14 +241,24 @@ export function buildPlatformCommand(config: PlatformConfig) {
     .addSubcommand((sub) =>
       sub.setName('list').setDescription(`List ${config.label} subscriptions in this server`),
     )
-    .addSubcommand((sub) =>
-      addTargetOption(
-        sub
-          .setName('test')
-          .setDescription(`Send a test alert for a ${config.label} subscription`),
+    .addSubcommand((sub) => {
+      let s = addTargetOption(
+        sub.setName('test').setDescription(`Send a test alert for a ${config.label} subscription`),
         config,
-      ),
-    )
+      );
+      if (config.streamAlerts) {
+        s = s.addStringOption((opt: any) =>
+          opt
+            .setName('message_type')
+            .setDescription('Preview online or offline alert (streamer need not be live for offline)')
+            .addChoices(
+              { name: 'Online (live preview)', value: 'online' },
+              { name: 'Offline preview', value: 'offline' },
+            ),
+        );
+      }
+      return s;
+    })
     .addSubcommand((sub) =>
       sub
         .setName('find')
@@ -184,6 +271,37 @@ export function buildPlatformCommand(config: PlatformConfig) {
             .setAutocomplete(true),
         ),
     );
+
+  if (config.streamAlerts) {
+    data.addSubcommand((sub) => {
+      let s = sub
+        .setName('edit')
+        .setDescription(`Edit ${config.label} stream alert settings`);
+      s = addTargetOption(s, config);
+      s = s
+        .addChannelOption((opt: any) =>
+          opt.setName('alert_channel').setDescription('Alert channel (defaults to current)'),
+        )
+        .addRoleOption((opt: any) =>
+          opt.setName('ping_role').setDescription('Role to ping when they go live'),
+        )
+        .addBooleanOption((opt: any) =>
+          opt.setName('remove_ping_role').setDescription('Remove the ping role'),
+        )
+        .addStringOption((opt: any) =>
+          opt.setName('live_message').setDescription('Custom live message template'),
+        )
+        .addStringOption((opt: any) =>
+          opt.setName('offline_message').setDescription('Custom offline message template'),
+        )
+        .addBooleanOption((opt: any) =>
+          opt.setName('cleanup').setDescription('Delete alert when stream ends'),
+        );
+      return s;
+    });
+  }
+
+  const commandData = data;
 
   async function execute(interaction: any) {
     if (!interaction.guild) {
@@ -206,7 +324,9 @@ export function buildPlatformCommand(config: PlatformConfig) {
     const rawTarget =
       sub === 'find'
         ? interaction.options.getString('query', true)
-        : interaction.options.getString(config.targetOption, true);
+        : sub === 'list'
+          ? ''
+          : interaction.options.getString(config.targetOption, true);
 
     if (sub === 'find') {
       const results = await searchCreators(config.platform, rawTarget);
@@ -263,6 +383,9 @@ export function buildPlatformCommand(config: PlatformConfig) {
         label: config.label,
         target,
         createdBy: interaction.user.id,
+        streamSettings: config.streamAlerts
+          ? streamSettingsFromInteraction(interaction)
+          : undefined,
       });
 
       if (!result.ok) {
@@ -285,11 +408,12 @@ export function buildPlatformCommand(config: PlatformConfig) {
         target = rawTarget.toLowerCase();
       }
 
+      const alertChannel = interaction.options.getChannel('alert_channel');
       const removed = await removeSubscription(
         interaction.guild.id,
         config.platform,
         target,
-        interaction.channelId,
+        alertChannel?.id ?? interaction.channelId,
       );
 
       return interaction.reply(
@@ -299,6 +423,48 @@ export function buildPlatformCommand(config: PlatformConfig) {
             : `${icons.cross} No matching subscription found.`,
           true,
         ),
+      );
+    }
+
+    if (sub === 'edit' && config.streamAlerts) {
+      const alertChannel =
+        interaction.options.getChannel('alert_channel') ?? interaction.channel;
+
+      let target: string;
+      try {
+        target = await Promise.resolve(config.normalize(rawTarget));
+      } catch (err) {
+        return interaction.reply(
+          buildSimpleReply(`${icons.cross} ${(err as Error).message}`, true),
+        );
+      }
+
+      const subs = await listGuildSubscriptions(interaction.guild.id);
+      const match = subs.find(
+        (s) =>
+          s.platform === config.platform &&
+          s.target === target &&
+          s.channelId === alertChannel?.id &&
+          s.enabled,
+      );
+
+      if (!match) {
+        return interaction.reply(
+          buildSimpleReply(`${icons.cross} No subscription found for that target and channel.`, true),
+        );
+      }
+
+      const settings = streamSettingsFromEditInteraction(interaction, match.streamSettings);
+      await updateStreamSettings(
+        interaction.guild.id,
+        config.platform,
+        target,
+        alertChannel!.id,
+        settings,
+      );
+
+      return interaction.reply(
+        buildSimpleReply(`${icons.tick} Updated **${config.label}** alert settings for \`${target}\`.`, true),
       );
     }
 
@@ -325,7 +491,10 @@ export function buildPlatformCommand(config: PlatformConfig) {
 
       await interaction.deferReply({ ephemeral: true });
       try {
-        await testSubscription(interaction.client, match);
+        const messageType = config.streamAlerts
+          ? (interaction.options.getString('message_type') as 'online' | 'offline' | null)
+          : null;
+        await testSubscription(interaction.client, match, messageType ?? undefined);
         return interaction.editReply(
           buildSimpleReply(`${icons.tick} Test alert sent to <#${match.channelId}>.`, true),
         );
@@ -539,7 +708,7 @@ export function buildPlatformCommand(config: PlatformConfig) {
   }
 
   return {
-    data,
+    data: commandData,
     execute,
     executePrefix,
     autocomplete,

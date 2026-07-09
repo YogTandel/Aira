@@ -772,9 +772,39 @@ export const ticketStaffStats = sqliteTable(
 
 export type SocialNotifyEvents = {
   live?: boolean;
+  premiere?: boolean;
   upload?: boolean;
+  short?: boolean;
   post?: boolean;
   tweet?: boolean;
+};
+
+/** Per-subscription settings for Twitch/Kick live stream alerts (DinkDonk-style). */
+export type SocialStreamSettings = {
+  pingRoleId?: string;
+  liveMessage?: string;
+  offlineMessage?: string;
+  cleanup?: boolean;
+};
+
+/** Cached stream state for title/game change detection and offline embeds. */
+export type SocialStreamSnapshot = {
+  title: string;
+  game?: string;
+  thumbnailUrl?: string;
+  viewerCount?: number;
+  startedAt?: string;
+  broadcasterId?: string;
+  displayName?: string;
+  login?: string;
+  profileImageUrl?: string;
+  offlineBannerUrl?: string;
+  vodId?: string;
+  vodUrl?: string;
+  vodThumbnailUrl?: string;
+  vodDuration?: string;
+  /** YouTube: distinguish live stream vs premiere broadcast */
+  broadcastKind?: 'live' | 'premiere';
 };
 
 export const socialEmbedSettings = sqliteTable('social_embed_settings', {
@@ -799,6 +829,11 @@ export const socialNotifySubscriptions = sqliteTable(
     events: jsonField<SocialNotifyEvents>()('events').notNull(),
     lastSeenId: text('last_seen_id'),
     lastLive: integer('last_live', { mode: 'boolean' }).default(false).notNull(),
+    streamSettings: jsonField<SocialStreamSettings>()('stream_settings'),
+    activeMessageId: text('active_message_id'),
+    activeStreamId: text('active_stream_id'),
+    activeStreamStartedAt: text('active_stream_started_at'),
+    streamSnapshot: jsonField<SocialStreamSnapshot>()('stream_snapshot'),
     enabled: integer('enabled', { mode: 'boolean' }).default(true).notNull(),
     createdBy: text('created_by'),
     createdAt: text('created_at')
