@@ -1,3 +1,12 @@
+import type { Client } from 'discord.js';
+import {
+  ContainerBuilder,
+  MessageFlags,
+  SectionBuilder,
+  TextDisplayBuilder,
+  ThumbnailBuilder,
+} from 'discord.js';
+
 import { upsertSpotifyLink } from '@/music/spotify/db';
 import {
   consumeOAuthState,
@@ -5,6 +14,10 @@ import {
   expiresAtFromSeconds,
   spotifyAvatarUrl,
 } from '@/music/spotify/oauth';
+import { icons } from '@/utils/icons';
+import { logger } from '@/utils/logger';
+
+const FALLBACK_ICON = 'https://cdn.discordapp.com/embed/avatars/0.png';
 
 function htmlPage(title: string, body: string): Response {
   const html = `<!DOCTYPE html>
@@ -35,7 +48,48 @@ function htmlPage(title: string, body: string): Response {
   });
 }
 
-export async function handleSpotifyOAuthCallback(request: Request): Promise<Response> {
+async function sendSpotifyLinkedDm(
+  client: Client | undefined,
+  discordUserId: string,
+  profile: { displayName: string; spotifyUserId: string; avatarUrl: string | null },
+) {
+  if (!client) return;
+
+  try {
+    const user = await client.users.fetch(discordUserId);
+    const container = new ContainerBuilder().addSectionComponents(
+      new SectionBuilder()
+        .addTextDisplayComponents(
+          new TextDisplayBuilder().setContent(
+            [
+              `${icons.tick} **Spotify linked**`,
+              ``,
+              `> Connected as **${profile.displayName}**`,
+              `> You can use \`/spotify playlists\`, \`/spotify liked\`, and \`/spotify recent\` in a server.`,
+              `> [Open Spotify profile](https://open.spotify.com/user/${profile.spotifyUserId})`,
+            ].join('\n'),
+          ),
+        )
+        .setThumbnailAccessory(
+          new ThumbnailBuilder().setURL(profile.avatarUrl || FALLBACK_ICON),
+        ),
+    );
+
+    await user.send({
+      components: [container],
+      flags: MessageFlags.IsComponentsV2,
+    });
+  } catch (err) {
+    logger.warn(
+      `[SpotifyOAuth] Could not DM ${discordUserId}: ${(err as Error).message}`,
+    );
+  }
+}
+
+export async function handleSpotifyOAuthCallback(
+  request: Request,
+  client?: Client,
+): Promise<Response> {
   const url = new URL(request.url);
   const error = url.searchParams.get('error');
   const errorDesc = url.searchParams.get('error_description');
@@ -80,20 +134,29 @@ export async function handleSpotifyOAuthCallback(request: Request): Promise<Resp
       return htmlPage('Link failed', me.error?.message || 'Could not load Spotify profile.');
     }
 
+    const displayName = me.display_name || me.id;
+    const avatarUrl = spotifyAvatarUrl(me.id, me.images);
+
     await upsertSpotifyLink({
       userId: stateResult.userId,
       spotifyUserId: me.id,
-      displayName: me.display_name || me.id,
-      avatarUrl: spotifyAvatarUrl(me.id, me.images),
+      displayName,
+      avatarUrl,
       accessToken: tokens.access_token,
       refreshToken: tokens.refresh_token,
       expiresAt: expiresAtFromSeconds(tokens.expires_in),
       scope: tokens.scope ?? null,
     });
 
+    void sendSpotifyLinkedDm(client, stateResult.userId, {
+      displayName,
+      spotifyUserId: me.id,
+      avatarUrl,
+    });
+
     return htmlPage(
       'Spotify linked',
-      'Your Spotify account is connected to Aira. You can close this tab and return to Discord.',
+      'Your Spotify account is connected to Aira. Check your Discord DMs, then you can close this tab.',
     );
   } catch (err) {
     return htmlPage('Link failed', (err as Error).message || 'Unexpected error.');

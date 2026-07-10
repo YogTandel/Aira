@@ -8,7 +8,7 @@ import { icons } from '@/utils/icons';
 import { getWorkerForMember } from '@/music/fleet/assign';
 import { getFleetState } from '@/music/fleet/state';
 import { fleetControl } from '@/music/fleet/router';
-import { syncFleetPlayingUi } from '@/music/fleet/syncFleetPlayingUi';
+import { syncFleetPlayingUi, syncFleetPanelIdle } from '@/music/fleet/syncFleetPlayingUi';
 import { isSlotControllable } from '@/music/fleet/masterPanel';
 import type { WorkerId } from '@/music/fleet/types';
 import { playerLabel } from '@/music/fleet/guildWorkers';
@@ -234,6 +234,11 @@ export async function handleFleetMusicButton(interaction: any) {
       client: interaction.client,
     });
 
+    if (fleetAction === 'stop') {
+      void syncFleetPanelIdle(interaction.client, interaction.guild.id, workerId).catch(() => null);
+      return true;
+    }
+
     const localPlayer =
       workerId === '0' && isManagerBot()
         ? getPlayer(interaction.client, interaction.guild.id)
@@ -245,8 +250,7 @@ export async function handleFleetMusicButton(interaction: any) {
       forceImage:
         fleetAction === 'skip' ||
         fleetAction === 'previous' ||
-        fleetAction === 'replay' ||
-        fleetAction === 'stop',
+        fleetAction === 'replay',
     }).catch(() => null);
     return true;
   }
@@ -374,6 +378,11 @@ export async function handleFleetMusicButton(interaction: any) {
     client: interaction.client,
   });
 
+  if (action === 'stop') {
+    void syncFleetPanelIdle(interaction.client, interaction.guild.id, workerId).catch(() => null);
+    return true;
+  }
+
   const localPlayer =
     workerId === '0' && isManagerBot()
       ? getPlayer(interaction.client, interaction.guild.id)
@@ -382,7 +391,7 @@ export async function handleFleetMusicButton(interaction: any) {
   void syncFleetPlayingUi(interaction.client, interaction.guild.id, {
     workerId,
     player: localPlayer,
-    forceImage: action === 'skip' || action === 'previous' || action === 'replay' || action === 'stop',
+    forceImage: action === 'skip' || action === 'previous' || action === 'replay',
   }).catch(() => null);
   return true;
 }

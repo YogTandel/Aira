@@ -23,12 +23,13 @@ export function buildFleetSlotFromPlayer(
   let status: FleetSlotStatus = 'idle';
   if (player?.connected) {
     if (player.paused && track) status = 'paused';
-    else if (player.playing || track) status = 'playing';
+    else if (player.playing && track) status = 'playing';
     else if (!track && player.connected) status = 'connecting';
     else status = 'idle';
   }
 
   const members = voiceChannel?.members?.filter((m: any) => !m.user?.bot)?.size ?? 0;
+  const active = status === 'playing' || status === 'paused';
 
   return {
     workerId,
@@ -36,14 +37,14 @@ export function buildFleetSlotFromPlayer(
     status: player?.connected && !track && !player.playing ? 'connecting' : status,
     voiceChannelId: player?.voiceChannel ?? null,
     voiceChannelName: voiceChannel?.name ?? null,
-    trackTitle: info?.title ?? track?.info?.title ?? null,
-    trackAuthor: info?.author ?? track?.info?.author ?? null,
-    trackAlbum: track?.spotifyMeta?.album ?? null,
-    trackArtUrl: normalizeAlbumArt(info?.thumbnail) || null,
-    positionMs: getPlayerPositionMs(player),
-    durationMs: info?.length ?? track?.info?.duration ?? 0,
+    trackTitle: active ? (info?.title ?? track?.info?.title ?? null) : null,
+    trackAuthor: active ? (info?.author ?? track?.info?.author ?? null) : null,
+    trackAlbum: active ? (track?.spotifyMeta?.album ?? null) : null,
+    trackArtUrl: active ? normalizeAlbumArt(info?.thumbnail) || null : null,
+    positionMs: active ? getPlayerPositionMs(player) : 0,
+    durationMs: active ? (info?.length ?? track?.info?.duration ?? 0) : 0,
     memberCount: members,
-    paused: Boolean(player?.paused),
+    paused: Boolean(player?.paused) && active,
     loop: controls?.loop ?? 'none',
     volume: controls?.volume ?? 100,
     updatedAt: Date.now(),

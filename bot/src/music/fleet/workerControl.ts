@@ -129,8 +129,9 @@ export async function handleFleetControl(client: any, command: Extract<FleetComm
           await setIdleVoiceStatus(client, player);
           player.destroy();
         }
+        // Idle Redis before result so manager UI sync never reads a stale playing slot.
+        await publishSlotState(client, guildId, null);
         await publishResult(guildId, requestId, { ok: true, message: 'Stopped.' });
-        await publishSlotState(client, guildId, player.connected ? player : null);
         return;
       }
       case 'voldown':

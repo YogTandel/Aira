@@ -137,8 +137,15 @@ export async function handleManagerFleetControl(
       }
       case 'stop': {
         player.queueEndedByUser = 'stop';
+        stopFleetStateUpdater(player);
         await stopPlaybackClearQueue(client, player, false);
-        await publishManagerFleetState(client, guildId);
+
+        // Publish idle Redis state — do not use publishManagerFleetState(player),
+        // which still looks "playing" while current track lingers after stop().
+        const idleSlot = buildIdleFleetSlot('0', client.user?.id ?? '');
+        await updateFleetSlot(guildId, idleSlot);
+        await publishFleetEvent(guildId, { type: 'WORKER_STATE', guildId, slot: idleSlot });
+
         resetFleetPlayingUi(guildId, player);
         await syncFleetPanelIdle(client, guildId, '0').catch(() => null);
         return { ok: true, message: 'Stopped and cleared the queue.' };
