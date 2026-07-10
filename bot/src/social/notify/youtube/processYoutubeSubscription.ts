@@ -2,7 +2,7 @@ import type { Client, TextChannel } from 'discord.js';
 
 import type { SocialNotifyEvents } from '@/db/schema';
 import type { NotifySubscription } from '@/social/notify/db';
-import { DEFAULT_EVENTS, updateStreamAlertState } from '@/social/notify/db';
+import { DEFAULT_EVENTS, subscriptionLookupTarget, updateStreamAlertState } from '@/social/notify/db';
 import { processStreamSubscription } from '@/social/notify/stream/processStreamSubscription';
 import { buildAlertPayload } from '@/social/notify/ui/buildAlertEmbed';
 import {
@@ -40,10 +40,11 @@ function contentEventAllowed(events: SocialNotifyEvents, kind: 'upload' | 'short
 export async function processYoutubeSubscription(client: Client, sub: NotifySubscription) {
   await processStreamSubscription(client, sub);
 
-  const streamState = await fetchYoutubeStreamState(sub.target).catch(() => ({ live: false }));
+  const lookup = subscriptionLookupTarget(sub);
+  const streamState = await fetchYoutubeStreamState(lookup).catch(() => ({ live: false }));
   if (streamState.live) return;
 
-  const channelId = await resolveYoutubeChannelId(sub.target);
+  const channelId = await resolveYoutubeChannelId(lookup);
   if (!channelId) return;
 
   const latest = await fetchLatestPublishableVideo(channelId);
@@ -84,7 +85,7 @@ export async function testYoutubeSubscription(
     return testStreamSubscription(client, sub, messageType);
   }
 
-  const channelId = await resolveYoutubeChannelId(sub.target);
+  const channelId = await resolveYoutubeChannelId(subscriptionLookupTarget(sub));
   if (!channelId) throw new Error('Could not resolve YouTube channel');
 
   const latest = await fetchLatestPublishableVideo(channelId);

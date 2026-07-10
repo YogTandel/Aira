@@ -2,7 +2,7 @@ import type { Client, TextChannel } from 'discord.js';
 
 import type { SocialStreamSnapshot } from '@/db/schema';
 import type { NotifyPlatform, NotifySubscription } from '@/social/notify/db';
-import { updateSubscriptionState, updateStreamAlertState } from '@/social/notify/db';
+import { subscriptionLookupTarget, updateSubscriptionState, updateStreamAlertState } from '@/social/notify/db';
 import { buildStreamAlertPayload } from '@/social/notify/stream/buildStreamAlertEmbed';
 import {
   fetchKickStreamState,
@@ -80,7 +80,9 @@ async function deleteActiveMessage(client: Client, sub: NotifySubscription) {
 
 export async function processStreamSubscription(client: Client, sub: NotifySubscription) {
   const platform = sub.platform as 'twitch' | 'kick' | 'youtube';
-  const state = await fetchState(platform, sub.target);
+  const lookupTarget = subscriptionLookupTarget(sub);
+  const display = sub.displayName ?? sub.target;
+  const state = await fetchState(platform, lookupTarget);
   const wasLive = sub.lastLive;
   const isLive = state.live;
 
@@ -127,9 +129,9 @@ export async function processStreamSubscription(client: Client, sub: NotifySubsc
     let snapshot: SocialStreamSnapshot =
       sub.streamSnapshot ??
       state.snapshot ?? {
-        title: `${sub.target} is offline`,
+        title: `${display} is offline`,
         login: sub.target,
-        displayName: sub.target,
+        displayName: display,
       };
 
     if (platform === 'twitch' && sub.activeStreamId && snapshot.broadcasterId) {
@@ -202,16 +204,18 @@ export async function testStreamSubscription(
   messageType?: 'online' | 'offline',
 ) {
   const platform = sub.platform as 'twitch' | 'kick' | 'youtube';
-  const state = await fetchState(platform, sub.target);
+  const lookupTarget = subscriptionLookupTarget(sub);
+  const display = sub.displayName ?? sub.target;
+  const state = await fetchState(platform, lookupTarget);
   const mode = messageType ?? 'online';
 
   if (mode === 'offline') {
     let snapshot =
       sub.streamSnapshot ??
       state.snapshot ?? {
-        title: `${sub.target} — offline preview`,
+        title: `${display} — offline preview`,
         login: sub.target,
-        displayName: sub.target,
+        displayName: display,
       };
     if (platform === 'kick') {
       snapshot = kickOfflineSnapshot(snapshot, sub.activeStreamStartedAt ?? undefined);

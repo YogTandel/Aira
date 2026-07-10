@@ -5,7 +5,32 @@ import {
   countGuildSubscriptions,
   type NotifyPlatform,
 } from '@/social/notify/db';
-import { fetchPlatformContent } from '@/social/notify/fetchers';
+import {
+  fetchPlatformContent,
+  normalizeInstagramTarget,
+  normalizeKickTarget,
+  normalizeTwitchTarget,
+  normalizeXTarget,
+} from '@/social/notify/fetchers';
+import { resolveSubscriptionMeta } from '@/social/notify/resolveSubscriptionMeta';
+
+async function normalizeSubscribeTarget(
+  platform: NotifyPlatform,
+  target: string,
+): Promise<string> {
+  switch (platform) {
+    case 'twitch':
+      return normalizeTwitchTarget(target);
+    case 'kick':
+      return normalizeKickTarget(target);
+    case 'x':
+      return normalizeXTarget(target);
+    case 'instagram':
+      return normalizeInstagramTarget(target);
+    default:
+      return target.trim();
+  }
+}
 
 export async function subscribeCreator(options: {
   guildId: string;
@@ -21,11 +46,11 @@ export async function subscribeCreator(options: {
     return { ok: false, message: 'Subscription limit reached for this server.' };
   }
 
-  let target = options.target;
+  let verifiedTarget = options.target;
   if (options.platform === 'youtube') {
     const { verifyYoutubeChannel } = await import('@/social/notify/youtube/fetchChannelState');
     try {
-      target = await verifyYoutubeChannel(options.target);
+      verifiedTarget = await verifyYoutubeChannel(options.target);
     } catch (err) {
       return {
         ok: false,
@@ -34,7 +59,8 @@ export async function subscribeCreator(options: {
     }
   } else {
     try {
-      await fetchPlatformContent(options.platform, target);
+      verifiedTarget = await normalizeSubscribeTarget(options.platform, options.target);
+      await fetchPlatformContent(options.platform, verifiedTarget);
     } catch (err) {
       return {
         ok: false,
@@ -43,11 +69,24 @@ export async function subscribeCreator(options: {
     }
   }
 
+  let meta;
+  try {
+    meta = await resolveSubscriptionMeta(options.platform, verifiedTarget);
+  } catch (err) {
+    return {
+      ok: false,
+      message: `Could not load ${options.label} profile: ${(err as Error).message}`,
+    };
+  }
+
   await addSubscription({
     guildId: options.guildId,
     channelId: options.channelId,
     platform: options.platform,
-    target,
+    target: meta.target,
+    platformId: meta.platformId,
+    displayName: meta.displayName,
+    avatarUrl: meta.avatarUrl,
     streamSettings: options.streamSettings,
     createdBy: options.createdBy,
   });

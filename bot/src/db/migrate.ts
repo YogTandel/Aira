@@ -209,6 +209,21 @@ const COLUMN_MIGRATIONS: ColumnMigration[] = [
     column: 'stream_snapshot',
     sql: `ALTER TABLE social_notify_subscriptions ADD COLUMN stream_snapshot TEXT`,
   },
+  {
+    table: 'social_notify_subscriptions',
+    column: 'platform_id',
+    sql: `ALTER TABLE social_notify_subscriptions ADD COLUMN platform_id TEXT`,
+  },
+  {
+    table: 'social_notify_subscriptions',
+    column: 'display_name',
+    sql: `ALTER TABLE social_notify_subscriptions ADD COLUMN display_name TEXT`,
+  },
+  {
+    table: 'social_notify_subscriptions',
+    column: 'avatar_url',
+    sql: `ALTER TABLE social_notify_subscriptions ADD COLUMN avatar_url TEXT`,
+  },
 ];
 
 function rowColumnName(row: Record<string, unknown>): string | null {

@@ -5,7 +5,6 @@ import {
 } from 'discord.js';
 
 import {
-  addSubscription,
   canAddMore,
   countGuildSubscriptions,
   listGuildSubscriptions,
@@ -15,7 +14,6 @@ import {
 } from '@/social/notify/db';
 import type { SocialStreamSettings } from '@/db/schema';
 import {
-  fetchPlatformContent,
   normalizeInstagramTarget,
   normalizeKickTarget,
   normalizeTwitchTarget,
@@ -549,48 +547,21 @@ export function buildPlatformCommand(config: PlatformConfig) {
     }
 
     if (sub === 'subscribe') {
-      const count = await countGuildSubscriptions(message.guild.id);
-      if (!canAddMore(message.guild.id, count)) {
-        return message.reply(
-          buildPrefixMentionReply(
-            message.author,
-            `${icons.cross} Subscription limit reached for this server.`,
-          ),
-        );
-      }
-
-      let target: string;
-      try {
-        target = await Promise.resolve(config.normalize(targetRaw));
-      } catch (err) {
-        return message.reply(
-          buildPrefixMentionReply(message.author, `${icons.cross} ${(err as Error).message}`),
-        );
-      }
-
-      try {
-        await fetchPlatformContent(config.platform, target);
-      } catch (err) {
-        return message.reply(
-          buildPrefixMentionReply(
-            message.author,
-            `${icons.cross} Could not verify ${config.label} target: ${(err as Error).message}`,
-          ),
-        );
-      }
-
-      await addSubscription({
+      const result = await subscribeCreator({
         guildId: message.guild.id,
         channelId: message.channel.id,
         platform: config.platform,
-        target,
+        label: config.label,
+        target: targetRaw,
         createdBy: message.author.id,
       });
 
       return message.reply(
         buildPrefixMentionReply(
           message.author,
-          `${icons.tick} Subscribed <#${message.channel.id}> to **${config.label}** \`${target}\`.`,
+          result.ok
+            ? `${icons.tick} Subscribed <#${message.channel.id}> to **${config.label}** \`${targetRaw}\`.`
+            : `${icons.cross} ${result.message}`,
         ),
       );
     }

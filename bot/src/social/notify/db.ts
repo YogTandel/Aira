@@ -55,11 +55,19 @@ export async function countGuildSubscriptions(guildId: string): Promise<number> 
   return rows.length;
 }
 
+export function subscriptionLookupTarget(sub: NotifySubscription): string {
+  if (sub.platform === 'youtube' && sub.platformId) return sub.platformId;
+  return sub.target;
+}
+
 export async function addSubscription(input: {
   guildId: string;
   channelId: string;
   platform: NotifyPlatform;
   target: string;
+  platformId?: string;
+  displayName?: string;
+  avatarUrl?: string;
   events?: SocialNotifyEvents;
   streamSettings?: SocialStreamSettings;
   createdBy: string;
@@ -74,6 +82,9 @@ export async function addSubscription(input: {
       channelId: input.channelId,
       platform: input.platform,
       target: normalizeStoredTarget(input.platform, input.target),
+      platformId: input.platformId,
+      displayName: input.displayName,
+      avatarUrl: input.avatarUrl,
       events,
       streamSettings: input.streamSettings,
       enabled: true,
@@ -90,11 +101,34 @@ export async function addSubscription(input: {
       ],
       set: {
         events,
+        platformId: input.platformId,
+        displayName: input.displayName,
+        avatarUrl: input.avatarUrl,
         ...(input.streamSettings !== undefined ? { streamSettings: input.streamSettings } : {}),
         enabled: true,
         updatedAt: now,
       },
     });
+}
+
+export async function updateSubscriptionMeta(
+  id: string,
+  meta: {
+    platformId?: string;
+    displayName?: string;
+    avatarUrl?: string;
+  },
+) {
+  const now = new Date().toISOString();
+  await db
+    .update(socialNotifySubscriptions)
+    .set({
+      ...(meta.platformId !== undefined ? { platformId: meta.platformId } : {}),
+      ...(meta.displayName !== undefined ? { displayName: meta.displayName } : {}),
+      ...(meta.avatarUrl !== undefined ? { avatarUrl: meta.avatarUrl } : {}),
+      updatedAt: now,
+    })
+    .where(eq(socialNotifySubscriptions.id, id));
 }
 
 export async function removeSubscription(
