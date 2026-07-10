@@ -23,21 +23,24 @@ export async function subscribeCreator(options: {
 
   let target = options.target;
   if (options.platform === 'youtube') {
-    const { resolveYoutubeChannelId } = await import('@/social/notify/youtube/resolveChannel');
-    const channelId = await resolveYoutubeChannelId(options.target);
-    if (!channelId) {
-      return { ok: false, message: 'Could not resolve that YouTube channel.' };
+    const { verifyYoutubeChannel } = await import('@/social/notify/youtube/fetchChannelState');
+    try {
+      target = await verifyYoutubeChannel(options.target);
+    } catch (err) {
+      return {
+        ok: false,
+        message: `Could not verify ${options.label} target: ${(err as Error).message}`,
+      };
     }
-    target = channelId;
-  }
-
-  try {
-    await fetchPlatformContent(options.platform, target);
-  } catch (err) {
-    return {
-      ok: false,
-      message: `Could not verify ${options.label} target: ${(err as Error).message}`,
-    };
+  } else {
+    try {
+      await fetchPlatformContent(options.platform, target);
+    } catch (err) {
+      return {
+        ok: false,
+        message: `Could not verify ${options.label} target: ${(err as Error).message}`,
+      };
+    }
   }
 
   await addSubscription({

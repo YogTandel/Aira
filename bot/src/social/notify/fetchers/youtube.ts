@@ -32,7 +32,7 @@ export async function fetchYoutube(target: string): Promise<FetchResult> {
         {
           kind,
           platform: 'youtube',
-          target: channelId,
+          target: channel.id,
           contentId: streamState.streamId,
           title: streamState.snapshot.title ?? `${channel.name} is live`,
           originalUrl:
@@ -47,7 +47,7 @@ export async function fetchYoutube(target: string): Promise<FetchResult> {
     };
   }
 
-  const latest = await fetchLatestPublishableVideo(channelId);
+  const latest = await fetchLatestPublishableVideo(channel.id);
   if (!latest) return { contents: [], live: false };
 
   const content = buildYoutubeContentFromVideo(

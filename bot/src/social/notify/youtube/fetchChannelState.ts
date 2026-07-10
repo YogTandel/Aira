@@ -75,16 +75,24 @@ export async function fetchYoutubeChannelInfo(channelId: string): Promise<Youtub
   );
 
   const item = data.items?.[0];
-  if (!item?.snippet?.title) {
-    return { id: channelId, name: channelId };
+  if (!item?.id || !item.snippet?.title) {
+    throw new Error('YouTube channel not found');
   }
 
   return {
-    id: channelId,
+    id: item.id,
     name: item.snippet.title,
     iconUrl: item.snippet.thumbnails?.default?.url,
     customUrl: item.snippet.customUrl?.replace(/^@/, ''),
   };
+}
+
+/** Verify a channel exists and return canonical channel ID (for subscribe). */
+export async function verifyYoutubeChannel(target: string): Promise<string> {
+  const channelId = await resolveYoutubeChannelId(target);
+  if (!channelId) throw new Error('Could not resolve YouTube channel');
+  const channel = await fetchYoutubeChannelInfo(channelId);
+  return channel.id;
 }
 
 export async function fetchVideoDetails(videoIds: string[]): Promise<YoutubeVideoItem[]> {
@@ -96,11 +104,32 @@ export async function fetchVideoDetails(videoIds: string[]): Promise<YoutubeVide
 }
 
 async function fetchLatestVideoIdFromRss(channelId: string): Promise<string | null> {
-  const xml = await fetchText(
-    `https://www.youtube.com/feeds/videos.xml?channel_id=${channelId}`,
-  );
-  const id = xml.match(/<yt:videoId>([^<]+)<\/yt:videoId>/)?.[1];
-  return id ?? null;
+  try {
+    const xml = await fetchText(
+      `https://www.youtube.com/feeds/videos.xml?channel_id=${encodeURIComponent(channelId)}`,
+    );
+    const id = xml.match(/<yt:videoId>([^<]+)<\/yt:videoId>/)?.[1];
+    return id ?? null;
+  } catch {
+    return null;
+  }
+}
+
+async function fetchLatestVideoIdFromApi(channelId: string): Promise<string | null> {
+  try {
+    const data = await fetchJson<{
+      items?: { id?: { videoId?: string } }[];
+    }>(
+      `https://www.googleapis.com/youtube/v3/search?part=id&channelId=${encodeURIComponent(channelId)}&order=date&type=video&maxResults=1&key=${apiKey()}`,
+    );
+    return data.items?.[0]?.id?.videoId ?? null;
+  } catch {
+    return null;
+  }
+}
+
+async function fetchLatestVideoId(channelId: string): Promise<string | null> {
+  return (await fetchLatestVideoIdFromRss(channelId)) ?? (await fetchLatestVideoIdFromApi(channelId));
 }
 
 async function fetchActiveLiveVideoId(channelId: string): Promise<string | null> {
@@ -117,7 +146,7 @@ async function fetchActiveLiveVideoId(channelId: string): Promise<string | null>
   }
 
   try {
-    const latestId = await fetchLatestVideoIdFromRss(channelId);
+    const latestId = await fetchLatestVideoId(channelId);
     if (!latestId) return null;
 
     const [video] = await fetchVideoDetails([latestId]);
@@ -229,7 +258,7 @@ export async function fetchYoutubeStreamState(target: string): Promise<StreamSta
 export async function fetchLatestPublishableVideo(
   channelId: string,
 ): Promise<ClassifiedYoutubeVideo | null> {
-  const videoId = await fetchLatestVideoIdFromRss(channelId);
+  const videoId = await fetchLatestVideoId(channelId);
   if (!videoId) return null;
 
   const [video] = await fetchVideoDetails([videoId]);
