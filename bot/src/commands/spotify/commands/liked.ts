@@ -1,3 +1,4 @@
+import { beginSpotifyLoading } from '@/commands/spotify/ui';
 import { getSpotifyLink } from '@/music/spotify/db';
 import { queueSpotifyTracks } from '@/music/spotify/queueTracks';
 import { fetchLikedTracks } from '@/music/spotify/userApi';
@@ -19,14 +20,16 @@ export async function run(source: any) {
     );
   }
 
-  if (isSlash) await source.deferReply();
+  const loading = await beginSpotifyLoading(source, 'Liked Songs');
 
   try {
+    await loading.update('fetching');
     const tracks = await fetchLikedTracks(userId, MAX_TRACKS);
-    return queueSpotifyTracks(source, tracks, 'Liked Songs');
+    return queueSpotifyTracks(source, tracks, 'Liked Songs', loading);
   } catch (err) {
-    const payload = buildSimpleReply(`${icons.cross} ${(err as Error).message}`, false);
-    return source.deferred || source.replied ? source.editReply(payload) : source.reply(payload);
+    return loading.finish(
+      buildSimpleReply(`${icons.cross} ${(err as Error).message}`, false),
+    );
   }
 }
 

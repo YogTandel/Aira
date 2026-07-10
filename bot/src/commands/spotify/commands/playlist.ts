@@ -1,3 +1,4 @@
+import { beginSpotifyLoading } from '@/commands/spotify/ui';
 import { getSpotifyLink } from '@/music/spotify/db';
 import { queueSpotifyTracks } from '@/music/spotify/queueTracks';
 import {
@@ -15,11 +16,12 @@ export async function run(source: any, name: string) {
   const isSlash = Boolean(source.deferReply);
 
   if (!(await getSpotifyLink(userId))) {
-    const err = buildSimpleReply(
-      `${icons.cross} No Spotify account linked. Run \`/spotify link\` first.`,
-      isSlash,
+    return source.reply(
+      buildSimpleReply(
+        `${icons.cross} No Spotify account linked. Run \`/spotify link\` first.`,
+        isSlash,
+      ),
     );
-    return source.reply(err);
   }
 
   if (!name.trim()) {
@@ -28,25 +30,24 @@ export async function run(source: any, name: string) {
     );
   }
 
-  if (isSlash) await source.deferReply();
+  const loading = await beginSpotifyLoading(source, name.trim());
 
   try {
+    await loading.update('fetching');
     const playlist = await findPlaylistByName(userId, name);
     if (!playlist) {
-      const err = buildSimpleReply(
-        `${icons.cross} No playlist matching **${name.trim()}**.`,
-        false,
+      return loading.finish(
+        buildSimpleReply(`${icons.cross} No playlist matching **${name.trim()}**.`, false),
       );
-      return isSlash ? source.editReply(err) : source.reply(err);
     }
 
+    await loading.update('fetching');
     const tracks = await fetchPlaylistTracks(userId, playlist.id, MAX_TRACKS);
-    return queueSpotifyTracks(source, tracks, playlist.name);
+    return queueSpotifyTracks(source, tracks, playlist.name, loading);
   } catch (err) {
-    const payload = buildSimpleReply(`${icons.cross} ${(err as Error).message}`, false);
-    return isSlash || source.deferred || source.replied
-      ? source.editReply(payload)
-      : source.reply(payload);
+    return loading.finish(
+      buildSimpleReply(`${icons.cross} ${(err as Error).message}`, false),
+    );
   }
 }
 

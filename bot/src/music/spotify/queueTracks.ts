@@ -5,6 +5,7 @@ import { getConnectedLavalinkNodes } from '@/music/riffyClient';
 import { setIdleVoiceStatus, setPlayingVoiceStatus } from '@/music/voiceChannelStatus';
 import { assertPlayVoice, getOrCreateMusicPlayer } from '@/music/utils';
 import type { SpotifyTrackRef } from '@/music/spotify/userApi';
+import type { SpotifyLoadingHandle } from '@/commands/spotify/ui';
 import { buildSimpleReply } from '@/ui/SimpleUI';
 import { icons } from '@/utils/icons';
 import { logger } from '@/utils/logger';
@@ -13,8 +14,13 @@ export async function queueSpotifyTracks(
   source: any,
   tracks: SpotifyTrackRef[],
   label: string,
+  loading?: SpotifyLoadingHandle,
 ): Promise<void> {
   const send = async (payload: ReturnType<typeof buildSimpleReply>) => {
+    if (loading) {
+      await loading.finish(payload);
+      return;
+    }
     if (source.deferred || source.replied) return source.editReply(payload);
     return source.reply(payload);
   };
@@ -28,9 +34,11 @@ export async function queueSpotifyTracks(
     return send(buildSimpleReply(`${icons.cross} No tracks found in **${label}**.`, false));
   }
 
-  if (!source.deferred && !source.replied && typeof source.deferReply === 'function') {
+  if (!loading && !source.deferred && !source.replied && typeof source.deferReply === 'function') {
     await source.deferReply();
   }
+
+  await loading?.update('resolving', { current: 0, total: tracks.length });
 
   const riffy = source.client.riffy;
   if (!riffy) {
@@ -65,17 +73,26 @@ export async function queueSpotifyTracks(
 
   let added = 0;
   const requester = source.user ?? source.author;
+  const total = tracks.length;
 
-  for (const track of tracks) {
+  await loading?.update('queuing', { current: 0, total });
+
+  for (let i = 0; i < tracks.length; i++) {
+    const track = tracks[i]!;
     try {
       const resolved = await resolveMusicQuery(riffy, track.url, requester);
-      if (!resolved.ok) continue;
+      if (!resolved.ok) {
+        await loading?.update('queuing', { current: i + 1, total });
+        continue;
+      }
 
       const result = await enqueueResolvedMusic(player, resolved.resolve, requester);
       if (result.ok) added++;
     } catch (err) {
       logger.warn(`[Spotify] Failed to resolve ${track.url}:`, err);
     }
+
+    await loading?.update('queuing', { current: i + 1, total });
   }
 
   if (!added) {
@@ -91,6 +108,8 @@ export async function queueSpotifyTracks(
       buildSimpleReply(`${icons.cross} Could not load any tracks from **${label}**.`, false),
     );
   }
+
+  await loading?.update('starting', { current: added, total });
 
   const isAlreadyPlaying = player.playing || player.paused || Boolean(player.current);
   if (isAlreadyPlaying && player.current) {
