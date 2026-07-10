@@ -104,12 +104,29 @@ async function fetchLatestVideoIdFromRss(channelId: string): Promise<string | nu
 }
 
 async function fetchActiveLiveVideoId(channelId: string): Promise<string | null> {
-  const data = await fetchJson<{
-    items?: { id?: { videoId?: string } }[];
-  }>(
-    `https://www.googleapis.com/youtube/v3/search?part=id&channelId=${channelId}&eventType=live&type=video&maxResults=1&key=${apiKey()}`,
-  );
-  return data.items?.[0]?.id?.videoId ?? null;
+  try {
+    const data = await fetchJson<{
+      items?: { id?: { videoId?: string } }[];
+    }>(
+      `https://www.googleapis.com/youtube/v3/search?part=id&channelId=${encodeURIComponent(channelId)}&eventType=live&type=video&maxResults=1&key=${apiKey()}`,
+    );
+    const fromSearch = data.items?.[0]?.id?.videoId;
+    if (fromSearch) return fromSearch;
+  } catch {
+    // fall through to RSS check
+  }
+
+  try {
+    const latestId = await fetchLatestVideoIdFromRss(channelId);
+    if (!latestId) return null;
+
+    const [video] = await fetchVideoDetails([latestId]);
+    if (video?.snippet?.liveBroadcastContent === 'live') return latestId;
+  } catch {
+    // no active live stream detected
+  }
+
+  return null;
 }
 
 function scheduledPublishAt(video: YoutubeVideoItem): Date | null {

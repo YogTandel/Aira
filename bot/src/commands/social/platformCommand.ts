@@ -24,6 +24,7 @@ import {
 } from '@/social/notify/fetchers';
 import { testSubscription } from '@/social/notify/poller';
 import { searchCreators } from '@/social/notify/search';
+import { toAutocompleteChoices } from '@/social/notify/search/types';
 import { subscribeCreator } from '@/social/notify/subscribeCreator';
 import { buildCreatorPickerUI } from '@/social/notify/ui/buildCreatorPicker';
 import { buildSubscriptionListUI } from '@/social/notify/ui/buildSubscriptionList';
@@ -698,7 +699,7 @@ export function buildPlatformCommand(config: PlatformConfig) {
 
     try {
       const results = await searchCreators(config.platform, query);
-      return interaction.respond(results.slice(0, 25));
+      return interaction.respond(toAutocompleteChoices(results));
     } catch (err) {
       logger.debug(
         `[Social] ${config.commandName} autocomplete: ${(err as Error)?.message ?? err}`,

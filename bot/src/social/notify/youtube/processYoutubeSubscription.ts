@@ -38,10 +38,9 @@ function contentEventAllowed(events: SocialNotifyEvents, kind: 'upload' | 'short
 }
 
 export async function processYoutubeSubscription(client: Client, sub: NotifySubscription) {
-  const streamState = await fetchYoutubeStreamState(sub.target).catch(() => ({ live: false }));
-
   await processStreamSubscription(client, sub);
 
+  const streamState = await fetchYoutubeStreamState(sub.target).catch(() => ({ live: false }));
   if (streamState.live) return;
 
   const channelId = await resolveYoutubeChannelId(sub.target);

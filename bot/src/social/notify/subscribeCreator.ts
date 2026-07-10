@@ -21,8 +21,18 @@ export async function subscribeCreator(options: {
     return { ok: false, message: 'Subscription limit reached for this server.' };
   }
 
+  let target = options.target;
+  if (options.platform === 'youtube') {
+    const { resolveYoutubeChannelId } = await import('@/social/notify/youtube/resolveChannel');
+    const channelId = await resolveYoutubeChannelId(options.target);
+    if (!channelId) {
+      return { ok: false, message: 'Could not resolve that YouTube channel.' };
+    }
+    target = channelId;
+  }
+
   try {
-    await fetchPlatformContent(options.platform, options.target);
+    await fetchPlatformContent(options.platform, target);
   } catch (err) {
     return {
       ok: false,
@@ -34,7 +44,7 @@ export async function subscribeCreator(options: {
     guildId: options.guildId,
     channelId: options.channelId,
     platform: options.platform,
-    target: options.target,
+    target,
     streamSettings: options.streamSettings,
     createdBy: options.createdBy,
   });
