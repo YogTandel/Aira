@@ -1,0 +1,3162 @@
+[
+  {
+    "name": "247",
+    "description": "Toggle 24/7 mode — bot stays in VC when the queue ends",
+    "type": 1,
+    "options": [
+      {
+        "type": 5,
+        "name": "enabled",
+        "description": "Turn 24/7 on or off (omit to toggle)"
+      }
+    ]
+  },
+  {
+    "name": "afk",
+    "description": "Set yourself as AFK (Away From Keyboard)",
+    "type": 1,
+    "options": [
+      {
+        "type": 3,
+        "name": "reason",
+        "description": "The reason you are AFK"
+      }
+    ]
+  },
+  {
+    "name": "antinuke",
+    "description": "Advanced server security system",
+    "type": 1,
+    "options": [
+      {
+        "type": 1,
+        "name": "help",
+        "description": "Show antinuke help"
+      },
+      {
+        "type": 1,
+        "name": "setup",
+        "description": "Interactive setup with advanced configuration"
+      },
+      {
+        "type": 1,
+        "name": "enable",
+        "description": "Enable antinuke"
+      },
+      {
+        "type": 1,
+        "name": "disable",
+        "description": "Disable antinuke"
+      },
+      {
+        "type": 1,
+        "name": "status",
+        "description": "Check status"
+      },
+      {
+        "type": 1,
+        "name": "punishment",
+        "description": "Set punishment"
+      },
+      {
+        "type": 1,
+        "name": "scan",
+        "description": "Scan vulnerabilities"
+      },
+      {
+        "type": 1,
+        "name": "logs",
+        "description": "Set antinuke log channel",
+        "options": [
+          {
+            "type": 7,
+            "name": "channel",
+            "description": "Select log channel",
+            "required": true
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "automod",
+    "description": "Manage Discord Auto Moderation",
+    "type": 1,
+    "options": [
+      {
+        "type": 1,
+        "name": "help",
+        "description": "Show automod help menu"
+      },
+      {
+        "type": 1,
+        "name": "enable",
+        "description": "Enable automod system"
+      },
+      {
+        "type": 1,
+        "name": "disable",
+        "description": "Disable automod system"
+      },
+      {
+        "type": 1,
+        "name": "config",
+        "description": "Configure automod rules"
+      },
+      {
+        "type": 1,
+        "name": "punishment",
+        "description": "Set automod punishment type"
+      },
+      {
+        "type": 1,
+        "name": "add",
+        "description": "Add a specific automod rule",
+        "options": [
+          {
+            "type": 3,
+            "name": "rule_type",
+            "description": "Rule type to add",
+            "required": true,
+            "choices": [
+              {
+                "name": "Anti Spam",
+                "value": "spam"
+              },
+              {
+                "name": "Mention Spam",
+                "value": "mention_spam"
+              },
+              {
+                "name": "Bad Words Filter",
+                "value": "keyword_preset"
+              },
+              {
+                "name": "Anti Links",
+                "value": "keyword"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "remove",
+        "description": "Remove a specific automod rule",
+        "options": [
+          {
+            "type": 3,
+            "name": "rule_type",
+            "description": "Rule type to remove",
+            "required": true,
+            "choices": [
+              {
+                "name": "Anti Spam",
+                "value": "spam"
+              },
+              {
+                "name": "Mention Spam",
+                "value": "mention_spam"
+              },
+              {
+                "name": "Bad Words Filter",
+                "value": "keyword_preset"
+              },
+              {
+                "name": "Anti Links",
+                "value": "keyword"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "reset",
+        "description": "Remove all automod rules"
+      },
+      {
+        "type": 2,
+        "name": "logs",
+        "description": "Manage automod logs",
+        "options": [
+          {
+            "type": 1,
+            "name": "set",
+            "description": "Set logs channel",
+            "options": [
+              {
+                "type": 7,
+                "name": "channel",
+                "description": "Channel",
+                "required": true
+              }
+            ]
+          },
+          {
+            "type": 1,
+            "name": "remove",
+            "description": "Remove logs channel"
+          }
+        ]
+      },
+      {
+        "type": 2,
+        "name": "wl",
+        "description": "Manage automod whitelist",
+        "options": [
+          {
+            "type": 1,
+            "name": "user_add",
+            "description": "Add user to whitelist",
+            "options": [
+              {
+                "type": 6,
+                "name": "user",
+                "description": "User",
+                "required": true
+              }
+            ]
+          },
+          {
+            "type": 1,
+            "name": "user_remove",
+            "description": "Remove user from whitelist",
+            "options": [
+              {
+                "type": 6,
+                "name": "user",
+                "description": "User",
+                "required": true
+              }
+            ]
+          },
+          {
+            "type": 1,
+            "name": "role_add",
+            "description": "Add role to whitelist",
+            "options": [
+              {
+                "type": 8,
+                "name": "role",
+                "description": "Role",
+                "required": true
+              }
+            ]
+          },
+          {
+            "type": 1,
+            "name": "role_remove",
+            "description": "Remove role from whitelist",
+            "options": [
+              {
+                "type": 8,
+                "name": "role",
+                "description": "Role",
+                "required": true
+              }
+            ]
+          },
+          {
+            "type": 1,
+            "name": "list",
+            "description": "List whitelist"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "autoplay",
+    "description": "Toggle autoplay when the queue ends",
+    "type": 1
+  },
+  {
+    "name": "avatar",
+    "description": "View a user's avatar",
+    "type": 1,
+    "options": [
+      {
+        "type": 6,
+        "name": "user",
+        "description": "The user to view (defaults to you)"
+      }
+    ]
+  },
+  {
+    "name": "ban",
+    "description": "Ban a user from the server",
+    "type": 1,
+    "options": [
+      {
+        "type": 6,
+        "name": "user",
+        "description": "User to ban",
+        "required": true
+      },
+      {
+        "type": 3,
+        "name": "reason",
+        "description": "Reason for ban"
+      }
+    ],
+    "default_member_permissions": "4"
+  },
+  {
+    "name": "banner",
+    "description": "View a user's profile banner",
+    "type": 1,
+    "options": [
+      {
+        "type": 6,
+        "name": "user",
+        "description": "The user to view (defaults to you)"
+      }
+    ]
+  },
+  {
+    "name": "clear",
+    "description": "Clear current chat messages or a specific chat",
+    "type": 1,
+    "options": [
+      {
+        "type": 7,
+        "name": "chat",
+        "description": "Clear specific channel"
+      },
+      {
+        "type": 6,
+        "name": "user",
+        "description": "Delete user messages"
+      },
+      {
+        "type": 4,
+        "name": "messages",
+        "description": "messages count you want to delete",
+        "min_value": 1,
+        "max_value": 1000
+      },
+      {
+        "type": 5,
+        "name": "help",
+        "description": "Show clear command help"
+      }
+    ],
+    "default_member_permissions": "8192"
+  },
+  {
+    "name": "clearqueue",
+    "description": "Clear upcoming tracks from the queue",
+    "type": 1
+  },
+  {
+    "name": "customize",
+    "description": "Customize bot for this server",
+    "type": 1,
+    "options": [
+      {
+        "type": 1,
+        "name": "set",
+        "description": "Set full profile for this server",
+        "options": [
+          {
+            "type": 3,
+            "name": "name",
+            "description": "Name"
+          },
+          {
+            "type": 11,
+            "name": "avatar",
+            "description": "Avatar image"
+          },
+          {
+            "type": 3,
+            "name": "avatar_url",
+            "description": "Avatar URL"
+          },
+          {
+            "type": 11,
+            "name": "banner",
+            "description": "Banner image"
+          },
+          {
+            "type": 3,
+            "name": "banner_url",
+            "description": "Banner URL"
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "edit",
+        "description": "Edit profile for this server",
+        "options": [
+          {
+            "type": 3,
+            "name": "name",
+            "description": "New bot name"
+          },
+          {
+            "type": 11,
+            "name": "avatar",
+            "description": "New avatar image"
+          },
+          {
+            "type": 3,
+            "name": "avatar_url",
+            "description": "New avatar URL"
+          },
+          {
+            "type": 11,
+            "name": "banner",
+            "description": "New banner image"
+          },
+          {
+            "type": 3,
+            "name": "banner_url",
+            "description": "New banner URL"
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "remove",
+        "description": "Remove profile for this server"
+      },
+      {
+        "type": 1,
+        "name": "refresh",
+        "description": "Refresh profile for this server"
+      },
+      {
+        "type": 1,
+        "name": "status",
+        "description": "Set the bot status text (developers only)",
+        "options": [
+          {
+            "type": 3,
+            "name": "text",
+            "description": "Status text to show under the bot name",
+            "required": true,
+            "max_length": 128
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "activitytype",
+        "description": "Set the bot activity type (developers only)",
+        "options": [
+          {
+            "type": 3,
+            "name": "type",
+            "description": "Activity type",
+            "required": true,
+            "choices": [
+              {
+                "name": "Playing",
+                "value": "playing"
+              },
+              {
+                "name": "Watching",
+                "value": "watching"
+              },
+              {
+                "name": "Listening",
+                "value": "listening"
+              },
+              {
+                "name": "Competing",
+                "value": "competing"
+              }
+            ]
+          },
+          {
+            "type": 3,
+            "name": "text",
+            "description": "Activity text",
+            "required": true,
+            "max_length": 128
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "onlinestatus",
+        "description": "Set the bot online status (developers only)",
+        "options": [
+          {
+            "type": 3,
+            "name": "status",
+            "description": "Online status",
+            "required": true,
+            "choices": [
+              {
+                "name": "Online",
+                "value": "online"
+              },
+              {
+                "name": "Idle",
+                "value": "idle"
+              },
+              {
+                "name": "Do Not Disturb",
+                "value": "dnd"
+              },
+              {
+                "name": "Invisible",
+                "value": "invisible"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "extraowner",
+    "description": "Manage extra owners",
+    "type": 1,
+    "options": [
+      {
+        "type": 1,
+        "name": "help",
+        "description": "Show extra owner help menu"
+      },
+      {
+        "type": 1,
+        "name": "add",
+        "description": "Add a user as extra owner",
+        "options": [
+          {
+            "type": 6,
+            "name": "user",
+            "description": "User",
+            "required": true
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "remove",
+        "description": "Remove extra owner",
+        "options": [
+          {
+            "type": 6,
+            "name": "user",
+            "description": "User",
+            "required": true
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "list",
+        "description": "List extra owners"
+      },
+      {
+        "type": 1,
+        "name": "reset",
+        "description": "Remove all extra owners"
+      }
+    ]
+  },
+  {
+    "name": "f1",
+    "description": "Formula 1 race info and prediction leagues",
+    "type": 1,
+    "options": [
+      {
+        "type": 1,
+        "name": "schedule",
+        "description": "Current GP weekend — all session times"
+      },
+      {
+        "type": 1,
+        "name": "calendar",
+        "description": "Full season race calendar",
+        "options": [
+          {
+            "type": 4,
+            "name": "year",
+            "description": "Season year (default: 2026)",
+            "min_value": 1950,
+            "max_value": 2026
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "next",
+        "description": "Quick summary of the next race"
+      },
+      {
+        "type": 1,
+        "name": "countdown",
+        "description": "Soonest upcoming session with countdown"
+      },
+      {
+        "type": 1,
+        "name": "last",
+        "description": "Last race podium and fastest lap"
+      },
+      {
+        "type": 1,
+        "name": "quali",
+        "description": "Qualifying grid with Q times",
+        "options": [
+          {
+            "type": 4,
+            "name": "round",
+            "description": "Round number (default: latest)"
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "sprint",
+        "description": "Sprint race results",
+        "options": [
+          {
+            "type": 4,
+            "name": "round",
+            "description": "Round number (default: latest)"
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "grid",
+        "description": "Starting grid for a round",
+        "options": [
+          {
+            "type": 4,
+            "name": "round",
+            "description": "Round number (default: latest)"
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "standings",
+        "description": "Driver or constructor championship standings",
+        "options": [
+          {
+            "type": 3,
+            "name": "championship",
+            "description": "Championship type",
+            "required": true,
+            "choices": [
+              {
+                "name": "Driver",
+                "value": "driver"
+              },
+              {
+                "name": "Constructor",
+                "value": "constructor"
+              }
+            ]
+          },
+          {
+            "type": 4,
+            "name": "year",
+            "description": "Season year (default: 2026)",
+            "min_value": 1950,
+            "max_value": 2026
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "help",
+        "description": "F1 command list and credits"
+      },
+      {
+        "type": 2,
+        "name": "prediction",
+        "description": "Per-server prediction league",
+        "options": [
+          {
+            "type": 1,
+            "name": "open",
+            "description": "Open predictions for the next race (admin)"
+          },
+          {
+            "type": 1,
+            "name": "close",
+            "description": "Lock submissions before the race (admin)"
+          },
+          {
+            "type": 1,
+            "name": "submit",
+            "description": "Submit your podium and bonus picks"
+          },
+          {
+            "type": 1,
+            "name": "mine",
+            "description": "View your picks for the current round"
+          },
+          {
+            "type": 1,
+            "name": "list",
+            "description": "All submissions (hidden until close)"
+          },
+          {
+            "type": 1,
+            "name": "score",
+            "description": "Grade picks after the race (admin)"
+          },
+          {
+            "type": 1,
+            "name": "leaderboard",
+            "description": "Season points ranking for this server"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "filter",
+    "description": "Set an audio effect on the current player",
+    "type": 1,
+    "options": [
+      {
+        "type": 3,
+        "name": "effect",
+        "description": "Audio effect to apply",
+        "required": true,
+        "choices": [
+          {
+            "name": "No filter",
+            "value": "none"
+          },
+          {
+            "name": "Bassboost",
+            "value": "bassboost"
+          },
+          {
+            "name": "Nightcore",
+            "value": "nightcore"
+          },
+          {
+            "name": "Vaporwave",
+            "value": "vaporwave"
+          },
+          {
+            "name": "8D Audio",
+            "value": "8d"
+          },
+          {
+            "name": "Karaoke",
+            "value": "karaoke"
+          },
+          {
+            "name": "Slowmode",
+            "value": "slowmode"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "help",
+    "description": "Get detailed information about commands and categories",
+    "type": 1
+  },
+  {
+    "name": "hide",
+    "description": "Hide the current text channel from everyone.",
+    "type": 1,
+    "default_member_permissions": "16"
+  },
+  {
+    "name": "instagram",
+    "description": "Instagram live and content notifications",
+    "type": 1,
+    "options": [
+      {
+        "type": 1,
+        "name": "subscribe",
+        "description": "Subscribe this channel to Instagram alerts",
+        "options": [
+          {
+            "type": 3,
+            "name": "user",
+            "description": "Search @username — use /instagram find to see avatars",
+            "required": true,
+            "autocomplete": true
+          },
+          {
+            "type": 7,
+            "name": "alert_channel",
+            "description": "Alert channel (defaults to current channel)"
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "unsubscribe",
+        "description": "Remove a Instagram subscription",
+        "options": [
+          {
+            "type": 3,
+            "name": "user",
+            "description": "Search @username — use /instagram find to see avatars",
+            "required": true,
+            "autocomplete": true
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "list",
+        "description": "List Instagram subscriptions in this server"
+      },
+      {
+        "type": 1,
+        "name": "test",
+        "description": "Send a test alert for a Instagram subscription",
+        "options": [
+          {
+            "type": 3,
+            "name": "user",
+            "description": "Search @username — use /instagram find to see avatars",
+            "required": true,
+            "autocomplete": true
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "find",
+        "description": "Browse Instagram creators with profile pictures",
+        "options": [
+          {
+            "type": 3,
+            "name": "query",
+            "description": "Search Instagram creator name",
+            "required": true,
+            "autocomplete": true
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "invite",
+    "description": "Get an invite link to add the bot to your server",
+    "type": 1
+  },
+  {
+    "name": "jail",
+    "description": "Manage jail (quarantine) system",
+    "type": 1,
+    "options": [
+      {
+        "type": 1,
+        "name": "add",
+        "description": "Jail a user",
+        "options": [
+          {
+            "type": 6,
+            "name": "user",
+            "description": "User to jail",
+            "required": true
+          },
+          {
+            "type": 3,
+            "name": "reason",
+            "description": "Reason"
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "remove",
+        "description": "Remove a user from jail",
+        "options": [
+          {
+            "type": 6,
+            "name": "user",
+            "description": "User to unjail",
+            "required": true
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "setup",
+        "description": "Setup jail system"
+      },
+      {
+        "type": 1,
+        "name": "enable",
+        "description": "Enable jail system"
+      },
+      {
+        "type": 1,
+        "name": "disable",
+        "description": "Disable jail system"
+      },
+      {
+        "type": 1,
+        "name": "reset",
+        "description": "Reset jail system"
+      },
+      {
+        "type": 1,
+        "name": "list",
+        "description": "List jailed users"
+      },
+      {
+        "type": 1,
+        "name": "help",
+        "description": "Show jail help"
+      },
+      {
+        "type": 1,
+        "name": "log",
+        "description": "Configure jail logs",
+        "options": [
+          {
+            "type": 3,
+            "name": "action",
+            "description": "Action",
+            "required": true,
+            "choices": [
+              {
+                "name": "set",
+                "value": "set"
+              },
+              {
+                "name": "disable",
+                "value": "disable"
+              },
+              {
+                "name": "status",
+                "value": "status"
+              }
+            ]
+          },
+          {
+            "type": 7,
+            "name": "channel",
+            "description": "Log channel"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "join",
+    "description": "Join your voice channel",
+    "type": 1
+  },
+  {
+    "name": "kick",
+    "description": "Kick a member from the server",
+    "type": 1,
+    "options": [
+      {
+        "type": 6,
+        "name": "user",
+        "description": "Kick a user",
+        "required": true
+      },
+      {
+        "type": 3,
+        "name": "reason",
+        "description": "Reason for kick"
+      }
+    ],
+    "default_member_permissions": "2"
+  },
+  {
+    "name": "kicklive",
+    "description": "Kick live and content notifications",
+    "type": 1,
+    "options": [
+      {
+        "type": 1,
+        "name": "subscribe",
+        "description": "Subscribe this channel to Kick alerts",
+        "options": [
+          {
+            "type": 3,
+            "name": "user",
+            "description": "Search name — use /kicklive find to see avatars",
+            "required": true,
+            "autocomplete": true
+          },
+          {
+            "type": 7,
+            "name": "alert_channel",
+            "description": "Alert channel (defaults to current channel)"
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "unsubscribe",
+        "description": "Remove a Kick subscription",
+        "options": [
+          {
+            "type": 3,
+            "name": "user",
+            "description": "Search name — use /kicklive find to see avatars",
+            "required": true,
+            "autocomplete": true
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "list",
+        "description": "List Kick subscriptions in this server"
+      },
+      {
+        "type": 1,
+        "name": "test",
+        "description": "Send a test alert for a Kick subscription",
+        "options": [
+          {
+            "type": 3,
+            "name": "user",
+            "description": "Search name — use /kicklive find to see avatars",
+            "required": true,
+            "autocomplete": true
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "find",
+        "description": "Browse Kick creators with profile pictures",
+        "options": [
+          {
+            "type": 3,
+            "name": "query",
+            "description": "Search Kick creator name",
+            "required": true,
+            "autocomplete": true
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "leave",
+    "description": "Leave the voice channel",
+    "type": 1
+  },
+  {
+    "name": "lock",
+    "description": "Lock a channel to make it read-only",
+    "type": 1,
+    "options": [
+      {
+        "type": 5,
+        "name": "help",
+        "description": "Show lock command help"
+      },
+      {
+        "type": 7,
+        "name": "channel",
+        "description": "Lock specific channel"
+      },
+      {
+        "type": 3,
+        "name": "time",
+        "description": "Lock duration (e.g. 10m, 1h, 1d, 1w, 1mo, 1y)"
+      }
+    ],
+    "default_member_permissions": "16"
+  },
+  {
+    "name": "logsetup",
+    "description": "Configure server logging channels and enable the logger system",
+    "type": 1,
+    "default_member_permissions": "8"
+  },
+  {
+    "name": "loop",
+    "description": "Set loop mode",
+    "type": 1,
+    "options": [
+      {
+        "type": 3,
+        "name": "mode",
+        "description": "Loop mode",
+        "required": true,
+        "choices": [
+          {
+            "name": "Off",
+            "value": "none"
+          },
+          {
+            "name": "Track",
+            "value": "track"
+          },
+          {
+            "name": "Queue",
+            "value": "queue"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "lyrics",
+    "description": "View lyrics for the current track (fleet players)",
+    "type": 1,
+    "options": [
+      {
+        "type": 3,
+        "name": "mode",
+        "description": "Current or live synced lyrics",
+        "required": true,
+        "choices": [
+          {
+            "name": "Current",
+            "value": "current"
+          },
+          {
+            "name": "Live",
+            "value": "live"
+          }
+        ]
+      },
+      {
+        "type": 3,
+        "name": "player",
+        "description": "Fleet player slot (default: your voice channel player)",
+        "choices": [
+          {
+            "name": "Main Aira",
+            "value": "0"
+          },
+          {
+            "name": "Player 1",
+            "value": "1"
+          },
+          {
+            "name": "Player 2",
+            "value": "2"
+          },
+          {
+            "name": "Player 3",
+            "value": "3"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "membercount",
+    "description": "View member statistics for this server",
+    "type": 1
+  },
+  {
+    "name": "moderation",
+    "description": "Moderation help menu, shows all moderation commands list",
+    "type": 1
+  },
+  {
+    "name": "move",
+    "description": "Move a member to another voice channel",
+    "type": 1,
+    "options": [
+      {
+        "type": 6,
+        "name": "user",
+        "description": "User you want to move"
+      },
+      {
+        "type": 7,
+        "name": "channel",
+        "description": "The channel you want to move the user to",
+        "channel_types": [
+          2,
+          13
+        ]
+      },
+      {
+        "type": 6,
+        "name": "target_user",
+        "description": "Move the user to this member's current voice channel"
+      },
+      {
+        "type": 5,
+        "name": "help",
+        "description": "Show help information"
+      }
+    ],
+    "default_member_permissions": "16777216"
+  },
+  {
+    "name": "moveme",
+    "description": "Move yourself to another voice channel",
+    "type": 1,
+    "options": [
+      {
+        "type": 7,
+        "name": "channel",
+        "description": "The channel you want to move yourself to",
+        "channel_types": [
+          2,
+          13
+        ]
+      },
+      {
+        "type": 6,
+        "name": "target_user",
+        "description": "Move yourself to this member's current voice channel"
+      },
+      {
+        "type": 5,
+        "name": "help",
+        "description": "Show help information"
+      }
+    ],
+    "default_member_permissions": "16777216"
+  },
+  {
+    "name": "music",
+    "description": "Music settings",
+    "type": 1,
+    "options": [
+      {
+        "type": 1,
+        "name": "theme",
+        "description": "Set the server music card theme and light/dark mode",
+        "options": [
+          {
+            "type": 3,
+            "name": "theme",
+            "description": "Musicard theme (default: Melt)",
+            "choices": [
+              {
+                "name": "Melt",
+                "value": "melt"
+              },
+              {
+                "name": "Bloom",
+                "value": "bloom"
+              },
+              {
+                "name": "Haze",
+                "value": "haze"
+              },
+              {
+                "name": "Ease",
+                "value": "ease"
+              },
+              {
+                "name": "Drift",
+                "value": "drift"
+              },
+              {
+                "name": "Calm",
+                "value": "calm"
+              }
+            ]
+          },
+          {
+            "type": 3,
+            "name": "mode",
+            "description": "Card appearance — light or dark",
+            "choices": [
+              {
+                "name": "Light",
+                "value": "light"
+              },
+              {
+                "name": "Dark",
+                "value": "dark"
+              }
+            ]
+          },
+          {
+            "type": 5,
+            "name": "preview",
+            "description": "Preview only — does not save (anyone can use)"
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "setup",
+        "description": "Create #aira-music panel channel (admin only)",
+        "options": [
+          {
+            "type": 7,
+            "name": "category",
+            "description": "Category to create the channel under (e.g. Music)",
+            "channel_types": [
+              4
+            ]
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "reset",
+        "description": "Reset the existing music panel for this server (admin only)"
+      },
+      {
+        "type": 1,
+        "name": "help",
+        "description": "Show all music commands and panel tips"
+      },
+      {
+        "type": 1,
+        "name": "listbots",
+        "description": "List music fleet players and their status"
+      },
+      {
+        "type": 2,
+        "name": "fleet",
+        "description": "Multi-player music fleet",
+        "options": [
+          {
+            "type": 1,
+            "name": "setup",
+            "description": "Deploy fleet player cards in the music channel (admin only)"
+          },
+          {
+            "type": 1,
+            "name": "invite",
+            "description": "Get invite links for fleet worker bots (Player 1–3)"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "mutetext",
+    "description": "Mute a member in text channels",
+    "type": 1,
+    "options": [
+      {
+        "type": 6,
+        "name": "user",
+        "description": "User to text mute",
+        "required": true
+      },
+      {
+        "type": 3,
+        "name": "time",
+        "description": "Mute duration (e.g. 10m, 1h, 1d, 1w, 1mo, 1y)"
+      },
+      {
+        "type": 3,
+        "name": "reason",
+        "description": "Reason for the text mute"
+      },
+      {
+        "type": 5,
+        "name": "help",
+        "description": "Show help information"
+      }
+    ],
+    "default_member_permissions": "268435456"
+  },
+  {
+    "name": "mutevoice",
+    "description": "Mute a member in voice channels",
+    "type": 1,
+    "options": [
+      {
+        "type": 6,
+        "name": "user",
+        "description": "User to voice mute",
+        "required": true
+      },
+      {
+        "type": 3,
+        "name": "time",
+        "description": "Mute duration (e.g. 10m, 1h, 1d, 1w, 1mo, 1y)"
+      },
+      {
+        "type": 3,
+        "name": "reason",
+        "description": "Reason for the voice mute"
+      },
+      {
+        "type": 5,
+        "name": "help",
+        "description": "Show help information"
+      }
+    ],
+    "default_member_permissions": "268435456"
+  },
+  {
+    "name": "nick",
+    "description": "Change a member's nickname",
+    "type": 1,
+    "options": [
+      {
+        "type": 6,
+        "name": "user",
+        "description": "User to change nickname",
+        "required": true
+      },
+      {
+        "type": 3,
+        "name": "nickname",
+        "description": "New nickname for the user",
+        "required": true
+      },
+      {
+        "type": 3,
+        "name": "reason",
+        "description": "Reason for the nickname change"
+      },
+      {
+        "type": 5,
+        "name": "help",
+        "description": "Show help information"
+      }
+    ],
+    "default_member_permissions": "134217728"
+  },
+  {
+    "name": "nowplaying",
+    "description": "Show the now playing card",
+    "type": 1
+  },
+  {
+    "name": "np",
+    "description": "Manage no prefix users",
+    "type": 1,
+    "options": [
+      {
+        "type": 1,
+        "name": "add",
+        "description": "Add user",
+        "options": [
+          {
+            "type": 6,
+            "name": "user",
+            "description": "User",
+            "required": true
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "remove",
+        "description": "Remove user",
+        "options": [
+          {
+            "type": 6,
+            "name": "user",
+            "description": "User",
+            "required": true
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "npstats",
+    "description": "View no-prefix system database statistics",
+    "type": 1
+  },
+  {
+    "name": "nuke",
+    "description": "Delete and recreate a channel, clearing all messages",
+    "type": 1,
+    "options": [
+      {
+        "type": 7,
+        "name": "channel",
+        "description": "Channel to nuke (defaults to current channel)",
+        "channel_types": [
+          0,
+          2,
+          5,
+          11,
+          12,
+          13,
+          15,
+          16
+        ]
+      },
+      {
+        "type": 5,
+        "name": "help",
+        "description": "Show help information"
+      }
+    ],
+    "default_member_permissions": "16"
+  },
+  {
+    "name": "pause",
+    "description": "Pause the current track",
+    "type": 1
+  },
+  {
+    "name": "ping",
+    "description": "Check system latencies and connection status",
+    "type": 1
+  },
+  {
+    "name": "play",
+    "description": "Play a song or playlist",
+    "type": 1,
+    "options": [
+      {
+        "type": 3,
+        "name": "query",
+        "description": "Song name, URL, or search query",
+        "required": true,
+        "autocomplete": true
+      }
+    ]
+  },
+  {
+    "name": "playlist",
+    "description": "Create and manage your personal music playlists",
+    "type": 1,
+    "options": [
+      {
+        "type": 1,
+        "name": "create",
+        "description": "Create a new playlist",
+        "options": [
+          {
+            "type": 3,
+            "name": "name",
+            "description": "Playlist name",
+            "required": true,
+            "max_length": 32
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "view",
+        "description": "View your playlists or tracks in one playlist",
+        "options": [
+          {
+            "type": 3,
+            "name": "name",
+            "description": "Playlist name (omit to list all)",
+            "max_length": 32,
+            "autocomplete": true
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "play",
+        "description": "Play one of your playlists",
+        "options": [
+          {
+            "type": 3,
+            "name": "name",
+            "description": "Playlist name",
+            "required": true,
+            "max_length": 32,
+            "autocomplete": true
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "add",
+        "description": "Add a track to a playlist",
+        "options": [
+          {
+            "type": 3,
+            "name": "name",
+            "description": "Playlist name",
+            "required": true,
+            "max_length": 32
+          },
+          {
+            "type": 3,
+            "name": "query",
+            "description": "Song URL or search (uses now playing if omitted)"
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "remove",
+        "description": "Remove a track from a playlist by position",
+        "options": [
+          {
+            "type": 3,
+            "name": "name",
+            "description": "Playlist name",
+            "required": true,
+            "max_length": 32
+          },
+          {
+            "type": 4,
+            "name": "position",
+            "description": "Track number from /playlist view",
+            "required": true,
+            "min_value": 1
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "delete",
+        "description": "Delete a playlist",
+        "options": [
+          {
+            "type": 3,
+            "name": "name",
+            "description": "Playlist name",
+            "required": true,
+            "max_length": 32
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "prefix",
+    "description": "View or change the bot prefix for this server",
+    "type": 1,
+    "options": [
+      {
+        "type": 1,
+        "name": "set",
+        "description": "Set a custom prefix for this server",
+        "options": [
+          {
+            "type": 3,
+            "name": "prefix",
+            "description": "The new prefix (1-5 characters)",
+            "required": true,
+            "min_length": 1,
+            "max_length": 5
+          },
+          {
+            "type": 5,
+            "name": "help",
+            "description": "Show help information"
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "reset",
+        "description": "Reset the prefix to the default",
+        "options": [
+          {
+            "type": 5,
+            "name": "help",
+            "description": "Show help information"
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "show",
+        "description": "Show the current prefix for this server",
+        "options": [
+          {
+            "type": 5,
+            "name": "help",
+            "description": "Show help information"
+          }
+        ]
+      }
+    ],
+    "default_member_permissions": "32"
+  },
+  {
+    "name": "prison",
+    "description": "Restrict a member to the prison channel for a duration",
+    "type": 1,
+    "options": [
+      {
+        "type": 6,
+        "name": "user",
+        "description": "User to imprison",
+        "required": true
+      },
+      {
+        "type": 3,
+        "name": "time",
+        "description": "Prison duration (e.g. 10m, 1h, 1d, 1w, 1mo, 1y)",
+        "required": true
+      },
+      {
+        "type": 3,
+        "name": "reason",
+        "description": "Reason for the prison"
+      },
+      {
+        "type": 5,
+        "name": "help",
+        "description": "Show help information"
+      }
+    ],
+    "default_member_permissions": "268435456"
+  },
+  {
+    "name": "purge",
+    "description": "Delete messages matching filters",
+    "type": 1,
+    "options": [
+      {
+        "type": 1,
+        "name": "bots",
+        "description": "Delete messages sent by bots",
+        "options": [
+          {
+            "type": 4,
+            "name": "count",
+            "description": "Number of messages to delete",
+            "required": true,
+            "min_value": 1,
+            "max_value": 100
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "embeds",
+        "description": "Delete messages that contain embeds",
+        "options": [
+          {
+            "type": 4,
+            "name": "count",
+            "description": "Number of messages to delete",
+            "required": true,
+            "min_value": 1,
+            "max_value": 100
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "humans",
+        "description": "Delete messages sent by humans",
+        "options": [
+          {
+            "type": 4,
+            "name": "count",
+            "description": "Number of messages to delete",
+            "required": true,
+            "min_value": 1,
+            "max_value": 100
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "images",
+        "description": "Delete messages that contain images",
+        "options": [
+          {
+            "type": 4,
+            "name": "count",
+            "description": "Number of messages to delete",
+            "required": true,
+            "min_value": 1,
+            "max_value": 100
+          },
+          {
+            "type": 3,
+            "name": "after",
+            "description": "Only delete messages after this message ID"
+          },
+          {
+            "type": 6,
+            "name": "user",
+            "description": "Only delete messages from this user"
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "invites",
+        "description": "Delete messages that contain invites",
+        "options": [
+          {
+            "type": 4,
+            "name": "count",
+            "description": "Number of messages to delete",
+            "required": true,
+            "min_value": 1,
+            "max_value": 100
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "links",
+        "description": "Delete messages that contain links",
+        "options": [
+          {
+            "type": 4,
+            "name": "count",
+            "description": "Number of messages to delete",
+            "required": true,
+            "min_value": 1,
+            "max_value": 100
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "mentions",
+        "description": "Delete messages that contain mentions",
+        "options": [
+          {
+            "type": 4,
+            "name": "count",
+            "description": "Number of messages to delete",
+            "required": true,
+            "min_value": 1,
+            "max_value": 100
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "normal",
+        "description": "Delete messages with advanced filters",
+        "options": [
+          {
+            "type": 4,
+            "name": "count",
+            "description": "Number of messages to delete",
+            "required": true,
+            "min_value": 1,
+            "max_value": 100
+          },
+          {
+            "type": 3,
+            "name": "after",
+            "description": "Only delete messages after this message ID"
+          },
+          {
+            "type": 6,
+            "name": "user",
+            "description": "Only delete messages from this user"
+          },
+          {
+            "type": 3,
+            "name": "match",
+            "description": "Message must contain this text"
+          },
+          {
+            "type": 3,
+            "name": "starts_with",
+            "description": "Message must start with this text"
+          },
+          {
+            "type": 3,
+            "name": "ends_with",
+            "description": "Message must end with this text"
+          },
+          {
+            "type": 3,
+            "name": "not",
+            "description": "Message must not contain this text"
+          }
+        ]
+      }
+    ],
+    "default_member_permissions": "8192"
+  },
+  {
+    "name": "queue",
+    "description": "Show the current queue",
+    "type": 1
+  },
+  {
+    "name": "resume",
+    "description": "Resume playback",
+    "type": 1
+  },
+  {
+    "name": "role",
+    "description": "Manage server roles",
+    "type": 1,
+    "options": [
+      {
+        "type": 1,
+        "name": "all",
+        "description": "Add or remove a role for every member",
+        "options": [
+          {
+            "type": 3,
+            "name": "action",
+            "description": "Add or remove the role",
+            "required": true,
+            "choices": [
+              {
+                "name": "Add",
+                "value": "add"
+              },
+              {
+                "name": "Remove",
+                "value": "remove"
+              }
+            ]
+          },
+          {
+            "type": 8,
+            "name": "role",
+            "description": "Role to add or remove",
+            "required": true
+          },
+          {
+            "type": 3,
+            "name": "type",
+            "description": "Which members to target",
+            "required": true,
+            "choices": [
+              {
+                "name": "All Members (Bots + Users)",
+                "value": "all"
+              },
+              {
+                "name": "Only Users",
+                "value": "users"
+              },
+              {
+                "name": "Only Bots",
+                "value": "bots"
+              }
+            ]
+          },
+          {
+            "type": 5,
+            "name": "help",
+            "description": "Show help information"
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "human",
+        "description": "Add a role to all human members",
+        "options": [
+          {
+            "type": 8,
+            "name": "role",
+            "description": "Role to add",
+            "required": true
+          },
+          {
+            "type": 5,
+            "name": "help",
+            "description": "Show help information"
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "bot",
+        "description": "Add a role to all bot members",
+        "options": [
+          {
+            "type": 8,
+            "name": "role",
+            "description": "Role to add",
+            "required": true
+          },
+          {
+            "type": 5,
+            "name": "help",
+            "description": "Show help information"
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "create",
+        "description": "Create a new role",
+        "options": [
+          {
+            "type": 3,
+            "name": "name",
+            "description": "Role name",
+            "required": true
+          },
+          {
+            "type": 5,
+            "name": "help",
+            "description": "Show help information"
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "config",
+        "description": "Configure role permissions interactively",
+        "options": [
+          {
+            "type": 8,
+            "name": "role",
+            "description": "Role to configure",
+            "required": true
+          },
+          {
+            "type": 5,
+            "name": "help",
+            "description": "Show help information"
+          }
+        ]
+      }
+    ],
+    "default_member_permissions": "268435456"
+  },
+  {
+    "name": "roleinfo",
+    "description": "Display information about a role",
+    "type": 1,
+    "options": [
+      {
+        "type": 8,
+        "name": "role",
+        "description": "The role to inspect",
+        "required": true
+      }
+    ]
+  },
+  {
+    "name": "rolelist",
+    "description": "Shows a list of server roles",
+    "type": 1
+  },
+  {
+    "name": "serveravatar",
+    "description": "View this server's avatar",
+    "type": 1
+  },
+  {
+    "name": "serverbanner",
+    "description": "View this server's banner",
+    "type": 1
+  },
+  {
+    "name": "serverinfo",
+    "description": "View information about this server",
+    "type": 1
+  },
+  {
+    "name": "skip",
+    "description": "Skip the current track",
+    "type": 1
+  },
+  {
+    "name": "snipe",
+    "description": "View recently deleted messages in this channel",
+    "type": 1,
+    "options": [
+      {
+        "type": 4,
+        "name": "number",
+        "description": "Which deleted message to view (1 = most recent)",
+        "min_value": 1,
+        "max_value": 5
+      }
+    ],
+    "default_member_permissions": "8192"
+  },
+  {
+    "name": "social",
+    "description": "List all social embed and notification commands",
+    "type": 1
+  },
+  {
+    "name": "socialembed",
+    "description": "Fix social media link embeds in Discord",
+    "type": 1,
+    "options": [
+      {
+        "type": 1,
+        "name": "help",
+        "description": "Show how social embed fixing works"
+      },
+      {
+        "type": 1,
+        "name": "fix",
+        "description": "Rewrite a social URL for better Discord embeds",
+        "options": [
+          {
+            "type": 3,
+            "name": "url",
+            "description": "Social media URL to fix",
+            "required": true
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "toggle",
+        "description": "Enable or disable automatic link fixing in this server"
+      }
+    ]
+  },
+  {
+    "name": "stats",
+    "description": "Show bot statistics",
+    "type": 1
+  },
+  {
+    "name": "steal",
+    "description": "Steal an emoji or sticker from a message and add it to the server",
+    "type": 1,
+    "options": [
+      {
+        "type": 3,
+        "name": "emoji",
+        "description": "The emoji to steal (e.g. <:name:123456789>)"
+      }
+    ],
+    "default_member_permissions": "1073741824"
+  },
+  {
+    "name": "stop",
+    "description": "Stop playback and clear the queue",
+    "type": 1
+  },
+  {
+    "name": "system",
+    "description": "View live host system information (CPU, RAM, disk)",
+    "type": 1
+  },
+  {
+    "name": "temprole",
+    "description": "Temporarily assign a role to a user",
+    "type": 1,
+    "options": [
+      {
+        "type": 6,
+        "name": "user",
+        "description": "User to assign the role to",
+        "required": true
+      },
+      {
+        "type": 8,
+        "name": "role",
+        "description": "Role to temporarily assign",
+        "required": true
+      },
+      {
+        "type": 3,
+        "name": "duration",
+        "description": "Duration (e.g. 10m, 1h, 2d, 1w, 1mo)",
+        "required": true
+      },
+      {
+        "type": 5,
+        "name": "help",
+        "description": "Show help information"
+      }
+    ],
+    "default_member_permissions": "268435456"
+  },
+  {
+    "name": "tempvoice",
+    "description": "Temporary voice channels — create, control, and manage your own VC",
+    "type": 1,
+    "options": [
+      {
+        "type": 1,
+        "name": "help",
+        "description": "Show TempVoice commands and permissions"
+      },
+      {
+        "type": 1,
+        "name": "setup",
+        "description": "Configure creator channel and category (Manage Channels)",
+        "options": [
+          {
+            "type": 7,
+            "name": "creator",
+            "description": "Join-to-create voice channel",
+            "required": true,
+            "channel_types": [
+              2
+            ]
+          },
+          {
+            "type": 7,
+            "name": "category",
+            "description": "Category for new temp channels",
+            "channel_types": [
+              4
+            ]
+          },
+          {
+            "type": 7,
+            "name": "panel",
+            "description": "Text channel for interface fallback (optional)",
+            "channel_types": [
+              0,
+              5
+            ]
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "config",
+        "description": "View or update server TempVoice settings",
+        "options": [
+          {
+            "type": 3,
+            "name": "key",
+            "description": "Setting key (omit to view all)",
+            "choices": [
+              {
+                "name": "name_template",
+                "value": "name_template"
+              },
+              {
+                "name": "default_limit",
+                "value": "default_limit"
+              },
+              {
+                "name": "default_privacy",
+                "value": "default_privacy"
+              },
+              {
+                "name": "default_bitrate",
+                "value": "default_bitrate"
+              },
+              {
+                "name": "interface",
+                "value": "interface"
+              },
+              {
+                "name": "greeting",
+                "value": "greeting"
+              }
+            ]
+          },
+          {
+            "type": 3,
+            "name": "value",
+            "description": "New value for the key"
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "interface",
+        "description": "Post or refresh the control interface in a temp channel",
+        "options": [
+          {
+            "type": 7,
+            "name": "channel",
+            "description": "Temp voice channel (defaults to yours)",
+            "channel_types": [
+              2
+            ]
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "name",
+        "description": "Rename your temporary voice channel",
+        "options": [
+          {
+            "type": 3,
+            "name": "name",
+            "description": "New channel name",
+            "required": true
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "limit",
+        "description": "Set user limit (0 = unlimited)",
+        "options": [
+          {
+            "type": 4,
+            "name": "limit",
+            "description": "0–99",
+            "required": true,
+            "min_value": 0,
+            "max_value": 99
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "privacy",
+        "description": "Set channel privacy",
+        "options": [
+          {
+            "type": 3,
+            "name": "mode",
+            "description": "Privacy mode",
+            "required": true,
+            "choices": [
+              {
+                "name": "Public",
+                "value": "public"
+              },
+              {
+                "name": "Locked",
+                "value": "locked"
+              },
+              {
+                "name": "Hidden",
+                "value": "hidden"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "waiting",
+        "description": "Toggle waiting room or accept/deny requests",
+        "options": [
+          {
+            "type": 3,
+            "name": "action",
+            "description": "Waiting room action",
+            "choices": [
+              {
+                "name": "toggle",
+                "value": "toggle"
+              },
+              {
+                "name": "accept",
+                "value": "accept"
+              },
+              {
+                "name": "deny",
+                "value": "deny"
+              }
+            ]
+          },
+          {
+            "type": 6,
+            "name": "user",
+            "description": "User in waiting room (required for accept/deny)"
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "chat",
+        "description": "Create a private text thread for your channel"
+      },
+      {
+        "type": 1,
+        "name": "trust",
+        "description": "Trust a user (bypass locked/hidden)",
+        "options": [
+          {
+            "type": 6,
+            "name": "user",
+            "description": "User to trust",
+            "required": true
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "untrust",
+        "description": "Remove trust from a user",
+        "options": [
+          {
+            "type": 6,
+            "name": "user",
+            "description": "User",
+            "required": true
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "block",
+        "description": "Block a user from joining",
+        "options": [
+          {
+            "type": 6,
+            "name": "user",
+            "description": "User to block",
+            "required": true
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "unblock",
+        "description": "Unblock a user",
+        "options": [
+          {
+            "type": 6,
+            "name": "user",
+            "description": "User",
+            "required": true
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "invite",
+        "description": "DM an invite link to a user",
+        "options": [
+          {
+            "type": 6,
+            "name": "user",
+            "description": "User to invite",
+            "required": true
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "kick",
+        "description": "Disconnect a user from your channel",
+        "options": [
+          {
+            "type": 6,
+            "name": "user",
+            "description": "User to kick",
+            "required": true
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "region",
+        "description": "Set voice region",
+        "options": [
+          {
+            "type": 3,
+            "name": "region",
+            "description": "RTC region",
+            "choices": [
+              {
+                "name": "Automatic",
+                "value": "automatic"
+              },
+              {
+                "name": "Brazil",
+                "value": "brazil"
+              },
+              {
+                "name": "Hong Kong",
+                "value": "hongkong"
+              },
+              {
+                "name": "India",
+                "value": "india"
+              },
+              {
+                "name": "Japan",
+                "value": "japan"
+              },
+              {
+                "name": "Rotterdam",
+                "value": "rotterdam"
+              },
+              {
+                "name": "Singapore",
+                "value": "singapore"
+              },
+              {
+                "name": "South Africa",
+                "value": "southafrica"
+              },
+              {
+                "name": "Sydney",
+                "value": "sydney"
+              },
+              {
+                "name": "US Central",
+                "value": "us-central"
+              },
+              {
+                "name": "US East",
+                "value": "us-east"
+              },
+              {
+                "name": "US South",
+                "value": "us-south"
+              },
+              {
+                "name": "US West",
+                "value": "us-west"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "claim",
+        "description": "Claim ownership when the owner left"
+      },
+      {
+        "type": 1,
+        "name": "transfer",
+        "description": "Transfer ownership to another member in the channel",
+        "options": [
+          {
+            "type": 6,
+            "name": "user",
+            "description": "New owner",
+            "required": true
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "delete",
+        "description": "Delete your temporary voice channel"
+      },
+      {
+        "type": 1,
+        "name": "info",
+        "description": "Show your channel session info"
+      },
+      {
+        "type": 1,
+        "name": "reset",
+        "description": "Reset channel settings to server defaults"
+      },
+      {
+        "type": 1,
+        "name": "password",
+        "description": "Set or clear join password for locked channels",
+        "options": [
+          {
+            "type": 3,
+            "name": "password",
+            "description": "Password (omit to clear)"
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "bitrate",
+        "description": "Set channel bitrate in kbps",
+        "options": [
+          {
+            "type": 4,
+            "name": "kbps",
+            "description": "Bitrate in kbps",
+            "required": true,
+            "min_value": 8,
+            "max_value": 384
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "find",
+        "description": "Find which voice channel a user is in",
+        "options": [
+          {
+            "type": 6,
+            "name": "user",
+            "description": "User to locate",
+            "required": true
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "join",
+        "description": "Join a locked channel with a password",
+        "options": [
+          {
+            "type": 3,
+            "name": "password",
+            "description": "Channel password",
+            "required": true
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "ticket",
+    "description": "Main ticket command group",
+    "type": 1,
+    "options": [
+      {
+        "type": 1,
+        "name": "help",
+        "description": "Show ticket system help and available commands"
+      },
+      {
+        "type": 1,
+        "name": "setup",
+        "description": "Start panel setup workflow"
+      },
+      {
+        "type": 1,
+        "name": "settings",
+        "description": "Manage existing panels"
+      },
+      {
+        "type": 1,
+        "name": "delete-panel",
+        "description": "Delete a ticket panel from this server"
+      },
+      {
+        "type": 1,
+        "name": "add",
+        "description": "Add user/role to ticket (in-ticket only)",
+        "options": [
+          {
+            "type": 9,
+            "name": "target",
+            "description": "User or role to add",
+            "required": true
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "remove",
+        "description": "Remove user/role from ticket (in-ticket only)",
+        "options": [
+          {
+            "type": 9,
+            "name": "target",
+            "description": "User or role to remove",
+            "required": true
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "close",
+        "description": "Close ticket (in-ticket only) - uploads transcript and sends link"
+      },
+      {
+        "type": 1,
+        "name": "rename",
+        "description": "Rename ticket channel (in-ticket only)",
+        "options": [
+          {
+            "type": 3,
+            "name": "name",
+            "description": "New channel name",
+            "required": true
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "delete",
+        "description": "Delete ticket channel (in-ticket only) - transcript already sent on close"
+      },
+      {
+        "type": 1,
+        "name": "transcript",
+        "description": "Generate ticket transcript - works anytime, sends based on who requests it"
+      },
+      {
+        "type": 1,
+        "name": "stats",
+        "description": "Show ticket statistics"
+      },
+      {
+        "type": 1,
+        "name": "leaderboard",
+        "description": "Show ticket leaderboard"
+      },
+      {
+        "type": 1,
+        "name": "naming",
+        "description": "Configure ticket channel naming format"
+      }
+    ]
+  },
+  {
+    "name": "timeout",
+    "description": "Timeout a member",
+    "type": 1,
+    "options": [
+      {
+        "type": 6,
+        "name": "user",
+        "description": "User to timeout",
+        "required": true
+      },
+      {
+        "type": 3,
+        "name": "duration",
+        "description": "Duration (e.g. 1h, 30m)"
+      },
+      {
+        "type": 3,
+        "name": "reason",
+        "description": "Reason for timeout"
+      }
+    ],
+    "default_member_permissions": "1099511627776"
+  },
+  {
+    "name": "twitch",
+    "description": "Twitch live and content notifications",
+    "type": 1,
+    "options": [
+      {
+        "type": 1,
+        "name": "subscribe",
+        "description": "Subscribe this channel to Twitch alerts",
+        "options": [
+          {
+            "type": 3,
+            "name": "user",
+            "description": "Search name — use /twitch find to see avatars",
+            "required": true,
+            "autocomplete": true
+          },
+          {
+            "type": 7,
+            "name": "alert_channel",
+            "description": "Alert channel (defaults to current channel)"
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "unsubscribe",
+        "description": "Remove a Twitch subscription",
+        "options": [
+          {
+            "type": 3,
+            "name": "user",
+            "description": "Search name — use /twitch find to see avatars",
+            "required": true,
+            "autocomplete": true
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "list",
+        "description": "List Twitch subscriptions in this server"
+      },
+      {
+        "type": 1,
+        "name": "test",
+        "description": "Send a test alert for a Twitch subscription",
+        "options": [
+          {
+            "type": 3,
+            "name": "user",
+            "description": "Search name — use /twitch find to see avatars",
+            "required": true,
+            "autocomplete": true
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "find",
+        "description": "Browse Twitch creators with profile pictures",
+        "options": [
+          {
+            "type": 3,
+            "name": "query",
+            "description": "Search Twitch creator name",
+            "required": true,
+            "autocomplete": true
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "unban",
+    "description": "Unban a member",
+    "type": 1,
+    "options": [
+      {
+        "type": 6,
+        "name": "user",
+        "description": "User to unban",
+        "required": true
+      },
+      {
+        "type": 3,
+        "name": "reason",
+        "description": "Reason for unban"
+      }
+    ],
+    "default_member_permissions": "4"
+  },
+  {
+    "name": "unhide",
+    "description": "Unhide the current text channel for everyone.",
+    "type": 1,
+    "default_member_permissions": "16"
+  },
+  {
+    "name": "unlock",
+    "description": "Unlock a channel to allow members to send messages",
+    "type": 1,
+    "options": [
+      {
+        "type": 5,
+        "name": "help",
+        "description": "Show unlock command help"
+      },
+      {
+        "type": 7,
+        "name": "channel",
+        "description": "Unlock specific channel"
+      },
+      {
+        "type": 3,
+        "name": "time",
+        "description": "Auto-lock duration (e.g. 10m, 1h, 1d, 1w, 1mo, 1y)"
+      }
+    ],
+    "default_member_permissions": "16"
+  },
+  {
+    "name": "unmutetext",
+    "description": "Remove text mute from a member",
+    "type": 1,
+    "options": [
+      {
+        "type": 6,
+        "name": "user",
+        "description": "User to unmute",
+        "required": true
+      },
+      {
+        "type": 3,
+        "name": "reason",
+        "description": "Reason for the unmute"
+      },
+      {
+        "type": 5,
+        "name": "help",
+        "description": "Show help information"
+      }
+    ],
+    "default_member_permissions": "268435456"
+  },
+  {
+    "name": "unmutevoice",
+    "description": "Remove voice mute from a member",
+    "type": 1,
+    "options": [
+      {
+        "type": 6,
+        "name": "user",
+        "description": "User to unmute",
+        "required": true
+      },
+      {
+        "type": 3,
+        "name": "reason",
+        "description": "Reason for the unmute"
+      },
+      {
+        "type": 5,
+        "name": "help",
+        "description": "Show help information"
+      }
+    ],
+    "default_member_permissions": "268435456"
+  },
+  {
+    "name": "untimeout",
+    "description": "Remove timeout from a member",
+    "type": 1,
+    "options": [
+      {
+        "type": 6,
+        "name": "user",
+        "description": "User to remove timeout from",
+        "required": true
+      },
+      {
+        "type": 3,
+        "name": "reason",
+        "description": "Reason for removing timeout"
+      }
+    ],
+    "default_member_permissions": "1099511627776"
+  },
+  {
+    "name": "userinfo",
+    "description": "View a user's information",
+    "type": 1,
+    "options": [
+      {
+        "type": 6,
+        "name": "user",
+        "description": "The user to view (defaults to you)"
+      }
+    ]
+  },
+  {
+    "name": "vckick",
+    "description": "Disconnect a user from voice channel",
+    "type": 1,
+    "options": [
+      {
+        "type": 6,
+        "name": "user",
+        "description": "User to disconnect from voice",
+        "required": true
+      },
+      {
+        "type": 3,
+        "name": "reason",
+        "description": "Reason for disconnecting"
+      }
+    ],
+    "default_member_permissions": "16777216"
+  },
+  {
+    "name": "volume",
+    "description": "Set playback volume",
+    "type": 1,
+    "options": [
+      {
+        "type": 4,
+        "name": "amount",
+        "description": "Volume level (0-100)",
+        "required": true,
+        "min_value": 0,
+        "max_value": 100
+      }
+    ]
+  },
+  {
+    "name": "warn",
+    "description": "Warn a user and send them a DM with the warning details",
+    "type": 1,
+    "options": [
+      {
+        "type": 6,
+        "name": "user",
+        "description": "User to warn",
+        "required": true
+      },
+      {
+        "type": 3,
+        "name": "reason",
+        "description": "Reason for the warning"
+      }
+    ],
+    "default_member_permissions": "1099511627776"
+  },
+  {
+    "name": "whitelist",
+    "description": "Manage whitelist system",
+    "type": 1,
+    "options": [
+      {
+        "type": 1,
+        "name": "help",
+        "description": "Show whitelist help"
+      },
+      {
+        "type": 1,
+        "name": "add",
+        "description": "Add user/role to whitelist",
+        "options": [
+          {
+            "type": 6,
+            "name": "user",
+            "description": "User"
+          },
+          {
+            "type": 8,
+            "name": "role",
+            "description": "Role"
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "remove",
+        "description": "Remove user/role from whitelist",
+        "options": [
+          {
+            "type": 6,
+            "name": "user",
+            "description": "User"
+          },
+          {
+            "type": 8,
+            "name": "role",
+            "description": "Role"
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "view",
+        "description": "View whitelisted users and roles"
+      },
+      {
+        "type": 1,
+        "name": "reset",
+        "description": "Reset whitelist"
+      }
+    ]
+  },
+  {
+    "name": "x",
+    "description": "X live and content notifications",
+    "type": 1,
+    "options": [
+      {
+        "type": 1,
+        "name": "subscribe",
+        "description": "Subscribe this channel to X alerts",
+        "options": [
+          {
+            "type": 3,
+            "name": "user",
+            "description": "Search @username — use /x find to see avatars",
+            "required": true,
+            "autocomplete": true
+          },
+          {
+            "type": 7,
+            "name": "alert_channel",
+            "description": "Alert channel (defaults to current channel)"
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "unsubscribe",
+        "description": "Remove a X subscription",
+        "options": [
+          {
+            "type": 3,
+            "name": "user",
+            "description": "Search @username — use /x find to see avatars",
+            "required": true,
+            "autocomplete": true
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "list",
+        "description": "List X subscriptions in this server"
+      },
+      {
+        "type": 1,
+        "name": "test",
+        "description": "Send a test alert for a X subscription",
+        "options": [
+          {
+            "type": 3,
+            "name": "user",
+            "description": "Search @username — use /x find to see avatars",
+            "required": true,
+            "autocomplete": true
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "find",
+        "description": "Browse X creators with profile pictures",
+        "options": [
+          {
+            "type": 3,
+            "name": "query",
+            "description": "Search X creator name",
+            "required": true,
+            "autocomplete": true
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "youtube",
+    "description": "YouTube live and content notifications",
+    "type": 1,
+    "options": [
+      {
+        "type": 1,
+        "name": "subscribe",
+        "description": "Subscribe this channel to YouTube alerts",
+        "options": [
+          {
+            "type": 3,
+            "name": "channel",
+            "description": "Search name — use /youtube find to see avatars",
+            "required": true,
+            "autocomplete": true
+          },
+          {
+            "type": 7,
+            "name": "alert_channel",
+            "description": "Alert channel (defaults to current channel)"
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "unsubscribe",
+        "description": "Remove a YouTube subscription",
+        "options": [
+          {
+            "type": 3,
+            "name": "channel",
+            "description": "Search name — use /youtube find to see avatars",
+            "required": true,
+            "autocomplete": true
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "list",
+        "description": "List YouTube subscriptions in this server"
+      },
+      {
+        "type": 1,
+        "name": "test",
+        "description": "Send a test alert for a YouTube subscription",
+        "options": [
+          {
+            "type": 3,
+            "name": "channel",
+            "description": "Search name — use /youtube find to see avatars",
+            "required": true,
+            "autocomplete": true
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "find",
+        "description": "Browse YouTube creators with profile pictures",
+        "options": [
+          {
+            "type": 3,
+            "name": "query",
+            "description": "Search YouTube creator name",
+            "required": true,
+            "autocomplete": true
+          }
+        ]
+      }
+    ]
+  }
+]

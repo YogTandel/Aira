@@ -1,0 +1,166 @@
+[
+  {
+    "name": "youtube",
+    "description": "YouTube live and content notifications",
+    "type": 1,
+    "options": [
+      {
+        "type": 1,
+        "name": "subscribe",
+        "description": "Subscribe this channel to YouTube alerts",
+        "options": [
+          {
+            "type": 3,
+            "name": "channel",
+            "description": "Search name — use /youtube find to see avatars",
+            "required": true,
+            "autocomplete": true
+          },
+          {
+            "type": 7,
+            "name": "alert_channel",
+            "description": "Alert channel (defaults to current channel)",
+            "required": false
+          },
+          {
+            "type": 8,
+            "name": "ping_role",
+            "description": "Role to ping when they go live",
+            "required": false
+          },
+          {
+            "type": 3,
+            "name": "live_message",
+            "description": "Custom live message ({{name}} {{url}} {{title}} {{game}})",
+            "required": false
+          },
+          {
+            "type": 3,
+            "name": "offline_message",
+            "description": "Custom offline message ({{name}} {{url}} {{title}})",
+            "required": false
+          },
+          {
+            "type": 5,
+            "name": "cleanup",
+            "description": "Delete the alert message when the stream ends",
+            "required": false
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "unsubscribe",
+        "description": "Remove a YouTube subscription",
+        "options": [
+          {
+            "type": 3,
+            "name": "channel",
+            "description": "Search name — use /youtube find to see avatars",
+            "required": true,
+            "autocomplete": true
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "list",
+        "description": "List YouTube subscriptions in this server"
+      },
+      {
+        "type": 1,
+        "name": "test",
+        "description": "Send a test alert for a YouTube subscription",
+        "options": [
+          {
+            "type": 3,
+            "name": "channel",
+            "description": "Search name — use /youtube find to see avatars",
+            "required": true,
+            "autocomplete": true
+          },
+          {
+            "type": 3,
+            "name": "message_type",
+            "description": "Preview online or offline alert (streamer need not be live for offline)",
+            "required": false,
+            "choices": [
+              {
+                "name": "Online (live preview)",
+                "value": "online"
+              },
+              {
+                "name": "Offline preview",
+                "value": "offline"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "find",
+        "description": "Browse YouTube creators with profile pictures",
+        "options": [
+          {
+            "type": 3,
+            "name": "query",
+            "description": "Search YouTube creator name",
+            "required": true,
+            "autocomplete": true
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "edit",
+        "description": "Edit YouTube stream alert settings",
+        "options": [
+          {
+            "type": 3,
+            "name": "channel",
+            "description": "Search name — use /youtube find to see avatars",
+            "required": true,
+            "autocomplete": true
+          },
+          {
+            "type": 7,
+            "name": "alert_channel",
+            "description": "Alert channel (defaults to current)",
+            "required": false
+          },
+          {
+            "type": 8,
+            "name": "ping_role",
+            "description": "Role to ping when they go live",
+            "required": false
+          },
+          {
+            "type": 5,
+            "name": "remove_ping_role",
+            "description": "Remove the ping role",
+            "required": false
+          },
+          {
+            "type": 3,
+            "name": "live_message",
+            "description": "Custom live message template",
+            "required": false
+          },
+          {
+            "type": 3,
+            "name": "offline_message",
+            "description": "Custom offline message template",
+            "required": false
+          },
+          {
+            "type": 5,
+            "name": "cleanup",
+            "description": "Delete alert when stream ends",
+            "required": false
+          }
+        ]
+      }
+    ]
+  }
+]

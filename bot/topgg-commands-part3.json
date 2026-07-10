@@ -1,0 +1,689 @@
+[
+  {
+    "name": "ping",
+    "description": "Check system latencies and connection status",
+    "type": 1
+  },
+  {
+    "name": "play",
+    "description": "Play a song or playlist",
+    "type": 1,
+    "options": [
+      {
+        "type": 3,
+        "name": "query",
+        "description": "Song name, URL, or search query",
+        "required": true,
+        "autocomplete": true
+      }
+    ]
+  },
+  {
+    "name": "playlist",
+    "description": "Create and manage your personal music playlists",
+    "type": 1,
+    "options": [
+      {
+        "type": 1,
+        "name": "create",
+        "description": "Create a new playlist",
+        "options": [
+          {
+            "type": 3,
+            "name": "name",
+            "description": "Playlist name",
+            "required": true,
+            "max_length": 32
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "view",
+        "description": "View your playlists or tracks in one playlist",
+        "options": [
+          {
+            "type": 3,
+            "name": "name",
+            "description": "Playlist name (omit to list all)",
+            "required": false,
+            "max_length": 32,
+            "autocomplete": true
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "play",
+        "description": "Play one of your playlists",
+        "options": [
+          {
+            "type": 3,
+            "name": "name",
+            "description": "Playlist name",
+            "required": true,
+            "max_length": 32,
+            "autocomplete": true
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "add",
+        "description": "Add a track to a playlist",
+        "options": [
+          {
+            "type": 3,
+            "name": "name",
+            "description": "Playlist name",
+            "required": true,
+            "max_length": 32
+          },
+          {
+            "type": 3,
+            "name": "query",
+            "description": "Song URL or search (uses now playing if omitted)",
+            "required": false
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "remove",
+        "description": "Remove a track from a playlist by position",
+        "options": [
+          {
+            "type": 3,
+            "name": "name",
+            "description": "Playlist name",
+            "required": true,
+            "max_length": 32
+          },
+          {
+            "type": 4,
+            "name": "position",
+            "description": "Track number from /playlist view",
+            "required": true,
+            "min_value": 1
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "delete",
+        "description": "Delete a playlist",
+        "options": [
+          {
+            "type": 3,
+            "name": "name",
+            "description": "Playlist name",
+            "required": true,
+            "max_length": 32
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "prefix",
+    "description": "View or change the bot prefix for this server",
+    "type": 1,
+    "options": [
+      {
+        "type": 1,
+        "name": "set",
+        "description": "Set a custom prefix for this server",
+        "options": [
+          {
+            "type": 3,
+            "name": "prefix",
+            "description": "The new prefix (1-5 characters)",
+            "required": true,
+            "min_length": 1,
+            "max_length": 5
+          },
+          {
+            "type": 5,
+            "name": "help",
+            "description": "Show help information",
+            "required": false
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "reset",
+        "description": "Reset the prefix to the default",
+        "options": [
+          {
+            "type": 5,
+            "name": "help",
+            "description": "Show help information",
+            "required": false
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "show",
+        "description": "Show the current prefix for this server",
+        "options": [
+          {
+            "type": 5,
+            "name": "help",
+            "description": "Show help information",
+            "required": false
+          }
+        ]
+      }
+    ],
+    "default_member_permissions": "32"
+  },
+  {
+    "name": "prison",
+    "description": "Restrict a member to the prison channel for a duration",
+    "type": 1,
+    "options": [
+      {
+        "type": 6,
+        "name": "user",
+        "description": "User to imprison",
+        "required": true
+      },
+      {
+        "type": 3,
+        "name": "time",
+        "description": "Prison duration (e.g. 10m, 1h, 1d, 1w, 1mo, 1y)",
+        "required": true
+      },
+      {
+        "type": 3,
+        "name": "reason",
+        "description": "Reason for the prison",
+        "required": false
+      },
+      {
+        "type": 5,
+        "name": "help",
+        "description": "Show help information",
+        "required": false
+      }
+    ],
+    "default_member_permissions": "268435456"
+  },
+  {
+    "name": "purge",
+    "description": "Delete messages matching filters",
+    "type": 1,
+    "options": [
+      {
+        "type": 1,
+        "name": "bots",
+        "description": "Delete messages sent by bots",
+        "options": [
+          {
+            "type": 4,
+            "name": "count",
+            "description": "Number of messages to delete",
+            "required": true,
+            "min_value": 1,
+            "max_value": 100
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "embeds",
+        "description": "Delete messages that contain embeds",
+        "options": [
+          {
+            "type": 4,
+            "name": "count",
+            "description": "Number of messages to delete",
+            "required": true,
+            "min_value": 1,
+            "max_value": 100
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "humans",
+        "description": "Delete messages sent by humans",
+        "options": [
+          {
+            "type": 4,
+            "name": "count",
+            "description": "Number of messages to delete",
+            "required": true,
+            "min_value": 1,
+            "max_value": 100
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "images",
+        "description": "Delete messages that contain images",
+        "options": [
+          {
+            "type": 4,
+            "name": "count",
+            "description": "Number of messages to delete",
+            "required": true,
+            "min_value": 1,
+            "max_value": 100
+          },
+          {
+            "type": 3,
+            "name": "after",
+            "description": "Only delete messages after this message ID",
+            "required": false
+          },
+          {
+            "type": 6,
+            "name": "user",
+            "description": "Only delete messages from this user",
+            "required": false
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "invites",
+        "description": "Delete messages that contain invites",
+        "options": [
+          {
+            "type": 4,
+            "name": "count",
+            "description": "Number of messages to delete",
+            "required": true,
+            "min_value": 1,
+            "max_value": 100
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "links",
+        "description": "Delete messages that contain links",
+        "options": [
+          {
+            "type": 4,
+            "name": "count",
+            "description": "Number of messages to delete",
+            "required": true,
+            "min_value": 1,
+            "max_value": 100
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "mentions",
+        "description": "Delete messages that contain mentions",
+        "options": [
+          {
+            "type": 4,
+            "name": "count",
+            "description": "Number of messages to delete",
+            "required": true,
+            "min_value": 1,
+            "max_value": 100
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "normal",
+        "description": "Delete messages with advanced filters",
+        "options": [
+          {
+            "type": 4,
+            "name": "count",
+            "description": "Number of messages to delete",
+            "required": true,
+            "min_value": 1,
+            "max_value": 100
+          },
+          {
+            "type": 3,
+            "name": "after",
+            "description": "Only delete messages after this message ID",
+            "required": false
+          },
+          {
+            "type": 6,
+            "name": "user",
+            "description": "Only delete messages from this user",
+            "required": false
+          },
+          {
+            "type": 3,
+            "name": "match",
+            "description": "Message must contain this text",
+            "required": false
+          },
+          {
+            "type": 3,
+            "name": "starts_with",
+            "description": "Message must start with this text",
+            "required": false
+          },
+          {
+            "type": 3,
+            "name": "ends_with",
+            "description": "Message must end with this text",
+            "required": false
+          },
+          {
+            "type": 3,
+            "name": "not",
+            "description": "Message must not contain this text",
+            "required": false
+          }
+        ]
+      }
+    ],
+    "default_member_permissions": "8192"
+  },
+  {
+    "name": "queue",
+    "description": "Show the current queue",
+    "type": 1
+  },
+  {
+    "name": "resume",
+    "description": "Resume playback",
+    "type": 1
+  },
+  {
+    "name": "role",
+    "description": "Manage server roles",
+    "type": 1,
+    "options": [
+      {
+        "type": 1,
+        "name": "all",
+        "description": "Add or remove a role for every member",
+        "options": [
+          {
+            "type": 3,
+            "name": "action",
+            "description": "Add or remove the role",
+            "required": true,
+            "choices": [
+              {
+                "name": "Add",
+                "value": "add"
+              },
+              {
+                "name": "Remove",
+                "value": "remove"
+              }
+            ]
+          },
+          {
+            "type": 8,
+            "name": "role",
+            "description": "Role to add or remove",
+            "required": true
+          },
+          {
+            "type": 3,
+            "name": "type",
+            "description": "Which members to target",
+            "required": true,
+            "choices": [
+              {
+                "name": "All Members (Bots + Users)",
+                "value": "all"
+              },
+              {
+                "name": "Only Users",
+                "value": "users"
+              },
+              {
+                "name": "Only Bots",
+                "value": "bots"
+              }
+            ]
+          },
+          {
+            "type": 5,
+            "name": "help",
+            "description": "Show help information",
+            "required": false
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "human",
+        "description": "Add a role to all human members",
+        "options": [
+          {
+            "type": 8,
+            "name": "role",
+            "description": "Role to add",
+            "required": true
+          },
+          {
+            "type": 5,
+            "name": "help",
+            "description": "Show help information",
+            "required": false
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "bot",
+        "description": "Add a role to all bot members",
+        "options": [
+          {
+            "type": 8,
+            "name": "role",
+            "description": "Role to add",
+            "required": true
+          },
+          {
+            "type": 5,
+            "name": "help",
+            "description": "Show help information",
+            "required": false
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "create",
+        "description": "Create a new role",
+        "options": [
+          {
+            "type": 3,
+            "name": "name",
+            "description": "Role name",
+            "required": true
+          },
+          {
+            "type": 5,
+            "name": "help",
+            "description": "Show help information",
+            "required": false
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "config",
+        "description": "Configure role permissions interactively",
+        "options": [
+          {
+            "type": 8,
+            "name": "role",
+            "description": "Role to configure",
+            "required": true
+          },
+          {
+            "type": 5,
+            "name": "help",
+            "description": "Show help information",
+            "required": false
+          }
+        ]
+      }
+    ],
+    "default_member_permissions": "268435456"
+  },
+  {
+    "name": "roleinfo",
+    "description": "Display information about a role",
+    "type": 1,
+    "options": [
+      {
+        "type": 8,
+        "name": "role",
+        "description": "The role to inspect",
+        "required": true
+      }
+    ]
+  },
+  {
+    "name": "rolelist",
+    "description": "Shows a list of server roles",
+    "type": 1
+  },
+  {
+    "name": "serveravatar",
+    "description": "View this server's avatar",
+    "type": 1
+  },
+  {
+    "name": "serverbanner",
+    "description": "View this server's banner",
+    "type": 1
+  },
+  {
+    "name": "serverinfo",
+    "description": "View information about this server",
+    "type": 1
+  },
+  {
+    "name": "skip",
+    "description": "Skip the current track",
+    "type": 1
+  },
+  {
+    "name": "snipe",
+    "description": "View recently deleted messages in this channel",
+    "type": 1,
+    "options": [
+      {
+        "type": 4,
+        "name": "number",
+        "description": "Which deleted message to view (1 = most recent)",
+        "required": false,
+        "min_value": 1,
+        "max_value": 5
+      }
+    ],
+    "default_member_permissions": "8192"
+  },
+  {
+    "name": "social",
+    "description": "List all social embed and notification commands",
+    "type": 1
+  },
+  {
+    "name": "socialembed",
+    "description": "Fix social media link embeds in Discord",
+    "type": 1,
+    "options": [
+      {
+        "type": 1,
+        "name": "help",
+        "description": "Show how social embed fixing works"
+      },
+      {
+        "type": 1,
+        "name": "fix",
+        "description": "Rewrite a social URL for better Discord embeds",
+        "options": [
+          {
+            "type": 3,
+            "name": "url",
+            "description": "Social media URL to fix",
+            "required": true
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "toggle",
+        "description": "Enable or disable automatic link fixing in this server"
+      }
+    ]
+  },
+  {
+    "name": "spotify",
+    "description": "Link Spotify and play your playlists, liked songs, and recent tracks",
+    "type": 1,
+    "options": [
+      {
+        "type": 1,
+        "name": "help",
+        "description": "Show Spotify command help"
+      },
+      {
+        "type": 1,
+        "name": "link",
+        "description": "Connect your Spotify account"
+      },
+      {
+        "type": 1,
+        "name": "unlink",
+        "description": "Disconnect your Spotify account"
+      },
+      {
+        "type": 1,
+        "name": "me",
+        "description": "Show your linked Spotify profile"
+      },
+      {
+        "type": 1,
+        "name": "playlists",
+        "description": "Browse and play your Spotify playlists"
+      },
+      {
+        "type": 1,
+        "name": "playlist",
+        "description": "Play a Spotify playlist by name",
+        "options": [
+          {
+            "type": 3,
+            "name": "name",
+            "description": "Playlist name",
+            "required": true,
+            "autocomplete": true
+          }
+        ]
+      },
+      {
+        "type": 1,
+        "name": "liked",
+        "description": "Queue your Liked Songs (up to 100)"
+      },
+      {
+        "type": 1,
+        "name": "recent",
+        "description": "Queue recently played tracks (up to 50)"
+      }
+    ]
+  },
+  {
+    "name": "stats",
+    "description": "Show bot statistics",
+    "type": 1
+  }
+]

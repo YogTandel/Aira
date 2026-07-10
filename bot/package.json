@@ -58,6 +58,7 @@
     "docker:restart": "docker compose up -d --build",
     "lavalink:up": "docker compose up -d lavalink",
     "lavalink:down": "docker compose stop lavalink",
-    "dev:stack": "docker compose up -d --build && docker compose logs -f"
+    "dev:stack": "docker compose up -d --build && docker compose logs -f",
+    "topgg:commands": "bun run scripts/post-topgg-commands.ts"
   }
 }
