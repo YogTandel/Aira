@@ -13,6 +13,27 @@ export type NotifyPlatform = 'youtube' | 'twitch' | 'kick' | 'x' | 'instagram';
 
 export type NotifySubscription = typeof socialNotifySubscriptions.$inferSelect;
 
+const YOUTUBE_CHANNEL_ID_RE = /^UC[\w-]{22}$/i;
+
+/** YouTube channel IDs are case-sensitive in the API — do not lowercase them. */
+export function normalizeStoredTarget(platform: NotifyPlatform, target: string): string {
+  const trimmed = target.trim();
+  if (platform === 'youtube' && YOUTUBE_CHANNEL_ID_RE.test(trimmed)) {
+    return trimmed;
+  }
+  return trimmed.toLowerCase();
+}
+
+export function subscriptionTargetMatches(
+  platform: NotifyPlatform,
+  stored: string,
+  input: string,
+): boolean {
+  const a = platform === 'youtube' ? stored.toLowerCase() : stored;
+  const b = input.trim().toLowerCase();
+  return a === b;
+}
+
 export const DEFAULT_EVENTS: Record<NotifyPlatform, SocialNotifyEvents> = {
   youtube: { live: true, premiere: true, upload: true, short: true },
   twitch: { live: true },
@@ -52,7 +73,7 @@ export async function addSubscription(input: {
       guildId: input.guildId,
       channelId: input.channelId,
       platform: input.platform,
-      target: input.target.toLowerCase(),
+      target: normalizeStoredTarget(input.platform, input.target),
       events,
       streamSettings: input.streamSettings,
       enabled: true,
@@ -82,12 +103,11 @@ export async function removeSubscription(
   target: string,
   channelId?: string,
 ): Promise<number> {
-  const normalized = target.toLowerCase();
   const existing = await listGuildSubscriptions(guildId);
   const toRemove = existing.filter(
     (sub) =>
       sub.platform === platform &&
-      sub.target === normalized &&
+      subscriptionTargetMatches(platform, sub.target, target) &&
       (!channelId || sub.channelId === channelId),
   );
 
@@ -166,12 +186,11 @@ export async function updateStreamSettings(
   channelId: string,
   settings: SocialStreamSettings,
 ): Promise<boolean> {
-  const normalized = target.toLowerCase();
   const subs = await listGuildSubscriptions(guildId);
   const sub = subs.find(
     (s) =>
       s.platform === platform &&
-      s.target === normalized &&
+      subscriptionTargetMatches(platform, s.target, target) &&
       s.channelId === channelId &&
       s.enabled,
   );

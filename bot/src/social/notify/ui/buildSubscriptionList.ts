@@ -62,7 +62,7 @@ export async function buildSubscriptionListUI(
   for (const sub of filtered) {
     const profile = getCreatorProfile(profiles, sub.target);
     const lines = [formatCreatorTitle(profile), `> Alerts in <#${sub.channelId}>`];
-    if (profile.subtitle) lines.push(`> ${profile.subtitle}`);
+    if (profile.subtitle?.startsWith('@')) lines.push(`> ${profile.subtitle}`);
 
     container.addSectionComponents(
       new SectionBuilder()

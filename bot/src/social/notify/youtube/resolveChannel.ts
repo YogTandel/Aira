@@ -7,6 +7,20 @@ import { truncateChoice } from '@/social/notify/search/types';
 const CHANNEL_ID_RE = /^UC[\w-]{22}$/i;
 const HANDLE_LIKE_RE = /^[\w.-]+$/;
 
+async function canonicalizeYoutubeChannelId(channelId: string): Promise<string> {
+  const key = apiKey();
+  if (!key) return channelId;
+
+  try {
+    const data = await fetchJson<{ items?: { id: string }[] }>(
+      `https://www.googleapis.com/youtube/v3/channels?part=id&id=${encodeURIComponent(channelId)}&key=${key}`,
+    );
+    return data.items?.[0]?.id ?? channelId;
+  } catch {
+    return channelId;
+  }
+}
+
 function apiKey(): string | null {
   const key = socialNotifyConfig.youtubeApiKey;
   return key || null;
@@ -123,7 +137,9 @@ export async function searchYoutubeChannels(
 
 export async function resolveYoutubeChannelId(input: string): Promise<string | null> {
   const trimmed = input.trim();
-  if (CHANNEL_ID_RE.test(trimmed)) return trimmed;
+  if (CHANNEL_ID_RE.test(trimmed)) {
+    return canonicalizeYoutubeChannelId(trimmed);
+  }
 
   const handle = normalizeTarget(trimmed.replace(/^https?:\/\/(?:www\.)?youtube\.com\/@?/i, ''));
   if (CHANNEL_ID_RE.test(handle)) return handle;

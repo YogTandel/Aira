@@ -4,6 +4,7 @@ import { fetchJson, fetchText } from '@/social/notify/fetchers/http';
 import { getTwitchToken } from '@/social/notify/fetchers/twitchAuth';
 import { unescapeJsonString } from '@/social/notify/format';
 import { resolveYoutubeChannelId } from '@/social/notify/youtube/resolveChannel';
+import { fetchYoutubeChannelInfo } from '@/social/notify/youtube/fetchChannelState';
 
 export type CreatorProfile = {
   name: string;
@@ -22,88 +23,39 @@ const FALLBACK_ICON = 'https://cdn.discordapp.com/embed/avatars/0.png';
 function fallbackProfile(target: string): CreatorProfile {
   const isYoutubeId = /^UC[\w-]{22}$/i.test(target);
   return {
-    name: isYoutubeId ? `YouTube channel` : `@${target}`,
+    name: isYoutubeId ? 'YouTube channel' : `@${target}`,
     iconUrl: FALLBACK_ICON,
-    subtitle: isYoutubeId ? target : undefined,
+    subtitle: undefined,
   };
 }
 
 async function resolveYoutubeProfiles(targets: string[]): Promise<Map<string, CreatorProfile>> {
   const map = new Map<string, CreatorProfile>();
-  const targetToChannelId = new Map<string, string>();
+
+  if (!socialNotifyConfig.youtubeApiKey) {
+    for (const target of targets) map.set(target.toLowerCase(), fallbackProfile(target));
+    return map;
+  }
 
   await Promise.all(
     targets.map(async (target) => {
       const key = target.toLowerCase();
-      const channelId =
-        (await resolveYoutubeChannelId(target).catch(() => null)) ?? target;
-      targetToChannelId.set(key, channelId);
+      try {
+        const channelId = await resolveYoutubeChannelId(target);
+        if (!channelId) throw new Error('not found');
+
+        const info = await fetchYoutubeChannelInfo(channelId);
+        map.set(key, {
+          name: info.name,
+          iconUrl: info.iconUrl ?? FALLBACK_ICON,
+          subtitle: info.customUrl ? `@${info.customUrl}` : undefined,
+          url: youtubeChannelUrl(info.id, info.customUrl),
+        });
+      } catch {
+        map.set(key, fallbackProfile(target));
+      }
     }),
   );
-
-  const channelById = new Map<
-    string,
-    { id: string; title: string; handle?: string; iconUrl?: string }
-  >();
-
-  const channelIds = [
-    ...new Set(targetToChannelId.values().filter((id) => /^UC[\w-]{22}$/i.test(id))),
-  ];
-
-  if (channelIds.length && socialNotifyConfig.youtubeApiKey) {
-    try {
-      const data = await fetchJson<{
-        items?: {
-          id: string;
-          snippet?: {
-            title?: string;
-            customUrl?: string;
-            thumbnails?: { default?: { url?: string }; high?: { url?: string } };
-          };
-        }[];
-      }>(
-        `https://www.googleapis.com/youtube/v3/channels?part=snippet&id=${channelIds.join(',')}&key=${socialNotifyConfig.youtubeApiKey}`,
-      );
-
-      for (const item of data.items ?? []) {
-        const handle = item.snippet?.customUrl?.replace(/^@/, '');
-        channelById.set(item.id.toLowerCase(), {
-          id: item.id,
-          title: item.snippet?.title ?? item.id,
-          handle,
-          iconUrl:
-            item.snippet?.thumbnails?.high?.url ??
-            item.snippet?.thumbnails?.default?.url,
-        });
-      }
-    } catch {
-      // fall through to per-target defaults
-    }
-  }
-
-  for (const target of targets) {
-    const key = target.toLowerCase();
-    const channelId = targetToChannelId.get(key) ?? target;
-    const channel = channelById.get(channelId.toLowerCase());
-
-    if (channel) {
-      map.set(key, {
-        name: channel.title,
-        iconUrl: channel.iconUrl ?? FALLBACK_ICON,
-        subtitle: channel.handle ? `@${channel.handle}` : undefined,
-        url: youtubeChannelUrl(channel.id, channel.handle),
-      });
-      continue;
-    }
-
-    const fallback = fallbackProfile(target);
-    map.set(key, {
-      ...fallback,
-      url: /^UC[\w-]{22}$/i.test(channelId)
-        ? youtubeChannelUrl(channelId)
-        : undefined,
-    });
-  }
 
   return map;
 }
