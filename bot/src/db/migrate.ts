@@ -131,6 +131,17 @@ const TABLE_MIGRATIONS: string[] = [
   )`,
   `CREATE UNIQUE INDEX IF NOT EXISTS social_notify_guild_platform_target_channel ON social_notify_subscriptions (guild_id, platform, target, channel_id)`,
   `CREATE INDEX IF NOT EXISTS social_notify_guild_idx ON social_notify_subscriptions (guild_id)`,
+  `CREATE TABLE IF NOT EXISTS spotify_links (
+    user_id TEXT PRIMARY KEY,
+    spotify_user_id TEXT NOT NULL,
+    display_name TEXT NOT NULL,
+    avatar_url TEXT,
+    access_token TEXT NOT NULL,
+    refresh_token TEXT NOT NULL,
+    expires_at TEXT NOT NULL,
+    scope TEXT,
+    updated_at TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP)
+  )`,
 ];
 
 const COLUMN_MIGRATIONS: ColumnMigration[] = [

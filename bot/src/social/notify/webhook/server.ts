@@ -1,6 +1,7 @@
 import type { Client } from 'discord.js';
 import { Elysia } from 'elysia';
 
+import { handleSpotifyOAuthCallback } from '@/music/spotify/callback';
 import { logger } from '@/utils/logger';
 
 let stopWebhook: (() => void) | null = null;
@@ -12,6 +13,7 @@ export function startBotWebhookServer(_client: Client) {
 
   const app = new Elysia()
     .get('/health', () => ({ ok: true, service: 'aira-bot-webhooks' }))
+    .get('/spotify/callback', ({ request }) => handleSpotifyOAuthCallback(request))
     .post('/social/stream-events', async ({ body }) => {
       logger.info(`[StreamWebhook] Event received: ${JSON.stringify(body).slice(0, 500)}`);
       return { ok: true, processed: false };
@@ -26,6 +28,7 @@ export function startBotWebhookServer(_client: Client) {
   logger.info(
     `[StreamWebhook] Bot receiver on http://0.0.0.0:${port}/social/stream-events`,
   );
+  logger.info(`[SpotifyOAuth] Callback on http://0.0.0.0:${port}/spotify/callback`);
 }
 
 export function stopBotWebhookServer() {

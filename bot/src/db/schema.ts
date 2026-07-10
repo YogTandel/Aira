@@ -507,6 +507,21 @@ export const musicPlaylistTracks = sqliteTable(
   }),
 );
 
+/** Discord user ↔ Spotify OAuth link (refreshable user tokens). */
+export const spotifyLinks = sqliteTable('spotify_links', {
+  userId: text('user_id').primaryKey(),
+  spotifyUserId: text('spotify_user_id').notNull(),
+  displayName: text('display_name').notNull(),
+  avatarUrl: text('avatar_url'),
+  accessToken: text('access_token').notNull(),
+  refreshToken: text('refresh_token').notNull(),
+  expiresAt: text('expires_at').notNull(),
+  scope: text('scope'),
+  updatedAt: text('updated_at')
+    .default(sql`(CURRENT_TIMESTAMP)`)
+    .notNull(),
+});
+
 export const tempvoiceSettings = sqliteTable('tempvoice_settings', {
   guildId: text('guild_id').primaryKey(),
   creatorChannelId: text('creator_channel_id'),

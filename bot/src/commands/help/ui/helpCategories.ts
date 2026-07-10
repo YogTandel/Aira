@@ -13,6 +13,7 @@ export const HELP_CATEGORY_LINES = [
   `${icons.greet} **: Greeting**`,
   `${icons.feedback} **: Feedback**`,
   `${icons.music} **: Music**`,
+  `${icons.music} **: Spotify**`,
   `${icons.F1} **: F1**`,
   `${icons.vcroleemoji} **: Temp Voice**`,
   `${icons.ticket} **: Ticket**`,
@@ -76,6 +77,12 @@ export const HELP_SELECT_OPTIONS = [
     label: 'Music',
     value: 'music',
     description: 'Show all Music commands',
+    emoji: { id: '1496513592571199558', name: 'music' },
+  },
+  {
+    label: 'Spotify',
+    value: 'spotify',
+    description: 'Link Spotify and play your library',
     emoji: { id: '1496513592571199558', name: 'music' },
   },
   {

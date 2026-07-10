@@ -47,6 +47,7 @@ import {
 } from '@/logger/handlers/interactions';
 import { buildCategoryCommandListUI } from '@/commands/help/utils/helpCategoryHandler';
 import { handleSocialNotifyButton } from '@/handlers/socialNotifyButtons';
+import { handleSpotifySelect } from '@/handlers/spotifySelect';
 import { Client, ContainerBuilder, MessageFlags, TextDisplayBuilder } from 'discord.js';
 import { buildSimpleReply } from '@/ui/SimpleUI';
 import { handleAntinukeCategory } from '@/commands/security/antinuke/utils/handleAntinukeCategory';
@@ -478,6 +479,10 @@ export function createInteractionHandler(commands: any, client: Client) {
       }
 
       if (interaction.isStringSelectMenu() && (await handleMusicSelect(interaction))) {
+        return;
+      }
+
+      if (interaction.isStringSelectMenu() && (await handleSpotifySelect(interaction))) {
         return;
       }
 
