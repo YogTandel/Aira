@@ -1,5 +1,0 @@
-# Copy to .dev.vars and fill in for local `bun run dev`
-
-AIRA_BOT_WEBHOOK_URL=http://localhost:3000/social/stream-events
-TWITCH_EVENT_SECRET=
-KICK_WEBHOOK_SECRET=

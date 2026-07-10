@@ -21,6 +21,8 @@ export const socialNotifyConfig = {
   youtubeApiKey: process.env.YOUTUBE_API_KEY?.trim() || '',
   xBearerToken: readBearerToken(process.env.X_BEARER_TOKEN),
   instagramProxyUrl: process.env.INSTAGRAM_PROXY_URL?.trim() || '',
+  webhookBaseUrl: process.env.AIRA_WEBHOOK_BASE_URL?.trim().replace(/\/$/, '') || '',
+  botWebhookPort: Number(process.env.BOT_WEBHOOK_PORT) || 3920,
 } as const;
 
 function readBearerToken(raw: string | undefined): string {

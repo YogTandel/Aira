@@ -1,38 +1,53 @@
-# Aira Stream Webhooks (Cloudflare Workers)
+# Aira Stream Webhooks (local Bun + Elysia)
 
-Placeholder worker for **future** Twitch EventSub and Kick webhook delivery.
+Receives **Twitch EventSub** and **Kick** webhooks on the same VPS as the Aira bot.
 
-## Current setup
+## Docker (recommended)
 
-Twitch and Kick live alerts run inside the **Aira bot** via polling (`SOCIAL_NOTIFY_POLL_MS`). No domain or this worker is required today.
-
-## When you have a domain
-
-1. Install and deploy:
-   ```bash
-   cd cloudflare
-   bun install
-   bun run deploy
-   ```
-2. Note the `*.workers.dev` URL (or attach a custom route in `wrangler.toml`).
-3. Register webhooks with Twitch/Kick pointing at:
-   - `https://YOUR_URL/twitch-eventsub`
-   - `https://YOUR_URL/kick-eventsub`
-4. Set secrets:
-   ```bash
-   bunx wrangler secret put TWITCH_EVENT_SECRET
-   bunx wrangler secret put KICK_WEBHOOK_SECRET
-   ```
-5. Implement forwarding in `src/index.ts` to your bot’s HTTP endpoint.
-
-## Reference
-
-Based on [DinkDonk Bot](https://github.com/svglol/dinkdonkbot) EventSub architecture — adapted for Aira’s unified `social_notify_subscriptions` table.
-
-## Local dev
+From `bot/`:
 
 ```bash
-cd cloudflare
-bun install
-bun run dev
+docker compose up -d --build
 ```
+
+Starts **aira-webhooks** on port `8787` and forwards events to **aira-manager** at `:3920/social/stream-events`.
+
+### Bot `.env`
+
+```env
+AIRA_WEBHOOK_BASE_URL=http://aira-webhooks:8787
+WEBHOOK_PORT=8787
+BOT_WEBHOOK_PORT=3920
+```
+
+`aira-webhooks` is the docker service name — no public IP needed in `.env`.
+
+### Twitch / Kick registration
+
+Use your **VPS public IP** when registering callbacks (external services cannot reach docker hostnames):
+
+| Platform | URL |
+|----------|-----|
+| Twitch | `http://YOUR_VPS_IP:8787/twitch-eventsub` |
+| Kick | `http://YOUR_VPS_IP:8787/kick-eventsub` |
+
+Open port **8787** on the firewall.
+
+## Dev without Docker
+
+```bash
+# Terminal 1 — bot (manager)
+cd bot && bun run start
+
+# Terminal 2 — webhook server
+cd cloudflare
+cp .env.example .env   # edit if needed
+bun install
+bun run start
+```
+
+Health: `curl http://127.0.0.1:8787/`
+
+## Note
+
+Twitch/Kick/YouTube alerts still use **polling** in the bot. Webhook forwarding is wired but full EventSub → Discord processing is still TODO.

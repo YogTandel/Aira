@@ -77,9 +77,29 @@ services:
       WORKER_1_BOT_ID: '${WORKER_1_BOT_ID:-}'
       WORKER_2_BOT_ID: '${WORKER_2_BOT_ID:-}'
       WORKER_3_BOT_ID: '${WORKER_3_BOT_ID:-}'
+      BOT_WEBHOOK_PORT: '${BOT_WEBHOOK_PORT:-3920}'
     networks:
       - aira
     mem_limit: 1024m
+
+  aira-webhooks:
+    build:
+      context: ../cloudflare
+      dockerfile: Dockerfile
+    container_name: aira-webhooks
+    restart: unless-stopped
+    depends_on:
+      - aira-manager
+    env_file:
+      - .env
+    environment:
+      PORT: '8787'
+      AIRA_BOT_WEBHOOK_URL: http://aira-manager:${BOT_WEBHOOK_PORT:-3920}/social/stream-events
+    ports:
+      - '${WEBHOOK_PORT:-8787}:8787'
+    networks:
+      - aira
+    mem_limit: 128m
 
   aira-worker-1:
     build:
@@ -172,7 +192,7 @@ services:
     mem_limit: 384m
 
   dozzle:
-    image: amir20/dozzle:latest
+    image: amir20/dozzle:v10.6.8
     container_name: aira-dozzle
     restart: unless-stopped
     volumes:

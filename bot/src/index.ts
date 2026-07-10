@@ -29,6 +29,10 @@ import { rejectAllFleetResults } from '@/music/fleet/publish';
 import { shutdownLiveLyrics } from '@/music/lyrics/liveLyrics';
 import { stopSocialNotifyPoller } from '@/social/notify/poller';
 import {
+  startBotWebhookServer,
+  stopBotWebhookServer,
+} from '@/social/notify/webhook/server';
+import {
   handleWorkerFleetGuildJoin,
   handleWorkerFleetGuildLeave,
 } from '@/music/fleet/guildLog';
@@ -172,6 +176,7 @@ async function shutdown(signal: string) {
   rejectAllFleetResults();
   shutdownLiveLyrics();
   stopSocialNotifyPoller();
+  stopBotWebhookServer();
   await stopWorkerFleetListener().catch(() => null);
   await stopManagerFleetListener().catch(() => null);
   await baseShutdown(signal);
@@ -182,6 +187,9 @@ process.on('SIGTERM', () => void shutdown('SIGTERM'));
 
 async function start() {
   await initDb();
+  if (isManagerBot()) {
+    startBotWebhookServer(client);
+  }
   await client.login(env.TOKEN);
 }
 
