@@ -1,6 +1,8 @@
+import { MessageFlags } from 'discord.js';
+
 import { canManageTicketAdmin } from '@/ticket/access';
-import { deleteTicketRecord } from '@/ticket/db/ticketDb';
 import { requireTicketChannel } from '@/commands/ticket/utils/requireTicket';
+import { buildDeleteConfirmControls } from '@/ticket/ticketControls';
 import { buildSimpleReply } from '@/ui/SimpleUI';
 import { icons } from '@/utils/icons';
 
@@ -20,10 +22,8 @@ export async function execute(interaction: any) {
     );
   }
 
-  await interaction.reply(
-    buildSimpleReply(`${icons.tick} Deleting this ticket channel…`),
-  );
-
-  await deleteTicketRecord(interaction.channel.id);
-  await interaction.channel.delete(`Ticket deleted by ${interaction.user.tag}`);
+  return interaction.reply({
+    ...buildDeleteConfirmControls(interaction.channel.id),
+    flags: MessageFlags.Ephemeral,
+  });
 }

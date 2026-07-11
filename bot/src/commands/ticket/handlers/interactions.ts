@@ -2,6 +2,7 @@ import {
   buildButtonPanelEditorUI,
   buildChannelConfigUI,
   buildCustomizeMessagesUI,
+  buildOpenModeUI,
   buildPanelManagementUI,
   buildPanelTypeUI,
   buildSelectMenuPanelEditorUI,
@@ -15,14 +16,15 @@ import { buildNamingModal } from '@/commands/ticket/commands/naming';
 import { buildPublicPanelMessage } from '@/commands/ticket/ui/PanelUI';
 import {
   buildDeletePanelConfirmUI,
-  buildDeletePanelSelectUI,
 } from '@/commands/ticket/ui/DeletePanelUI';
 import {
   countGuildPanels,
   createPanel,
   deletePanel,
   getPanelById,
+  getPanelByName,
   listGuildPanels,
+  updatePanelOpenMode,
 } from '@/ticket/db/ticketDb';
 import { openTicketFromPanel } from '@/ticket/openTicket';
 import { canManageTickets } from '@/ticket/permissions';
@@ -36,6 +38,10 @@ import { buildSimpleReply, buildSimpleUI } from '@/ui/SimpleUI';
 import { getBotAvatar } from '@/utils/getBotProfile';
 import { icons } from '@/utils/icons';
 import { MessageFlags } from 'discord.js';
+import {
+  buildPanelOpenModeSettingsUI,
+  buildSettingsUI,
+} from '@/commands/ticket/commands/settings';
 
 function avatar(interaction: any) {
   return getBotAvatar(interaction.client, undefined, interaction.guild);
@@ -86,7 +92,7 @@ export async function handleTicketButton(interaction: any): Promise<boolean> {
 
   const av = avatar(interaction);
 
-  if (id.startsWith('ticket:open')) {
+  if (id.startsWith('ticket:open:') || id === 'ticket:open_select') {
     const categoryName = id === 'ticket:open_select' ? null : id.slice('ticket:open:'.length);
     if (categoryName) {
       await openTicketFromPanel(interaction, categoryName);
@@ -98,6 +104,47 @@ export async function handleTicketButton(interaction: any): Promise<boolean> {
     if (!(await guard(interaction))) return true;
     const panelCount = await countGuildPanels(interaction.guild.id);
     await editSetupMessage(interaction, buildPanelManagementUI(panelCount, av));
+    return true;
+  }
+
+  if (id === 'ticket:settings_back') {
+    if (!(await guard(interaction))) return true;
+    const panels = await listGuildPanels(interaction.guild.id);
+    await interaction.update({
+      components: [buildSettingsUI(panels, av)],
+      flags: MessageFlags.IsComponentsV2,
+    });
+    return true;
+  }
+
+  if (id.startsWith('ticket:set_open_mode:')) {
+    if (!(await guard(interaction))) return true;
+
+    const parts = id.split(':');
+    const panelId = parts[2];
+    const mode = parts[3] === 'thread' ? 'thread' : 'channel';
+
+    const panel = await getPanelById(interaction.guild.id, panelId);
+    if (!panel) {
+      await interaction.reply(
+        buildSimpleReply(`${icons.cross} Panel not found.`, true),
+      );
+      return true;
+    }
+
+    await updatePanelOpenMode(interaction.guild.id, panelId, mode);
+    const updated = await getPanelById(interaction.guild.id, panelId);
+    if (!updated) {
+      await interaction.reply(
+        buildSimpleReply(`${icons.cross} Failed to update panel.`, true),
+      );
+      return true;
+    }
+
+    await interaction.update({
+      components: [buildPanelOpenModeSettingsUI(updated, av)],
+      flags: MessageFlags.IsComponentsV2,
+    });
     return true;
   }
 
@@ -137,7 +184,7 @@ export async function handleTicketButton(interaction: any): Promise<boolean> {
     await interaction.editReply({
       components: [
         buildSimpleUI(
-          `${icons.tick} Panel **${panel.title?.trim() || 'Untitled'}** deleted successfully.`,
+          `${icons.tick} Panel **${panel.name?.trim() || panel.title?.trim() || 'Untitled'}** deleted successfully.`,
         ),
       ],
       flags: MessageFlags.IsComponentsV2,
@@ -156,17 +203,8 @@ export async function handleTicketButton(interaction: any): Promise<boolean> {
       return true;
     }
 
-    const panels = await listGuildPanels(interaction.guild.id);
-    if (!panels.length) {
-      await interaction.update({
-        components: [buildSimpleUI(`${icons.info} No panels remain on this server.`)],
-        flags: MessageFlags.IsComponentsV2,
-      });
-      return true;
-    }
-
     await interaction.update({
-      components: [buildDeletePanelSelectUI(panels, av, interaction.user.id)],
+      components: [buildSimpleUI(`${icons.tick} Panel deletion cancelled.`)],
       flags: MessageFlags.IsComponentsV2,
     });
     return true;
@@ -206,11 +244,11 @@ export async function handleTicketButton(interaction: any): Promise<boolean> {
     await saveSetupSession(messageId, {
       guildId: interaction.guild.id,
       userId: interaction.user.id,
-      step: 'button_editor',
+      step: 'open_mode',
       panelType: 'button',
       items: [],
     });
-    await editSetupMessage(interaction, buildButtonPanelEditorUI([], av));
+    await editSetupMessage(interaction, buildOpenModeUI(av));
     return true;
   }
 
@@ -218,16 +256,34 @@ export async function handleTicketButton(interaction: any): Promise<boolean> {
     await saveSetupSession(messageId, {
       guildId: interaction.guild.id,
       userId: interaction.user.id,
-      step: 'select_editor',
+      step: 'open_mode',
       panelType: 'select',
       items: [],
     });
-    await editSetupMessage(interaction, buildSelectMenuPanelEditorUI([], av));
+    await editSetupMessage(interaction, buildOpenModeUI(av));
     return true;
   }
 
   const session = await loadSession(interaction, messageId);
   if (!session) return true;
+
+  if (action === 'open_mode_thread' || action === 'open_mode_channel') {
+    session.openMode = action === 'open_mode_thread' ? 'thread' : 'channel';
+    session.step = session.panelType === 'button' ? 'button_editor' : 'select_editor';
+    await saveSetupSession(messageId, session);
+    const ui =
+      session.panelType === 'button' ?
+        buildButtonPanelEditorUI(session.items, av)
+      : buildSelectMenuPanelEditorUI(session.items, av);
+    await editSetupMessage(interaction, ui);
+    return true;
+  }
+
+  if (action === 'set_panel_name') {
+    const { buildPanelNameModal } = await import('@/commands/ticket/handlers/modals');
+    await interaction.showModal(buildPanelNameModal(messageId, session));
+    return true;
+  }
 
   if (action === 'add_button' || action === 'add_option') {
     const { buildAddItemModal } = await import('@/commands/ticket/handlers/modals');
@@ -281,6 +337,35 @@ export async function handleTicketButton(interaction: any): Promise<boolean> {
       return true;
     }
 
+    const panelName = session.panelName?.trim();
+    if (!panelName) {
+      await interaction.reply(
+        buildSimpleReply(`${icons.cross} Set a **panel name** before publishing.`, true),
+      );
+      return true;
+    }
+
+    if (session.openMode !== 'thread' && !session.ticketCategoryId) {
+      await interaction.reply(
+        buildSimpleReply(
+          `${icons.cross} Ticket category is required when opening as channels.`,
+          true,
+        ),
+      );
+      return true;
+    }
+
+    const nameTaken = await getPanelByName(interaction.guild.id, panelName);
+    if (nameTaken) {
+      await interaction.reply(
+        buildSimpleReply(
+          `${icons.cross} Panel name \`${panelName}\` is already used. Pick another.`,
+          true,
+        ),
+      );
+      return true;
+    }
+
     await interaction.deferUpdate();
 
     const channel = await interaction.guild.channels
@@ -297,6 +382,7 @@ export async function handleTicketButton(interaction: any): Promise<boolean> {
     const description = session.panelDescription ?? DEFAULT_PANEL_DESCRIPTION;
     const systemMessage = session.systemMessage ?? DEFAULT_SYSTEM_MESSAGE;
     const panelImageUrl = session.panelImageUrl?.trim() || undefined;
+    const openMode = session.openMode === 'thread' ? 'thread' : 'channel';
 
     let panelMsg;
     try {
@@ -321,7 +407,9 @@ export async function handleTicketButton(interaction: any): Promise<boolean> {
 
     await createPanel({
       guildId: interaction.guild.id,
+      name: panelName,
       panelType: session.panelType,
+      openMode,
       channelId: channel.id,
       messageId: panelMsg.id,
       ticketCategoryId: session.ticketCategoryId,
@@ -346,7 +434,7 @@ export async function handleTicketButton(interaction: any): Promise<boolean> {
 
     await interaction.followUp(
       buildSimpleReply(
-        `${icons.tick} Panel sent to <#${channel.id}> with **${session.items.length}** categor${session.items.length === 1 ? 'y' : 'ies'}.`,
+        `${icons.tick} Panel **${panelName}** sent to <#${channel.id}> (${openMode}s) with **${session.items.length}** categor${session.items.length === 1 ? 'y' : 'ies'}.`,
         true,
       ),
     );
@@ -405,6 +493,26 @@ export async function handleTicketSelect(interaction: any): Promise<boolean> {
   if (interaction.customId?.startsWith('ticket:resend_panel_select:')) {
     const { handleResendPanelSelect } = await import('@/commands/ticket/commands/panel');
     return handleResendPanelSelect(interaction);
+  }
+
+  if (interaction.customId === 'ticket:settings_pick_panel') {
+    if (!(await guard(interaction))) return true;
+
+    const panelId = interaction.values[0];
+    const panel = await getPanelById(interaction.guild.id, panelId);
+    if (!panel) {
+      await interaction.reply(
+        buildSimpleReply(`${icons.cross} Panel not found.`, true),
+      );
+      return true;
+    }
+
+    const av = avatar(interaction);
+    await interaction.update({
+      components: [buildPanelOpenModeSettingsUI(panel, av)],
+      flags: MessageFlags.IsComponentsV2,
+    });
+    return true;
   }
 
   if (interaction.customId?.startsWith('ticket:select_delete_panel:')) {

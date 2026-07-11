@@ -63,6 +63,17 @@ export async function updatePanelMessage(
     .where(and(eq(ticketPanels.guildId, guildId), eq(ticketPanels.id, panelId)));
 }
 
+export async function updatePanelOpenMode(
+  guildId: string,
+  panelId: string,
+  openMode: 'channel' | 'thread',
+) {
+  await db
+    .update(ticketPanels)
+    .set({ openMode })
+    .where(and(eq(ticketPanels.guildId, guildId), eq(ticketPanels.id, panelId)));
+}
+
 export async function deletePanel(guildId: string, panelId: string) {
   await db.delete(ticketPanelItems).where(eq(ticketPanelItems.panelId, panelId));
   await db
@@ -72,7 +83,9 @@ export async function deletePanel(guildId: string, panelId: string) {
 
 export async function createPanel(input: {
   guildId: string;
+  name?: string;
   panelType: TicketPanelType;
+  openMode?: 'channel' | 'thread';
   channelId: string;
   messageId: string;
   ticketCategoryId?: string;
@@ -91,7 +104,9 @@ export async function createPanel(input: {
   await db.insert(ticketPanels).values({
     id: panelId,
     guildId: input.guildId,
+    name: input.name?.trim() || input.title || 'Panel',
     panelType: input.panelType,
+    openMode: input.openMode ?? 'channel',
     channelId: input.channelId,
     messageId: input.messageId,
     ticketCategoryId: input.ticketCategoryId ?? null,
@@ -122,6 +137,17 @@ export async function createPanel(input: {
   }
 
   return panelId;
+}
+
+export async function getPanelByName(guildId: string, name: string) {
+  const rows = await db
+    .select()
+    .from(ticketPanels)
+    .where(eq(ticketPanels.guildId, guildId));
+  const needle = name.trim().toLowerCase();
+  return (
+    rows.find((p) => (p.name || p.title || '').trim().toLowerCase() === needle) ?? null
+  );
 }
 
 export async function getGuildSettings(guildId: string) {

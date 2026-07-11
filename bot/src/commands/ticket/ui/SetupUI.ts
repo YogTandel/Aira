@@ -93,7 +93,7 @@ export function buildPanelTypeUI(avatar: string) {
     )
     .addTextDisplayComponents(
       new TextDisplayBuilder().setContent(
-        `> **Button Panel**\n> Users click buttons to create tickets.\n> Best for 3-5 ticket categories.`,
+        `> **Button Panel**\n> Users click buttons to create tickets.\n> Best for a few ticket categories.`,
       ),
     )
     .addActionRowComponents(
@@ -109,7 +109,7 @@ export function buildPanelTypeUI(avatar: string) {
     )
     .addTextDisplayComponents(
       new TextDisplayBuilder().setContent(
-        `> **Select Menu Panel**\n> Users choose from a dropdown menu.\n> Best for 3-5 ticket categories with descriptions.`,
+        `> **Select Menu Panel**\n> Users choose from a dropdown menu.\n> Best for categories with descriptions.`,
       ),
     )
     .addActionRowComponents(
@@ -117,6 +117,43 @@ export function buildPanelTypeUI(avatar: string) {
         new ButtonBuilder()
           .setCustomId('ticket:panel_type_select')
           .setLabel('Select Menu Panel')
+          .setStyle(ButtonStyle.Secondary),
+      ),
+    );
+}
+
+export function buildOpenModeUI(avatar: string) {
+  return new ContainerBuilder()
+    .addSectionComponents(
+      new SectionBuilder()
+        .addTextDisplayComponents(
+          new TextDisplayBuilder().setContent('- **How should tickets open?**'),
+          new TextDisplayBuilder().setContent(
+            `> Choose whether new tickets become **threads** under the panel channel, or separate **text channels**.`,
+          ),
+        )
+        .setThumbnailAccessory(thumb(avatar)),
+    )
+    .addSeparatorComponents(
+      new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small),
+    )
+    .addTextDisplayComponents(
+      new TextDisplayBuilder().setContent(
+        [
+          `> **Threads** — Opens as a thread under the panel channel (like \`Ticket-569\` under \`#create-ticket\`).`,
+          `> **Channels** — Creates a new private text channel in a category.`,
+        ].join('\n'),
+      ),
+    )
+    .addActionRowComponents(
+      new ActionRowBuilder<ButtonBuilder>().addComponents(
+        new ButtonBuilder()
+          .setCustomId('ticket:open_mode_thread')
+          .setLabel('Open as Threads')
+          .setStyle(ButtonStyle.Primary),
+        new ButtonBuilder()
+          .setCustomId('ticket:open_mode_channel')
+          .setLabel('Open as Channels')
           .setStyle(ButtonStyle.Secondary),
       ),
     );
@@ -302,11 +339,22 @@ export function buildChannelConfigUI(session: import('@/ticket/types').TicketSet
       `> ${icons.tick} **Support Roles:** ${roles}`
     : `> ${icons.warn} **Support Roles:** Not selected`;
 
+  const openMode = session.openMode === 'thread' ? 'thread' : 'channel';
+  const modeLine =
+    openMode === 'thread'
+      ? `> ${icons.tick} **Open mode:** Threads (under panel channel)`
+      : `> ${icons.tick} **Open mode:** Separate channels`;
+
+  const nameLine = session.panelName?.trim()
+    ? `> ${icons.tick} **Panel name:** \`${session.panelName.trim()}\``
+    : `> ${icons.warn} **Panel name:** Not set (required)`;
+
   const requiredReady = Boolean(
     session.panelChannelId &&
-      session.ticketCategoryId &&
       session.transcriptChannelId &&
-      session.logChannelId,
+      session.logChannelId &&
+      session.panelName?.trim() &&
+      (openMode === 'thread' || session.ticketCategoryId),
   );
 
   return new ContainerBuilder()
@@ -315,7 +363,9 @@ export function buildChannelConfigUI(session: import('@/ticket/types').TicketSet
         .addTextDisplayComponents(
           new TextDisplayBuilder().setContent('- **Channel Configuration**'),
           new TextDisplayBuilder().setContent(
-            `> Configure where your ticket panel will be sent and where tickets will be created.`,
+            openMode === 'thread'
+              ? `> Threads open under the **panel channel**. Category is optional.`
+              : `> Configure where the panel is sent and where ticket channels are created.`,
           ),
         )
         .setThumbnailAccessory(thumb(avatar)),
@@ -326,8 +376,12 @@ export function buildChannelConfigUI(session: import('@/ticket/types').TicketSet
     .addTextDisplayComponents(
       new TextDisplayBuilder().setContent(
         [
+          modeLine,
+          nameLine,
           channelLine('Panel Channel', session.panelChannelId),
-          channelLine('Ticket Category', session.ticketCategoryId),
+          openMode === 'channel'
+            ? channelLine('Ticket Category', session.ticketCategoryId)
+            : `> ${icons.info} **Ticket Category:** Not needed for threads`,
           channelLine('Transcript Channel', session.transcriptChannelId),
           channelLine('Log Channel', session.logChannelId),
           rolesLine,
@@ -349,7 +403,11 @@ export function buildChannelConfigUI(session: import('@/ticket/types').TicketSet
       new ActionRowBuilder<ChannelSelectMenuBuilder>().addComponents(
         new ChannelSelectMenuBuilder()
           .setCustomId('ticket:cfg_ticket_category')
-          .setPlaceholder('Select Ticket Category...')
+          .setPlaceholder(
+            openMode === 'thread'
+              ? 'Ticket Category (optional for threads)...'
+              : 'Select Ticket Category...',
+          )
           .addChannelTypes(ChannelType.GuildCategory),
       ),
     )
@@ -383,6 +441,10 @@ export function buildChannelConfigUI(session: import('@/ticket/types').TicketSet
     )
     .addActionRowComponents(
       new ActionRowBuilder<ButtonBuilder>().addComponents(
+        new ButtonBuilder()
+          .setCustomId('ticket:set_panel_name')
+          .setLabel('Set Panel Name')
+          .setStyle(ButtonStyle.Primary),
         new ButtonBuilder()
           .setCustomId('ticket:continue_message_editor')
           .setLabel('Continue to Message Editor')

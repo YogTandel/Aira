@@ -706,7 +706,11 @@ export const ticketPanels = sqliteTable(
       .primaryKey()
       .$defaultFn(() => crypto.randomUUID()),
     guildId: text('guild_id').notNull(),
+    /** Unique-ish display name for delete/resend pickers */
+    name: text('name'),
     panelType: text('panel_type').notNull(),
+    /** channel = new text channel, thread = thread under panel channel */
+    openMode: text('open_mode').default('channel').notNull(),
     channelId: text('channel_id'),
     messageId: text('message_id'),
     ticketCategoryId: text('ticket_category_id'),

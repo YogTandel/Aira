@@ -7,6 +7,7 @@ import {
   SectionBuilder,
   SeparatorBuilder,
   SeparatorSpacingSize,
+  StringSelectMenuBuilder,
   TextDisplayBuilder,
   ThumbnailBuilder,
 } from 'discord.js';
@@ -18,18 +19,26 @@ import { buildSimpleReply } from '@/ui/SimpleUI';
 import { getBotAvatar } from '@/utils/getBotProfile';
 import { icons } from '@/utils/icons';
 
-export function buildSettingsUI(panels: Awaited<ReturnType<typeof listGuildPanels>>, avatar: string) {
+type PanelRow = Awaited<ReturnType<typeof listGuildPanels>>[number];
+
+function panelDisplayName(panel: PanelRow, index = 0) {
+  return panel.name?.trim() || panel.title?.trim() || `Panel ${index + 1}`;
+}
+
+export function buildSettingsUI(panels: PanelRow[], avatar: string) {
   const lines =
     panels.length > 0
       ? panels
-          .map(
-            (p, i) =>
-              `**${i + 1}.** ${p.panelType === 'button' ? 'Button' : 'Select'} panel — <#${p.channelId}>`,
-          )
+          .map((p, i) => {
+            const name = panelDisplayName(p, i);
+            const type = p.panelType === 'button' ? 'Button' : 'Select';
+            const mode = p.openMode === 'thread' ? 'Threads' : 'Channels';
+            return `**${i + 1}.** \`${name}\` — ${type} · **${mode}** — <#${p.channelId}>`;
+          })
           .join('\n')
       : `> No panels configured yet. Use \`/ticket setup\`.`;
 
-  return new ContainerBuilder()
+  const container = new ContainerBuilder()
     .addSectionComponents(
       new SectionBuilder()
         .addTextDisplayComponents(
@@ -47,14 +56,114 @@ export function buildSettingsUI(panels: Awaited<ReturnType<typeof listGuildPanel
     )
     .addSeparatorComponents(
       new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small),
+    );
+
+  if (panels.length > 0) {
+    container
+      .addTextDisplayComponents(
+        new TextDisplayBuilder().setContent(
+          `> Select a panel below to switch **Threads** ↔ **Channels**.`,
+        ),
+      )
+      .addActionRowComponents(
+        new ActionRowBuilder<StringSelectMenuBuilder>().addComponents(
+          new StringSelectMenuBuilder()
+            .setCustomId('ticket:settings_pick_panel')
+            .setPlaceholder('Select a panel to manage…')
+            .addOptions(
+              panels.map((p, i) => {
+                const name = panelDisplayName(p, i);
+                const mode = p.openMode === 'thread' ? 'Threads' : 'Channels';
+                return {
+                  label: name.slice(0, 100),
+                  value: p.id,
+                  description: `${p.panelType === 'button' ? 'Button' : 'Select'} · ${mode}`.slice(
+                    0,
+                    100,
+                  ),
+                };
+              }),
+            ),
+        ),
+      )
+      .addSeparatorComponents(
+        new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small),
+      );
+  }
+
+  container.addActionRowComponents(
+    new ActionRowBuilder<ButtonBuilder>().addComponents(
+      new ButtonBuilder()
+        .setCustomId('ticket:goto_setup')
+        .setLabel('Setup New Panel')
+        .setStyle(ButtonStyle.Secondary)
+        .setDisabled(panels.length >= MAX_TICKET_PANELS),
+    ),
+  );
+
+  return container;
+}
+
+export function buildPanelOpenModeSettingsUI(panel: PanelRow, avatar: string) {
+  const name = panelDisplayName(panel);
+  const isThread = panel.openMode === 'thread';
+  const modeLabel = isThread ? 'Threads' : 'Channels';
+  const type = panel.panelType === 'button' ? 'Button' : 'Select';
+
+  return new ContainerBuilder()
+    .addSectionComponents(
+      new SectionBuilder()
+        .addTextDisplayComponents(
+          new TextDisplayBuilder().setContent(`- **Panel:** \`${name}\``),
+          new TextDisplayBuilder().setContent(
+            [
+              `> **Type:** ${type}`,
+              `> **Channel:** <#${panel.channelId}>`,
+              `> **Open mode:** **${modeLabel}**`,
+              ``,
+              isThread
+                ? `> New tickets open as **threads** under the panel channel.`
+                : `> New tickets open as **separate channels**${
+                    panel.ticketCategoryId
+                      ? ` in <#${panel.ticketCategoryId}>`
+                      : ' (uses panel channel category if set)'
+                  }.`,
+            ].join('\n'),
+          ),
+        )
+        .setThumbnailAccessory(new ThumbnailBuilder().setURL(avatar)),
+    )
+    .addSeparatorComponents(
+      new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small),
+    )
+    .addTextDisplayComponents(
+      new TextDisplayBuilder().setContent(
+        `> Switch how tickets open for this panel. Existing tickets are not changed.`,
+      ),
     )
     .addActionRowComponents(
       new ActionRowBuilder<ButtonBuilder>().addComponents(
         new ButtonBuilder()
-          .setCustomId('ticket:goto_setup')
-          .setLabel('Setup New Panel')
-          .setStyle(ButtonStyle.Secondary)
-          .setDisabled(panels.length >= MAX_TICKET_PANELS),
+          .setCustomId(`ticket:set_open_mode:${panel.id}:thread`)
+          .setLabel('Open as Threads')
+          .setStyle(isThread ? ButtonStyle.Success : ButtonStyle.Secondary)
+          .setDisabled(isThread),
+        new ButtonBuilder()
+          .setCustomId(`ticket:set_open_mode:${panel.id}:channel`)
+          .setLabel('Open as Channels')
+          .setStyle(!isThread ? ButtonStyle.Success : ButtonStyle.Secondary)
+          .setDisabled(!isThread),
+      ),
+    )
+    .addSeparatorComponents(
+      new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small),
+    )
+    .addActionRowComponents(
+      new ActionRowBuilder<ButtonBuilder>().addComponents(
+        new ButtonBuilder()
+          .setCustomId('ticket:settings_back')
+          .setLabel('Back to Settings')
+          .setStyle(ButtonStyle.Secondary),
       ),
     );
 }

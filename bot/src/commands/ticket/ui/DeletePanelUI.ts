@@ -16,10 +16,14 @@ import { icons } from '@/utils/icons';
 
 type PanelRow = Awaited<ReturnType<typeof listGuildPanels>>[number];
 
+function panelDisplayName(panel: PanelRow, index: number) {
+  return panel.name?.trim() || panel.title?.trim() || `Panel ${index + 1}`;
+}
+
 function panelLabel(panel: PanelRow, index: number) {
   const type = panel.panelType === 'button' ? 'Button' : 'Select';
-  const title = panel.title?.trim() || `Panel ${index + 1}`;
-  return `${title} (${type})`;
+  const mode = panel.openMode === 'thread' ? 'Threads' : 'Channels';
+  return `${panelDisplayName(panel, index)} (${type} · ${mode})`;
 }
 
 export function buildDeletePanelSelectUI(
@@ -33,7 +37,7 @@ export function buildDeletePanelSelectUI(
         .addTextDisplayComponents(
           new TextDisplayBuilder().setContent('- **Delete Ticket Panel**'),
           new TextDisplayBuilder().setContent(
-            `> Select a panel to remove from this server.\n> You will be asked to confirm before deletion.`,
+            `> Select a panel to remove from this server.\n> Prefer \`/ticket delete-panel name:\` with the panel name.`,
           ),
         )
         .setThumbnailAccessory(new ThumbnailBuilder().setURL(avatar)),
@@ -51,7 +55,7 @@ export function buildDeletePanelSelectUI(
               label: panelLabel(panel, i).slice(0, 100),
               value: panel.id,
               description:
-                `${panel.panelType === 'button' ? 'Button' : 'Select'} panel`.slice(0, 100),
+                `Name: ${panelDisplayName(panel, i)}`.slice(0, 100),
             })),
           ),
       ),
@@ -64,7 +68,8 @@ export function buildDeletePanelConfirmUI(
   userId: string,
 ) {
   const type = panel.panelType === 'button' ? 'Button' : 'Select';
-  const title = panel.title?.trim() || 'Untitled panel';
+  const mode = panel.openMode === 'thread' ? 'Threads' : 'Channels';
+  const name = panelDisplayName(panel, 0);
   const channel = panel.channelId ? `<#${panel.channelId}>` : 'Unknown channel';
 
   return new ContainerBuilder()
@@ -74,8 +79,8 @@ export function buildDeletePanelConfirmUI(
           new TextDisplayBuilder().setContent(`- ${icons.warn} **Confirm Panel Deletion**`),
           new TextDisplayBuilder().setContent(
             [
-              `> **Panel:** ${title}`,
-              `> **Type:** ${type}`,
+              `> **Name:** \`${name}\``,
+              `> **Type:** ${type} · ${mode}`,
               `> **Channel:** ${channel}`,
               ``,
               `> This will delete the panel message and remove it from the database.`,

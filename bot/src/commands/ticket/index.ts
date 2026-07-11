@@ -35,7 +35,16 @@ export const data = new SlashCommandBuilder()
   )
   .addSubcommand((sub) => sub.setName('settings').setDescription('Manage existing panels'))
   .addSubcommand((sub) =>
-    sub.setName('delete-panel').setDescription('Delete a ticket panel from this server'),
+    sub
+      .setName('delete-panel')
+      .setDescription('Delete a ticket panel by name')
+      .addStringOption((opt) =>
+        opt
+          .setName('name')
+          .setDescription('Panel name (from setup)')
+          .setRequired(true)
+          .setAutocomplete(true),
+      ),
   )
   .addSubcommand((sub) =>
     sub
@@ -102,6 +111,14 @@ const HANDLERS: Record<string, (interaction: any) => Promise<unknown>> = {
   leaderboard: leaderboard.execute,
   naming: naming.execute,
 };
+
+export async function autocomplete(interaction: any) {
+  const sub = interaction.options.getSubcommand();
+  if (sub === 'delete-panel') {
+    return deletePanelCmd.autocomplete(interaction);
+  }
+  return interaction.respond([]);
+}
 
 export async function execute(interaction: any) {
   const sub = interaction.options.getSubcommand();

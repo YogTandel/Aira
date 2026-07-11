@@ -191,6 +191,16 @@ const COLUMN_MIGRATIONS: ColumnMigration[] = [
     sql: `ALTER TABLE ticket_panels ADD COLUMN panel_image_url TEXT`,
   },
   {
+    table: 'ticket_panels',
+    column: 'name',
+    sql: `ALTER TABLE ticket_panels ADD COLUMN name TEXT`,
+  },
+  {
+    table: 'ticket_panels',
+    column: 'open_mode',
+    sql: `ALTER TABLE ticket_panels ADD COLUMN open_mode TEXT NOT NULL DEFAULT 'channel'`,
+  },
+  {
     table: 'music_settings',
     column: 'panel_message_ids',
     sql: `ALTER TABLE music_settings ADD COLUMN panel_message_ids TEXT`,

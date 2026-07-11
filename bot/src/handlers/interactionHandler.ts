@@ -40,6 +40,7 @@ import {
   handleTicketSelect,
 } from '@/commands/ticket/handlers/interactions';
 import { handleTicketModal } from '@/commands/ticket/handlers/modals';
+import { handleTicketControlButton } from '@/ticket/handlers/ticketControls';
 import {
   handleLoggerButton,
   handleLoggerChannelSelect,
@@ -111,6 +112,8 @@ async function handleButtonInteraction(interaction: any) {
   if (await handleTempVoiceButton(interaction)) return true;
 
   if (await handleF1Button(interaction)) return true;
+
+  if (await handleTicketControlButton(interaction)) return true;
 
   if (await handleTicketButton(interaction)) return true;
 

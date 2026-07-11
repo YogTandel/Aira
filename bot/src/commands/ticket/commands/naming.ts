@@ -3,6 +3,7 @@ import {
   ButtonBuilder,
   ButtonStyle,
   ContainerBuilder,
+  LabelBuilder,
   MessageFlags,
   ModalBuilder,
   SectionBuilder,
@@ -62,17 +63,19 @@ export function buildNamingModal(current: string) {
   return new ModalBuilder()
     .setCustomId('ticket:modal_naming')
     .setTitle('Ticket Channel Naming')
-    .addComponents(
-      new ActionRowBuilder<TextInputBuilder>().addComponents(
-        new TextInputBuilder()
-          .setCustomId('naming_format')
-          .setLabel('Naming format')
-          .setPlaceholder(DEFAULT_NAMING_FORMAT)
-          .setValue(current)
-          .setStyle(TextInputStyle.Short)
-          .setRequired(true)
-          .setMaxLength(100),
-      ),
+    .addLabelComponents(
+      new LabelBuilder()
+        .setLabel('Naming format')
+        .setDescription('Placeholders: {number}, {username}, {category}, {userid}')
+        .setTextInputComponent(
+          new TextInputBuilder()
+            .setCustomId('naming_format')
+            .setStyle(TextInputStyle.Short)
+            .setRequired(true)
+            .setMaxLength(100)
+            .setPlaceholder(DEFAULT_NAMING_FORMAT)
+            .setValue(current),
+        ),
     );
 }
 

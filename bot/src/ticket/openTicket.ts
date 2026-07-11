@@ -15,6 +15,8 @@ import {
 } from '@/ticket/db/ticketDb';
 import { formatTicketChannelName, findPanelItem } from '@/ticket/naming';
 import { DEFAULT_SYSTEM_MESSAGE } from '@/ticket/types';
+import { buildTicketWelcomeMessage } from '@/ticket/ticketControls';
+import { parseSupportRoles, sendTicketLog } from '@/ticket/ticketLog';
 import { buildSimpleUI } from '@/ui/SimpleUI';
 import { icons } from '@/utils/icons';
 
@@ -76,71 +78,105 @@ export async function openTicketFromPanel(interaction: any, categoryName: string
     userId: interaction.user.id,
   });
 
+  const ticketName = channelName || `Ticket-${number}`;
+  const supportRoleIds = parseSupportRoles(panel.supportRoleIds);
+  const openMode = panel.openMode === 'thread' ? 'thread' : 'channel';
+
   const panelChannel = await interaction.guild.channels.fetch(panel.channelId!).catch(() => null);
-  const parentId =
-    panel.ticketCategoryId ??
-    (panelChannel?.type === ChannelType.GuildText ? panelChannel.parentId : null);
-
-  let supportRoleIds: string[] = [];
-  if (panel.supportRoleIds) {
-    try {
-      const parsed = JSON.parse(panel.supportRoleIds);
-      if (Array.isArray(parsed)) supportRoleIds = parsed.map(String);
-    } catch {
-      // ignore
-    }
-  }
-
-  const permissionOverwrites: any[] = [
-    {
-      id: interaction.guild.id,
-      deny: [PermissionFlagsBits.ViewChannel],
-    },
-    {
-      id: interaction.user.id,
-      allow: [
-        PermissionFlagsBits.ViewChannel,
-        PermissionFlagsBits.SendMessages,
-        PermissionFlagsBits.AttachFiles,
-        PermissionFlagsBits.ReadMessageHistory,
-      ],
-      type: OverwriteType.Member,
-    },
-    {
-      id: interaction.client.user.id,
-      allow: [
-        PermissionFlagsBits.ViewChannel,
-        PermissionFlagsBits.SendMessages,
-        PermissionFlagsBits.ManageChannels,
-        PermissionFlagsBits.ReadMessageHistory,
-      ],
-      type: OverwriteType.Member,
-    },
-  ];
-
-  for (const roleId of supportRoleIds) {
-    permissionOverwrites.push({
-      id: roleId,
-      allow: [
-        PermissionFlagsBits.ViewChannel,
-        PermissionFlagsBits.SendMessages,
-        PermissionFlagsBits.ReadMessageHistory,
-      ],
-      type: OverwriteType.Role,
+  if (!panelChannel) {
+    return interaction.editReply({
+      components: [buildSimpleUI(`${icons.cross} Panel channel no longer exists.`)],
+      flags: MessageFlags.IsComponentsV2,
     });
   }
 
-  const channel = await interaction.guild.channels.create({
-    name: channelName || `ticket-${number}`,
-    type: ChannelType.GuildText,
-    parent: parentId ?? undefined,
-    permissionOverwrites,
-    reason: `Ticket opened by ${interaction.user.tag}`,
-  });
+  let ticketChannel: any;
+
+  if (openMode === 'thread') {
+    if (!panelChannel.isTextBased?.() || !('threads' in panelChannel)) {
+      return interaction.editReply({
+        components: [
+          buildSimpleUI(`${icons.cross} Panel channel cannot host threads.`),
+        ],
+        flags: MessageFlags.IsComponentsV2,
+      });
+    }
+
+    try {
+      ticketChannel = await panelChannel.threads.create({
+        name: ticketName.slice(0, 100),
+        autoArchiveDuration: 10080,
+        type: ChannelType.PrivateThread,
+        invitable: false,
+        reason: `Ticket opened by ${interaction.user.tag}`,
+      });
+    } catch {
+      ticketChannel = await panelChannel.threads.create({
+        name: ticketName.slice(0, 100),
+        autoArchiveDuration: 10080,
+        type: ChannelType.PublicThread,
+        reason: `Ticket opened by ${interaction.user.tag}`,
+      });
+    }
+
+    await ticketChannel.members.add(interaction.user.id).catch(() => null);
+  } else {
+    const parentId =
+      panel.ticketCategoryId ??
+      (panelChannel.type === ChannelType.GuildText ? panelChannel.parentId : null);
+
+    const permissionOverwrites: any[] = [
+      {
+        id: interaction.guild.id,
+        deny: [PermissionFlagsBits.ViewChannel],
+      },
+      {
+        id: interaction.user.id,
+        allow: [
+          PermissionFlagsBits.ViewChannel,
+          PermissionFlagsBits.SendMessages,
+          PermissionFlagsBits.AttachFiles,
+          PermissionFlagsBits.ReadMessageHistory,
+        ],
+        type: OverwriteType.Member,
+      },
+      {
+        id: interaction.client.user.id,
+        allow: [
+          PermissionFlagsBits.ViewChannel,
+          PermissionFlagsBits.SendMessages,
+          PermissionFlagsBits.ManageChannels,
+          PermissionFlagsBits.ManageThreads,
+          PermissionFlagsBits.ReadMessageHistory,
+        ],
+        type: OverwriteType.Member,
+      },
+    ];
+
+    for (const roleId of supportRoleIds) {
+      permissionOverwrites.push({
+        id: roleId,
+        allow: [
+          PermissionFlagsBits.ViewChannel,
+          PermissionFlagsBits.SendMessages,
+          PermissionFlagsBits.ReadMessageHistory,
+        ],
+        type: OverwriteType.Role,
+      });
+    }
+
+    ticketChannel = await interaction.guild.channels.create({
+      name: ticketName.slice(0, 100),
+      type: ChannelType.GuildText,
+      parent: parentId ?? undefined,
+      permissionOverwrites,
+      reason: `Ticket opened by ${interaction.user.tag}`,
+    });
+  }
 
   await createTicket({
     guildId: interaction.guild.id,
-    channelId: channel.id,
+    channelId: ticketChannel.id,
     openerId: interaction.user.id,
     categoryName,
     panelId: panel.id,
@@ -151,18 +187,35 @@ export async function openTicketFromPanel(interaction: any, categoryName: string
     panel.systemMessage?.trim() ||
     DEFAULT_SYSTEM_MESSAGE;
 
-  await channel.send({
-    components: [
-      buildSimpleUI(
-        `${icons.ticket} **${item.label}**\n\n${welcome.replace('{user}', interaction.user.toString())}`,
-      ),
-    ],
-    flags: MessageFlags.IsComponentsV2,
+  const body = welcome.replaceAll('{user}', `<@${interaction.user.id}>`);
+
+  await ticketChannel.send(
+    buildTicketWelcomeMessage({
+      openerId: interaction.user.id,
+      supportRoleIds,
+      categoryLabel: item.label,
+      categoryEmoji: item.emoji || undefined,
+      body,
+      ticketName,
+      channelId: ticketChannel.id,
+    }),
+  );
+
+  await sendTicketLog({
+    guild: interaction.guild,
+    panelId: panel.id,
+    logChannelId: panel.logChannelId,
+    event: 'open',
+    ticketChannel,
+    openerId: interaction.user.id,
+    categoryName: item.label,
+    actorId: interaction.user.id,
+    extra: `Mode: **${openMode}** · Panel: **${panel.name || panel.title || 'Panel'}**`,
   });
 
   return interaction.editReply({
     components: [
-      buildSimpleUI(`${icons.tick} Ticket created: <#${channel.id}>`),
+      buildSimpleUI(`${icons.tick} Ticket created: ${ticketChannel}`),
     ],
     flags: MessageFlags.IsComponentsV2,
   });

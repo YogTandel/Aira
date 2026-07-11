@@ -37,11 +37,11 @@ function buildPickPanelUI(panels: Awaited<ReturnType<typeof listGuildPanels>>, a
           .setPlaceholder('Select a panel to resend…')
           .addOptions(
             panels.map((p, i) => ({
-              label: (p.title?.trim() || `Panel ${i + 1}`).slice(0, 100),
+              label: (p.name?.trim() || p.title?.trim() || `Panel ${i + 1}`).slice(0, 100),
               value: p.id,
-              description: `${p.panelType === 'button' ? 'Buttons' : 'Dropdown'}${
-                p.messageId ? ' · posted' : ' · not posted yet'
-              }`.slice(0, 100),
+              description: `${p.panelType === 'button' ? 'Buttons' : 'Dropdown'} · ${
+                p.openMode === 'thread' ? 'Threads' : 'Channels'
+              }${p.messageId ? ' · posted' : ' · not posted'}`.slice(0, 100),
             })),
           ),
       ),
