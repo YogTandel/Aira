@@ -31,13 +31,20 @@ function loadCommands() {
               logger.warn(`⚠️ Skipping ${indexPath} (no data)`);
             } else {
               const json = command.data.toJSON();
+              const isContextMenu = json.type === 2 || json.type === 3;
 
-              if (!json.name || !json.description) {
+              if (!json.name || (!isContextMenu && !json.description)) {
                 logger.error(`❌ INVALID COMMAND → ${indexPath}`);
                 logger.debug('Invalid command JSON', json);
               } else {
                 commands.push(json);
                 logger.info(`✅ Loaded: ${json.name}`);
+              }
+
+              if (command.contextMenu?.toJSON) {
+                const ctxJson = command.contextMenu.toJSON();
+                commands.push(ctxJson);
+                logger.info(`✅ Loaded context menu: ${ctxJson.name}`);
               }
             }
           } catch (err) {

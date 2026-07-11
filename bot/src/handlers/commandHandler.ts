@@ -35,8 +35,16 @@ export function loadCommands(): Collection<string, Command> {
         }
 
         commands.set(command.data.name, command);
-
         logger.success(`Loaded command: ${command.data.name}`);
+
+        if (command.contextMenu?.name && command.executeContextMenu) {
+          commands.set(command.contextMenu.name, {
+            ...command,
+            data: command.contextMenu,
+            execute: command.executeContextMenu,
+          });
+          logger.success(`Loaded context menu: ${command.contextMenu.name}`);
+        }
       } catch (err) {
         logger.error(`Failed loading ${fullPath}`, err);
       }

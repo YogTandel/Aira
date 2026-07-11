@@ -479,6 +479,34 @@ async function handleChatInputCommand(interaction: any, commands: any, client: C
   }
 }
 
+async function handleContextMenuCommand(interaction: any, commands: any, client: Client) {
+  const command = commands.get(interaction.commandName);
+  if (!command) return;
+
+  const run = command.executeContextMenu || command.execute;
+  if (!run) return;
+
+  try {
+    await run(interaction);
+    logger.info(`Context menu: ${interaction.commandName}`);
+    await sendCommandLog({
+      command: interaction.commandName,
+      user: interaction.user,
+      guild: interaction.guild ?? { name: 'DM', id: 'N/A' },
+      channel: interaction.channel ?? { name: 'DM', id: 'N/A' },
+      client,
+    });
+  } catch (err) {
+    if (isUnknownInteractionError(err)) {
+      logger.warn(`Context menu interaction expired: ${interaction.commandName}`);
+      return;
+    }
+    logger.error(`Context menu error: ${interaction.commandName}`, err);
+    Sentry.captureException(err);
+    sendErrorLog(err, `Context menu: ${interaction.commandName}`);
+  }
+}
+
 export function createInteractionHandler(commands: any, client: Client) {
   return async function handleInteractionCreate(interaction: any) {
     try {
@@ -546,6 +574,11 @@ export function createInteractionHandler(commands: any, client: Client) {
         if (command?.autocomplete) {
           await command.autocomplete(interaction);
         }
+        return;
+      }
+
+      if (interaction.isMessageContextMenuCommand() || interaction.isUserContextMenuCommand()) {
+        await handleContextMenuCommand(interaction, commands, client);
         return;
       }
 

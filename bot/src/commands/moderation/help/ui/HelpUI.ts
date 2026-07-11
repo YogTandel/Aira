@@ -46,7 +46,7 @@ export function buildModerationHelpUI(client: any, guild: any, user: any) {
             `> \`nick\` → Set or remove a nickname`,
             `> \`purge\` → Bulk delete messages`,
             `> \`snipe\` → View deleted messages`,
-            `> \`steal\` → Steal emojis, stickers`,
+            `> \`steal\` → Steal emotes/stickers (Discord + 7TV)`,
             `> \`role\` → Assign or remove roles from a member, server, or role's members`,
             `> \`rolelist\` → View roles`,
             `> \`prefix\` → Change bot prefix`,

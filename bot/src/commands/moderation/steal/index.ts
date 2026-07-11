@@ -1,254 +1,394 @@
-import { MessageFlags, PermissionFlagsBits, SlashCommandBuilder } from 'discord.js';
+import {
+  ApplicationCommandType,
+  ContextMenuCommandBuilder,
+  InteractionContextType,
+  MessageFlags,
+  PermissionFlagsBits,
+  SlashCommandBuilder,
+  StickerFormatType,
+} from 'discord.js';
 
 import { logger } from '@/utils/logger';
-import { buildStealSuccessUI, buildStealErrorUI } from '@/commands/moderation/steal/ui/StealUI';
+import { getGuildPrefix } from '@/utils/getGuildPrefix';
+import {
+  buildStealErrorUI,
+  buildStealHelpUI,
+  buildStealSuccessUI,
+} from '@/commands/moderation/steal/ui/StealUI';
+import {
+  cleanEmojiName,
+  extract7tvEmoteId,
+  fetch7tvEmoteImageBuffer,
+  fetchEmoteImageBuffer,
+  fetchSingular7tvEmote,
+  is7tvEmoteUrl,
+  parseDiscordEmoji,
+} from '@/commands/moderation/steal/utils/emote';
 
 /* ── HELPERS ──────────────────────────────────────────────────────────────── */
 
-/**
- * Check if user has Manage Expressions permission.
- */
 function canManageExpressions(guild: any, member: any): boolean {
   const isOwner = member.id === guild.ownerId;
   const isAdmin = member.permissions.has(PermissionFlagsBits.Administrator);
   return isOwner || isAdmin || member.permissions.has(PermissionFlagsBits.ManageGuildExpressions);
 }
 
-/**
- * Extract custom emoji info from a string like <:name:123> or <a:name:123>.
- */
-function parseEmojiString(input: string): { name: string; id: string; animated: boolean } | null {
-  const match = input.match(/^<a?:(\w+):(\d{17,20})>$/);
-  if (!match) return null;
-  return { name: match[1], id: match[2], animated: input.startsWith('<a:') };
+async function ensureStealPermissions(guild: any, member: any, botMember: any) {
+  if (!canManageExpressions(guild, member)) {
+    return buildStealErrorUI(
+      'Missing Permission',
+      'You need the `Manage Expressions` permission to add emojis or stickers.',
+    );
+  }
+  if (!canManageExpressions(guild, botMember)) {
+    return buildStealErrorUI(
+      'Bot Missing Permission',
+      'I need the `Manage Expressions` permission to add emojis or stickers.',
+    );
+  }
+  return null;
 }
 
-/**
- * Build CDN URL for a custom emoji.
- */
-function emojiUrl(id: string, animated: boolean): string {
-  return `https://cdn.discordapp.com/emojis/${id}.${animated ? 'gif' : 'png'}`;
+function contextReply(context: any, options: any) {
+  if (context?.isMessageContextMenuCommand?.() || context?.isChatInputCommand?.()) {
+    if (context.deferred || context.replied) return context.editReply(options);
+    return context.reply(options);
+  }
+  if (context?.channel?.send) {
+    return context.channel.send({
+      ...options,
+      reply: { messageReference: context.id },
+    });
+  }
+  if (context?.reply) return context.reply(options);
+  throw new Error('Cannot reply: unknown context type');
 }
 
-/**
- * Build CDN URL for a sticker.
- */
-function stickerUrl(sticker: any): string {
-  return `https://media.discordapp.net/stickers/${sticker.id}.${sticker.format === 1 ? 'png' : 'webp'}`;
+function ephemeralFlags(context: any) {
+  const isInteraction = Boolean(context?.user && !context?.author);
+  return MessageFlags.IsComponentsV2 | (isInteraction ? MessageFlags.Ephemeral : 0);
+}
+
+async function addEmojiFromBuffer(
+  guild: any,
+  name: string,
+  buffer: Buffer,
+  authorTag: string,
+  previewUrl?: string,
+) {
+  const clean = cleanEmojiName(name);
+  const exists = guild.emojis.cache.find((e: any) => e.name === clean);
+  if (exists) {
+    throw new Error(`Emote already exists on this server: ${exists}`);
+  }
+
+  const created = await guild.emojis.create({
+    attachment: buffer,
+    name: clean,
+    reason: `Stolen by ${authorTag}`,
+  });
+
+  const mention = created.animated ? `<a:${created.name}:${created.id}>` : `<:${created.name}:${created.id}>`;
+  const url =
+    previewUrl ||
+    `https://cdn.discordapp.com/emojis/${created.id}.${created.animated ? 'gif' : 'png'}`;
+
+  return buildStealSuccessUI('emoji', created.name, url, mention);
+}
+
+async function stealDiscordEmoji(
+  guild: any,
+  parsed: { name: string; id: string; animated: boolean },
+  authorTag: string,
+) {
+  if (guild.emojis.cache.has(parsed.id)) {
+    throw new Error(
+      `Emote already exists on this server: <${parsed.animated ? 'a' : ''}:${parsed.name}:${parsed.id}>`,
+    );
+  }
+
+  const extension = parsed.animated ? 'gif' : 'png';
+  const emoteUrl = `https://cdn.discordapp.com/emojis/${parsed.id}.${extension}`;
+  const buffer = await fetchEmoteImageBuffer(emoteUrl);
+  return addEmojiFromBuffer(guild, parsed.name, buffer, authorTag, emoteUrl);
+}
+
+async function steal7tvEmote(guild: any, urlOrId: string, authorTag: string) {
+  const emoteId = extract7tvEmoteId(urlOrId) || urlOrId;
+  const emote = await fetchSingular7tvEmote(emoteId);
+  const buffer = await fetch7tvEmoteImageBuffer(emote);
+  const preview = `${emote.url}2x.${emote.animated ? 'gif' : 'png'}`;
+  return addEmojiFromBuffer(guild, emote.name, buffer, authorTag, preview);
+}
+
+async function stealSticker(guild: any, sticker: any, authorTag: string) {
+  const format = sticker.format ?? sticker.format_type;
+  let extension: string;
+
+  switch (format) {
+    case StickerFormatType.PNG:
+    case StickerFormatType.APNG:
+    case 1:
+    case 2:
+      extension = 'png';
+      break;
+    case StickerFormatType.GIF:
+    case 4:
+      extension = 'gif';
+      break;
+    case StickerFormatType.Lottie:
+    case 3:
+      throw new Error('Lottie stickers cannot be stolen or re-uploaded.');
+    default:
+      throw new Error('Unsupported sticker format.');
+  }
+
+  const exists = guild.stickers.cache.find((s: any) => s.name === sticker.name);
+  if (exists) {
+    throw new Error(`Sticker \`${sticker.name}\` already exists in this server.`);
+  }
+
+  const url = `https://cdn.discordapp.com/stickers/${sticker.id}.${extension}`;
+  const buffer = await fetchEmoteImageBuffer(url);
+
+  const created = await guild.stickers.create({
+    file: buffer,
+    name: sticker.name,
+    tags: sticker.tags || sticker.name,
+    description: sticker.description || sticker.name,
+    reason: `Stolen by ${authorTag}`,
+  });
+
+  return buildStealSuccessUI('sticker', created.name, url);
+}
+
+async function stealFromMessage(context: any, targetMessage: any) {
+  const guild = context.guild;
+  const authorTag = context.user?.tag || context.author?.tag || 'Unknown';
+
+  const sticker =
+    targetMessage.stickers?.first?.() ||
+    targetMessage.stickers?.values?.()?.next?.()?.value ||
+    (Array.isArray(targetMessage.stickers) ? targetMessage.stickers[0] : null) ||
+    targetMessage.stickerItems?.[0] ||
+    targetMessage.sticker_items?.[0];
+
+  const content = targetMessage.content || '';
+  const emoteMatch = content.match(/<a?:\w+:\d{17,20}>/);
+
+  if (!emoteMatch && !sticker) {
+    return contextReply(context, {
+      components: [
+        buildStealErrorUI(
+          'Nothing to Steal',
+          'Could not find an emote or sticker in the message to steal.',
+        ),
+      ],
+      flags: ephemeralFlags(context),
+    });
+  }
+
+  try {
+    if (emoteMatch) {
+      const parsed = parseDiscordEmoji(emoteMatch[0]);
+      if (!parsed) throw new Error('Invalid emoji in message.');
+      const ui = await stealDiscordEmoji(guild, parsed, authorTag);
+      return contextReply(context, {
+        components: [ui],
+        flags: MessageFlags.IsComponentsV2,
+      });
+    }
+
+    const ui = await stealSticker(guild, sticker, authorTag);
+    return contextReply(context, {
+      components: [ui],
+      flags: MessageFlags.IsComponentsV2,
+    });
+  } catch (err: any) {
+    logger.error(`[Steal] ${err.message}`);
+    return contextReply(context, {
+      components: [buildStealErrorUI('Failed', err.message)],
+      flags: ephemeralFlags(context),
+    });
+  }
+}
+
+async function stealFromSource(guild: any, source: string, authorTag: string) {
+  const parsed = parseDiscordEmoji(source);
+  if (parsed) return stealDiscordEmoji(guild, parsed, authorTag);
+
+  if (is7tvEmoteUrl(source) || extract7tvEmoteId(source)) {
+    return steal7tvEmote(guild, source, authorTag);
+  }
+
+  throw new Error(
+    'Invalid source. Provide a Discord emoji (`<:name:id>`) or a 7TV URL (`https://7tv.app/emotes/...`).',
+  );
 }
 
 /* ── COMMAND DATA ─────────────────────────────────────────────────────────── */
 
 export const data = new SlashCommandBuilder()
   .setName('steal')
-  .setDescription('Steal an emoji or sticker from a message and add it to the server')
+  .setDescription('Add custom emotes from Discord or 7TV (like DinkDonk emote)')
   .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuildExpressions)
-  .addStringOption((opt) =>
-    opt
-      .setName('emoji')
-      .setDescription('The emoji to steal (e.g. <:name:123456789>)')
-      .setRequired(false),
+  .setContexts(InteractionContextType.Guild)
+  .addSubcommand((sub) =>
+    sub
+      .setName('add')
+      .setDescription('Add an emote from another Discord server or 7TV')
+      .addStringOption((opt) =>
+        opt
+          .setName('url_or_emoji')
+          .setDescription('Discord emoji or 7TV emote URL')
+          .setRequired(true),
+      ),
+  )
+  .addSubcommand((sub) =>
+    sub.setName('help').setDescription('Show help for the steal command'),
   );
+
+/** Right-click message → Apps → Steal Emote/Sticker */
+export const contextMenu = new ContextMenuCommandBuilder()
+  .setName('Steal Emote/Sticker')
+  .setType(ApplicationCommandType.Message)
+  .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuildExpressions)
+  .setContexts(InteractionContextType.Guild);
 
 /* ── SLASH EXECUTE ────────────────────────────────────────────────────────── */
 
 export async function execute(interaction: any) {
+  if (!interaction.guild) {
+    return interaction.reply({
+      components: [buildStealErrorUI('Server Only', 'This command can only be used in a server.')],
+      flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral,
+    });
+  }
+
+  const sub = interaction.options.getSubcommand();
+
+  if (sub === 'help') {
+    return interaction.reply({
+      components: [buildStealHelpUI(interaction.client, '/')],
+      flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral,
+    });
+  }
+
   const guild = interaction.guild;
   const member = await guild.members.fetch(interaction.user.id);
-  const emojiInput = interaction.options.getString('emoji');
-
-  /**
-   * PERMISSION CHECK
-   */
-  if (!canManageExpressions(guild, member)) {
-    return interaction.reply({
-      components: [
-        buildStealErrorUI(
-          'Missing Permission',
-          'You need the `Manage Expressions` permission to add emojis or stickers.',
-        ),
-      ],
-      flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral,
-    });
-  }
-
-  /**
-   * BOT PERMISSION CHECK
-   */
   const botMember = await guild.members.fetchMe();
-  if (!canManageExpressions(guild, botMember)) {
+  const denied = await ensureStealPermissions(guild, member, botMember);
+  if (denied) {
     return interaction.reply({
-      components: [
-        buildStealErrorUI(
-          'Bot Missing Permission',
-          'I need the `Manage Expressions` permission to add emojis or stickers.',
-        ),
-      ],
+      components: [denied],
       flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral,
     });
   }
 
-  /**
-   * OPTION 1: Emoji string provided directly
-   */
-  if (emojiInput) {
-    const parsed = parseEmojiString(emojiInput);
-    if (!parsed) {
-      return interaction.reply({
-        components: [
-          buildStealErrorUI(
-            'Invalid Emoji',
-            'Please provide a valid custom emoji like `<:name:123456789>` or `<a:name:123456789>`.',
-          ),
-        ],
-        flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral,
-      });
-    }
-
-    try {
-      // Check if emoji already exists in this guild
-      const exists = guild.emojis.cache.find(
-        (e: any) => e.name === parsed.name || e.id === parsed.id,
-      );
-      if (exists) {
-        return interaction.reply({
-          components: [
-            buildStealErrorUI(
-              'Already Exists',
-              `The emoji \`${parsed.name}\` already exists in this server.`,
-            ),
-          ],
-          flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral,
-        });
-      }
-
-      if (guild.emojis.cache.size >= guild.premiumTier * 100 + 100) {
-        return interaction.reply({
-          components: [
-            buildStealErrorUI(
-              'Emoji Slots Full',
-              'This server has reached its emoji limit. Boost the server to get more slots.',
-            ),
-          ],
-          flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral,
-        });
-      }
-
-      const created = await guild.emojis.create({
-        attachment: emojiUrl(parsed.id, parsed.animated),
-        name: parsed.name,
-        reason: `Emoji stolen by ${interaction.user.tag}`,
-      });
-
-      return interaction.reply({
-        components: [
-          buildStealSuccessUI('emoji', created.name, emojiUrl(parsed.id, parsed.animated)),
-        ],
-        flags: MessageFlags.IsComponentsV2,
-      });
-    } catch (err: any) {
-      logger.error(`[Steal Emoji] ${err.message}`);
-      return interaction.reply({
-        components: [buildStealErrorUI('Failed', `Could not add the emoji: ${err.message}`)],
-        flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral,
-      });
-    }
+  if (sub !== 'add') {
+    return interaction.reply({
+      components: [buildStealHelpUI(interaction.client, '/')],
+      flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral,
+    });
   }
 
-  // No emoji option provided — for slash commands, the emoji option is the only way
-  return interaction.reply({
-    components: [
-      buildStealErrorUI(
-        'Nothing to Steal',
-        'Provide the emoji to steal using the `emoji` option. For prefix commands, reply to a message containing an emoji or sticker.',
-      ),
-    ],
-    flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral,
-  });
+  const source = interaction.options.getString('url_or_emoji', true).trim();
+  await interaction.deferReply({ flags: MessageFlags.IsComponentsV2 });
+
+  try {
+    const ui = await stealFromSource(guild, source, interaction.user.tag);
+    return interaction.editReply({ components: [ui] });
+  } catch (err: any) {
+    logger.error(`[Steal Add] ${err.message}`);
+    return interaction.editReply({
+      components: [buildStealErrorUI('Failed', err.message)],
+    });
+  }
+}
+
+/* ── CONTEXT MENU ─────────────────────────────────────────────────────────── */
+
+export async function executeContextMenu(interaction: any) {
+  if (!interaction.guild) {
+    return interaction.reply({
+      components: [buildStealErrorUI('Server Only', 'This command can only be used in a server.')],
+      flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral,
+    });
+  }
+
+  const guild = interaction.guild;
+  const member = await guild.members.fetch(interaction.user.id);
+  const botMember = await guild.members.fetchMe();
+  const denied = await ensureStealPermissions(guild, member, botMember);
+  if (denied) {
+    return interaction.reply({
+      components: [denied],
+      flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral,
+    });
+  }
+
+  await interaction.deferReply({ flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral });
+
+  const targetMessage = interaction.targetMessage;
+  if (!targetMessage) {
+    return interaction.editReply({
+      components: [
+        buildStealErrorUI('Error', 'Could not find the message to steal an emote from.'),
+      ],
+    });
+  }
+
+  return stealFromMessage(interaction, targetMessage);
 }
 
 /* ── PREFIX EXECUTE ───────────────────────────────────────────────────────── */
 
 export async function executePrefix(message: any, args: string[]) {
   const guild = message.guild;
+  if (!guild) return;
+
+  const prefix = await getGuildPrefix(guild.id);
+  const sub = args.shift()?.toLowerCase();
+
+  if (!sub || sub === 'help') {
+    return message.reply({
+      components: [buildStealHelpUI(message.client, prefix)],
+      flags: MessageFlags.IsComponentsV2,
+    });
+  }
+
   const member = await guild.members.fetch(message.author.id);
-
-  /**
-   * PERMISSION CHECK
-   */
-  if (!canManageExpressions(guild, member)) {
-    return message.reply({
-      components: [
-        buildStealErrorUI('Missing Permission', 'You need the `Manage Expressions` permission.'),
-      ],
-      flags: MessageFlags.IsComponentsV2,
-    });
-  }
-
   const botMember = await guild.members.fetchMe();
-  if (!canManageExpressions(guild, botMember)) {
+  const denied = await ensureStealPermissions(guild, member, botMember);
+  if (denied) {
     return message.reply({
-      components: [
-        buildStealErrorUI('Bot Missing Permission', 'I need the `Manage Expressions` permission.'),
-      ],
+      components: [denied],
       flags: MessageFlags.IsComponentsV2,
     });
   }
 
-  /**
-   * OPTION 1: Emoji provided as argument
-   */
-  const emojiArg = args[0];
-  if (emojiArg) {
-    const parsed = parseEmojiString(emojiArg);
-    if (!parsed) {
+  if (sub === 'add') {
+    const source = args.join(' ').trim();
+    if (!source) {
       return message.reply({
         components: [
-          buildStealErrorUI('Invalid Emoji', 'Provide a valid emoji like `<:name:123456789>`.'),
+          buildStealErrorUI(
+            'Usage',
+            `Use \`${prefix}steal add <emoji|7tv-url>\` or right-click a message → Apps → Steal Emote/Sticker.`,
+          ),
         ],
         flags: MessageFlags.IsComponentsV2,
       });
     }
 
     try {
-      const exists = guild.emojis.cache.find(
-        (e: any) => e.name === parsed.name || e.id === parsed.id,
-      );
-      if (exists) {
-        return message.reply({
-          components: [
-            buildStealErrorUI(
-              'Already Exists',
-              `\`${parsed.name}\` already exists in this server.`,
-            ),
-          ],
-          flags: MessageFlags.IsComponentsV2,
-        });
-      }
-
-      if (guild.emojis.cache.size >= guild.premiumTier * 100 + 100) {
-        return message.reply({
-          components: [
-            buildStealErrorUI('Emoji Slots Full', 'This server has reached its emoji limit.'),
-          ],
-          flags: MessageFlags.IsComponentsV2,
-        });
-      }
-
-      const created = await guild.emojis.create({
-        attachment: emojiUrl(parsed.id, parsed.animated),
-        name: parsed.name,
-        reason: `Emoji stolen by ${message.author.tag}`,
-      });
-
+      const ui = await stealFromSource(guild, source, message.author.tag);
       return message.reply({
-        components: [
-          buildStealSuccessUI('emoji', created.name, emojiUrl(parsed.id, parsed.animated)),
-        ],
+        components: [ui],
         flags: MessageFlags.IsComponentsV2,
       });
     } catch (err: any) {
-      logger.error(`[Steal Prefix Emoji] ${err.message}`);
+      logger.error(`[Steal Prefix Add] ${err.message}`);
       return message.reply({
         components: [buildStealErrorUI('Failed', err.message)],
         flags: MessageFlags.IsComponentsV2,
@@ -256,182 +396,39 @@ export async function executePrefix(message: any, args: string[]) {
     }
   }
 
-  /**
-   * OPTION 2: Check replied message
-   */
-  const ref = message.reference;
-  if (!ref?.messageId) {
-    return message.reply({
-      components: [
-        buildStealErrorUI(
-          'Nothing to Steal',
-          'Provide an emoji to steal, or reply to a message containing an emoji or sticker.',
-        ),
-      ],
-      flags: MessageFlags.IsComponentsV2,
-    });
+  // Reply-to-message steal (legacy / convenience)
+  if (message.reference?.messageId) {
+    try {
+      const replied = await message.channel.messages.fetch(message.reference.messageId);
+      return stealFromMessage(message, replied);
+    } catch {
+      return message.reply({
+        components: [buildStealErrorUI('Error', 'Could not fetch the replied message.')],
+        flags: MessageFlags.IsComponentsV2,
+      });
+    }
   }
 
-  let repliedMessage: any;
-  try {
-    repliedMessage = await message.channel.messages.fetch(ref.messageId);
-  } catch {
-    return message.reply({
-      components: [buildStealErrorUI('Error', 'Could not fetch the replied message.')],
-      flags: MessageFlags.IsComponentsV2,
-    });
+  // Treat bare emoji/url as add
+  const source = [sub, ...args].join(' ').trim();
+  const parsed = parseDiscordEmoji(source);
+  if (parsed || is7tvEmoteUrl(source)) {
+    try {
+      const ui = await stealFromSource(guild, source, message.author.tag);
+      return message.reply({
+        components: [ui],
+        flags: MessageFlags.IsComponentsV2,
+      });
+    } catch (err: any) {
+      return message.reply({
+        components: [buildStealErrorUI('Failed', err.message)],
+        flags: MessageFlags.IsComponentsV2,
+      });
+    }
   }
 
-  await stealFromMessage(message, repliedMessage);
-}
-
-/* ── SHARED LOGIC ─────────────────────────────────────────────────────────── */
-
-/**
- * Helper to reply on either a Message (prefix) or Interaction (slash).
- * Uses channel.send for Message objects to avoid 'this.channel' being
- * undefined in Message.reply (which can happen with partial caches).
- */
-function contextReply(context: any, options: any) {
-  // Message (prefix) — use channel.send with reply reference
-  if (context?.channel?.send) {
-    return context.channel.send({
-      ...options,
-      reply: { messageReference: context.id },
-    });
-  }
-  // Interaction (slash) — already replied/deferred
-  if (context?.replied || context?.deferred) {
-    return context.editReply(options);
-  }
-  // Interaction that hasn't been replied to yet
-  if (context?.reply) {
-    return context.reply(options);
-  }
-  // Last resort
-  throw new Error('Cannot reply: unknown context type');
-}
-
-async function stealFromMessage(context: any, targetMessage: any) {
-  const guild = context.guild;
-  const authorTag = context.user?.tag || context.author?.tag || 'Unknown';
-
-  // Try stickers first
-  if (targetMessage.stickers?.size > 0) {
-    const sticker = targetMessage.stickers.first();
-    return await stealSticker(context, guild, sticker, authorTag);
-  }
-
-  // Try emojis in message content
-  const emojiMatches = targetMessage.content.matchAll(/<a?:(\w+):(\d{17,20})>/g);
-  const emojis = [...emojiMatches];
-
-  if (emojis.length > 0) {
-    // Steal the first emoji found
-    const [, name, id] = emojis[0];
-    const animated = emojis[0][0].startsWith('<a:');
-    return await stealEmoji(context, guild, name, id, animated, authorTag);
-  }
-
-  // Nothing found
-  return contextReply(context, {
-    components: [
-      buildStealErrorUI(
-        'Nothing to Steal',
-        'The replied message does not contain any custom emoji or sticker.',
-      ),
-    ],
-    flags: MessageFlags.IsComponentsV2 | (context.user ? MessageFlags.Ephemeral : 0),
+  return message.reply({
+    components: [buildStealHelpUI(message.client, prefix)],
+    flags: MessageFlags.IsComponentsV2,
   });
-}
-
-async function stealEmoji(
-  context: any,
-  guild: any,
-  name: string,
-  id: string,
-  animated: boolean,
-  authorTag: string,
-) {
-  try {
-    const exists = guild.emojis.cache.find((e: any) => e.name === name || e.id === id);
-    if (exists) {
-      return contextReply(context, {
-        components: [
-          buildStealErrorUI('Already Exists', `\`${name}\` already exists in this server.`),
-        ],
-        flags: MessageFlags.IsComponentsV2 | (context.user ? MessageFlags.Ephemeral : 0),
-      });
-    }
-
-    if (guild.emojis.cache.size >= guild.premiumTier * 100 + 100) {
-      return contextReply(context, {
-        components: [buildStealErrorUI('Emoji Slots Full', 'Server has reached its emoji limit.')],
-        flags: MessageFlags.IsComponentsV2 | (context.user ? MessageFlags.Ephemeral : 0),
-      });
-    }
-
-    const created = await guild.emojis.create({
-      attachment: emojiUrl(id, animated),
-      name,
-      reason: `Emoji stolen by ${authorTag}`,
-    });
-
-    return contextReply(context, {
-      components: [buildStealSuccessUI('emoji', created.name, emojiUrl(id, animated))],
-      flags: MessageFlags.IsComponentsV2,
-    });
-  } catch (err: any) {
-    logger.error(`[Steal Emoji] ${err.message}`);
-    return contextReply(context, {
-      components: [buildStealErrorUI('Failed', err.message)],
-      flags: MessageFlags.IsComponentsV2 | (context.user ? MessageFlags.Ephemeral : 0),
-    });
-  }
-}
-
-async function stealSticker(context: any, guild: any, sticker: any, authorTag: string) {
-  try {
-    const exists = guild.stickers.cache.find((s: any) => s.name === sticker.name);
-    if (exists) {
-      return contextReply(context, {
-        components: [
-          buildStealErrorUI(
-            'Already Exists',
-            `Sticker \`${sticker.name}\` already exists in this server.`,
-          ),
-        ],
-        flags: MessageFlags.IsComponentsV2 | (context.user ? MessageFlags.Ephemeral : 0),
-      });
-    }
-
-    if (guild.stickers.cache.size >= guild.premiumTier * 5 + 5) {
-      return contextReply(context, {
-        components: [
-          buildStealErrorUI('Sticker Slots Full', 'Server has reached its sticker limit.'),
-        ],
-        flags: MessageFlags.IsComponentsV2 | (context.user ? MessageFlags.Ephemeral : 0),
-      });
-    }
-
-    const url = stickerUrl(sticker);
-
-    const created = await guild.stickers.create({
-      file: url,
-      name: sticker.name,
-      tags: sticker.name,
-      reason: `Sticker stolen by ${authorTag}`,
-    });
-
-    return contextReply(context, {
-      components: [buildStealSuccessUI('sticker', created.name, url)],
-      flags: MessageFlags.IsComponentsV2,
-    });
-  } catch (err: any) {
-    logger.error(`[Steal Sticker] ${err.message}`);
-    return contextReply(context, {
-      components: [buildStealErrorUI('Failed', err.message)],
-      flags: MessageFlags.IsComponentsV2 | (context.user ? MessageFlags.Ephemeral : 0),
-    });
-  }
 }
