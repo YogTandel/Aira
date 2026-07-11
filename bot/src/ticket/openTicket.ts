@@ -99,7 +99,7 @@ export async function openTicketFromPanel(interaction: any, categoryName: string
     });
   }
 
-  await interaction.deferReply({ ephemeral: true });
+  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
   // Clear the dropdown selection so it doesn't stay on the chosen option
   await resetPanelSelectMenu(interaction, panel, items);
 
