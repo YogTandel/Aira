@@ -53,7 +53,6 @@ export async function buildActivityManagerUI(client: any) {
   );
   const rotateOn = settings?.activityRotateEnabled ?? true;
   const rotateMs = settings?.activityRotateMs ?? 20_000;
-  const mode = settings?.presenceMode === 'activity' ? 'activity' : 'custom';
   const servers = client.guilds?.cache?.size ?? 0;
   const users = countApproxUsers(client);
   const current = entries[index] ?? null;
@@ -79,8 +78,8 @@ export async function buildActivityManagerUI(client: any) {
             [
               `## ${icons.bot} Activity Rotator`,
               ``,
-              `> **Playing / Watching / Listening / Competing** only.`,
-              `> For grey custom text, use \`/customize status\`.`,
+              `> **Playing / Watching / Listening** on the open profile.`,
+              `> Grey under-name text is separate → \`/customize status\`.`,
               `> Dynamic: \`{servers}\` \`{users}\` \`{prefix}\` \`{help}\``,
             ].join('\n'),
           ),
@@ -96,7 +95,6 @@ export async function buildActivityManagerUI(client: any) {
       new TextDisplayBuilder().setContent(
         [
           `**Live**`,
-          `> **Mode:** ${mode === 'activity' ? `${icons.tick} Activity (this card)` : `${icons.warn} Custom — press **Use activity**`}`,
           `> **Now:** ${currentPreview ? `\`${escapeMd(currentPreview)}\`` : '*none*'}`,
           `> **Servers:** \`${servers}\` · **Users:** \`${users}\``,
           `> **Rotate:** ${rotateOn ? `${icons.tick} On` : `${icons.cross} Off`} · every \`${Math.round(rotateMs / 1000)}s\``,
@@ -146,7 +144,7 @@ export async function buildActivityManagerUI(client: any) {
           .setEmoji(icons.time),
         new ButtonBuilder()
           .setCustomId(ACTIVITY_IDS.apply)
-          .setLabel('Use activity')
+          .setLabel('Apply now')
           .setStyle(ButtonStyle.Primary)
           .setEmoji(icons.save),
       ),

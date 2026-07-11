@@ -170,7 +170,7 @@ export async function handleCustomizeActivityButton(interaction: any): Promise<b
       activityText: null,
       activityIndex: 0,
     });
-    await applyStoredPresence(interaction.client, { mode: 'activity' });
+    await applyStoredPresence(interaction.client);
     await restartStatusRotator(interaction.client);
     await refreshCard(interaction);
     return true;
@@ -178,7 +178,7 @@ export async function handleCustomizeActivityButton(interaction: any): Promise<b
 
   if (id === ACTIVITY_IDS.next) {
     await interaction.deferUpdate();
-    await applyStoredPresence(interaction.client, { advance: true, mode: 'activity' });
+    await applyStoredPresence(interaction.client, { advanceActivity: true });
     await refreshCard(interaction);
     return true;
   }
@@ -189,14 +189,14 @@ export async function handleCustomizeActivityButton(interaction: any): Promise<b
     const next = !(settings?.activityRotateEnabled ?? true);
     await savePresenceSettings({ activityRotateEnabled: next });
     await restartStatusRotator(interaction.client);
-    await applyStoredPresence(interaction.client, { mode: 'activity' });
+    await applyStoredPresence(interaction.client);
     await refreshCard(interaction);
     return true;
   }
 
   if (id === ACTIVITY_IDS.apply) {
     await interaction.deferUpdate();
-    await applyStoredPresence(interaction.client, { mode: 'activity' });
+    await applyStoredPresence(interaction.client);
     await restartStatusRotator(interaction.client);
     await refreshCard(interaction);
     return true;
@@ -246,7 +246,7 @@ export async function handleCustomizeActivitySelect(interaction: any): Promise<b
     activityText: null,
     activityIndex: 0,
   });
-  await applyStoredPresence(interaction.client, { mode: 'activity' });
+  await applyStoredPresence(interaction.client);
   await restartStatusRotator(interaction.client);
   await refreshCard(interaction);
   return true;
@@ -299,9 +299,8 @@ export async function handleCustomizeActivityModal(interaction: any): Promise<bo
       activityType: addType,
       activityText: text,
       activityIndex: next.length - 1,
-      presenceMode: 'activity',
     });
-    await applyStoredPresence(interaction.client, { mode: 'activity' });
+    await applyStoredPresence(interaction.client);
     await restartStatusRotator(interaction.client);
 
     const ui = await buildActivityManagerUI(interaction.client);

@@ -9,13 +9,18 @@ import {
 } from '@/commands/customize/utils/presenceSettings';
 import { logger } from '@/utils/logger';
 
-let rotateTimer: ReturnType<typeof setInterval> | null = null;
+let customTimer: ReturnType<typeof setInterval> | null = null;
+let activityTimer: ReturnType<typeof setInterval> | null = null;
 let boundClient: Client | null = null;
 
 export function stopStatusRotator() {
-  if (rotateTimer) {
-    clearInterval(rotateTimer);
-    rotateTimer = null;
+  if (customTimer) {
+    clearInterval(customTimer);
+    customTimer = null;
+  }
+  if (activityTimer) {
+    clearInterval(activityTimer);
+    activityTimer = null;
   }
 }
 
@@ -28,50 +33,59 @@ export async function startStatusRotator(client: Client) {
     logger.error('[Presence] Initial apply failed', err);
   });
 
-  const tick = async () => {
-    if (!boundClient?.user) return;
-    try {
-      const settings = await getPresenceSettings();
-      const mode = settings?.presenceMode === 'activity' ? 'activity' : 'custom';
-
-      if (mode === 'custom') {
-        if (!settings?.statusRotateEnabled) return;
-        const messages = Array.isArray(settings.statusMessages)
-          ? settings.statusMessages.filter((s) => s?.trim())
-          : [];
-        if (messages.length < 2) {
-          await applyStoredPresence(boundClient, { mode: 'custom' });
-          return;
-        }
-        await applyStoredPresence(boundClient, { advance: true, mode: 'custom' });
-        return;
-      }
-
-      if (!settings?.activityRotateEnabled) return;
-      const messages = Array.isArray(settings.activityMessages)
-        ? settings.activityMessages.filter((s) => s?.trim())
-        : [];
-      if (messages.length < 2) {
-        await applyStoredPresence(boundClient, { mode: 'activity' });
-        return;
-      }
-      await applyStoredPresence(boundClient, { advance: true, mode: 'activity' });
-    } catch (err) {
-      logger.warn(`[Presence] Rotate tick failed: ${(err as Error).message}`);
-    }
-  };
-
   const settings = await getPresenceSettings();
-  const mode = settings?.presenceMode === 'activity' ? 'activity' : 'custom';
-  const ms = Math.max(
+  const customMs = Math.max(
     MIN_STATUS_ROTATE_MS,
-    mode === 'activity'
-      ? (settings?.activityRotateMs ?? DEFAULT_STATUS_ROTATE_MS)
-      : (settings?.statusRotateMs ?? DEFAULT_STATUS_ROTATE_MS),
+    settings?.statusRotateMs ?? DEFAULT_STATUS_ROTATE_MS,
+  );
+  const activityMs = Math.max(
+    MIN_STATUS_ROTATE_MS,
+    settings?.activityRotateMs ?? DEFAULT_STATUS_ROTATE_MS,
   );
 
-  rotateTimer = setInterval(() => void tick(), ms);
-  logger.info(`[Presence] Rotator started mode=${mode} every ${ms}ms`);
+  customTimer = setInterval(() => {
+    void (async () => {
+      if (!boundClient?.user) return;
+      try {
+        const s = await getPresenceSettings();
+        if (!s?.statusRotateEnabled) return;
+        const messages = Array.isArray(s.statusMessages)
+          ? s.statusMessages.filter((x) => x?.trim())
+          : [];
+        if (messages.length < 2) {
+          await applyStoredPresence(boundClient);
+          return;
+        }
+        await applyStoredPresence(boundClient, { advanceCustom: true });
+      } catch (err) {
+        logger.warn(`[Presence] Custom rotate failed: ${(err as Error).message}`);
+      }
+    })();
+  }, customMs);
+
+  activityTimer = setInterval(() => {
+    void (async () => {
+      if (!boundClient?.user) return;
+      try {
+        const s = await getPresenceSettings();
+        if (!s?.activityRotateEnabled) return;
+        const messages = Array.isArray(s.activityMessages)
+          ? s.activityMessages.filter((x) => x?.trim())
+          : [];
+        if (messages.length < 2) {
+          await applyStoredPresence(boundClient);
+          return;
+        }
+        await applyStoredPresence(boundClient, { advanceActivity: true });
+      } catch (err) {
+        logger.warn(`[Presence] Activity rotate failed: ${(err as Error).message}`);
+      }
+    })();
+  }, activityMs);
+
+  logger.info(
+    `[Presence] Dual rotator started custom=${customMs}ms activity=${activityMs}ms`,
+  );
 }
 
 export async function restartStatusRotator(client: Client) {

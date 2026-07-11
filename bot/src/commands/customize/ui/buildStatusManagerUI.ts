@@ -47,7 +47,6 @@ export async function buildStatusManagerUI(client: any) {
   );
   const rotateOn = settings?.statusRotateEnabled ?? true;
   const rotateMs = settings?.statusRotateMs ?? 20_000;
-  const mode = settings?.presenceMode === 'activity' ? 'activity' : 'custom';
   const servers = client.guilds?.cache?.size ?? 0;
   const users = countApproxUsers(client);
   const current = messages[index] ?? null;
@@ -70,8 +69,8 @@ export async function buildStatusManagerUI(client: any) {
             [
               `## ${icons.bot} Custom Status Rotator`,
               ``,
-              `> Grey text under the bot name only.`,
-              `> For **Playing / Watching**, use \`/customize activitytype\`.`,
+              `> Grey text under the bot name (member list).`,
+              `> Profile Playing/Watching is separate → \`/customize activitytype\`.`,
               `> Dynamic: \`{servers}\` \`{users}\` \`{prefix}\` \`{help}\``,
             ].join('\n'),
           ),
@@ -87,7 +86,6 @@ export async function buildStatusManagerUI(client: any) {
       new TextDisplayBuilder().setContent(
         [
           `**Live**`,
-          `> **Mode:** ${mode === 'custom' ? `${icons.tick} Custom (this card)` : `${icons.warn} Activity — open \`/customize activitytype\``}`,
           `> **Now:** ${currentResolved ? `\`${escapeMd(currentResolved)}\`` : '*none*'}`,
           `> **Servers:** \`${servers}\` · **Users:** \`${users}\``,
           `> **Rotate:** ${rotateOn ? `${icons.tick} On` : `${icons.cross} Off`} · every \`${Math.round(rotateMs / 1000)}s\``,
@@ -137,7 +135,7 @@ export async function buildStatusManagerUI(client: any) {
           .setEmoji(icons.time),
         new ButtonBuilder()
           .setCustomId(STATUS_IDS.apply)
-          .setLabel('Use custom')
+          .setLabel('Apply now')
           .setStyle(ButtonStyle.Primary)
           .setEmoji(icons.save),
       ),

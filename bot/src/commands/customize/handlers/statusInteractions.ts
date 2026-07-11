@@ -117,7 +117,7 @@ export async function handleCustomizeStatusButton(interaction: any): Promise<boo
       customStatus: next[0] ?? null,
       statusIndex: 0,
     });
-    await applyStoredPresence(interaction.client, { mode: 'custom' });
+    await applyStoredPresence(interaction.client);
     await restartStatusRotator(interaction.client);
     await refreshCard(interaction);
     return true;
@@ -125,7 +125,7 @@ export async function handleCustomizeStatusButton(interaction: any): Promise<boo
 
   if (id === STATUS_IDS.next) {
     await interaction.deferUpdate();
-    await applyStoredPresence(interaction.client, { advance: true, mode: 'custom' });
+    await applyStoredPresence(interaction.client, { advanceCustom: true });
     await refreshCard(interaction);
     return true;
   }
@@ -136,14 +136,14 @@ export async function handleCustomizeStatusButton(interaction: any): Promise<boo
     const next = !(settings?.statusRotateEnabled ?? true);
     await savePresenceSettings({ statusRotateEnabled: next });
     await restartStatusRotator(interaction.client);
-    await applyStoredPresence(interaction.client, { mode: 'custom' });
+    await applyStoredPresence(interaction.client);
     await refreshCard(interaction);
     return true;
   }
 
   if (id === STATUS_IDS.apply) {
     await interaction.deferUpdate();
-    await applyStoredPresence(interaction.client, { mode: 'custom' });
+    await applyStoredPresence(interaction.client);
     await restartStatusRotator(interaction.client);
     await refreshCard(interaction);
     return true;
@@ -174,7 +174,7 @@ export async function handleCustomizeStatusSelect(interaction: any): Promise<boo
     customStatus: next[0] ?? null,
     statusIndex: 0,
   });
-  await applyStoredPresence(interaction.client, { mode: 'custom' });
+  await applyStoredPresence(interaction.client);
   await restartStatusRotator(interaction.client);
   await refreshCard(interaction);
   return true;
@@ -219,9 +219,8 @@ export async function handleCustomizeStatusModal(interaction: any): Promise<bool
       statusMessages: next,
       customStatus: text,
       statusIndex: next.length - 1,
-      presenceMode: 'custom',
     });
-    await applyStoredPresence(interaction.client, { mode: 'custom' });
+    await applyStoredPresence(interaction.client);
     await restartStatusRotator(interaction.client);
 
     const ui = await buildStatusManagerUI(interaction.client);

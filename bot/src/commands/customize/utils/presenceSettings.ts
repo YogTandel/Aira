@@ -280,38 +280,38 @@ export function resolveStatusTemplate(template: string, client: any): string {
     .slice(0, 128);
 }
 
-function buildDiscordActivity(
-  mode: PresenceMode,
-  customText: string | null,
-  activityEntry: ActivityEntry | null,
-  client: any,
-) {
-  if (mode === 'activity' && activityEntry) {
-    const name = resolveStatusTemplate(activityEntry.text, client);
-    const state = activityEntry.state
-      ? resolveStatusTemplate(activityEntry.state, client)
-      : undefined;
-    return {
-      name,
-      type: ACTIVITY_TYPE_VALUES[activityEntry.type],
-      ...(state ? { state } : {}),
-    };
-  }
-
-  if (customText) {
-    return {
-      name: 'Custom Status',
-      type: ActivityType.Custom,
-      state: resolveStatusTemplate(customText, client),
-    };
-  }
-
-  return null;
+function buildCustomActivity(text: string, client: any) {
+  return {
+    name: 'Custom Status',
+    type: ActivityType.Custom,
+    state: resolveStatusTemplate(text, client),
+  };
 }
 
+function buildRichActivity(entry: ActivityEntry, client: any) {
+  const name = resolveStatusTemplate(entry.text, client);
+  const state = entry.state ? resolveStatusTemplate(entry.state, client) : undefined;
+  return {
+    name,
+    type: ACTIVITY_TYPE_VALUES[entry.type],
+    ...(state ? { state } : {}),
+  };
+}
+
+/**
+ * Apply both layers at once:
+ * - Custom status → grey text under the name (member list)
+ * - Rich activity → Playing/Watching/Listening on the open profile
+ */
 export async function applyStoredPresence(
   client: any,
-  options?: { advance?: boolean; mode?: PresenceMode },
+  options?: {
+    advanceCustom?: boolean;
+    advanceActivity?: boolean;
+    /** @deprecated ignored — both layers apply together */
+    advance?: boolean;
+    mode?: PresenceMode;
+  },
 ) {
   if (!client?.user) {
     logger.warn('[Presence] Cannot apply — client.user is missing');
@@ -324,84 +324,76 @@ export async function applyStoredPresence(
     return;
   }
 
-  const mode: PresenceMode =
-    options?.mode ??
-    (settings.presenceMode === 'activity' ? 'activity' : 'custom');
-
   const customList = asStringList(settings.statusMessages);
-  const activityList = asStringList(settings.activityMessages)
+  const activityRaw = asStringList(settings.activityMessages);
+  const activityList = activityRaw
     .map(parseActivityEntry)
     .filter((e): e is ActivityEntry => !!e);
 
   let customIndex = Math.max(0, settings.statusIndex ?? 0);
   let activityIndex = Math.max(0, settings.activityIndex ?? 0);
 
-  if (mode === 'custom' && customList.length) {
-    if (options?.advance) {
+  const advanceCustom =
+    options?.advanceCustom === true ||
+    (options?.advance === true && (options.mode === 'custom' || !options.mode));
+  const advanceActivity =
+    options?.advanceActivity === true ||
+    (options?.advance === true && options.mode === 'activity');
+
+  const patch: PresencePatch = {};
+
+  if (customList.length) {
+    if (advanceCustom) {
       customIndex = (customIndex + 1) % customList.length;
-      await savePresenceSettings({ statusIndex: customIndex, presenceMode: 'custom' });
+      patch.statusIndex = customIndex;
     } else if (customIndex >= customList.length) {
       customIndex = 0;
-      await savePresenceSettings({ statusIndex: 0 });
-    } else if (options?.mode) {
-      await savePresenceSettings({ presenceMode: 'custom' });
+      patch.statusIndex = 0;
     }
   }
 
-  if (mode === 'activity' && activityList.length) {
-    if (options?.advance) {
+  if (activityList.length) {
+    if (advanceActivity) {
       activityIndex = (activityIndex + 1) % activityList.length;
-      await savePresenceSettings({ activityIndex, presenceMode: 'activity' });
+      patch.activityIndex = activityIndex;
     } else if (activityIndex >= activityList.length) {
       activityIndex = 0;
-      await savePresenceSettings({ activityIndex: 0 });
-    } else if (options?.mode) {
-      await savePresenceSettings({ presenceMode: 'activity' });
+      patch.activityIndex = 0;
     }
+  }
+
+  if (Object.keys(patch).length) {
+    await savePresenceSettings(patch);
   }
 
   const customText =
-    mode === 'custom' ? (customList[customIndex] ?? settings.customStatus?.trim() ?? null) : null;
-  const activityEntry =
-    mode === 'activity' ? (activityList[activityIndex] ?? null) : null;
+    customList[customIndex] ?? settings.customStatus?.trim() ?? null;
+  const activityEntry = activityList[activityIndex] ?? null;
 
-  // Fallback if chosen mode is empty
-  let effectiveMode = mode;
-  let activity =
-    buildDiscordActivity(mode, customText, activityEntry, client) ??
-    null;
+  const activities: {
+    name: string;
+    type: ActivityType;
+    state?: string;
+  }[] = [];
 
-  if (!activity && mode === 'activity' && customList.length) {
-    effectiveMode = 'custom';
-    activity = buildDiscordActivity(
-      'custom',
-      customList[Math.min(customIndex, customList.length - 1)] ?? null,
-      null,
-      client,
-    );
-  } else if (!activity && mode === 'custom' && activityList.length) {
-    effectiveMode = 'activity';
-    activity = buildDiscordActivity(
-      'activity',
-      null,
-      activityList[Math.min(activityIndex, activityList.length - 1)] ?? null,
-      client,
-    );
+  // Custom status first (grey text under name). Rich activity second (open profile).
+  // Both are sent; Discord clients that support multiple will show them separately.
+  if (customText) {
+    activities.push(buildCustomActivity(customText, client));
+  }
+  if (activityEntry) {
+    activities.push(buildRichActivity(activityEntry, client));
   }
 
   const status = (settings.onlineStatus || 'online') as PresenceStatusData;
   client.user.setPresence({
     status,
-    activities: activity ? [activity] : [],
+    activities,
   });
 
   logger.info(
-    `[Presence] mode=${effectiveMode} status=${status} activity=${
-      activity
-        ? activity.type === ActivityType.Custom
-          ? `Custom · ${activity.state}`
-          : `${activity.name}`
-        : 'none'
+    `[Presence] status=${status} custom=${customText ? resolveStatusTemplate(customText, client) : 'none'} rich=${
+      activityEntry ? formatActivityPreview(activityEntry, client) : 'none'
     }`,
   );
 }
