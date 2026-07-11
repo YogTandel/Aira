@@ -28,7 +28,8 @@ services:
     environment:
       SENTRY_DSN: ''
       SENTRY_ENVIRONMENT: ''
-      _JAVA_OPTIONS: '-Xms256m -Xmx1024m'
+      # G1 with a pause target keeps NAS buffer from underrunning (lag → speed catch-up)
+      _JAVA_OPTIONS: '-Xms512m -Xmx1024m -XX:+UseG1GC -XX:MaxGCPauseMillis=80'
       LAVALINK_PORT: '2333'
       LAVALINK_PASSWORD: '${LAVALINK_PASSWORD:-youshallnotpass}'
       SPOTIFY_CLIENT_ID: '${SPOTIFY_CLIENT_ID:-}'

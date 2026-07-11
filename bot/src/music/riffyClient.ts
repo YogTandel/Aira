@@ -1,4 +1,5 @@
 import { LAVALINK_DEFAULT_SEARCH, lavalinkNodes } from '@/config/lavalink';
+import { syncPlayerAudioState } from '@/music/playerControls';
 import { logger } from '@/utils/logger';
 import { sendLavalinkStatusLog } from '@/utils/webhookLogger';
 import { Riffy } from 'riffy';
@@ -102,6 +103,11 @@ export function setupRiffy(client: any) {
     logger.warn(
       `🎵 Player migrated in guild ${player.guildId}: ${oldNode.name} → ${newNode.name}`,
     );
+    // New node has a clean filter graph — force re-apply so speed/pitch cannot drift.
+    player._syncedFilter = undefined;
+    void syncPlayerAudioState(player).catch((err) => {
+      logger.error(`🎵 Failed to re-sync filters after migration in ${player.guildId}:`, err);
+    });
   });
 
   riffy.on('playerMigrationFailed', (player: any, error: Error) => {

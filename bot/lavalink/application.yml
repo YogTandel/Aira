@@ -48,9 +48,10 @@ lavalink:
       channelMix: true
       lowPass: true
     nonAllocatingFrameBuffer: false
-    # Official defaults — stable on Oracle ARM (do not lower frameBuffer below 1000)
-    bufferDurationMs: 400
-    frameBufferDurationMs: 5000
+    # NAS buffer absorbs JVM GC pauses. Too low → audio lag then Discord catch-up (sounds faster).
+    # 1000–1500ms is safer on shared/ARM hosts; do not lower frameBuffer below 1000.
+    bufferDurationMs: 1200
+    frameBufferDurationMs: 7000
     playerUpdateInterval: 5
     readTimeout: 60000
     requestTimeout: 60000

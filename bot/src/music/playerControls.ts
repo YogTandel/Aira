@@ -74,25 +74,93 @@ export function adjustVolume(player: any, delta: number) {
   return setPlayerVolume(player, getPlayerVolumePercent(player) + delta);
 }
 
-function applyFilterEffect(player: any, filterId: MusicFilterId) {
+function normalizeDesiredFilter(filterId: MusicFilterId | null | undefined): MusicFilterId | null {
+  if (!filterId || filterId === 'none') return null;
+  return filterId;
+}
+
+/** True when Lavalink filter payload still has an effect that can change pitch/speed. */
+function hasPendingFilterPayload(filters: any) {
+  if (!filters) return false;
+  return Boolean(
+    filters.timescale ||
+      (Array.isArray(filters.equalizer) && filters.equalizer.length > 0) ||
+      filters.karaoke ||
+      filters.tremolo ||
+      filters.vibrato ||
+      filters.rotation ||
+      filters.distortion ||
+      filters.channelMix ||
+      filters.lowPass ||
+      filters.bassboost ||
+      filters.slowmode ||
+      filters.nightcore ||
+      filters.vaporwave ||
+      filters._8d,
+  );
+}
+
+function clearFilterStateLocal(filters: any) {
+  filters.volume = 1;
+  filters.equalizer = [];
+  filters.karaoke = null;
+  filters.timescale = null;
+  filters.tremolo = null;
+  filters.vibrato = null;
+  filters.rotation = null;
+  filters.distortion = null;
+  filters.channelMix = null;
+  filters.lowPass = null;
+  filters.bassboost = null;
+  filters.slowmode = null;
+  filters.nightcore = null;
+  filters.vaporwave = null;
+  filters._8d = null;
+}
+
+/**
+ * Apply filter state locally without calling updateFilters.
+ * Riffy's setNightcore/setSlowmode each flush immediately — chaining them
+ * with clearFilters causes brief speed/pitch flashes (lag then "go faster").
+ */
+function applyFilterEffectLocal(filters: any, filterId: MusicFilterId) {
   switch (filterId) {
-    case 'bassboost':
-      player.filters.setBassboost(true, { value: 2 });
+    case 'bassboost': {
+      const value = 2;
+      filters.bassboost = value;
+      const gain = (value - 1) * (1.25 / 9) - 0.25;
+      filters.equalizer = Array.from({ length: 13 }, (_, band) => ({ band, gain }));
       break;
+    }
     case 'nightcore':
-      player.filters.setNightcore(true);
+      filters.nightcore = true;
+      filters.vaporwave = false;
+      filters.slowmode = null;
+      filters.timescale = { speed: 1.0, pitch: 1.0, rate: 1.5 };
       break;
     case 'vaporwave':
-      player.filters.setVaporwave(true);
+      filters.vaporwave = true;
+      filters.nightcore = false;
+      filters.slowmode = null;
+      filters.timescale = { speed: 1.0, pitch: 0.5, rate: 1.0 };
       break;
     case '8d':
-      player.filters.set8D(true);
+      filters._8d = true;
+      filters.rotation = { rotationHz: 0.2 };
       break;
     case 'karaoke':
-      player.filters.setKaraoke(true);
+      filters.karaoke = {
+        level: 1.0,
+        monoLevel: 1.0,
+        filterBand: 220.0,
+        filterWidth: 100.0,
+      };
       break;
     case 'slowmode':
-      player.filters.setSlowmode(true);
+      filters.slowmode = true;
+      filters.nightcore = null;
+      filters.vaporwave = null;
+      filters.timescale = { speed: 1.0, pitch: 1.0, rate: 0.8 };
       break;
     default:
       break;
@@ -105,25 +173,61 @@ async function flushPlayerFilters(player: any) {
   }
 }
 
+async function pushFilterState(player: any, desired: MusicFilterId | null) {
+  const filters = player.filters;
+  if (!filters) return;
+
+  clearFilterStateLocal(filters);
+  if (desired) applyFilterEffectLocal(filters, desired);
+  await flushPlayerFilters(player);
+  player._syncedFilter = desired;
+}
+
+function filterLooksApplied(filters: any, desired: MusicFilterId) {
+  switch (desired) {
+    case 'bassboost':
+      return Array.isArray(filters?.equalizer) && filters.equalizer.length > 0;
+    case 'nightcore':
+    case 'vaporwave':
+    case 'slowmode':
+      return Boolean(filters?.timescale);
+    case '8d':
+      return Boolean(filters?.rotation);
+    case 'karaoke':
+      return Boolean(filters?.karaoke);
+    default:
+      return false;
+  }
+}
+
+function isFilterSyncCurrent(player: any, desired: MusicFilterId | null) {
+  if (player._syncedFilter !== desired) return false;
+  if (desired) return filterLooksApplied(player.filters, desired);
+  return !hasPendingFilterPayload(player.filters);
+}
+
 /** Reset Lavalink filters + volume so every track starts with consistent audio. */
 export async function syncPlayerAudioState(player: any) {
   if (!player) return;
 
   const savedVolume = getPlayerVolumePercent(player);
-  const active = (player.activeFilter ?? null) as MusicFilterId | null;
+  const desired = normalizeDesiredFilter(player.activeFilter as MusicFilterId | null);
 
-  if (player.filters?.clearFilters) {
-    await player.filters.clearFilters();
+  // Skip no-op clears — mid-playback filter resets cause audible lag/speed glitches.
+  if (isFilterSyncCurrent(player, desired)) {
+    player.activeFilter = desired;
+    setPlayerVolume(player, savedVolume);
+    return;
   }
 
-  if (active && active !== 'none') {
-    applyFilterEffect(player, active);
-    player.activeFilter = active;
-    await flushPlayerFilters(player);
-  } else {
-    player.activeFilter = null;
+  if (!player.filters) {
+    player.activeFilter = desired;
+    setPlayerVolume(player, savedVolume);
+    return;
   }
 
+  await pushFilterState(player, desired);
+  player.activeFilter = desired;
   setPlayerVolume(player, savedVolume);
 }
 
@@ -131,17 +235,10 @@ export async function applyMusicFilter(player: any, filterId: MusicFilterId) {
   if (!player?.filters) return filterId;
 
   const savedVolume = getPlayerVolumePercent(player);
-  await player.filters.clearFilters();
+  const desired = normalizeDesiredFilter(filterId);
 
-  if (filterId === 'none') {
-    player.activeFilter = null;
-    setPlayerVolume(player, savedVolume);
-    return filterId;
-  }
-
-  applyFilterEffect(player, filterId);
-  player.activeFilter = filterId;
-  await flushPlayerFilters(player);
+  await pushFilterState(player, desired);
+  player.activeFilter = desired;
   setPlayerVolume(player, savedVolume);
-  return filterId;
+  return desired ?? 'none';
 }

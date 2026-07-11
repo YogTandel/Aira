@@ -24,7 +24,7 @@ services:
     environment:
       SENTRY_DSN: ''
       SENTRY_ENVIRONMENT: ''
-      _JAVA_OPTIONS: '-Xms512m -Xmx2g'
+      _JAVA_OPTIONS: '-Xms512m -Xmx2g -XX:+UseG1GC -XX:MaxGCPauseMillis=80'
     volumes:
       - ./application.yml:/opt/Lavalink/application.yml:ro
     healthcheck:
