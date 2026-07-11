@@ -53,6 +53,11 @@ import {
   handleCustomizeStatusModal,
   handleCustomizeStatusSelect,
 } from '@/commands/customize/handlers/statusInteractions';
+import {
+  handleCustomizeActivityButton,
+  handleCustomizeActivityModal,
+  handleCustomizeActivitySelect,
+} from '@/commands/customize/handlers/activityInteractions';
 import { Client, ContainerBuilder, MessageFlags, TextDisplayBuilder } from 'discord.js';
 import { buildSimpleReply } from '@/ui/SimpleUI';
 import { handleAntinukeCategory } from '@/commands/security/antinuke/utils/handleAntinukeCategory';
@@ -114,6 +119,8 @@ async function handleButtonInteraction(interaction: any) {
   if (await handleSocialNotifyButton(interaction)) return true;
 
   if (await handleCustomizeStatusButton(interaction)) return true;
+
+  if (await handleCustomizeActivityButton(interaction)) return true;
 
   // ── Help buttons ────────────────────────────────────────────────────────
   if (id === 'help_close') {
@@ -386,6 +393,8 @@ async function handleModalSubmit(interaction: any) {
 
   if (await handleCustomizeStatusModal(interaction)) return true;
 
+  if (await handleCustomizeActivityModal(interaction)) return true;
+
   if (!id.startsWith('antinuke_limit_modal_')) return false;
   if (!interaction.guild) return true;
 
@@ -496,6 +505,10 @@ export function createInteractionHandler(commands: any, client: Client) {
       }
 
       if (interaction.isStringSelectMenu() && (await handleCustomizeStatusSelect(interaction))) {
+        return;
+      }
+
+      if (interaction.isStringSelectMenu() && (await handleCustomizeActivitySelect(interaction))) {
         return;
       }
 

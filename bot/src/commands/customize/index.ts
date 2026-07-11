@@ -40,27 +40,12 @@ export const data = new SlashCommandBuilder()
   .addSubcommand((sub) =>
     sub
       .setName('status')
-      .setDescription('Manage rotating bot status messages (developers only)'),
+      .setDescription('Manage rotating custom status text (developers only)'),
   )
   .addSubcommand((sub) =>
     sub
       .setName('activitytype')
-      .setDescription('Set the bot activity type (developers only)')
-      .addStringOption((opt) =>
-        opt
-          .setName('type')
-          .setDescription('Activity type')
-          .setRequired(true)
-          .addChoices(
-            { name: 'Playing', value: 'playing' },
-            { name: 'Watching', value: 'watching' },
-            { name: 'Listening', value: 'listening' },
-            { name: 'Competing', value: 'competing' },
-          ),
-      )
-      .addStringOption((opt) =>
-        opt.setName('text').setDescription('Activity text').setRequired(true).setMaxLength(128),
-      ),
+      .setDescription('Manage rotating Playing/Watching activities (developers only)'),
   )
   .addSubcommand((sub) =>
     sub
@@ -95,14 +80,13 @@ export async function execute(interaction: any) {
   if (sub === 'refresh') return refresh.execute(interaction);
 }
 
-/**
- * PREFIX
- */
 export async function executePrefix(message: any, args: string[]) {
   const sub = args.shift()?.toLowerCase();
 
   if (sub === 'status') return status.executePrefix(message, args);
-  if (sub === 'activitytype') return activitytype.executePrefix(message, args);
+  if (sub === 'activitytype' || sub === 'activity') {
+    return activitytype.executePrefix(message, args);
+  }
   if (sub === 'onlinestatus') return onlinestatus.executePrefix(message, args);
 
   if (!(await checkAccessAndReply(message, true))) return;

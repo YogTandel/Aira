@@ -78,6 +78,15 @@ export const botPresence = sqliteTable('bot_presence', {
     .notNull(),
   statusRotateMs: integer('status_rotate_ms').default(20_000).notNull(),
   statusIndex: integer('status_index').default(0).notNull(),
+  /** Rotating Playing/Watching/Listening/Competing activities */
+  activityMessages: textArray()('activity_messages'),
+  activityRotateEnabled: integer('activity_rotate_enabled', { mode: 'boolean' })
+    .default(true)
+    .notNull(),
+  activityRotateMs: integer('activity_rotate_ms').default(20_000).notNull(),
+  activityIndex: integer('activity_index').default(0).notNull(),
+  /** Which rotator is currently shown on Discord: custom | activity */
+  presenceMode: text('presence_mode').default('custom').notNull(),
   createdAt: text('created_at')
     .default(sql`(CURRENT_TIMESTAMP)`)
     .notNull(),

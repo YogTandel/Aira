@@ -255,6 +255,31 @@ const COLUMN_MIGRATIONS: ColumnMigration[] = [
     column: 'status_index',
     sql: `ALTER TABLE bot_presence ADD COLUMN status_index INTEGER NOT NULL DEFAULT 0`,
   },
+  {
+    table: 'bot_presence',
+    column: 'activity_messages',
+    sql: `ALTER TABLE bot_presence ADD COLUMN activity_messages TEXT`,
+  },
+  {
+    table: 'bot_presence',
+    column: 'activity_rotate_enabled',
+    sql: `ALTER TABLE bot_presence ADD COLUMN activity_rotate_enabled INTEGER NOT NULL DEFAULT 1`,
+  },
+  {
+    table: 'bot_presence',
+    column: 'activity_rotate_ms',
+    sql: `ALTER TABLE bot_presence ADD COLUMN activity_rotate_ms INTEGER NOT NULL DEFAULT 20000`,
+  },
+  {
+    table: 'bot_presence',
+    column: 'activity_index',
+    sql: `ALTER TABLE bot_presence ADD COLUMN activity_index INTEGER NOT NULL DEFAULT 0`,
+  },
+  {
+    table: 'bot_presence',
+    column: 'presence_mode',
+    sql: `ALTER TABLE bot_presence ADD COLUMN presence_mode TEXT NOT NULL DEFAULT 'custom'`,
+  },
 ];
 
 function rowColumnName(row: Record<string, unknown>): string | null {
