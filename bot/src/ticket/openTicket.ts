@@ -6,6 +6,10 @@ import {
 } from 'discord.js';
 
 import {
+  buildPublicPanelMessage,
+  mapPanelItemsToDrafts,
+} from '@/commands/ticket/ui/PanelUI';
+import {
   createTicket,
   getGuildSettings,
   getOpenTicketForUser,
@@ -14,11 +18,39 @@ import {
   nextTicketNumber,
 } from '@/ticket/db/ticketDb';
 import { formatTicketChannelName, findPanelItem } from '@/ticket/naming';
-import { DEFAULT_SYSTEM_MESSAGE } from '@/ticket/types';
+import {
+  DEFAULT_PANEL_DESCRIPTION,
+  DEFAULT_PANEL_TITLE,
+  DEFAULT_SYSTEM_MESSAGE,
+} from '@/ticket/types';
+import type { TicketPanelType } from '@/ticket/types';
 import { buildTicketWelcomeMessage } from '@/ticket/ticketControls';
 import { parseSupportRoles, sendTicketLog } from '@/ticket/ticketLog';
 import { buildSimpleUI } from '@/ui/SimpleUI';
 import { icons } from '@/utils/icons';
+
+/** Re-edit the panel message so the select menu clears the chosen option. */
+async function resetPanelSelectMenu(interaction: any, panel: any, items: any[]) {
+  if (panel.panelType !== 'select') return;
+  if (!interaction.message?.editable) return;
+
+  try {
+    const payload = buildPublicPanelMessage(
+      (panel.panelType as TicketPanelType) || 'select',
+      mapPanelItemsToDrafts(items),
+      panel.title || DEFAULT_PANEL_TITLE,
+      panel.description || DEFAULT_PANEL_DESCRIPTION,
+      panel.panelImageUrl || undefined,
+      `${interaction.guild?.name ?? 'Server'} Tickets`,
+    );
+    await interaction.message.edit({
+      embeds: payload.embeds,
+      components: payload.components,
+    });
+  } catch {
+    // ignore — selection may linger until next resend
+  }
+}
 
 export async function openTicketFromPanel(interaction: any, categoryName: string) {
   if (!interaction.guild) {
@@ -47,6 +79,7 @@ export async function openTicketFromPanel(interaction: any, categoryName: string
   const items = await getPanelItems(panel.id);
   const item = findPanelItem(items, categoryName);
   if (!item) {
+    await resetPanelSelectMenu(interaction, panel, items);
     return interaction.reply({
       components: [buildSimpleUI(`${icons.cross} Unknown ticket category.`)],
       flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral,
@@ -55,6 +88,7 @@ export async function openTicketFromPanel(interaction: any, categoryName: string
 
   const existing = await getOpenTicketForUser(interaction.guild.id, interaction.user.id);
   if (existing) {
+    await resetPanelSelectMenu(interaction, panel, items);
     return interaction.reply({
       components: [
         buildSimpleUI(
@@ -66,6 +100,8 @@ export async function openTicketFromPanel(interaction: any, categoryName: string
   }
 
   await interaction.deferReply({ ephemeral: true });
+  // Clear the dropdown selection so it doesn't stay on the chosen option
+  await resetPanelSelectMenu(interaction, panel, items);
 
   const settings = await getGuildSettings(interaction.guild.id);
   const number = await nextTicketNumber(interaction.guild.id);
