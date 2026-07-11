@@ -8,6 +8,7 @@ import {
 
 import { getSetupSession, saveSetupSession } from '@/ticket/session';
 import { handleNamingModal } from '@/commands/ticket/commands/naming';
+import { canManageTickets } from '@/ticket/permissions';
 import { MAX_PANEL_ITEMS } from '@/ticket/types';
 import {
   buildButtonPanelEditorUI,
@@ -23,7 +24,10 @@ import {
 import { buildSimpleReply } from '@/ui/SimpleUI';
 import { getBotAvatar } from '@/utils/getBotProfile';
 import { icons } from '@/utils/icons';
-import { getPanelByName } from '@/ticket/db/ticketDb';
+import { getPanelByName, getPanelById, updatePanelSystemMessage } from '@/ticket/db/ticketDb';
+import {
+  buildPanelOpenModeSettingsUI,
+} from '@/commands/ticket/commands/settings';
 
 function slugCategory(name: string) {
   const slug = name
@@ -52,14 +56,20 @@ function labelInput(opts: {
 
   if (opts.maxLength !== undefined) input.setMaxLength(opts.maxLength);
   if (opts.minLength !== undefined) input.setMinLength(opts.minLength);
-  if (opts.placeholder) input.setPlaceholder(opts.placeholder);
-  if (opts.value) input.setValue(opts.value);
+  // Discord: placeholder max 100 chars
+  if (opts.placeholder) input.setPlaceholder(opts.placeholder.slice(0, 100));
+  // Discord: value must be within maxLength (default 4000)
+  if (opts.value) {
+    const cap = opts.maxLength ?? 4000;
+    input.setValue(opts.value.slice(0, cap));
+  }
 
   const label = new LabelBuilder()
-    .setLabel(opts.label)
+    .setLabel(opts.label.slice(0, 45))
     .setTextInputComponent(input);
 
-  if (opts.description) label.setDescription(opts.description);
+  // Discord: label description max 100 chars
+  if (opts.description) label.setDescription(opts.description.slice(0, 100));
   return label;
 }
 
@@ -217,13 +227,34 @@ export function buildSystemMessageModal(
     .addLabelComponents(
       labelInput({
         label: 'System message',
-        description: 'Shown when a ticket opens. Use {user} for the opener.',
+        description: 'Shown inside the ticket when it opens. Use {user} for the opener.',
         customId: 'system_message',
         style: TextInputStyle.Paragraph,
         required: true,
         maxLength: 1000,
-        placeholder: DEFAULT_SYSTEM_MESSAGE,
+        placeholder: 'Describe what users should include in their ticket…',
         value: session.systemMessage ?? DEFAULT_SYSTEM_MESSAGE,
+      }),
+    );
+}
+
+export function buildExistingPanelSystemMessageModal(
+  panelId: string,
+  current: string | null | undefined,
+) {
+  return new ModalBuilder()
+    .setCustomId(`ticket:modal_panel_system:${panelId}`)
+    .setTitle('Edit System Message')
+    .addLabelComponents(
+      labelInput({
+        label: 'System message',
+        description: 'Ticket open embed body. Use {user} for the opener.',
+        customId: 'system_message',
+        style: TextInputStyle.Paragraph,
+        required: true,
+        maxLength: 1000,
+        placeholder: 'Describe what users should include in their ticket…',
+        value: current?.trim() || DEFAULT_SYSTEM_MESSAGE,
       }),
     );
 }
@@ -279,6 +310,53 @@ export async function handleTicketModal(interaction: any): Promise<boolean> {
 
     await interaction.reply(
       buildSimpleReply(`${icons.tick} Panel name set to \`${panelName}\`.`, true),
+    );
+    return true;
+  }
+
+  if (id.startsWith('ticket:modal_panel_system:')) {
+    const panelId = id.slice('ticket:modal_panel_system:'.length);
+    if (!panelId || !interaction.guild) return true;
+
+    if (!canManageTickets(interaction.member)) {
+      await interaction.reply(
+        buildSimpleReply(`${icons.cross} You need **Manage Server** to edit panels.`, true),
+      );
+      return true;
+    }
+
+    const panel = await getPanelById(interaction.guild.id, panelId);
+    if (!panel) {
+      await interaction.reply(
+        buildSimpleReply(`${icons.cross} Panel not found.`, true),
+      );
+      return true;
+    }
+
+    const systemMessage = interaction.fields.getTextInputValue('system_message').trim();
+    if (!systemMessage) {
+      await interaction.reply(
+        buildSimpleReply(`${icons.cross} System message cannot be empty.`, true),
+      );
+      return true;
+    }
+
+    await updatePanelSystemMessage(interaction.guild.id, panelId, systemMessage);
+    const updated = await getPanelById(interaction.guild.id, panelId);
+
+    const av = getBotAvatar(interaction.client, undefined, interaction.guild);
+    if (updated && interaction.message?.editable) {
+      await interaction.message.edit({
+        components: [buildPanelOpenModeSettingsUI(updated, av)],
+        flags: MessageFlags.IsComponentsV2,
+      });
+    }
+
+    await interaction.reply(
+      buildSimpleReply(
+        `${icons.tick} System message updated. New tickets will use this text.`,
+        true,
+      ),
     );
     return true;
   }

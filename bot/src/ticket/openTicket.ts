@@ -182,6 +182,8 @@ export async function openTicketFromPanel(interaction: any, categoryName: string
     panelId: panel.id,
   });
 
+  // System Message (panel) is the ticket-open embed body.
+  // Per-category custom message overrides it when set on a button/option.
   const welcome =
     item.customMessage?.trim() ||
     panel.systemMessage?.trim() ||

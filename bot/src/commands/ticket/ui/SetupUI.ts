@@ -487,9 +487,9 @@ export function buildCustomizeMessagesUI(session: TicketSetupSession, avatar: st
     .addTextDisplayComponents(
       new TextDisplayBuilder().setContent(
         [
-          `**Panel Message** – Title, description, and optional banner image.`,
-          `**System Message** – The embed shown when a ticket is created.`,
-          `**Send Panel** – Send the panel with current configuration.`,
+          `**Panel Message** – Title/description on the public panel users click.`,
+          `**System Message** – Body inside the ticket when it opens (not fixed — you set this).`,
+          `**Send Panel** – Publish with the current configuration.`,
         ].join('\n'),
       ),
     )

@@ -25,6 +25,7 @@ import {
   getPanelByName,
   listGuildPanels,
   updatePanelOpenMode,
+  updatePanelSystemMessage,
 } from '@/ticket/db/ticketDb';
 import { openTicketFromPanel } from '@/ticket/openTicket';
 import { canManageTickets } from '@/ticket/permissions';
@@ -114,6 +115,26 @@ export async function handleTicketButton(interaction: any): Promise<boolean> {
       components: [buildSettingsUI(panels, av)],
       flags: MessageFlags.IsComponentsV2,
     });
+    return true;
+  }
+
+  if (id.startsWith('ticket:edit_panel_system:')) {
+    if (!(await guard(interaction))) return true;
+    const panelId = id.slice('ticket:edit_panel_system:'.length);
+    const panel = await getPanelById(interaction.guild.id, panelId);
+    if (!panel) {
+      await interaction.reply(
+        buildSimpleReply(`${icons.cross} Panel not found.`, true),
+      );
+      return true;
+    }
+
+    const { buildExistingPanelSystemMessageModal } = await import(
+      '@/commands/ticket/handlers/modals'
+    );
+    await interaction.showModal(
+      buildExistingPanelSystemMessageModal(panelId, panel.systemMessage),
+    );
     return true;
   }
 

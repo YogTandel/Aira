@@ -109,6 +109,10 @@ export function buildPanelOpenModeSettingsUI(panel: PanelRow, avatar: string) {
   const isThread = panel.openMode === 'thread';
   const modeLabel = isThread ? 'Threads' : 'Channels';
   const type = panel.panelType === 'button' ? 'Button' : 'Select';
+  const systemPreview = (panel.systemMessage?.trim() || 'Using default system message').slice(
+    0,
+    180,
+  );
 
   return new ContainerBuilder()
     .addSectionComponents(
@@ -128,6 +132,11 @@ export function buildPanelOpenModeSettingsUI(panel: PanelRow, avatar: string) {
                       ? ` in <#${panel.ticketCategoryId}>`
                       : ' (uses panel channel category if set)'
                   }.`,
+              ``,
+              `> **System message** (ticket open body):`,
+              `> ${systemPreview}${
+                (panel.systemMessage?.trim().length ?? 0) > 180 ? '…' : ''
+              }`,
             ].join('\n'),
           ),
         )
@@ -158,8 +167,17 @@ export function buildPanelOpenModeSettingsUI(panel: PanelRow, avatar: string) {
     .addSeparatorComponents(
       new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small),
     )
+    .addTextDisplayComponents(
+      new TextDisplayBuilder().setContent(
+        `> **System Message** is the embed text users see when a ticket opens. Edit it anytime.`,
+      ),
+    )
     .addActionRowComponents(
       new ActionRowBuilder<ButtonBuilder>().addComponents(
+        new ButtonBuilder()
+          .setCustomId(`ticket:edit_panel_system:${panel.id}`)
+          .setLabel('Edit System Message')
+          .setStyle(ButtonStyle.Primary),
         new ButtonBuilder()
           .setCustomId('ticket:settings_back')
           .setLabel('Back to Settings')

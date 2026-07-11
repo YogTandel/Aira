@@ -74,6 +74,17 @@ export async function updatePanelOpenMode(
     .where(and(eq(ticketPanels.guildId, guildId), eq(ticketPanels.id, panelId)));
 }
 
+export async function updatePanelSystemMessage(
+  guildId: string,
+  panelId: string,
+  systemMessage: string,
+) {
+  await db
+    .update(ticketPanels)
+    .set({ systemMessage: systemMessage.trim() || null })
+    .where(and(eq(ticketPanels.guildId, guildId), eq(ticketPanels.id, panelId)));
+}
+
 export async function deletePanel(guildId: string, panelId: string) {
   await db.delete(ticketPanelItems).where(eq(ticketPanelItems.panelId, panelId));
   await db
