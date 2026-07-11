@@ -20,7 +20,7 @@ export async function hasSystemAccess(guild: any, member: any, userId: string) {
     /**
      * DEV
      */
-    if (env.DEVS_IDS.includes(userId)) return true;
+    if (env.DEVS_IDS.filter(Boolean).includes(userId)) return true;
 
     /**
      * SERVER OWNER

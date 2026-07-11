@@ -6,9 +6,9 @@ import {
   TextDisplayBuilder,
   ThumbnailBuilder,
 } from 'discord.js';
-import { env } from '@/config/env';
 import { icons } from '@/utils/icons';
 import { getGuildPrefix } from '@/utils/getGuildPrefix';
+import { isBotDeveloper } from '@/commands/customize/utils/isBotDeveloper';
 import {
   applyStoredPresence,
   savePresenceSettings,
@@ -40,10 +40,6 @@ function buildOnlineStatusUI(client: any, title: string, description: string) {
   );
 }
 
-function isDeveloper(userId: string) {
-  return env.DEVS_IDS.includes(userId);
-}
-
 function normalizeStatus(status: string | null | undefined) {
   return status?.trim().toLowerCase() || null;
 }
@@ -54,7 +50,7 @@ async function setOnlineStatus(client: any, status: PresenceStatusData) {
 }
 
 export async function execute(interaction: any) {
-  if (!isDeveloper(interaction.user.id)) {
+  if (!isBotDeveloper(interaction.user.id)) {
     return interaction.reply({
       components: [
         buildOnlineStatusUI(
@@ -97,7 +93,7 @@ export async function execute(interaction: any) {
 }
 
 export async function executePrefix(message: any, args: string[]) {
-  if (!isDeveloper(message.author.id)) {
+  if (!isBotDeveloper(message.author.id)) {
     return message.reply({
       components: [
         buildOnlineStatusUI(

@@ -5,9 +5,9 @@ import {
   TextDisplayBuilder,
   ThumbnailBuilder,
 } from 'discord.js';
-import { env } from '@/config/env';
 import { icons } from '@/utils/icons';
 import { getGuildPrefix } from '@/utils/getGuildPrefix';
+import { isBotDeveloper } from '@/commands/customize/utils/isBotDeveloper';
 import {
   ACTIVITY_TYPE_VALUES,
   applyStoredPresence,
@@ -29,10 +29,6 @@ function buildActivityTypeUI(client: any, title: string, description: string) {
   );
 }
 
-function isDeveloper(userId: string) {
-  return env.DEVS_IDS.includes(userId);
-}
-
 function normalizeText(text: string | null | undefined) {
   return text?.trim().slice(0, 128) || null;
 }
@@ -46,12 +42,17 @@ function getTypeLabel(type: string) {
 }
 
 async function setBotActivity(client: any, type: StoredActivityType, text: string) {
-  await savePresenceSettings({ activityType: type, activityText: text });
+  // Custom status and rich activity conflict — clear custom when setting activity
+  await savePresenceSettings({
+    activityType: type,
+    activityText: text,
+    customStatus: null,
+  });
   await applyStoredPresence(client);
 }
 
 export async function execute(interaction: any) {
-  if (!isDeveloper(interaction.user.id)) {
+  if (!isBotDeveloper(interaction.user.id)) {
     return interaction.reply({
       components: [
         buildActivityTypeUI(
@@ -95,7 +96,7 @@ export async function execute(interaction: any) {
 }
 
 export async function executePrefix(message: any, args: string[]) {
-  if (!isDeveloper(message.author.id)) {
+  if (!isBotDeveloper(message.author.id)) {
     return message.reply({
       components: [
         buildActivityTypeUI(

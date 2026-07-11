@@ -97,7 +97,15 @@ export async function handleReady(client: Client<true>) {
     .catch(() => {});
 
   connectWS(client);
-  await applyStoredPresence(client).catch(() => {});
+  await applyStoredPresence(client).catch((err) => {
+    logger.error('[Presence] Failed to apply on ready', err);
+  });
+  // Discord sometimes drops the first presence packet — re-apply shortly after
+  setTimeout(() => {
+    void applyStoredPresence(client).catch((err) => {
+      logger.error('[Presence] Failed to re-apply presence', err);
+    });
+  }, 5_000);
   startSocialNotifyPoller(client);
   sendStartupLog(client);
 }

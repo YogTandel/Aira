@@ -5,9 +5,9 @@ import {
   TextDisplayBuilder,
   ThumbnailBuilder,
 } from 'discord.js';
-import { env } from '@/config/env';
 import { icons } from '@/utils/icons';
 import { getGuildPrefix } from '@/utils/getGuildPrefix';
+import { isBotDeveloper } from '@/commands/customize/utils/isBotDeveloper';
 import {
   applyStoredPresence,
   savePresenceSettings,
@@ -25,21 +25,22 @@ function buildStatusUI(client: any, title: string, description: string) {
   );
 }
 
-function isDeveloper(userId: string) {
-  return env.DEVS_IDS.includes(userId);
-}
-
 function normalizeStatus(text: string | null | undefined) {
   return text?.trim().slice(0, 128) || null;
 }
 
 async function setBotStatus(client: any, text: string) {
-  await savePresenceSettings({ customStatus: text });
+  // Prefer custom status — clear rich activity so Discord shows `/help`-style text
+  await savePresenceSettings({
+    customStatus: text,
+    activityType: null,
+    activityText: null,
+  });
   await applyStoredPresence(client);
 }
 
 export async function execute(interaction: any) {
-  if (!isDeveloper(interaction.user.id)) {
+  if (!isBotDeveloper(interaction.user.id)) {
     return interaction.reply({
       components: [
         buildStatusUI(
@@ -82,7 +83,7 @@ export async function execute(interaction: any) {
 }
 
 export async function executePrefix(message: any, args: string[]) {
-  if (!isDeveloper(message.author.id)) {
+  if (!isBotDeveloper(message.author.id)) {
     return message.reply({
       components: [
         buildStatusUI(

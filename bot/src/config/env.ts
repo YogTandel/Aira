@@ -103,8 +103,10 @@ export const env = {
   CLOUDINARY_API_KEY: required('CLOUDINARY_API_KEY', process.env.CLOUDINARY_API_KEY),
   CLOUDINARY_API_SECRET: required('CLOUDINARY_API_SECRET', process.env.CLOUDINARY_API_SECRET),
 
-  // Devs (comma-separated list of Discord IDs)
-  DEVS_IDS: JSON.parse(required('DEVS_IDS', process.env.DEVS_IDS)) as string[],
+  // Devs (JSON array of Discord IDs)
+  DEVS_IDS: (JSON.parse(required('DEVS_IDS', process.env.DEVS_IDS)) as string[]).filter(
+    (id) => typeof id === 'string' && id.trim().length > 0,
+  ),
 
   // Sentry
   SENTRY_DSN: required('SENTRY_DSN', process.env.SENTRY_DSN || ''),

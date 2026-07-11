@@ -1,7 +1,9 @@
-import { ActivityType, PresenceStatusData } from 'discord.js';
+import { ActivityType, type PresenceStatusData } from 'discord.js';
 import { eq } from 'drizzle-orm';
+
 import { db } from '@/db';
 import { botPresence } from '@/db/schema';
+import { logger } from '@/utils/logger';
 
 const PRESENCE_ID = 'global';
 
@@ -14,7 +16,10 @@ export type PresencePatch = {
   customStatus?: string | null;
 };
 
-export const ACTIVITY_TYPE_VALUES: Record<StoredActivityType, ActivityType.Playing | ActivityType.Watching | ActivityType.Listening | ActivityType.Competing> = {
+export const ACTIVITY_TYPE_VALUES: Record<
+  StoredActivityType,
+  ActivityType.Playing | ActivityType.Watching | ActivityType.Listening | ActivityType.Competing
+> = {
   playing: ActivityType.Playing,
   watching: ActivityType.Watching,
   listening: ActivityType.Listening,
@@ -27,40 +32,60 @@ export async function getPresenceSettings() {
 }
 
 export async function savePresenceSettings(patch: PresencePatch) {
+  const existing = await getPresenceSettings();
+
   await db
     .insert(botPresence)
     .values({
       id: PRESENCE_ID,
-      onlineStatus: patch.onlineStatus ?? 'online',
-      activityType: patch.activityType,
-      activityText: patch.activityText,
-      customStatus: patch.customStatus,
+      onlineStatus: patch.onlineStatus ?? existing?.onlineStatus ?? 'online',
+      activityType:
+        patch.activityType !== undefined ? patch.activityType : (existing?.activityType ?? null),
+      activityText:
+        patch.activityText !== undefined ? patch.activityText : (existing?.activityText ?? null),
+      customStatus:
+        patch.customStatus !== undefined ? patch.customStatus : (existing?.customStatus ?? null),
       updatedAt: new Date().toISOString(),
     })
     .onConflictDoUpdate({
       target: botPresence.id,
       set: {
-        ...patch,
+        ...(patch.onlineStatus !== undefined ? { onlineStatus: patch.onlineStatus } : {}),
+        ...(patch.activityType !== undefined ? { activityType: patch.activityType } : {}),
+        ...(patch.activityText !== undefined ? { activityText: patch.activityText } : {}),
+        ...(patch.customStatus !== undefined ? { customStatus: patch.customStatus } : {}),
         updatedAt: new Date().toISOString(),
       },
     });
 }
 
 export async function applyStoredPresence(client: any) {
-  const settings = await getPresenceSettings();
-  if (!settings) return;
-
-  const activities: any[] = [];
-
-  if (settings.customStatus) {
-    activities.push({
-      name: settings.customStatus,
-      state: settings.customStatus,
-      type: ActivityType.Custom,
-    });
+  if (!client?.user) {
+    logger.warn('[Presence] Cannot apply — client.user is missing');
+    return;
   }
 
-  if (
+  const settings = await getPresenceSettings();
+  if (!settings) {
+    logger.info('[Presence] No stored presence row — skipping');
+    return;
+  }
+
+  const activities: {
+    name: string;
+    type: ActivityType;
+    state?: string;
+  }[] = [];
+
+  // Custom status: Discord shows `state`, not `name`
+  const custom = settings.customStatus?.trim();
+  if (custom) {
+    activities.push({
+      name: 'Custom Status',
+      type: ActivityType.Custom,
+      state: custom,
+    });
+  } else if (
     settings.activityType &&
     settings.activityText &&
     settings.activityType in ACTIVITY_TYPE_VALUES
@@ -71,8 +96,14 @@ export async function applyStoredPresence(client: any) {
     });
   }
 
+  const status = (settings.onlineStatus || 'online') as PresenceStatusData;
+
   client.user.setPresence({
-    status: (settings.onlineStatus || 'online') as PresenceStatusData,
+    status,
     activities,
   });
+
+  logger.info(
+    `[Presence] Applied status=${status} custom=${custom ?? 'none'} activities=${activities.length}`,
+  );
 }
