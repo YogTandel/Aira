@@ -11,16 +11,21 @@ import {
   MAX_STATUS_MESSAGES,
   MAX_STATUS_ROTATE_MS,
   MIN_STATUS_ROTATE_MS,
+  ROTATE_TYPE_LABELS,
   applyStoredPresence,
+  encodeStatusEntry,
   ensureStatusMessages,
   getPresenceSettings,
+  isRotateActivityType,
   savePresenceSettings,
+  type RotateActivityType,
 } from '@/commands/customize/utils/presenceSettings';
 import { restartStatusRotator } from '@/commands/customize/utils/statusRotator';
 import {
   STATUS_IDS,
   buildStatusDeniedUI,
   buildStatusManagerUI,
+  buildTypePickerUI,
   statusManagerReplyFlags,
 } from '@/commands/customize/ui/buildStatusManagerUI';
 import { buildSimpleReply } from '@/ui/SimpleUI';
@@ -48,11 +53,66 @@ async function refreshCard(interaction: any) {
   });
 }
 
+function addModalCustomId(type: RotateActivityType) {
+  return `${STATUS_IDS.addModal}:${type}`;
+}
+
+function parseAddModalType(customId: string): RotateActivityType | null {
+  if (!customId.startsWith(`${STATUS_IDS.addModal}:`)) return null;
+  const type = customId.slice(`${STATUS_IDS.addModal}:`.length);
+  return isRotateActivityType(type) ? type : null;
+}
+
+function buildAddModal(type: RotateActivityType) {
+  const label = ROTATE_TYPE_LABELS[type];
+  return new ModalBuilder()
+    .setCustomId(addModalCustomId(type))
+    .setTitle(`Add · ${label}`.slice(0, 45))
+    .addLabelComponents(
+      new LabelBuilder()
+        .setLabel('Activity text')
+        .setDescription('Supports {servers}, {users}, {prefix}, {help}')
+        .setTextInputComponent(
+          new TextInputBuilder()
+            .setCustomId(STATUS_IDS.addInput)
+            .setStyle(TextInputStyle.Short)
+            .setRequired(true)
+            .setMaxLength(128)
+            .setPlaceholder(
+              type === 'watching'
+                ? 'e.g. aira.gg'
+                : type === 'listening'
+                  ? 'e.g. your {prefix}play requests'
+                  : type === 'playing'
+                    ? 'e.g. {help} • music'
+                    : 'e.g. {servers} servers • {users} users',
+            ),
+        ),
+      new LabelBuilder()
+        .setLabel('Second line (optional)')
+        .setDescription('Shown under the activity (e.g. website)')
+        .setTextInputComponent(
+          new TextInputBuilder()
+            .setCustomId(STATUS_IDS.addStateInput)
+            .setStyle(TextInputStyle.Short)
+            .setRequired(false)
+            .setMaxLength(128)
+            .setPlaceholder('e.g. aira.gg'),
+        ),
+    );
+}
+
 export async function handleCustomizeStatusButton(interaction: any): Promise<boolean> {
   const id = interaction.customId as string;
   if (!id?.startsWith('customize_status_')) return false;
-  if (id === STATUS_IDS.removeSelect) return false;
-  if (id === STATUS_IDS.addModal || id === STATUS_IDS.intervalModal) return false;
+  if (
+    id === STATUS_IDS.removeSelect ||
+    id === STATUS_IDS.typeSelect ||
+    id.startsWith(`${STATUS_IDS.addModal}:`) ||
+    id === STATUS_IDS.intervalModal
+  ) {
+    return false;
+  }
 
   if (!isBotDeveloper(interaction.user.id)) {
     await deny(interaction);
@@ -60,23 +120,16 @@ export async function handleCustomizeStatusButton(interaction: any): Promise<boo
   }
 
   if (id === STATUS_IDS.add) {
-    const modal = new ModalBuilder()
-      .setCustomId(STATUS_IDS.addModal)
-      .setTitle('Add status')
-      .addLabelComponents(
-        new LabelBuilder()
-          .setLabel('Status text')
-          .setDescription('Supports {servers}, {users}, {prefix}, {help}')
-          .setTextInputComponent(
-            new TextInputBuilder()
-              .setCustomId(STATUS_IDS.addInput)
-              .setStyle(TextInputStyle.Short)
-              .setRequired(true)
-              .setMaxLength(128)
-              .setPlaceholder('e.g. {servers} servers • {users} users'),
-          ),
-      );
-    await interaction.showModal(modal);
+    await interaction.update({
+      components: [buildTypePickerUI()],
+      flags: MessageFlags.IsComponentsV2,
+    });
+    return true;
+  }
+
+  if (id === STATUS_IDS.back) {
+    await interaction.deferUpdate();
+    await refreshCard(interaction);
     return true;
   }
 
@@ -119,10 +172,10 @@ export async function handleCustomizeStatusButton(interaction: any): Promise<boo
     const next = messages.filter((_, i) => i !== idx);
     await savePresenceSettings({
       statusMessages: next.length ? next : null,
-      customStatus: next[0] ?? null,
-      statusIndex: 0,
+      customStatus: null,
       activityType: null,
       activityText: null,
+      statusIndex: 0,
     });
     await applyStoredPresence(interaction.client);
     await restartStatusRotator(interaction.client);
@@ -162,7 +215,25 @@ export async function handleCustomizeStatusButton(interaction: any): Promise<boo
 }
 
 export async function handleCustomizeStatusSelect(interaction: any): Promise<boolean> {
-  if (interaction.customId !== STATUS_IDS.removeSelect) return false;
+  const id = interaction.customId as string;
+
+  if (id === STATUS_IDS.typeSelect) {
+    if (!isBotDeveloper(interaction.user.id)) {
+      await deny(interaction);
+      return true;
+    }
+
+    const type = interaction.values[0] as string;
+    if (!isRotateActivityType(type)) {
+      await interaction.reply(buildSimpleReply(`${icons.cross} Invalid type.`, true));
+      return true;
+    }
+
+    await interaction.showModal(buildAddModal(type));
+    return true;
+  }
+
+  if (id !== STATUS_IDS.removeSelect) return false;
 
   if (!isBotDeveloper(interaction.user.id)) {
     await deny(interaction);
@@ -180,10 +251,10 @@ export async function handleCustomizeStatusSelect(interaction: any): Promise<boo
   const next = messages.filter((_, i) => i !== idx);
   await savePresenceSettings({
     statusMessages: next.length ? next : null,
-    customStatus: next[0] ?? null,
-    statusIndex: 0,
+    customStatus: null,
     activityType: null,
     activityText: null,
+    statusIndex: 0,
   });
   await applyStoredPresence(interaction.client);
   await restartStatusRotator(interaction.client);
@@ -193,15 +264,21 @@ export async function handleCustomizeStatusSelect(interaction: any): Promise<boo
 
 export async function handleCustomizeStatusModal(interaction: any): Promise<boolean> {
   const id = interaction.customId as string;
-  if (id !== STATUS_IDS.addModal && id !== STATUS_IDS.intervalModal) return false;
+  const addType = parseAddModalType(id);
+
+  if (!addType && id !== STATUS_IDS.intervalModal) return false;
 
   if (!isBotDeveloper(interaction.user.id)) {
     await deny(interaction);
     return true;
   }
 
-  if (id === STATUS_IDS.addModal) {
+  if (addType) {
     const text = interaction.fields.getTextInputValue(STATUS_IDS.addInput)?.trim().slice(0, 128);
+    const state =
+      interaction.fields.getTextInputValue(STATUS_IDS.addStateInput)?.trim().slice(0, 128) ||
+      null;
+
     if (!text) {
       await interaction.reply(buildSimpleReply(`${icons.cross} Status cannot be empty.`, true));
       return true;
@@ -218,19 +295,20 @@ export async function handleCustomizeStatusModal(interaction: any): Promise<bool
       return true;
     }
 
-    if (messages.some((m) => m.toLowerCase() === text.toLowerCase())) {
+    const encoded = encodeStatusEntry(addType, text, state);
+    if (messages.some((m) => m.toLowerCase() === encoded.toLowerCase())) {
       await interaction.reply(
         buildSimpleReply(`${icons.warn} That status is already in the queue.`, true),
       );
       return true;
     }
 
-    const next = [...messages, text];
+    const next = [...messages, encoded];
     await savePresenceSettings({
       statusMessages: next,
-      customStatus: text,
-      activityType: null,
-      activityText: null,
+      customStatus: addType === 'custom' ? text : null,
+      activityType: addType !== 'custom' ? addType : null,
+      activityText: addType !== 'custom' ? text : null,
       statusIndex: next.length - 1,
     });
     await applyStoredPresence(interaction.client);

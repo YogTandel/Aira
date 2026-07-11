@@ -13,6 +13,15 @@ export const MAX_STATUS_ROTATE_MS = 300_000;
 export const MAX_STATUS_MESSAGES = 15;
 
 export type StoredActivityType = 'playing' | 'watching' | 'listening' | 'competing';
+export type RotateActivityType = StoredActivityType | 'custom';
+
+export type StatusEntry = {
+  type: RotateActivityType;
+  text: string;
+  /** Optional second line (e.g. site URL under Playing) */
+  state?: string;
+  raw: string;
+};
 
 export type PresencePatch = {
   onlineStatus?: PresenceStatusData;
@@ -35,6 +44,67 @@ export const ACTIVITY_TYPE_VALUES: Record<
   competing: ActivityType.Competing,
 };
 
+export const ROTATE_TYPE_LABELS: Record<RotateActivityType, string> = {
+  custom: 'Custom',
+  playing: 'Playing',
+  watching: 'Watching',
+  listening: 'Listening to',
+  competing: 'Competing in',
+};
+
+const ENTRY_RE =
+  /^(playing|watching|listening|competing|custom):(.*)$/i;
+
+export function isRotateActivityType(value: string): value is RotateActivityType {
+  return (
+    value === 'custom' ||
+    value === 'playing' ||
+    value === 'watching' ||
+    value === 'listening' ||
+    value === 'competing'
+  );
+}
+
+/** Encode a rotator slot. Optional state: `playing:text||state`. */
+export function encodeStatusEntry(
+  type: RotateActivityType,
+  text: string,
+  state?: string | null,
+): string {
+  const clean = text.trim().slice(0, 128);
+  const extra = state?.trim().slice(0, 128);
+  if (extra) return `${type}:${clean}||${extra}`;
+  return `${type}:${clean}`;
+}
+
+export function parseStatusEntry(raw: string): StatusEntry {
+  const trimmed = raw.trim();
+  const match = trimmed.match(ENTRY_RE);
+  if (!match) {
+    return { type: 'custom', text: trimmed, raw: trimmed };
+  }
+
+  const type = match[1].toLowerCase() as RotateActivityType;
+  const rest = match[2].trim();
+  const sep = rest.indexOf('||');
+  if (sep >= 0) {
+    return {
+      type,
+      text: rest.slice(0, sep).trim(),
+      state: rest.slice(sep + 2).trim() || undefined,
+      raw: trimmed,
+    };
+  }
+  return { type, text: rest, raw: trimmed };
+}
+
+export function formatEntryPreview(entry: StatusEntry, client: any): string {
+  const text = resolveStatusTemplate(entry.text, client);
+  const state = entry.state ? resolveStatusTemplate(entry.state, client) : '';
+  const label = ROTATE_TYPE_LABELS[entry.type];
+  return state ? `${label} · ${text} · ${state}` : `${label} · ${text}`;
+}
+
 export async function getPresenceSettings() {
   const rows = await db.select().from(botPresence).where(eq(botPresence.id, PRESENCE_ID)).limit(1);
   return rows[0] ?? null;
@@ -51,11 +121,33 @@ export async function ensureStatusMessages(): Promise<string[]> {
 
   if (list.length) return list;
 
-  const legacy = settings.customStatus?.trim();
-  if (!legacy) return [];
+  const legacyCustom = settings.customStatus?.trim();
+  if (legacyCustom) {
+    const encoded = encodeStatusEntry('custom', legacyCustom);
+    await savePresenceSettings({ statusMessages: [encoded], statusIndex: 0 });
+    return [encoded];
+  }
 
-  await savePresenceSettings({ statusMessages: [legacy], statusIndex: 0 });
-  return [legacy];
+  if (
+    settings.activityType &&
+    settings.activityText &&
+    isRotateActivityType(settings.activityType) &&
+    settings.activityType !== 'custom'
+  ) {
+    const encoded = encodeStatusEntry(
+      settings.activityType as StoredActivityType,
+      settings.activityText,
+    );
+    await savePresenceSettings({ statusMessages: [encoded], statusIndex: 0 });
+    return [encoded];
+  }
+
+  return [];
+}
+
+export async function ensureStatusEntries(): Promise<StatusEntry[]> {
+  const raw = await ensureStatusMessages();
+  return raw.map(parseStatusEntry);
 }
 
 export async function savePresenceSettings(patch: PresencePatch) {
@@ -124,6 +216,25 @@ export function resolveStatusTemplate(template: string, client: any): string {
     .slice(0, 128);
 }
 
+function buildActivityFromEntry(entry: StatusEntry, client: any) {
+  const name = resolveStatusTemplate(entry.text, client);
+  const state = entry.state ? resolveStatusTemplate(entry.state, client) : undefined;
+
+  if (entry.type === 'custom') {
+    return {
+      name: 'Custom Status',
+      type: ActivityType.Custom,
+      state: name,
+    };
+  }
+
+  return {
+    name,
+    type: ACTIVITY_TYPE_VALUES[entry.type],
+    ...(state ? { state } : {}),
+  };
+}
+
 export async function applyStoredPresence(client: any, options?: { advance?: boolean }) {
   if (!client?.user) {
     logger.warn('[Presence] Cannot apply — client.user is missing');
@@ -141,7 +252,17 @@ export async function applyStoredPresence(client: any, options?: { advance?: boo
     : [];
 
   if (!messages.length && settings.customStatus?.trim()) {
-    messages = [settings.customStatus.trim()];
+    messages = [encodeStatusEntry('custom', settings.customStatus.trim())];
+  }
+
+  if (
+    !messages.length &&
+    settings.activityType &&
+    settings.activityText &&
+    isRotateActivityType(settings.activityType) &&
+    settings.activityType !== 'custom'
+  ) {
+    messages = [encodeStatusEntry(settings.activityType, settings.activityText)];
   }
 
   let index = Math.max(0, settings.statusIndex ?? 0);
@@ -155,30 +276,18 @@ export async function applyStoredPresence(client: any, options?: { advance?: boo
     }
   }
 
-  const template = messages[index] ?? settings.customStatus?.trim() ?? null;
-  const resolved = template ? resolveStatusTemplate(template, client) : null;
-
   const activities: {
     name: string;
     type: ActivityType;
     state?: string;
   }[] = [];
 
-  if (resolved) {
-    activities.push({
-      name: 'Custom Status',
-      type: ActivityType.Custom,
-      state: resolved,
-    });
-  } else if (
-    settings.activityType &&
-    settings.activityText &&
-    settings.activityType in ACTIVITY_TYPE_VALUES
-  ) {
-    activities.push({
-      name: resolveStatusTemplate(settings.activityText, client),
-      type: ACTIVITY_TYPE_VALUES[settings.activityType as StoredActivityType],
-    });
+  let logLabel = 'none';
+
+  if (messages.length) {
+    const entry = parseStatusEntry(messages[index]!);
+    activities.push(buildActivityFromEntry(entry, client));
+    logLabel = formatEntryPreview(entry, client);
   }
 
   const status = (settings.onlineStatus || 'online') as PresenceStatusData;
@@ -189,6 +298,6 @@ export async function applyStoredPresence(client: any, options?: { advance?: boo
   });
 
   logger.info(
-    `[Presence] Applied status=${status} text=${resolved ?? 'none'} idx=${index}/${messages.length}`,
+    `[Presence] Applied status=${status} activity=${logLabel} idx=${index}/${messages.length}`,
   );
 }
