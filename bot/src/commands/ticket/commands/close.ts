@@ -1,6 +1,6 @@
 import { canAccessTicket, canManageTicketAdmin } from '@/ticket/access';
-import { bumpStaffClosed, closeTicket } from '@/ticket/db/ticketDb';
-import { buildChannelTranscript } from '@/ticket/transcript';
+import { bumpStaffClosed, closeTicket, getPanelById } from '@/ticket/db/ticketDb';
+import { buildChannelTranscript, deliverTranscript } from '@/ticket/transcript';
 import { requireOpenTicket } from '@/commands/ticket/utils/requireTicket';
 import { buildSimpleReply } from '@/ui/SimpleUI';
 import { icons } from '@/utils/icons';
@@ -23,6 +23,12 @@ export async function execute(interaction: any) {
     openedAt: ticket.openedAt,
   });
 
+  let transcriptChannelId: string | null = null;
+  if (ticket.panelId) {
+    const panel = await getPanelById(interaction.guild.id, ticket.panelId);
+    transcriptChannelId = panel?.transcriptChannelId ?? null;
+  }
+
   await closeTicket(interaction.channel.id, interaction.user.id);
   if (canManageTicketAdmin(interaction.member)) {
     await bumpStaffClosed(interaction.guild.id, interaction.user.id);
@@ -39,21 +45,21 @@ export async function execute(interaction: any) {
   await interaction.channel.setName(closedName).catch(() => {});
 
   await interaction.channel.send({
-    content: `${icons.tick} Ticket closed by <@${interaction.user.id}>.`,
+    content: `${icons.tick} Ticket closed by <@${interaction.user.id}>. HTML transcript sent to the opener’s DMs.`,
     files: [file],
   });
 
-  try {
-    const opener = await interaction.client.users.fetch(ticket.openerId);
-    await opener.send({
-      content: `Your ticket in **${interaction.guild.name}** was closed.`,
-      files: [file],
-    });
-  } catch {
-    // DMs disabled
-  }
+  await deliverTranscript({
+    client: interaction.client,
+    guild: interaction.guild,
+    channel: interaction.channel,
+    ticket,
+    file,
+    closedById: interaction.user.id,
+    transcriptChannelId,
+  });
 
   return interaction.editReply(
-    buildSimpleReply(`${icons.tick} Ticket closed and transcript uploaded.`),
+    buildSimpleReply(`${icons.tick} Ticket closed — HTML transcript sent in DM.`),
   );
 }

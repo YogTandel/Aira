@@ -1,47 +1,86 @@
 import { AttachmentBuilder } from 'discord.js';
+import {
+  createTranscript,
+  ExportReturnType,
+} from 'discord-html-transcripts';
 
-export async function buildChannelTranscript(channel: any, ticket: { openerId: string; categoryName: string; openedAt: string }) {
-  const lines: string[] = [
-    `Ticket Transcript`,
-    `Guild: ${channel.guild?.name ?? 'Unknown'} (${channel.guildId})`,
-    `Channel: #${channel.name} (${channel.id})`,
-    `Category: ${ticket.categoryName}`,
-    `Opener: ${ticket.openerId}`,
-    `Opened: ${ticket.openedAt}`,
-    `Generated: ${new Date().toISOString()}`,
-    `${'='.repeat(48)}`,
-    '',
-  ];
+export type TranscriptMeta = {
+  openerId: string;
+  categoryName: string;
+  openedAt: string;
+};
 
-  let lastId: string | undefined;
-  for (let i = 0; i < 20; i++) {
-    const batch = await channel.messages.fetch({ limit: 100, before: lastId }).catch(() => null);
-    if (!batch?.size) break;
+/**
+ * Build a Discord-looking HTML transcript (discord-html-transcripts /
+ * @derockdev/discord-components), as a .html attachment for DMs / logs.
+ */
+export async function buildChannelTranscript(
+  channel: any,
+  _ticket: TranscriptMeta,
+): Promise<AttachmentBuilder> {
+  const filename = `transcript-${sanitizeFilename(channel.name || channel.id)}.html`;
 
-    const sorted = [...batch.values()].sort(
-      (a, b) => a.createdTimestamp - b.createdTimestamp,
-    );
-
-    for (const msg of sorted) {
-      const time = new Date(msg.createdTimestamp).toISOString();
-      const author = msg.author?.tag ?? 'Unknown';
-      const content = msg.content || '[no text content]';
-      lines.push(`[${time}] ${author}: ${content}`);
-      if (msg.attachments.size) {
-        for (const att of msg.attachments.values()) {
-          lines.push(`  attachment: ${att.url}`);
-        }
-      }
-    }
-
-    lastId = sorted[0]?.id;
-    if (batch.size < 100) break;
-  }
-
-  const text = lines.join('\n');
-  const file = new AttachmentBuilder(Buffer.from(text, 'utf-8'), {
-    name: `transcript-${channel.name}.txt`,
+  const attachment = await createTranscript(channel, {
+    limit: -1,
+    returnType: ExportReturnType.Attachment,
+    filename,
+    saveImages: false,
+    poweredBy: true,
+    hydrate: true,
+    footerText: 'Exported {number} message{s}',
   });
 
-  return file;
+  return attachment as AttachmentBuilder;
+}
+
+function sanitizeFilename(name: string) {
+  return name.replace(/[^\w.\-]+/g, '_').slice(0, 80) || 'ticket';
+}
+
+/** Send HTML transcript to opener DM (and optionally a log channel). */
+export async function deliverTranscript(opts: {
+  client: any;
+  guild: any;
+  channel: any;
+  ticket: TranscriptMeta & { panelId?: string | null };
+  file: AttachmentBuilder;
+  closedById?: string;
+  transcriptChannelId?: string | null;
+}) {
+  const { client, guild, channel, ticket, file, closedById, transcriptChannelId } = opts;
+
+  const summary = [
+    `**Ticket transcript**`,
+    `> **Server:** ${guild?.name ?? 'Unknown'}`,
+    `> **Channel:** #${channel?.name ?? 'ticket'}`,
+    `> **Category:** ${ticket.categoryName}`,
+    closedById ? `> **Closed by:** <@${closedById}>` : null,
+    `> Open the attached **.html** file in a browser to view the full chat.`,
+  ]
+    .filter(Boolean)
+    .join('\n');
+
+  try {
+    const opener = await client.users.fetch(ticket.openerId);
+    await opener.send({
+      content: `Your ticket in **${guild.name}** was closed.\n\n${summary}`,
+      files: [file],
+    });
+  } catch {
+    // DMs disabled
+  }
+
+  if (transcriptChannelId) {
+    try {
+      const logChannel = await guild.channels.fetch(transcriptChannelId).catch(() => null);
+      if (logChannel?.isTextBased?.()) {
+        await logChannel.send({
+          content: `${summary}\n> **Opener:** <@${ticket.openerId}>`,
+          files: [file],
+        });
+      }
+    } catch {
+      // ignore log failures
+    }
+  }
 }
