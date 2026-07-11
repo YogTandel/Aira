@@ -71,6 +71,13 @@ export const botPresence = sqliteTable('bot_presence', {
   activityType: text('activity_type'),
   activityText: text('activity_text'),
   customStatus: text('custom_status'),
+  /** Rotating custom status templates (supports {servers}, {users}, {prefix}) */
+  statusMessages: textArray()('status_messages'),
+  statusRotateEnabled: integer('status_rotate_enabled', { mode: 'boolean' })
+    .default(true)
+    .notNull(),
+  statusRotateMs: integer('status_rotate_ms').default(20_000).notNull(),
+  statusIndex: integer('status_index').default(0).notNull(),
   createdAt: text('created_at')
     .default(sql`(CURRENT_TIMESTAMP)`)
     .notNull(),

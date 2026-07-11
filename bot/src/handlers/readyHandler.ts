@@ -7,7 +7,7 @@ import { connectWS } from '@/services/ws';
 import { showBanner } from '@/utils/banner';
 import { guildPrefixes } from '@/db/schema';
 import { sendStartupLog } from '@/utils/webhookLogger';
-import { applyStoredPresence } from '@/commands/customize/utils/presenceSettings';
+import { startStatusRotator } from '@/commands/customize/utils/statusRotator';
 import { countDiscordAutomodRules } from '@/commands/automod/utils/automodRuleDefs';
 import { ensureMusicRecovery } from '@/music/recovery';
 import { cleanupStaleTempVoiceSessions } from '@/tempvoice/lifecycle';
@@ -97,13 +97,13 @@ export async function handleReady(client: Client<true>) {
     .catch(() => {});
 
   connectWS(client);
-  await applyStoredPresence(client).catch((err) => {
-    logger.error('[Presence] Failed to apply on ready', err);
+  await startStatusRotator(client).catch((err) => {
+    logger.error('[Presence] Failed to start status rotator', err);
   });
   // Discord sometimes drops the first presence packet — re-apply shortly after
   setTimeout(() => {
-    void applyStoredPresence(client).catch((err) => {
-      logger.error('[Presence] Failed to re-apply presence', err);
+    void startStatusRotator(client).catch((err) => {
+      logger.error('[Presence] Failed to re-start status rotator', err);
     });
   }, 5_000);
   startSocialNotifyPoller(client);

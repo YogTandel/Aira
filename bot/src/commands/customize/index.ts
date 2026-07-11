@@ -40,14 +40,7 @@ export const data = new SlashCommandBuilder()
   .addSubcommand((sub) =>
     sub
       .setName('status')
-      .setDescription('Set the bot status text (developers only)')
-      .addStringOption((opt) =>
-        opt
-          .setName('text')
-          .setDescription('Status text to show under the bot name')
-          .setRequired(true)
-          .setMaxLength(128),
-      ),
+      .setDescription('Manage rotating bot status messages (developers only)'),
   )
   .addSubcommand((sub) =>
     sub

@@ -235,6 +235,26 @@ const COLUMN_MIGRATIONS: ColumnMigration[] = [
     column: 'avatar_url',
     sql: `ALTER TABLE social_notify_subscriptions ADD COLUMN avatar_url TEXT`,
   },
+  {
+    table: 'bot_presence',
+    column: 'status_messages',
+    sql: `ALTER TABLE bot_presence ADD COLUMN status_messages TEXT`,
+  },
+  {
+    table: 'bot_presence',
+    column: 'status_rotate_enabled',
+    sql: `ALTER TABLE bot_presence ADD COLUMN status_rotate_enabled INTEGER NOT NULL DEFAULT 1`,
+  },
+  {
+    table: 'bot_presence',
+    column: 'status_rotate_ms',
+    sql: `ALTER TABLE bot_presence ADD COLUMN status_rotate_ms INTEGER NOT NULL DEFAULT 20000`,
+  },
+  {
+    table: 'bot_presence',
+    column: 'status_index',
+    sql: `ALTER TABLE bot_presence ADD COLUMN status_index INTEGER NOT NULL DEFAULT 0`,
+  },
 ];
 
 function rowColumnName(row: Record<string, unknown>): string | null {
