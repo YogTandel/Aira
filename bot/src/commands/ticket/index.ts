@@ -8,6 +8,7 @@ import * as deletePanelCmd from '@/commands/ticket/commands/deletePanel';
 import * as help from '@/commands/ticket/commands/help';
 import * as leaderboard from '@/commands/ticket/commands/leaderboard';
 import * as naming from '@/commands/ticket/commands/naming';
+import * as panel from '@/commands/ticket/commands/panel';
 import * as remove from '@/commands/ticket/commands/remove';
 import * as rename from '@/commands/ticket/commands/rename';
 import * as settings from '@/commands/ticket/commands/settings';
@@ -27,6 +28,11 @@ export const data = new SlashCommandBuilder()
     sub.setName('help').setDescription('Show ticket system help and available commands'),
   )
   .addSubcommand((sub) => sub.setName('setup').setDescription('Start panel setup workflow'))
+  .addSubcommand((sub) =>
+    sub
+      .setName('panel')
+      .setDescription('Send or resend the ticket panel (embed + dropdown/buttons)'),
+  )
   .addSubcommand((sub) => sub.setName('settings').setDescription('Manage existing panels'))
   .addSubcommand((sub) =>
     sub.setName('delete-panel').setDescription('Delete a ticket panel from this server'),
@@ -83,6 +89,7 @@ export const data = new SlashCommandBuilder()
 const HANDLERS: Record<string, (interaction: any) => Promise<unknown>> = {
   help: help.execute,
   setup: setup.execute,
+  panel: panel.execute,
   settings: settings.execute,
   'delete-panel': deletePanelCmd.execute,
   add: add.execute,

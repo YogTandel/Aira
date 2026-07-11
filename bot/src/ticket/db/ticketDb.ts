@@ -49,6 +49,20 @@ export async function getPanelById(guildId: string, panelId: string) {
   return rows[0] ?? null;
 }
 
+export async function updatePanelMessage(
+  guildId: string,
+  panelId: string,
+  patch: { channelId?: string; messageId?: string },
+) {
+  await db
+    .update(ticketPanels)
+    .set({
+      ...(patch.channelId !== undefined ? { channelId: patch.channelId } : {}),
+      ...(patch.messageId !== undefined ? { messageId: patch.messageId } : {}),
+    })
+    .where(and(eq(ticketPanels.guildId, guildId), eq(ticketPanels.id, panelId)));
+}
+
 export async function deletePanel(guildId: string, panelId: string) {
   await db.delete(ticketPanelItems).where(eq(ticketPanelItems.panelId, panelId));
   await db

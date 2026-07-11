@@ -300,18 +300,15 @@ export async function handleTicketButton(interaction: any): Promise<boolean> {
 
     let panelMsg;
     try {
-      panelMsg = await channel.send({
-        components: [
-          buildPublicPanelMessage(
-            session.panelType,
-            session.items,
-            title,
-            description,
-            panelImageUrl,
-          ),
-        ],
-        flags: MessageFlags.IsComponentsV2,
-      });
+      const payload = buildPublicPanelMessage(
+        session.panelType,
+        session.items,
+        title,
+        description,
+        panelImageUrl,
+        `${interaction.guild.name} Tickets`,
+      );
+      panelMsg = await channel.send(payload);
     } catch (err: any) {
       await interaction.followUp(
         buildSimpleReply(
@@ -405,6 +402,11 @@ export async function handleTicketRoleSelect(interaction: any): Promise<boolean>
 }
 
 export async function handleTicketSelect(interaction: any): Promise<boolean> {
+  if (interaction.customId?.startsWith('ticket:resend_panel_select:')) {
+    const { handleResendPanelSelect } = await import('@/commands/ticket/commands/panel');
+    return handleResendPanelSelect(interaction);
+  }
+
   if (interaction.customId?.startsWith('ticket:select_delete_panel:')) {
     if (!(await guard(interaction))) return true;
 

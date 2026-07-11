@@ -20,6 +20,7 @@ export function buildTicketHelpUI(prefix: string, avatar: string) {
             [
               `**Setup & management**`,
               `> \`${p}ticket setup\` — Create a ticket panel`,
+              `> \`${p}ticket panel\` — Send / resend panel`,
               `> \`${p}ticket settings\` — Manage existing panels`,
               `> \`${p}ticket delete-panel\` — Remove a ticket panel`,
               `> \`${p}ticket naming\` — Configure channel naming`,
