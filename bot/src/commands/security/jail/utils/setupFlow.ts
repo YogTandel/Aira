@@ -58,7 +58,19 @@ export async function handleJailSetupFlow(interaction: any, i: any) {
     role = await guild.roles.create({
       name: 'Quarantine',
       reason: 'Jail system setup',
+      permissions: [],
     });
+  }
+
+  // Quarantine must sit below the bot or role adds fail with 50013 (Admin does not help).
+  try {
+    const me = guild.members.me ?? (await guild.members.fetchMe());
+    const targetPos = Math.max(1, me.roles.highest.position - 1);
+    if (role.position !== targetPos) {
+      await role.setPosition(targetPos, { reason: 'Place Quarantine under bot for jail' });
+    }
+  } catch (err) {
+    logger.warn('[Jail setup] Could not reposition Quarantine role:', err);
   }
 
   await delay(1000);

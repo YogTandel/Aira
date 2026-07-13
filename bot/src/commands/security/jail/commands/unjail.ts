@@ -5,6 +5,7 @@ import { buildErrorReply } from '@/commands/automod/ui/ErrorUI';
 import { sendJailLog } from '@/commands/security/jail/utils/sendJailLog';
 
 import { getJailSetup } from '@/commands/security/jail/utils/getJailSetup';
+import { canBotManageRole } from '@/commands/security/jail/utils/performJail';
 import { buildNotJailedUI } from '@/commands/security/jail/ui/remove/NotJailedUI';
 import { buildJailNotSetupUI } from '@/commands/security/jail/ui/remove/NotSetupUI';
 import { buildJailRemoveSuccessUI } from '@/commands/security/jail/ui/remove/SuccessUI';
@@ -21,18 +22,14 @@ import { jailedUsers, jailLogs } from '@/db/schema';
  */
 async function restoreRoles(member: any, guild: any, setup: any, previousRoles: string[]) {
   try {
-    const botHighest = guild.members.me.roles.highest.position;
+    const me = guild.members.me ?? (await guild.members.fetchMe());
 
     const validRoles = previousRoles.filter((roleId: string) => {
       const role = guild.roles.cache.get(roleId);
-
       if (!role) return false;
-      if (role.id === guild.id) return false;
       if (role.id === setup.role.id) return false;
-      if (role.position >= botHighest) return false;
       if (member.roles.cache.has(role.id)) return false;
-
-      return true;
+      return canBotManageRole(role, me);
     });
 
     if (validRoles.length > 0) {

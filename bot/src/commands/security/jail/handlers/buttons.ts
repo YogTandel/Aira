@@ -3,7 +3,7 @@ import { MessageFlags } from 'discord.js';
 import { logger } from '@/utils/logger';
 import { buildErrorReply, buildErrorUI } from '@/commands/automod/ui/ErrorUI';
 import { getJailSetup } from '@/commands/security/jail/utils/getJailSetup';
-import { performJail } from '@/commands/security/jail/utils/performJail';
+import { performJail, JailActionError } from '@/commands/security/jail/utils/performJail';
 import {
   clearPendingJail,
   getPendingJail,
@@ -141,14 +141,16 @@ export async function handleJailButton(interaction: any) {
     });
   } catch (err) {
     logger.error('Jail failed:', err);
+    const detail =
+      err instanceof JailActionError
+        ? err.message
+        : (err as any)?.code === 50013
+          ? 'Missing permission to edit that member. Move my role above theirs and put **Quarantine** under my highest role. Admin alone is not enough for role hierarchy.'
+          : 'Could not jail that user. Check I have Manage Roles and Quarantine is below my highest role.';
+
     await interaction
       .editReply({
-        components: [
-          buildErrorUI(
-            'Jail Failed',
-            'Could not jail that user. Check my role is above theirs and I can Manage Roles.',
-          ),
-        ],
+        components: [buildErrorUI('Jail Failed', detail)],
         flags: MessageFlags.IsComponentsV2,
       })
       .catch(() => null);
