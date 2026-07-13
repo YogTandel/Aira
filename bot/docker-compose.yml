@@ -100,6 +100,7 @@ services:
     environment:
       PORT: '8787'
       AIRA_BOT_WEBHOOK_URL: http://aira-manager:${BOT_WEBHOOK_PORT:-3920}/social/stream-events
+      # OAuth vars come from env_file (.env). Do not set empty overrides here.
     ports:
       - '${WEBHOOK_PORT:-8787}:8787'
     networks:

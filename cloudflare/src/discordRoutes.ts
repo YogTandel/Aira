@@ -18,6 +18,7 @@ import {
   isGuildCategory,
   json,
   readDiscordEnv,
+  discordEnvSummary,
   signSession,
   verifySession,
   type DiscordEnv,
@@ -55,6 +56,7 @@ function decodeState(state: string | null): { o: string } | null {
 
 export function registerDiscordDashboardRoutes(app: Elysia<any>, _webhookEnv: WebhookEnv) {
   const env = readDiscordEnv();
+  console.log('[aira-webhooks] Discord OAuth config:', JSON.stringify(discordEnvSummary(env)));
 
   const preflight = ({ request }: { request: Request }) =>
     new Response(null, { status: 204, headers: corsHeaders(env, request) });
@@ -67,12 +69,14 @@ export function registerDiscordDashboardRoutes(app: Elysia<any>, _webhookEnv: We
     .options('/api/guilds/:guildId/channels', preflight)
     .options('/api/logout', preflight)
     .get('/auth/discord', ({ request }) => {
+      console.log('[aira-webhooks] GET /auth/discord');
       try {
         const returnOrigin = dashboardReturnBase(env, request);
         const state = encodeState(returnOrigin);
         const url = buildAuthorizeUrl(env, state);
         return Response.redirect(url, 302);
       } catch (err) {
+        console.error('[aira-webhooks] /auth/discord failed:', (err as Error).message);
         return json(env, request, { error: (err as Error).message }, 500);
       }
     })
@@ -81,6 +85,9 @@ export function registerDiscordDashboardRoutes(app: Elysia<any>, _webhookEnv: We
       const code = url.searchParams.get('code');
       const stateRaw = url.searchParams.get('state');
       const oauthErr = url.searchParams.get('error');
+      console.log(
+        `[aira-webhooks] GET /auth/callback code=${code ? 'yes' : 'no'} oauthErr=${oauthErr || 'none'}`,
+      );
       const decoded = decodeState(stateRaw);
       const allowed = (env.DASHBOARD_ORIGINS || '')
         .split(',')
@@ -108,11 +115,13 @@ export function registerDiscordDashboardRoutes(app: Elysia<any>, _webhookEnv: We
           globalName: user.global_name,
           avatar: user.avatar,
         });
+        console.log(`[aira-webhooks] OAuth ok user=${user.id}`);
         return Response.redirect(
           `${returnOrigin}/dashboard/auth/callback#token=${encodeURIComponent(session)}`,
           302,
         );
       } catch (e) {
+        console.error('[aira-webhooks] OAuth token exchange failed:', (e as Error).message);
         return Response.redirect(
           `${returnOrigin}/dashboard?error=${encodeURIComponent((e as Error).message)}`,
           302,

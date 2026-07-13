@@ -12,22 +12,50 @@ export type DiscordEnv = {
   SESSION_SECRET?: string;
 };
 
+/** Strip quotes / CR that break Discord's client_secret check. */
+function cleanEnv(value?: string | null) {
+  if (!value) return undefined;
+  let s = value.trim().replace(/^\uFEFF/, '');
+  if (
+    (s.startsWith('"') && s.endsWith('"')) ||
+    (s.startsWith("'") && s.endsWith("'"))
+  ) {
+    s = s.slice(1, -1).trim();
+  }
+  return s || undefined;
+}
+
 export function readDiscordEnv(): DiscordEnv {
   return {
+    // Prefer DISCORD_CLIENT_ID so OAuth can target a dedicated app if needed.
     DISCORD_CLIENT_ID:
-      process.env.DISCORD_CLIENT_ID?.trim() || process.env.CLIENT_ID?.trim() || undefined,
+      cleanEnv(process.env.DISCORD_CLIENT_ID) || cleanEnv(process.env.CLIENT_ID),
     DISCORD_CLIENT_SECRET:
-      process.env.DISCORD_CLIENT_SECRET?.trim() || process.env.CLIENT_SECRET?.trim() || undefined,
+      cleanEnv(process.env.DISCORD_CLIENT_SECRET) || cleanEnv(process.env.CLIENT_SECRET),
     DISCORD_BOT_TOKEN:
-      process.env.DISCORD_BOT_TOKEN?.trim() || process.env.TOKEN?.trim() || undefined,
-    DISCORD_REDIRECT_URI: process.env.DISCORD_REDIRECT_URI?.trim() || undefined,
+      cleanEnv(process.env.DISCORD_BOT_TOKEN) || cleanEnv(process.env.TOKEN),
+    DISCORD_REDIRECT_URI: cleanEnv(process.env.DISCORD_REDIRECT_URI),
     DASHBOARD_ORIGINS:
-      process.env.DASHBOARD_ORIGINS?.trim() ||
+      cleanEnv(process.env.DASHBOARD_ORIGINS) ||
       'https://airahq.vercel.app,http://localhost:5173',
     SESSION_SECRET:
-      process.env.SESSION_SECRET?.trim() ||
-      process.env.SPOTIFY_OAUTH_STATE_SECRET?.trim() ||
-      undefined,
+      cleanEnv(process.env.SESSION_SECRET) ||
+      cleanEnv(process.env.SPOTIFY_OAUTH_STATE_SECRET),
+  };
+}
+
+/** Safe startup summary (never prints the secret). */
+export function discordEnvSummary(env: DiscordEnv) {
+  const secret = env.DISCORD_CLIENT_SECRET;
+  return {
+    clientId: env.DISCORD_CLIENT_ID || '(missing)',
+    clientSecret: secret
+      ? `set (len=${secret.length})`
+      : '(missing)',
+    redirectUri: env.DISCORD_REDIRECT_URI || '(missing)',
+    sessionSecret: env.SESSION_SECRET ? 'set' : '(missing)',
+    botToken: env.DISCORD_BOT_TOKEN ? 'set' : '(missing)',
+    dashboardOrigins: env.DASHBOARD_ORIGINS || '(default)',
   };
 }
 
@@ -164,18 +192,27 @@ export async function exchangeCode(
   if (!env.DISCORD_CLIENT_ID || !env.DISCORD_CLIENT_SECRET || !env.DISCORD_REDIRECT_URI) {
     throw new Error('Discord OAuth env incomplete');
   }
+
+  const basic = Buffer.from(
+    `${env.DISCORD_CLIENT_ID}:${env.DISCORD_CLIENT_SECRET}`,
+    'utf8',
+  ).toString('base64');
+
   const body = new URLSearchParams({
-    client_id: env.DISCORD_CLIENT_ID,
-    client_secret: env.DISCORD_CLIENT_SECRET,
     grant_type: 'authorization_code',
     code,
     redirect_uri: env.DISCORD_REDIRECT_URI,
   });
+
   const res = await fetch('https://discord.com/api/v10/oauth2/token', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    headers: {
+      'Content-Type': 'application/x-www-form-urlencoded',
+      Authorization: `Basic ${basic}`,
+    },
     body,
   });
+
   if (!res.ok) {
     const text = await res.text();
     let hint = text.slice(0, 200);
@@ -183,9 +220,11 @@ export async function exchangeCode(
       const parsed = JSON.parse(text) as { error?: string };
       if (parsed.error === 'invalid_client') {
         hint =
-          'invalid_client — check DISCORD_CLIENT_SECRET matches CLIENT_ID in the Discord Developer Portal (same app), then restart aira-webhooks';
+          `invalid_client — client_id=${env.DISCORD_CLIENT_ID} secret_len=${env.DISCORD_CLIENT_SECRET.length}. ` +
+          'Secret must belong to THAT same application in the Discord Developer Portal.';
       } else if (parsed.error === 'invalid_grant') {
-        hint = 'invalid_grant — code expired or DISCORD_REDIRECT_URI does not exactly match the portal redirect';
+        hint =
+          'invalid_grant — code expired/reused, or DISCORD_REDIRECT_URI does not exactly match the portal redirect';
       }
     } catch {
       // keep raw snippet
