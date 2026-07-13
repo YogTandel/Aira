@@ -21,7 +21,7 @@ fi
 
 mkdir -p dozzle/data
 
-docker run --rm amir20/dozzle:v10.6.8 generate "$USERNAME" --password "$PASSWORD" --name "Admin" \
+docker run --rm amir20/dozzle:v10.6.9 generate "$USERNAME" --password "$PASSWORD" --name "Admin" \
   > dozzle/data/users.yml
 
 echo "Dozzle login ready: user=$USERNAME (dozzle/data/users.yml)"

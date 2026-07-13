@@ -211,7 +211,7 @@ services:
     mem_limit: 384m
 
   dozzle:
-    image: amir20/dozzle:v10.6.8
+    image: amir20/dozzle:v10.6.9
     container_name: aira-dozzle
     restart: unless-stopped
     volumes:
