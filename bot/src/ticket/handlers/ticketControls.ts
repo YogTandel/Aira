@@ -67,7 +67,7 @@ export async function handleTicketControlButton(interaction: any): Promise<boole
 
     await interaction.deferReply();
 
-    const file = await buildChannelTranscript(channel, {
+    const { file, buffer } = await buildChannelTranscript(channel, {
       openerId: ticket.openerId,
       categoryName: ticket.categoryName,
       openedAt: ticket.openedAt,
@@ -98,6 +98,7 @@ export async function handleTicketControlButton(interaction: any): Promise<boole
         panelId: ticket.panelId,
       },
       file,
+      htmlBuffer: buffer,
       closedById: interaction.user.id,
       transcriptChannelId,
     });

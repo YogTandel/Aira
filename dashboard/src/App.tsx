@@ -6,11 +6,13 @@ import { FeaturesPage } from '@/pages/Features';
 import { CommandsPage } from '@/pages/Commands';
 import { PrivacyPage } from '@/pages/Privacy';
 import { TermsPage } from '@/pages/Terms';
+import { TranscriptPage } from '@/pages/Transcript';
 
 function App() {
   return (
     <BrowserRouter>
       <Routes>
+        <Route path="transcripts/:transcriptId" element={<TranscriptPage />} />
         <Route element={<SiteLayout />}>
           <Route index element={<HomePage />} />
           <Route path="features" element={<FeaturesPage />} />

@@ -1,3 +1,5 @@
+import { ChannelType } from 'discord.js';
+
 import { canAccessTicketResolved } from '@/ticket/access';
 import { requireOpenTicket } from '@/commands/ticket/utils/requireTicket';
 import { buildSimpleReply } from '@/ui/SimpleUI';
@@ -11,6 +13,31 @@ function targetLabel(target: any, isRole: boolean) {
   return isRole ? `<@&${target.id}>` : `<@${target.id}>`;
 }
 
+function isThreadChannel(channel: any): boolean {
+  if (typeof channel?.isThread === 'function') return channel.isThread();
+  return (
+    channel?.type === ChannelType.PublicThread ||
+    channel?.type === ChannelType.PrivateThread ||
+    channel?.type === ChannelType.AnnouncementThread
+  );
+}
+
+async function resolveGuildChannel(interaction: any) {
+  let channel = interaction.channel;
+  if (!channel?.id) return null;
+
+  const needsFetch =
+    !isThreadChannel(channel) && typeof channel.permissionOverwrites?.delete !== 'function';
+
+  if (needsFetch && interaction.guild) {
+    channel =
+      interaction.guild.channels.cache.get(channel.id) ??
+      (await interaction.guild.channels.fetch(channel.id).catch(() => null));
+  }
+
+  return channel;
+}
+
 export async function execute(interaction: any) {
   const ticket = await requireOpenTicket(interaction);
   if (!ticket) return;
@@ -21,7 +48,7 @@ export async function execute(interaction: any) {
     );
   }
 
-  const channel = interaction.channel;
+  const channel = await resolveGuildChannel(interaction);
   if (!channel) {
     return interaction.reply(
       buildSimpleReply(`${icons.cross} This command only works in a ticket channel.`, true),
@@ -40,7 +67,7 @@ export async function execute(interaction: any) {
   const label = targetLabel(target, isRole);
 
   try {
-    if (channel.isThread?.()) {
+    if (isThreadChannel(channel)) {
       if (isRole) {
         return interaction.reply(
           buildSimpleReply(
@@ -50,15 +77,27 @@ export async function execute(interaction: any) {
         );
       }
 
-      await channel.members.remove(target.id);
-    } else {
-      if (!channel.permissionOverwrites?.delete) {
+      if (typeof channel.members?.remove !== 'function') {
         return interaction.reply(
-          buildSimpleReply(`${icons.cross} This channel doesn’t support permission overwrites.`, true),
+          buildSimpleReply(`${icons.cross} Couldn’t access this thread to remove members.`, true),
         );
       }
 
-      await channel.permissionOverwrites.delete(target.id, `Ticket remove by ${interaction.user.tag}`);
+      await channel.members.remove(target.id);
+    } else {
+      if (typeof channel.permissionOverwrites?.delete !== 'function') {
+        return interaction.reply(
+          buildSimpleReply(
+            `${icons.cross} This channel doesn’t support permission overwrites.`,
+            true,
+          ),
+        );
+      }
+
+      await channel.permissionOverwrites.delete(
+        target.id,
+        `Ticket remove by ${interaction.user.tag}`,
+      );
     }
   } catch (err: any) {
     const msg = err?.message ?? 'Unknown error';

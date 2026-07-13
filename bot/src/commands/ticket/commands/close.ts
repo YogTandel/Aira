@@ -22,7 +22,7 @@ export async function execute(interaction: any) {
   await interaction.deferReply();
 
   const channel = interaction.channel;
-  const file = await buildChannelTranscript(channel, {
+  const { file, buffer } = await buildChannelTranscript(channel, {
     openerId: ticket.openerId,
     categoryName: ticket.categoryName,
     openedAt: ticket.openedAt,
@@ -53,6 +53,7 @@ export async function execute(interaction: any) {
       panelId: ticket.panelId,
     },
     file,
+    htmlBuffer: buffer,
     closedById: interaction.user.id,
     transcriptChannelId,
   });

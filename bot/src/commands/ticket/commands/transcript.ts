@@ -1,10 +1,18 @@
+import { MessageFlags } from 'discord.js';
+
 import { canAccessTicket } from '@/ticket/access';
 import { getPanelById } from '@/ticket/db/ticketDb';
 import { buildChannelTranscript, countChannelMessages } from '@/ticket/transcript';
-import { buildTranscriptMessagePayload, cloneAttachment } from '@/ticket/ui/TranscriptUI';
+import {
+  buildTranscriptMessagePayload,
+  cloneAttachment,
+  transcriptShortId,
+} from '@/ticket/ui/TranscriptUI';
 import { requireTicketChannel } from '@/commands/ticket/utils/requireTicket';
 import { buildSimpleReply } from '@/ui/SimpleUI';
+import { uploadTranscriptHtml } from '@/utils/uploader';
 import { icons } from '@/utils/icons';
+import { logger } from '@/utils/logger';
 
 export async function execute(interaction: any) {
   const ticket = await requireTicketChannel(interaction, true);
@@ -19,9 +27,9 @@ export async function execute(interaction: any) {
     );
   }
 
-  await interaction.deferReply({ ephemeral: !isStaff });
+  await interaction.deferReply(isStaff ? {} : { flags: MessageFlags.Ephemeral });
 
-  const [file, messageCount] = await Promise.all([
+  const [built, messageCount] = await Promise.all([
     buildChannelTranscript(interaction.channel, {
       openerId: ticket.openerId,
       categoryName: ticket.categoryName,
@@ -29,6 +37,15 @@ export async function execute(interaction: any) {
     }),
     countChannelMessages(interaction.channel),
   ]);
+
+  const { file, buffer } = built;
+
+  void uploadTranscriptHtml(
+    buffer,
+    `${interaction.guild.id}-${transcriptShortId(ticket.id)}`,
+  ).catch((err) => {
+    logger.warn(`[Ticket] Transcript upload failed: ${(err as Error).message ?? err}`);
+  });
 
   let openerTag = ticket.openerId;
   try {

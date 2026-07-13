@@ -7,4 +7,7 @@ export const SITE = {
   discordInvite: 'https://discord.gg/DgVYYukE83',
   supportEmail: 'support@aira.bot',
   lastUpdated: 'July 4, 2026',
+  /** Public Cloudinary cloud name used for ticket transcript HTML. */
+  cloudinaryCloudName:
+    (import.meta.env.VITE_CLOUDINARY_CLOUD_NAME as string | undefined)?.trim() || '',
 } as const;

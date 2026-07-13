@@ -6,7 +6,10 @@ import {
   buildTicketRatingSelectPayload,
   buildTranscriptMessagePayload,
   cloneAttachment,
+  transcriptShortId,
 } from '@/ticket/ui/TranscriptUI';
+import { uploadTranscriptHtml } from '@/utils/uploader';
+import { logger } from '@/utils/logger';
 
 export type TranscriptMeta = {
   id: string;
@@ -16,6 +19,12 @@ export type TranscriptMeta = {
   status?: 'open' | 'closed';
 };
 
+export type BuiltTranscript = {
+  file: AttachmentBuilder;
+  buffer: Buffer;
+  filename: string;
+};
+
 /**
  * Build a Discord-looking HTML transcript (discord-html-transcripts /
  * @derockdev/discord-components), as a .html attachment for DMs / logs.
@@ -23,7 +32,7 @@ export type TranscriptMeta = {
 export async function buildChannelTranscript(
   channel: any,
   _ticket: Pick<TranscriptMeta, 'openerId' | 'categoryName' | 'openedAt'>,
-): Promise<AttachmentBuilder> {
+): Promise<BuiltTranscript> {
   const filename = `transcript-${sanitizeFilename(channel.name || channel.id)}.html`;
 
   const buffer = await createTranscript(channel, {
@@ -36,7 +45,11 @@ export async function buildChannelTranscript(
     footerText: 'Exported {number} message{s}',
   });
 
-  return new AttachmentBuilder(buffer, { name: filename });
+  return {
+    file: new AttachmentBuilder(buffer, { name: filename }),
+    buffer,
+    filename,
+  };
 }
 
 function sanitizeFilename(name: string) {
@@ -122,6 +135,24 @@ async function dmTicketParticipant(
   }
 }
 
+async function persistTranscriptForWebsite(
+  guildId: string,
+  ticketId: string,
+  buffer: Buffer,
+) {
+  const key = `${guildId}-${transcriptShortId(ticketId)}`;
+  try {
+    const url = await uploadTranscriptHtml(buffer, key);
+    logger.info(`[Ticket] Transcript saved for website: ${key}`);
+    return url;
+  } catch (err) {
+    logger.warn(
+      `[Ticket] Failed to upload transcript ${key}: ${(err as Error).message ?? err}`,
+    );
+    return null;
+  }
+}
+
 /** Send Components V2 transcript card + HTML file to opener DM and optional log channel. */
 export async function deliverTranscript(opts: {
   client: any;
@@ -129,6 +160,8 @@ export async function deliverTranscript(opts: {
   channel: any;
   ticket: TranscriptMeta & { panelId?: string | null };
   file: AttachmentBuilder;
+  /** Raw HTML buffer used to persist the website viewer copy. */
+  htmlBuffer?: Buffer;
   closedById?: string;
   transcriptChannelId?: string | null;
   messageCount?: number;
@@ -142,11 +175,16 @@ export async function deliverTranscript(opts: {
     channel,
     ticket,
     file,
+    htmlBuffer,
     closedById,
     transcriptChannelId,
     extraLines,
     dmClosedUi = Boolean(closedById),
   } = opts;
+
+  if (htmlBuffer) {
+    await persistTranscriptForWebsite(guild.id, ticket.id, htmlBuffer);
+  }
 
   const [openerTag, closedByTag, messageCount, participantIds] = await Promise.all([
     resolveUserTag(client, ticket.openerId),
