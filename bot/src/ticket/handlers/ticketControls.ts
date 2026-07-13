@@ -125,6 +125,11 @@ export async function handleTicketControlButton(interaction: any): Promise<boole
 
     await channel.send(buildClosedTicketControls(channelId));
 
+    // Reply before archive — Discord rejects interaction callbacks on archived threads (50083).
+    await interaction.editReply(
+      buildSimpleReply(`${icons.tick} Ticket closed. Transcript card sent to the opener’s DMs.`),
+    );
+
     // Lock / archive after posting delete controls (archived threads can't receive messages)
     if (channel.isThread?.()) {
       await channel.setLocked(true).catch(() => null);
@@ -138,9 +143,6 @@ export async function handleTicketControlButton(interaction: any): Promise<boole
       }
     }
 
-    await interaction.editReply(
-      buildSimpleReply(`${icons.tick} Ticket closed. Transcript card sent to the opener’s DMs.`),
-    );
     return true;
   }
 

@@ -39,6 +39,9 @@ bot/lavalink/Lavalink.jar
 bot/lavalink/plugins/
 bot/lavalink/logs/
 
+# Ticket transcripts (bind-mounted from ./data/transcripts on the VPS)
+data/
+
 Myriot.txt
 Automod.md
 .fallow

@@ -81,7 +81,8 @@ services:
       BOT_WEBHOOK_PORT: '${BOT_WEBHOOK_PORT:-3920}'
       TRANSCRIPT_DIR: /data/transcripts
     volumes:
-      - transcript-data:/data/transcripts
+      # Host path: /opt/aira/bot/data/transcripts (easy to back up with the bot folder)
+      - ./data/transcripts:/data/transcripts
     networks:
       - aira
     mem_limit: 1024m
@@ -233,4 +234,3 @@ networks:
 
 volumes:
   redis-data:
-  transcript-data:
