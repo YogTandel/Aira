@@ -7,14 +7,14 @@ export function formatTrackPlaybackError(title: string | undefined, rawMessage: 
   if (msg.includes('requires login') || msg.includes('sign in') || msg.includes('not a bot')) {
     return (
       `${icons.cross} **${track}** was blocked by YouTube (login or age-restriction). Skipping to next…\n` +
-      `> Try another song name (Spotify search), a **Spotify link**, or set Lavalink \`poToken\`.`
+      `> Try a **Spotify link** or another song. VPS IPs are often blocked — OAuth alone may not be enough.`
     );
   }
 
   if (msg.includes('all clients failed')) {
     return (
       `${icons.cross} **${track}** could not load from YouTube. Skipping to next…\n` +
-      `> Try a **Spotify link** or a different search. Audio still needs YouTube behind the scenes.`
+      `> Try a **Spotify link** or a different search. Playback still goes through YouTube on this host.`
     );
   }
 
