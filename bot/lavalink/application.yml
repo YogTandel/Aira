@@ -100,21 +100,24 @@ plugins:
     allowSearch: true
     allowDirectVideoIds: true
     allowDirectPlaylistIds: true
-    # Only TV uses OAuth (see youtube-source client table). Put it first or age/login errors dominate.
+    # TV = only OAuth client, but often returns broken AAC streams ("Expected decoding to halt, got: 5").
+    # Prefer WEB* / ANDROID_VR first when poToken is set; keep TV as age-gate fallback.
     clients:
-      - TV
-      - TVHTML5_SIMPLY
-      - ANDROID_VR
       - WEBEMBEDDED
+      - ANDROID_VR
       - MWEB
       - WEB
-      - MUSIC
       - IOS
+      - ANDROID_MUSIC
+      - MUSIC
+      - TV
     oauth:
       enabled: true
-      # Resolves from aira-lavalink container env (docker-compose YOUTUBE_OAUTH_REFRESH_TOKEN)
       refreshToken: ${YOUTUBE_OAUTH_REFRESH_TOKEN:}
-      # Leave skipInitialization unset — only set true if you inject the token later via POST /youtube
+    # WEB/WEBEMBEDDED bot-check bypass (generate with youtube-trusted-session-generator)
+    pot:
+      token: ${YOUTUBE_PO_TOKEN:}
+      visitorData: ${YOUTUBE_VISITOR_DATA:}
     remoteCipher:
       url: https://cipher.kikkia.dev/
       userAgent: aira-lavalink

@@ -15,7 +15,7 @@ const URL_PREFIX = /^https?:\/\//i;
 const BARE_LINK =
   /^(www\.)?(youtube\.com|youtu\.be|music\.youtube\.com|open\.spotify\.com|spotify\.link|soundcloud\.com|on\.soundcloud\.com|deezer\.com|music\.apple\.com|twitch\.tv|vimeo\.com|bandcamp\.com)\//i;
 
-const TEXT_SEARCH_FALLBACK: SearchPlatform = 'ytmsearch';
+const TEXT_SEARCH_PLATFORMS: SearchPlatform[] = ['spsearch', 'ytmsearch', 'ytsearch'];
 
 type SearchPlatform = 'spsearch' | 'ytmsearch' | 'ytsearch' | 'scsearch';
 
@@ -300,7 +300,51 @@ function isPlainTextQuery(query: string) {
   return query.length > 0 && !URL_PREFIX.test(query) && !SPOTIFY_URI.test(query);
 }
 
+/** Spotify first for song-name searches, then YouTube — same for /play and prefix play. */
+function orderedTextSearchPlatforms(): SearchPlatform[] {
+  const rest = TEXT_SEARCH_PLATFORMS.filter((p) => p !== 'spsearch');
+  if (LAVALINK_DEFAULT_SEARCH === 'spsearch') return TEXT_SEARCH_PLATFORMS;
+  if (LAVALINK_DEFAULT_SEARCH === 'scsearch') {
+    return ['spsearch', 'scsearch', ...rest];
+  }
+  // Put configured YT platform right after Spotify
+  const withoutPreferred = rest.filter((p) => p !== LAVALINK_DEFAULT_SEARCH);
+  return ['spsearch', LAVALINK_DEFAULT_SEARCH, ...withoutPreferred];
+}
+
+async function resolvePlainTextQuery(riffy: any, query: string, requester: any) {
+  let last: any = null;
+  const platforms = orderedTextSearchPlatforms();
+
+  for (const platform of platforms) {
+    try {
+      const resolved = (await riffy.resolve({
+        query,
+        source: platform,
+        requester,
+      })) as any;
+
+      last = resolved;
+      if (isResolvableLoadType(resolved.loadType) && resolved.tracks?.length) {
+        if (platform !== platforms[0]) {
+          logger.info(`[Music] Text "${query}" via ${platform}`);
+        }
+        return resolved;
+      }
+    } catch (err: any) {
+      logger.warn(`[Music] ${platform} failed for "${query}": ${err?.message ?? err}`);
+    }
+  }
+
+  return last;
+}
+
 async function resolveQuery(riffy: any, query: string, requester: any) {
+  if (isPlainTextQuery(query) && !isYouTubeUrl(query) && !isSpotifyUrl(query)) {
+    const textResolve = await resolvePlainTextQuery(riffy, query, requester);
+    if (textResolve) return textResolve;
+  }
+
   const identifier = canonicalMusicUrl(query);
   const primary = await riffy.resolve({ query: identifier, requester });
 
@@ -328,24 +372,6 @@ async function resolveQuery(riffy: any, query: string, requester: any) {
         }
       }
     }
-  }
-
-  if (!isPlainTextQuery(query) || isYouTubeUrl(query)) {
-    return primary;
-  }
-
-  if (LAVALINK_DEFAULT_SEARCH === TEXT_SEARCH_FALLBACK) {
-    return primary;
-  }
-
-  const fallback = await riffy.resolve({
-    query,
-    source: TEXT_SEARCH_FALLBACK,
-    requester,
-  });
-
-  if (isResolvableLoadType(fallback.loadType) && fallback.tracks?.length) {
-    return fallback;
   }
 
   return primary;
@@ -503,10 +529,7 @@ export async function searchMusicSuggestions(riffy: any, query: string, requeste
 
   if (normalized.length < 2) return [];
 
-  const platforms: SearchPlatform[] =
-    LAVALINK_DEFAULT_SEARCH === 'spsearch'
-      ? ['spsearch', 'ytmsearch']
-      : [LAVALINK_DEFAULT_SEARCH, 'spsearch'];
+  const platforms: SearchPlatform[] = orderedTextSearchPlatforms();
 
   for (const platform of platforms) {
     try {
