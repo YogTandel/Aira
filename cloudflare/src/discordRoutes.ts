@@ -68,6 +68,15 @@ export function registerDiscordDashboardRoutes(app: Elysia<any>, _webhookEnv: We
     .options('/api/guilds', preflight)
     .options('/api/guilds/:guildId/channels', preflight)
     .options('/api/logout', preflight)
+    .options('/api/logout', preflight)
+    .options('/api/auth/status', preflight)
+    .get('/api/auth/status', ({ request }) => {
+      // Public: confirms which OAuth app the running container is using (no secrets).
+      return json(env, request, {
+        ok: true,
+        ...discordEnvSummary(env),
+      });
+    })
     .get('/auth/discord', ({ request }) => {
       console.log('[aira-webhooks] GET /auth/discord');
       try {

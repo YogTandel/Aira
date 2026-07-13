@@ -26,12 +26,29 @@ function cleanEnv(value?: string | null) {
 }
 
 export function readDiscordEnv(): DiscordEnv {
+  const oauthClientId = cleanEnv(process.env.DISCORD_CLIENT_ID);
+  const botClientId = cleanEnv(process.env.CLIENT_ID);
+  const oauthSecret = cleanEnv(process.env.DISCORD_CLIENT_SECRET);
+
+  // Do NOT fall back to CLIENT_ID for OAuth — prod bot id ≠ dashboard/test OAuth app.
+  if (oauthSecret && !oauthClientId) {
+    console.warn(
+      '[aira-webhooks] DISCORD_CLIENT_SECRET is set but DISCORD_CLIENT_ID is missing. ' +
+        'OAuth will fail with invalid_client if CLIENT_ID is a different Discord application. ' +
+        'Set DISCORD_CLIENT_ID to the same app as the secret (e.g. your test/dashboard app).',
+    );
+  }
+
+  if (oauthClientId && botClientId && oauthClientId !== botClientId) {
+    console.log(
+      `[aira-webhooks] OAuth app ${oauthClientId} is separate from bot CLIENT_ID ${botClientId} (OK)`,
+    );
+  }
+
   return {
-    // Prefer DISCORD_CLIENT_ID so OAuth can target a dedicated app if needed.
-    DISCORD_CLIENT_ID:
-      cleanEnv(process.env.DISCORD_CLIENT_ID) || cleanEnv(process.env.CLIENT_ID),
-    DISCORD_CLIENT_SECRET:
-      cleanEnv(process.env.DISCORD_CLIENT_SECRET) || cleanEnv(process.env.CLIENT_SECRET),
+    DISCORD_CLIENT_ID: oauthClientId || undefined,
+    DISCORD_CLIENT_SECRET: oauthSecret || cleanEnv(process.env.CLIENT_SECRET),
+    // Bot token stays the real VPS bot (for guild/channel checks), not the OAuth app.
     DISCORD_BOT_TOKEN:
       cleanEnv(process.env.DISCORD_BOT_TOKEN) || cleanEnv(process.env.TOKEN),
     DISCORD_REDIRECT_URI: cleanEnv(process.env.DISCORD_REDIRECT_URI),
@@ -47,11 +64,13 @@ export function readDiscordEnv(): DiscordEnv {
 /** Safe startup summary (never prints the secret). */
 export function discordEnvSummary(env: DiscordEnv) {
   const secret = env.DISCORD_CLIENT_SECRET;
+  const botClientId = cleanEnv(process.env.CLIENT_ID);
   return {
-    clientId: env.DISCORD_CLIENT_ID || '(missing)',
-    clientSecret: secret
-      ? `set (len=${secret.length})`
-      : '(missing)',
+    build: 'oauth-v2-separate-app',
+    oauthClientId: env.DISCORD_CLIENT_ID || '(missing — set DISCORD_CLIENT_ID)',
+    botClientId: botClientId || '(missing)',
+    oauthUsesBotClientIdFallback: false,
+    clientSecret: secret ? `set (len=${secret.length})` : '(missing)',
     redirectUri: env.DISCORD_REDIRECT_URI || '(missing)',
     sessionSecret: env.SESSION_SECRET ? 'set' : '(missing)',
     botToken: env.DISCORD_BOT_TOKEN ? 'set' : '(missing)',
@@ -190,7 +209,9 @@ export async function exchangeCode(
   code: string,
 ): Promise<{ access_token: string; token_type: string; scope: string }> {
   if (!env.DISCORD_CLIENT_ID || !env.DISCORD_CLIENT_SECRET || !env.DISCORD_REDIRECT_URI) {
-    throw new Error('Discord OAuth env incomplete');
+    throw new Error(
+      'Discord OAuth incomplete: need DISCORD_CLIENT_ID + DISCORD_CLIENT_SECRET + DISCORD_REDIRECT_URI (same OAuth app)',
+    );
   }
 
   const basic = Buffer.from(
@@ -275,7 +296,9 @@ export async function fetchGuildChannels(
 
 export function buildAuthorizeUrl(env: DiscordEnv, state: string) {
   if (!env.DISCORD_CLIENT_ID || !env.DISCORD_REDIRECT_URI) {
-    throw new Error('Discord OAuth env incomplete');
+    throw new Error(
+      'Discord OAuth incomplete: set DISCORD_CLIENT_ID and DISCORD_REDIRECT_URI (OAuth app, not bot CLIENT_ID)',
+    );
   }
   const url = new URL('https://discord.com/api/oauth2/authorize');
   url.searchParams.set('client_id', env.DISCORD_CLIENT_ID);
