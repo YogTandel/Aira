@@ -89,7 +89,14 @@ export async function handleTicketControlButton(interaction: any): Promise<boole
       client: interaction.client,
       guild: interaction.guild,
       channel,
-      ticket,
+      ticket: {
+        id: ticket.id,
+        openerId: ticket.openerId,
+        categoryName: ticket.categoryName,
+        openedAt: ticket.openedAt,
+        status: 'closed',
+        panelId: ticket.panelId,
+      },
       file,
       closedById: interaction.user.id,
       transcriptChannelId,
@@ -131,7 +138,7 @@ export async function handleTicketControlButton(interaction: any): Promise<boole
     }
 
     await interaction.editReply(
-      buildSimpleReply(`${icons.tick} Ticket closed. HTML transcript sent to the opener’s DMs.`),
+      buildSimpleReply(`${icons.tick} Ticket closed. Transcript card sent to the opener’s DMs.`),
     );
     return true;
   }

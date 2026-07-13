@@ -65,7 +65,7 @@ export const data = new SlashCommandBuilder()
   .addSubcommand((sub) =>
     sub
       .setName('close')
-      .setDescription('Close ticket (in-ticket only) - uploads transcript and sends link'),
+      .setDescription('Close ticket (in-ticket only) — sends transcript card + HTML download'),
   )
   .addSubcommand((sub) =>
     sub

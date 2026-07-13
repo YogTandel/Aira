@@ -44,7 +44,14 @@ export async function execute(interaction: any) {
     client: interaction.client,
     guild: interaction.guild,
     channel,
-    ticket,
+    ticket: {
+      id: ticket.id,
+      openerId: ticket.openerId,
+      categoryName: ticket.categoryName,
+      openedAt: ticket.openedAt,
+      status: 'closed',
+      panelId: ticket.panelId,
+    },
     file,
     closedById: interaction.user.id,
     transcriptChannelId,
@@ -76,6 +83,6 @@ export async function execute(interaction: any) {
   }
 
   return interaction.editReply(
-    buildSimpleReply(`${icons.tick} Ticket closed — HTML transcript sent in DM.`),
+    buildSimpleReply(`${icons.tick} Ticket closed — transcript card sent in DM.`),
   );
 }

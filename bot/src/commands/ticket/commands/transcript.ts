@@ -1,6 +1,7 @@
 import { canAccessTicket } from '@/ticket/access';
 import { getPanelById } from '@/ticket/db/ticketDb';
-import { buildChannelTranscript } from '@/ticket/transcript';
+import { buildChannelTranscript, countChannelMessages } from '@/ticket/transcript';
+import { buildTranscriptMessagePayload, cloneAttachment } from '@/ticket/ui/TranscriptUI';
 import { requireTicketChannel } from '@/commands/ticket/utils/requireTicket';
 import { buildSimpleReply } from '@/ui/SimpleUI';
 import { icons } from '@/utils/icons';
@@ -20,36 +21,57 @@ export async function execute(interaction: any) {
 
   await interaction.deferReply({ ephemeral: !isStaff });
 
-  const file = await buildChannelTranscript(interaction.channel, {
+  const [file, messageCount] = await Promise.all([
+    buildChannelTranscript(interaction.channel, {
+      openerId: ticket.openerId,
+      categoryName: ticket.categoryName,
+      openedAt: ticket.openedAt,
+    }),
+    countChannelMessages(interaction.channel),
+  ]);
+
+  let openerTag = ticket.openerId;
+  try {
+    const opener = await interaction.client.users.fetch(ticket.openerId);
+    openerTag = opener.username ?? opener.globalName ?? ticket.openerId;
+  } catch {
+    // keep id
+  }
+
+  const status = ticket.status === 'closed' ? ('closed' as const) : ('open' as const);
+  const base = {
+    guild: interaction.guild,
+    channel: interaction.channel,
+    ticketId: ticket.id,
     openerId: ticket.openerId,
-    categoryName: ticket.categoryName,
-    openedAt: ticket.openedAt,
-  });
+    openerTag,
+    claimedByTag: null as string | null,
+    status,
+    messageCount,
+  };
 
-  await interaction.editReply({
-    content: `${icons.tick} HTML transcript for **#${interaction.channel.name}** — open the **.html** file in a browser.`,
-    files: [file],
-  });
+  await interaction.editReply(
+    buildTranscriptMessagePayload({
+      ...base,
+      htmlFile: cloneAttachment(file),
+      extraLines: [`**Requested by:** <@${interaction.user.id}>`],
+    }),
+  );
 
-  // Always DM opener with HTML (same as close flow)
   let dmOk = false;
   try {
     const opener = await interaction.client.users.fetch(ticket.openerId);
-    await opener.send({
-      content: [
-        `**Ticket transcript** — **${interaction.guild.name}**`,
-        `> **Channel:** #${interaction.channel.name}`,
-        `> **Category:** ${ticket.categoryName}`,
-        `> Open the attached **.html** file in a browser to view the full chat.`,
-      ].join('\n'),
-      files: [file],
-    });
+    await opener.send(
+      buildTranscriptMessagePayload({
+        ...base,
+        htmlFile: cloneAttachment(file),
+      }),
+    );
     dmOk = true;
   } catch {
     // DMs disabled
   }
 
-  // Staff log channel from panel settings
   if (ticket.panelId) {
     try {
       const panel = await getPanelById(interaction.guild.id, ticket.panelId);
@@ -57,16 +79,13 @@ export async function execute(interaction: any) {
       if (logId) {
         const logChannel = await interaction.guild.channels.fetch(logId).catch(() => null);
         if (logChannel?.isTextBased?.()) {
-          await logChannel.send({
-            content: [
-              `**Ticket transcript**`,
-              `> **Channel:** #${interaction.channel.name}`,
-              `> **Category:** ${ticket.categoryName}`,
-              `> **Opener:** <@${ticket.openerId}>`,
-              `> **Requested by:** <@${interaction.user.id}>`,
-            ].join('\n'),
-            files: [file],
-          });
+          await logChannel.send(
+            buildTranscriptMessagePayload({
+              ...base,
+              htmlFile: cloneAttachment(file),
+              extraLines: [`**Requested by:** <@${interaction.user.id}>`],
+            }),
+          );
         }
       }
     } catch {

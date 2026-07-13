@@ -511,6 +511,20 @@ export async function handleTicketRoleSelect(interaction: any): Promise<boolean>
 }
 
 export async function handleTicketSelect(interaction: any): Promise<boolean> {
+  if (interaction.customId?.startsWith('ticket:rating:')) {
+    const stars = Number(interaction.values?.[0] ?? 0);
+    if (!Number.isFinite(stars) || stars < 1 || stars > 5) {
+      await interaction.reply(
+        buildSimpleReply(`${icons.cross} Invalid rating.`, true),
+      );
+      return true;
+    }
+
+    const { buildTicketRatingThanksPayload } = await import('@/ticket/ui/TranscriptUI');
+    await interaction.update(buildTicketRatingThanksPayload(stars));
+    return true;
+  }
+
   if (interaction.customId?.startsWith('ticket:resend_panel_select:')) {
     const { handleResendPanelSelect } = await import('@/commands/ticket/commands/panel');
     return handleResendPanelSelect(interaction);
