@@ -11,7 +11,7 @@ import {
   type MusicFilterId,
 } from '@/music/playerControls';
 import { toggleFavorite } from '@/music/favorites';
-import { isStay247Enabled, getMusicSettings } from '@/music/db/musicDb';
+import { isStay247Enabled } from '@/music/db/musicDb';
 import { getPlayer } from '@/music/utils';
 import { isManagerBot } from '@/config/botRole';
 import { buildFleetSlotFromPlayer, buildIdleFleetSlot } from '@/music/fleet/workerState';
@@ -138,16 +138,29 @@ export async function handleManagerFleetControl(
       case 'stop': {
         player.queueEndedByUser = 'stop';
         stopFleetStateUpdater(player);
-        await stopPlaybackClearQueue(client, player, false);
 
-        // Publish idle Redis state — do not use publishManagerFleetState(player),
-        // which still looks "playing" while current track lingers after stop().
+        const { endFleetVoiceChannelCard, markFleetVcCardFinalized } = await import(
+          '@/music/fleet/fleetVcCard'
+        );
+        const { endFleetPlayReplyCard } = await import('@/music/fleet/fleetPlayReply');
+        markFleetVcCardFinalized(player);
+        void endFleetVoiceChannelCard(player, '0').catch(() => null);
+        void endFleetPlayReplyCard(guildId, '0', player).catch(() => null);
+
         const idleSlot = buildIdleFleetSlot('0', client.user?.id ?? '');
         await updateFleetSlot(guildId, idleSlot);
         await publishFleetEvent(guildId, { type: 'WORKER_STATE', guildId, slot: idleSlot });
 
+        const stay247 = await isStay247Enabled(guildId);
+        if (stay247) {
+          await stopPlaybackClearQueue(client, player, false);
+        } else {
+          void setIdleVoiceStatus(client, player).catch(() => null);
+          player.destroy();
+        }
+
         resetFleetPlayingUi(guildId, player);
-        await syncFleetPanelIdle(client, guildId, '0').catch(() => null);
+        void syncFleetPanelIdle(client, guildId, '0').catch(() => null);
         return { ok: true, message: 'Stopped and cleared the queue.' };
       }
       case 'voldown':

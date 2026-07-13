@@ -122,15 +122,31 @@ export async function handleFleetControl(client: any, command: Extract<FleetComm
       }
       case 'stop': {
         player.queueEndedByUser = 'stop';
+        const { endFleetVoiceChannelCard, markFleetVcCardFinalized } = await import(
+          '@/music/fleet/fleetVcCard'
+        );
+        const workerId = getWorkerId();
+
+        if (player._fleetStateTimer) {
+          clearInterval(player._fleetStateTimer);
+          player._fleetStateTimer = null;
+        }
+        markFleetVcCardFinalized(player);
+        if (workerId) {
+          void endFleetVoiceChannelCard(player, workerId).catch(() => null);
+        }
+
+        // Publish idle immediately so manager never rebuilds a playing card from Redis.
+        await publishSlotState(client, guildId, null);
+
         const stay247 = await isStay247Enabled(guildId);
         if (stay247) {
           await stopPlaybackClearQueue(client, player, false);
         } else {
-          await setIdleVoiceStatus(client, player);
+          void setIdleVoiceStatus(client, player).catch(() => null);
           player.destroy();
         }
-        // Idle Redis before result so manager UI sync never reads a stale playing slot.
-        await publishSlotState(client, guildId, null);
+
         await publishResult(guildId, requestId, { ok: true, message: 'Stopped.' });
         return;
       }

@@ -86,10 +86,15 @@ export async function buildFleetVcCardPayload(
   workerId: WorkerId,
   player?: any,
 ) {
-  const slot =
-    player?.current || player?.playing || player?.paused
-      ? buildFleetSlotFromPlayer(workerId, guildId, client, player)
-      : await loadFleetSlot(guildId, workerId);
+  // If a live player was passed but playback already stopped, never fall back to a
+  // stale Redis slot — that re-posts a playing card with buttons after Stop.
+  if (player && !(player.current && (player.playing || player.paused))) {
+    return null;
+  }
+
+  const slot = player
+    ? buildFleetSlotFromPlayer(workerId, guildId, client, player)
+    : await loadFleetSlot(guildId, workerId);
 
   if (!slot?.trackTitle || (slot.status !== 'playing' && slot.status !== 'paused')) {
     return null;

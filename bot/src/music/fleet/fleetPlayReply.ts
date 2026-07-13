@@ -1,11 +1,7 @@
 import { buildFleetPlayReplyPayload, buildFleetVcCardPayload } from '@/music/fleet/renderFleetCard';
 import type { FleetSlot, WorkerId } from '@/music/fleet/types';
 import { buildFleetSlotFromPlayer } from '@/music/fleet/workerState';
-import {
-  cacheMusicard,
-  getCachedMusicard,
-  resolveMusicardBuffer,
-} from '@/music/nowPlayingCard';
+import { cacheMusicard } from '@/music/nowPlayingCard';
 import { isManagerBot } from '@/config/botRole';
 import { getPlayer } from '@/music/utils';
 import { logger } from '@/utils/logger';
@@ -118,25 +114,14 @@ function shouldRefreshControls(ref: FleetPlayReplyRef, slot: FleetSlot) {
 export async function endFleetPlayReplyCard(
   guildId: string,
   workerId: WorkerId,
-  player?: any,
+  _player?: any,
 ) {
   const ref = playReplyByKey.get(refKey(guildId, workerId));
   if (!ref || ref.finalized) return false;
 
   ref.finalized = true;
 
-  const musicard =
-    getCachedMusicard(ref.message.id) ??
-    resolveMusicardBuffer(player, ref.message) ??
-    undefined;
-
-  await ref.message
-    .edit({
-      content: null,
-      ...(musicard ? { files: [{ attachment: musicard, name: 'nowplaying.png' }] } : {}),
-      components: [],
-    })
-    .catch(() => null);
+  await ref.message.edit({ components: [] }).catch(() => null);
 
   return true;
 }

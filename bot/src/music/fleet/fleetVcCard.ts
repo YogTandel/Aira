@@ -1,11 +1,7 @@
 import { buildFleetVcCardPayload } from '@/music/fleet/renderFleetCard';
 import { isFleetMode, isManagerBot, isWorkerBot, getWorkerId } from '@/config/botRole';
 import type { WorkerId } from '@/music/fleet/types';
-import {
-  cacheMusicard,
-  getCachedMusicard,
-  resolveMusicardBuffer,
-} from '@/music/nowPlayingCard';
+import { cacheMusicard } from '@/music/nowPlayingCard';
 import { getMusicSettings } from '@/music/db/musicDb';
 import { logger } from '@/utils/logger';
 
@@ -115,7 +111,7 @@ export async function syncFleetVoiceChannelCard(
   }
 }
 
-/** Strip controls from the VC card — image only. */
+/** Strip controls from the VC card — keep the image, drop buttons. */
 export async function endFleetVoiceChannelCard(
   player: any,
   workerId: WorkerId,
@@ -125,15 +121,7 @@ export async function endFleetVoiceChannelCard(
 
   markFleetVcCardFinalized(player);
 
-  const musicard =
-    getCachedMusicard(message.id) ?? resolveMusicardBuffer(player, message) ?? undefined;
-
-  await message
-    .edit({
-      ...(musicard ? { files: [{ attachment: musicard, name: 'nowplaying.png' }] } : {}),
-      components: [],
-    })
-    .catch(() => null);
+  await message.edit({ components: [] }).catch(() => null);
 
   if (player && player.vcMessage?.id === message.id) {
     player.vcMessage = message;

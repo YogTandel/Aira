@@ -320,7 +320,7 @@ export async function applyStoredPresence(
 
   const settings = await getPresenceSettings();
   if (!settings) {
-    logger.info('[Presence] No stored presence row — skipping');
+    logger.debug('[Presence] No stored presence row — skipping');
     return;
   }
 
@@ -390,10 +390,4 @@ export async function applyStoredPresence(
     status,
     activities,
   });
-
-  logger.info(
-    `[Presence] status=${status} custom=${customText ? resolveStatusTemplate(customText, client) : 'none'} rich=${
-      activityEntry ? formatActivityPreview(activityEntry, client) : 'none'
-    }`,
-  );
 }

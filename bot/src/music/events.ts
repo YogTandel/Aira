@@ -199,16 +199,24 @@ export function registerMusicEvents(client: any) {
   riffy.on('queueEnd', async (player: any) => {
     try {
       stopNowPlayingUpdater(player);
+      stopFleetStateUpdater(player);
+
+      const endedByStop = player.queueEndedByUser === 'stop';
+      const stay247 = await isStay247Enabled(player.guildId);
+
+      // Leave voice immediately on Stop — don't wait on Discord card/panel edits.
+      if (endedByStop && !stay247 && getPlayer(client, player.guildId)) {
+        void setIdleVoiceStatus(client, player).catch(() => null);
+        player.destroy();
+      }
 
       if (isWorkerBot()) {
-        stopFleetStateUpdater(player);
-        const workerId = getWorkerId();
-        const stay247 = await isStay247Enabled(player.guildId);
         if (player.isAutoplay === true) {
           player.autoplay(player);
           return;
         }
         markFleetVcCardFinalized(player);
+        const workerId = getWorkerId();
         if (workerId) {
           await endFleetVoiceChannelCard(player, workerId).catch(() => null);
           resetFleetPlayingUi(player.guildId, player);
@@ -220,15 +228,15 @@ export function registerMusicEvents(client: any) {
             slot: idleSlot,
           });
         }
-        await setIdleVoiceStatus(client, player);
-        await checkEmptyVoiceChannel(client, player.guildId);
-        if (!stay247 && getPlayer(client, player.guildId)) {
-          player.destroy();
+        if (!endedByStop) {
+          await setIdleVoiceStatus(client, player);
+          await checkEmptyVoiceChannel(client, player.guildId);
+          if (!stay247 && getPlayer(client, player.guildId)) {
+            player.destroy();
+          }
         }
         return;
       }
-
-      stopFleetStateUpdater(player);
 
       const settings = await getMusicSettings(player.guildId);
       const panelMode = isMusicPanelChannel(settings, player.textChannel);
@@ -253,8 +261,6 @@ export function registerMusicEvents(client: any) {
         await syncPanelIdle(client, player.guildId);
       }
 
-      const stay247 = await isStay247Enabled(player.guildId);
-
       if (!panelMode) {
         const channel = client.channels.cache.get(player.textChannel);
         const musicard = resolveMusicardBuffer(player);
@@ -271,14 +277,15 @@ export function registerMusicEvents(client: any) {
           return;
         }
 
-        await setIdleVoiceStatus(client, player);
-        await checkEmptyVoiceChannel(client, player.guildId);
-
-        if (!stay247 && getPlayer(client, player.guildId)) {
-          player.destroy();
+        if (!endedByStop) {
+          await setIdleVoiceStatus(client, player);
+          await checkEmptyVoiceChannel(client, player.guildId);
+          if (!stay247 && getPlayer(client, player.guildId)) {
+            player.destroy();
+          }
         }
 
-        if (channel?.isTextBased?.() && !stay247) {
+        if (channel?.isTextBased?.() && !stay247 && !endedByStop) {
           await channel.send(
             buildSimpleReply(`${icons.music} Queue ended.`, false),
           );
@@ -291,11 +298,12 @@ export function registerMusicEvents(client: any) {
         return;
       }
 
-      await setIdleVoiceStatus(client, player);
-      await checkEmptyVoiceChannel(client, player.guildId);
-
-      if (!stay247 && getPlayer(client, player.guildId)) {
-        player.destroy();
+      if (!endedByStop) {
+        await setIdleVoiceStatus(client, player);
+        await checkEmptyVoiceChannel(client, player.guildId);
+        if (!stay247 && getPlayer(client, player.guildId)) {
+          player.destroy();
+        }
       }
     } catch (err) {
       logger.error('[Music] queueEnd error:', err);
