@@ -10,13 +10,41 @@ import type { NotifyPlatform } from '@/social/notify/db';
 import { platformColors } from '@/social/embed/config';
 import {
   applyStreamTemplate,
+  streamOfficialContentUrl,
   streamProfileUrl,
   templateVarsFromSnapshot,
+  youtubeOfficialUrl,
+  extractYoutubeVideoId,
 } from '@/social/notify/stream/messageTemplate';
 
 const OFFLINE_COLOR = 0x747f8d;
 
 export type StreamAlertStatus = 'online' | 'offline';
+
+function resolveWatchUrl(
+  platform: NotifyPlatform,
+  channelUrl: string,
+  status: StreamAlertStatus,
+  snapshot: SocialStreamSnapshot,
+): string {
+  if (platform === 'youtube') {
+    const videoId =
+      extractYoutubeVideoId(snapshot.vodUrl) ??
+      (snapshot.vodId && /^[\w-]{11}$/.test(snapshot.vodId) ? snapshot.vodId : null);
+    if (videoId) {
+      return youtubeOfficialUrl(
+        videoId,
+        snapshot.broadcastKind === 'premiere' ? 'premiere' : 'live',
+      );
+    }
+  }
+  if (status === 'offline' && snapshot.vodUrl) return snapshot.vodUrl;
+  return channelUrl;
+}
+
+function streamThumbnail(snapshot: SocialStreamSnapshot): string | undefined {
+  return snapshot.thumbnailUrl ?? snapshot.vodThumbnailUrl ?? snapshot.offlineBannerUrl;
+}
 
 export function buildStreamAlertPayload(options: {
   platform: NotifyPlatform;
@@ -24,8 +52,14 @@ export function buildStreamAlertPayload(options: {
   status: StreamAlertStatus;
   snapshot: SocialStreamSnapshot;
   settings?: SocialStreamSettings | null;
+  /**
+   * When true (sendAlert path): YouTube/Twitch put the official URL in content
+   * so Discord unfurls a native embed (no koutube/fxtwitch). Kick keeps the
+   * custom embed because Kick links do not embed well.
+   */
+  nativeLinkInContent?: boolean;
 }) {
-  const { platform, target, status, snapshot, settings } = options;
+  const { platform, target, status, snapshot, settings, nativeLinkInContent } = options;
   const login = snapshot.login ?? target;
   const channelUrl = streamProfileUrl(platform, login);
   const vars = templateVarsFromSnapshot(platform, target, snapshot);
@@ -47,10 +81,49 @@ export function buildStreamAlertPayload(options: {
     platform === 'twitch' ? 'Twitch' : platform === 'youtube' ? 'YouTube' : 'Kick';
   const displayName = snapshot.displayName ?? login;
   const color = isLive ? platformColors[platform] : OFFLINE_COLOR;
-  const watchUrl =
-    isLive && platform === 'youtube' && snapshot.vodUrl ? snapshot.vodUrl : channelUrl;
+  const watchUrl = resolveWatchUrl(platform, channelUrl, status, snapshot);
   const embedUrl = !isLive && snapshot.vodUrl ? snapshot.vodUrl : watchUrl;
   const isPremiere = snapshot.broadcastKind === 'premiere';
+
+  const officialUrl = nativeLinkInContent
+    ? streamOfficialContentUrl(platform, target, snapshot, status)
+    : null;
+  const useNativeUnfurl = Boolean(officialUrl && (platform === 'youtube' || platform === 'twitch'));
+
+  const baseContent = `${roleMention}${messageText}`.trim();
+  const content = officialUrl
+    ? `${baseContent}\n${officialUrl}`.trim()
+    : baseContent;
+
+  const row = new ActionRowBuilder<ButtonBuilder>();
+  const watchLabel =
+    platform === 'twitch'
+      ? 'Watch on Twitch'
+      : platform === 'youtube'
+        ? 'Watch on YouTube'
+        : 'Watch on Kick';
+
+  row.addComponents(
+    new ButtonBuilder().setLabel(watchLabel).setStyle(ButtonStyle.Link).setURL(watchUrl),
+  );
+
+  if (!isLive && snapshot.vodUrl && snapshot.vodUrl !== watchUrl) {
+    row.addComponents(
+      new ButtonBuilder()
+        .setLabel(platform === 'twitch' ? 'Watch VOD' : platform === 'youtube' ? 'Watch VOD' : 'Watch Replay')
+        .setStyle(ButtonStyle.Link)
+        .setURL(snapshot.vodUrl),
+    );
+  }
+
+  // YouTube / Twitch: let Discord unfurl the official link (no bot embed).
+  if (useNativeUnfurl) {
+    return {
+      content,
+      components: [row],
+      allowedMentions: settings?.pingRoleId ? { roles: [settings.pingRoleId] } : { parse: [] },
+    };
+  }
 
   const embed = new EmbedBuilder()
     .setURL(embedUrl)
@@ -99,9 +172,7 @@ export function buildStreamAlertPayload(options: {
     });
   }
 
-  const thumb =
-    snapshot.thumbnailUrl ??
-    (isLive ? undefined : snapshot.vodThumbnailUrl ?? snapshot.offlineBannerUrl);
+  const thumb = streamThumbnail(snapshot);
   if (thumb) {
     const imageUrl = isLive ? `${thumb.split('?')[0]}?t=${Date.now()}` : thumb;
     embed.setImage(imageUrl);
@@ -111,29 +182,8 @@ export function buildStreamAlertPayload(options: {
     embed.setTimestamp(new Date(snapshot.startedAt));
   }
 
-  const row = new ActionRowBuilder<ButtonBuilder>();
-  const watchLabel =
-    platform === 'twitch'
-      ? 'Watch on Twitch'
-      : platform === 'youtube'
-        ? 'Watch on YouTube'
-        : 'Watch on Kick';
-
-  row.addComponents(
-    new ButtonBuilder().setLabel(watchLabel).setStyle(ButtonStyle.Link).setURL(watchUrl),
-  );
-
-  if (!isLive && snapshot.vodUrl) {
-    row.addComponents(
-      new ButtonBuilder()
-        .setLabel(platform === 'twitch' ? 'Watch VOD' : platform === 'youtube' ? 'Watch VOD' : 'Watch Replay')
-        .setStyle(ButtonStyle.Link)
-        .setURL(snapshot.vodUrl),
-    );
-  }
-
   return {
-    content: `${roleMention}${messageText}`.trim(),
+    content,
     embeds: [embed],
     components: [row],
     allowedMentions: settings?.pingRoleId ? { roles: [settings.pingRoleId] } : { parse: [] },

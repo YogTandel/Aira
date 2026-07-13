@@ -70,9 +70,7 @@ export async function fetchYoutubeChannelInfo(channelId: string): Promise<Youtub
         thumbnails?: { default?: { url?: string } };
       };
     }[];
-  }>(
-    `https://www.googleapis.com/youtube/v3/channels?part=snippet&id=${channelId}&key=${apiKey()}`,
-  );
+  }>(`https://www.googleapis.com/youtube/v3/channels?part=snippet&id=${channelId}&key=${apiKey()}`);
 
   const item = data.items?.[0];
   if (!item?.id || !item.snippet?.title) {
@@ -129,7 +127,9 @@ async function fetchLatestVideoIdFromApi(channelId: string): Promise<string | nu
 }
 
 async function fetchLatestVideoId(channelId: string): Promise<string | null> {
-  return (await fetchLatestVideoIdFromRss(channelId)) ?? (await fetchLatestVideoIdFromApi(channelId));
+  return (
+    (await fetchLatestVideoIdFromRss(channelId)) ?? (await fetchLatestVideoIdFromApi(channelId))
+  );
 }
 
 async function fetchActiveLiveVideoId(channelId: string): Promise<string | null> {
@@ -159,9 +159,7 @@ async function fetchActiveLiveVideoId(channelId: string): Promise<string | null>
 }
 
 function scheduledPublishAt(video: YoutubeVideoItem): Date | null {
-  const raw =
-    video.status?.publishAt ??
-    video.snippet?.publishAt;
+  const raw = video.status?.publishAt ?? video.snippet?.publishAt;
   if (!raw) return null;
   const d = new Date(raw);
   return Number.isNaN(d.getTime()) ? null : d;
@@ -214,8 +212,7 @@ function videoToSnapshot(
       ? Number(video.liveStreamingDetails.concurrentViewers)
       : undefined,
     startedAt:
-      video.liveStreamingDetails?.actualStartTime ??
-      video.liveStreamingDetails?.scheduledStartTime,
+      video.liveStreamingDetails?.actualStartTime ?? video.liveStreamingDetails?.scheduledStartTime,
     broadcasterId: channel.id,
     displayName: channel.name,
     login: channel.customUrl ?? channel.id,
@@ -236,7 +233,15 @@ export async function fetchYoutubeStreamState(target: string): Promise<StreamSta
   ]);
 
   if (!liveVideoId) {
-    return { live: false, snapshot: { title: `${channel.name} is offline`, displayName: channel.name, login: channel.id, profileImageUrl: channel.iconUrl } };
+    return {
+      live: false,
+      snapshot: {
+        title: `${channel.name} is offline`,
+        displayName: channel.name,
+        login: channel.id,
+        profileImageUrl: channel.iconUrl,
+      },
+    };
   }
 
   const [video] = await fetchVideoDetails([liveVideoId]);
@@ -275,7 +280,10 @@ export function buildYoutubeContentFromVideo(
   channel: YoutubeChannelInfo,
   kind: 'premiere' | 'upload' | 'short',
 ) {
-  const url = `https://www.youtube.com/watch?v=${video.id}`;
+  const url =
+    kind === 'short'
+      ? `https://youtu.be/${video.id}`
+      : `https://www.youtube.com/watch?v=${video.id}`;
   const thumb =
     video.snippet?.thumbnails?.high?.url ??
     video.snippet?.thumbnails?.default?.url ??

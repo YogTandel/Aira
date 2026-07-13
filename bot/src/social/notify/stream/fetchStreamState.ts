@@ -185,6 +185,7 @@ export async function fetchKickStreamState(slug: string): Promise<StreamStateRes
       displayName: authorName,
       login: data.slug ?? target,
       profileImageUrl: data.user?.profile_pic,
+      offlineBannerUrl: data.offline_banner_image?.src,
     },
   };
 }
@@ -203,7 +204,10 @@ export function kickOfflineSnapshot(
     ...previous,
     title: previous.title || `${previous.displayName ?? previous.login} has ended their stream`,
     vodDuration: duration,
-    thumbnailUrl: previous.offlineBannerUrl ?? previous.thumbnailUrl,
+    // Prefer the live stream thumb so offline alerts still show a preview image.
+    thumbnailUrl:
+      previous.thumbnailUrl ?? previous.vodThumbnailUrl ?? previous.offlineBannerUrl,
+    vodThumbnailUrl: previous.vodThumbnailUrl ?? previous.thumbnailUrl,
   };
 }
 

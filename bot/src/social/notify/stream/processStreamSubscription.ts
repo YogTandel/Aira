@@ -40,7 +40,24 @@ async function getChannel(client: Client, channelId: string): Promise<TextChanne
   return channel as TextChannel;
 }
 
-async function sendOrUpdate(
+function buildPayload(
+  sub: NotifySubscription,
+  status: 'online' | 'offline',
+  snapshot: SocialStreamSnapshot,
+  nativeLinkInContent = false,
+) {
+  return buildStreamAlertPayload({
+    platform: sub.platform as 'twitch' | 'kick' | 'youtube',
+    target: sub.target,
+    status,
+    snapshot,
+    settings: sub.streamSettings,
+    nativeLinkInContent,
+  });
+}
+
+/** Always post a new message (live / offline transitions). */
+async function sendAlert(
   client: Client,
   sub: NotifySubscription,
   status: 'online' | 'offline',
@@ -48,14 +65,28 @@ async function sendOrUpdate(
 ): Promise<string | null> {
   const channel = await getChannel(client, sub.channelId);
   if (!channel) return null;
+  // YouTube/Twitch: include official URL so Discord unfurls natively (not koutube).
+  // Kick: custom embed only — Kick links do not embed well in Discord.
+  const msg = await channel.send(buildPayload(sub, status, snapshot, true));
+  return msg.id;
+}
 
-  const payload = buildStreamAlertPayload({
-    platform: sub.platform as 'twitch' | 'kick' | 'youtube',
-    target: sub.target,
-    status,
-    snapshot,
-    settings: sub.streamSettings,
-  });
+/** Edit the active live message when title/game/thumbnail changes mid-stream. */
+async function updateActiveAlert(
+  client: Client,
+  sub: NotifySubscription,
+  snapshot: SocialStreamSnapshot,
+): Promise<string | null> {
+  const channel = await getChannel(client, sub.channelId);
+  if (!channel) return null;
+
+  // Mid-stream edits keep the custom embed (Kick). YT/Twitch live alerts use
+  // native link unfurls from sendAlert and are not edited in place.
+  if (sub.platform === 'youtube' || sub.platform === 'twitch') {
+    return sub.activeMessageId;
+  }
+
+  const payload = buildPayload(sub, 'online', snapshot, false);
 
   if (sub.activeMessageId) {
     try {
@@ -99,7 +130,7 @@ export async function processStreamSubscription(client: Client, sub: NotifySubsc
       return;
     }
 
-    const messageId = await sendOrUpdate(client, sub, 'online', state.snapshot);
+    const messageId = await sendAlert(client, sub, 'online', state.snapshot);
     await updateStreamAlertState(sub.id, {
       lastLive: true,
       lastSeenId: state.streamId,
@@ -114,7 +145,7 @@ export async function processStreamSubscription(client: Client, sub: NotifySubsc
   // ── Still live — update on title/game/thumbnail change ─────────────────
   if (isLive && wasLive && state.snapshot) {
     if (snapshotChanged(sub.streamSnapshot, state.snapshot)) {
-      const messageId = await sendOrUpdate(client, sub, 'online', state.snapshot);
+      const messageId = await updateActiveAlert(client, sub, state.snapshot);
       await updateStreamAlertState(sub.id, {
         activeMessageId: messageId ?? sub.activeMessageId,
         streamSnapshot: state.snapshot,
@@ -159,6 +190,12 @@ export async function processStreamSubscription(client: Client, sub: NotifySubsc
         ...snapshot,
         vodUrl: snapshot.vodUrl ?? `https://www.youtube.com/watch?v=${sub.activeStreamId}`,
         vodThumbnailUrl: snapshot.vodThumbnailUrl ?? snapshot.thumbnailUrl,
+        thumbnailUrl:
+          snapshot.thumbnailUrl ??
+          snapshot.vodThumbnailUrl ??
+          (sub.activeStreamId
+            ? `https://i.ytimg.com/vi/${sub.activeStreamId}/hqdefault.jpg`
+            : undefined),
       };
       if (sub.activeStreamStartedAt) {
         const ms = Date.now() - new Date(sub.activeStreamStartedAt).getTime();
@@ -181,10 +218,10 @@ export async function processStreamSubscription(client: Client, sub: NotifySubsc
       return;
     }
 
-    const messageId = await sendOrUpdate(client, sub, 'offline', snapshot);
+    await sendAlert(client, sub, 'offline', snapshot);
     await updateStreamAlertState(sub.id, {
       lastLive: false,
-      activeMessageId: messageId,
+      activeMessageId: null,
       streamSnapshot: snapshot,
       activeStreamId: null,
       activeStreamStartedAt: null,
@@ -220,8 +257,8 @@ export async function testStreamSubscription(
     if (platform === 'kick') {
       snapshot = kickOfflineSnapshot(snapshot, sub.activeStreamStartedAt ?? undefined);
     }
-    const messageId = await sendOrUpdate(client, sub, 'offline', snapshot);
-    await updateStreamAlertState(sub.id, { activeMessageId: messageId });
+    await sendAlert(client, sub, 'offline', snapshot);
+    await updateStreamAlertState(sub.id, { activeMessageId: null });
     return;
   }
 
@@ -233,7 +270,7 @@ export async function testStreamSubscription(
     );
   }
 
-  const messageId = await sendOrUpdate(client, sub, 'online', state.snapshot);
+  const messageId = await sendAlert(client, sub, 'online', state.snapshot);
   await updateStreamAlertState(sub.id, {
     lastLive: true,
     lastSeenId: state.streamId ?? sub.lastSeenId,

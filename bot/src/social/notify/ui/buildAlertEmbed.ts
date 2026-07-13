@@ -45,11 +45,15 @@ function authorUrl(content: NotifyContent): string {
 }
 
 export function buildAlertPayload(content: NotifyContent) {
-  const fixed = fixedUrlFor(content.originalUrl);
+  const useOfficial =
+    content.platform === 'youtube' || content.platform === 'twitch';
+  const linkUrl = useOfficial
+    ? content.originalUrl
+    : fixedUrlFor(content.originalUrl);
   const color = platformColors[content.platform === 'x' ? 'x' : content.platform];
 
   const embed = new EmbedBuilder()
-    .setURL(fixed)
+    .setURL(linkUrl)
     .setColor(color)
     .setTitle(content.title);
 
@@ -89,14 +93,21 @@ export function buildAlertPayload(content: NotifyContent) {
       .setLabel('Open original')
       .setStyle(ButtonStyle.Link)
       .setURL(content.originalUrl),
-    new ButtonBuilder()
-      .setLabel('Open fixed embed')
-      .setStyle(ButtonStyle.Link)
-      .setURL(fixed),
   );
 
+  if (!useOfficial && linkUrl !== content.originalUrl) {
+    row.addComponents(
+      new ButtonBuilder()
+        .setLabel('Open fixed embed')
+        .setStyle(ButtonStyle.Link)
+        .setURL(linkUrl),
+    );
+  }
+
   return {
-    content: fixed,
+    // YouTube/Twitch: official URL so Discord unfurls natively.
+    // Kick/X/Instagram: keep fixer hosts for embed support.
+    content: linkUrl,
     embeds: [embed],
     components: [row],
   };
