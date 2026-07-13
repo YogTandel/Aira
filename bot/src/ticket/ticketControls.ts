@@ -77,5 +77,5 @@ export function buildDeleteConfirmControls(channelId: string) {
       .setStyle(ButtonStyle.Secondary),
   );
 
-  return { embeds: [embed], components: [row], ephemeral: true };
+  return { embeds: [embed], components: [row] };
 }
