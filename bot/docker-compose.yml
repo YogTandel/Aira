@@ -36,6 +36,9 @@ services:
       SPOTIFY_CLIENT_SECRET: '${SPOTIFY_CLIENT_SECRET:-}'
       SPOTIFY_COUNTRY_CODE: '${SPOTIFY_COUNTRY_CODE:-US}'
       YOUTUBE_OAUTH_REFRESH_TOKEN: '${YOUTUBE_OAUTH_REFRESH_TOKEN:-}'
+    # Host access for debug/admin only (not public)
+    ports:
+      - '127.0.0.1:${LAVALINK_PORT:-2333}:2333'
     volumes:
       - ./lavalink/application.yml:/opt/Lavalink/application.yml:ro
     networks:
