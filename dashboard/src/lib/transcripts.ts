@@ -1,11 +1,5 @@
 import { SITE } from '@/lib/site';
 
-/** Cloudinary cloud name (public). Set VITE_CLOUDINARY_CLOUD_NAME in dashboard env. */
-export const CLOUDINARY_CLOUD_NAME = SITE.cloudinaryCloudName;
-
-/** Folder + public id prefix used by the bot when uploading ticket HTML. */
-export const TRANSCRIPT_FOLDER = 'aira-transcripts';
-
 const TRANSCRIPT_ID_RE = /^(\d{17,20})-([a-f0-9]{8})$/i;
 
 export function parseTranscriptId(raw: string | undefined) {
@@ -19,12 +13,13 @@ export function parseTranscriptId(raw: string | undefined) {
   };
 }
 
-/** Canonical Cloudinary raw URL for a transcript id (`guildId-shortId`). */
+/** Public ngrok (or tunnel) base that proxies to the bot transcript files. */
 export function buildTranscriptStorageUrl(transcriptId: string) {
-  if (!CLOUDINARY_CLOUD_NAME) return null;
+  const base = SITE.transcriptBaseUrl;
+  if (!base) return null;
   const parsed = parseTranscriptId(transcriptId);
   if (!parsed) return null;
-  return `https://res.cloudinary.com/${CLOUDINARY_CLOUD_NAME}/raw/upload/${TRANSCRIPT_FOLDER}/${parsed.id}.html`;
+  return `${base}/transcripts/${parsed.id}.html`;
 }
 
 export async function fetchTranscriptHtml(
@@ -36,21 +31,27 @@ export async function fetchTranscriptHtml(
   if (!url) {
     return {
       ok: false,
-      error: CLOUDINARY_CLOUD_NAME
+      error: SITE.transcriptBaseUrl
         ? 'Invalid transcript link.'
-        : 'Transcript storage is not configured.',
+        : 'Transcript storage is not configured (set VITE_TRANSCRIPT_BASE_URL).',
       url: null,
     };
   }
 
   try {
-    const res = await fetch(url, { method: 'GET' });
+    const res = await fetch(url, {
+      method: 'GET',
+      headers: {
+        // Free ngrok interstitial otherwise blocks browser fetch
+        'ngrok-skip-browser-warning': 'true',
+      },
+    });
     if (!res.ok) {
       return {
         ok: false,
         error:
           res.status === 404
-            ? 'Transcript not found. It may still be uploading, or this ticket was closed before website storage was enabled.'
+            ? 'Transcript not found. It may still be saving, or this ticket was closed before local storage was enabled.'
             : `Could not load transcript (${res.status}).`,
         url,
       };
@@ -63,7 +64,7 @@ export async function fetchTranscriptHtml(
   } catch {
     return {
       ok: false,
-      error: 'Failed to reach transcript storage. Try again in a moment.',
+      error: 'Failed to reach transcript storage. Check that ngrok/VPS is online.',
       url,
     };
   }

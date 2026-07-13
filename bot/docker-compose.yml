@@ -79,6 +79,9 @@ services:
       WORKER_2_BOT_ID: '${WORKER_2_BOT_ID:-}'
       WORKER_3_BOT_ID: '${WORKER_3_BOT_ID:-}'
       BOT_WEBHOOK_PORT: '${BOT_WEBHOOK_PORT:-3920}'
+      TRANSCRIPT_DIR: /data/transcripts
+    volumes:
+      - transcript-data:/data/transcripts
     networks:
       - aira
     mem_limit: 1024m
@@ -102,8 +105,7 @@ services:
       - aira
     mem_limit: 128m
 
-  # HTTPS tunnel for Spotify OAuth (and optional public webhook access)
-  # Dashboard domain → aira-webhooks:8787 → bot /spotify/callback
+  # HTTPS tunnel (Spotify OAuth + ticket transcripts) → aira-webhooks:8787 → bot
   ngrok:
     image: ngrok/ngrok:latest
     container_name: aira-ngrok
@@ -231,3 +233,4 @@ networks:
 
 volumes:
   redis-data:
+  transcript-data:

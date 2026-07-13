@@ -10,7 +10,7 @@ import {
 } from '@/ticket/ui/TranscriptUI';
 import { requireTicketChannel } from '@/commands/ticket/utils/requireTicket';
 import { buildSimpleReply } from '@/ui/SimpleUI';
-import { uploadTranscriptHtml } from '@/utils/uploader';
+import { saveTranscriptHtml } from '@/ticket/transcriptStore';
 import { icons } from '@/utils/icons';
 import { logger } from '@/utils/logger';
 
@@ -40,11 +40,11 @@ export async function execute(interaction: any) {
 
   const { file, buffer } = built;
 
-  void uploadTranscriptHtml(
-    buffer,
+  void saveTranscriptHtml(
     `${interaction.guild.id}-${transcriptShortId(ticket.id)}`,
+    buffer,
   ).catch((err) => {
-    logger.warn(`[Ticket] Transcript upload failed: ${(err as Error).message ?? err}`);
+    logger.warn(`[Ticket] Transcript save failed: ${(err as Error).message ?? err}`);
   });
 
   let openerTag = ticket.openerId;

@@ -8,7 +8,7 @@ import {
   cloneAttachment,
   transcriptShortId,
 } from '@/ticket/ui/TranscriptUI';
-import { uploadTranscriptHtml } from '@/utils/uploader';
+import { saveTranscriptHtml } from '@/ticket/transcriptStore';
 import { logger } from '@/utils/logger';
 
 export type TranscriptMeta = {
@@ -142,12 +142,12 @@ async function persistTranscriptForWebsite(
 ) {
   const key = `${guildId}-${transcriptShortId(ticketId)}`;
   try {
-    const url = await uploadTranscriptHtml(buffer, key);
-    logger.info(`[Ticket] Transcript saved for website: ${key}`);
-    return url;
+    const filePath = await saveTranscriptHtml(key, buffer);
+    logger.info(`[Ticket] Transcript saved for website: ${key} → ${filePath}`);
+    return filePath;
   } catch (err) {
     logger.warn(
-      `[Ticket] Failed to upload transcript ${key}: ${(err as Error).message ?? err}`,
+      `[Ticket] Failed to save transcript ${key}: ${(err as Error).message ?? err}`,
     );
     return null;
   }

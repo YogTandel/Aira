@@ -7,7 +7,11 @@ export const SITE = {
   discordInvite: 'https://discord.gg/DgVYYukE83',
   supportEmail: 'support@aira.bot',
   lastUpdated: 'July 4, 2026',
-  /** Public Cloudinary cloud name used for ticket transcript HTML. */
-  cloudinaryCloudName:
-    (import.meta.env.VITE_CLOUDINARY_CLOUD_NAME as string | undefined)?.trim() || '',
+  /**
+   * Public HTTPS base for ticket transcript HTML (ngrok → aira-webhooks → bot).
+   * Example: https://your-domain.ngrok-free.dev
+   */
+  transcriptBaseUrl: (
+    (import.meta.env.VITE_TRANSCRIPT_BASE_URL as string | undefined)?.trim() || ''
+  ).replace(/\/$/, ''),
 } as const;
