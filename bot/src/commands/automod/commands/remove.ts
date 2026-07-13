@@ -1,4 +1,9 @@
-import { buildErrorReply, buildSuccessReply, buildErrorReplyForPrefix, buildSuccessReplyForPrefix } from '@/commands/automod/ui/ErrorUI';
+import {
+  buildErrorReply,
+  buildSuccessReply,
+  buildErrorReplyForPrefix,
+  buildSuccessReplyForPrefix,
+} from '@/commands/automod/ui/ErrorUI';
 import { getAutomodRules, deleteAutomodRule } from '@/commands/automod/db/automodDb';
 import { logger } from '@/utils/logger';
 
@@ -52,7 +57,7 @@ export async function execute(interaction: any) {
     } else {
       logger.info(`[Remove] No Discord rule ID, skipping Discord deletion`);
     }
-    
+
     logger.info(`[Remove] Deleting database rule: ${rule.id}`);
     await deleteAutomodRule(rule.id);
     logger.info(`[Remove] Successfully deleted database rule`);
@@ -78,7 +83,9 @@ export async function executePrefix(message: any, args: string[]) {
   try {
     const ruleType = args[0]?.toLowerCase();
     const guildId = message.guild.id;
-    logger.info(`[Remove PREFIX] Attempting to remove rule type: ${ruleType} for guild: ${guildId}`);
+    logger.info(
+      `[Remove PREFIX] Attempting to remove rule type: ${ruleType} for guild: ${guildId}`,
+    );
 
     if (!ruleType) {
       logger.warn(`[Remove PREFIX] No rule type provided`);
@@ -100,7 +107,9 @@ export async function executePrefix(message: any, args: string[]) {
     const rule = existingRules.find((r) => r.triggerType === ruleType);
 
     if (!rule) {
-      logger.warn(`[Remove PREFIX] Rule type ${ruleType} not found in database for guild ${guildId}`);
+      logger.warn(
+        `[Remove PREFIX] Rule type ${ruleType} not found in database for guild ${guildId}`,
+      );
       return message.reply(
         buildErrorReplyForPrefix(
           `${RULE_NAMES[ruleType]} Not Found`,
@@ -109,7 +118,9 @@ export async function executePrefix(message: any, args: string[]) {
       );
     }
 
-    logger.info(`[Remove PREFIX] Found rule ${rule.id} with Discord ID: ${rule.discordRuleId || 'none'}`);
+    logger.info(
+      `[Remove PREFIX] Found rule ${rule.id} with Discord ID: ${rule.discordRuleId || 'none'}`,
+    );
 
     // Delete the rule
     if (rule.discordRuleId) {
@@ -118,12 +129,15 @@ export async function executePrefix(message: any, args: string[]) {
         await message.guild.autoModerationRules.delete(rule.discordRuleId);
         logger.info(`[Remove PREFIX] Successfully deleted Discord rule`);
       } catch (discordError) {
-        logger.error(`[Remove PREFIX] Failed to delete Discord rule ${rule.discordRuleId}:`, discordError);
+        logger.error(
+          `[Remove PREFIX] Failed to delete Discord rule ${rule.discordRuleId}:`,
+          discordError,
+        );
       }
     } else {
       logger.info(`[Remove PREFIX] No Discord rule ID, skipping Discord deletion`);
     }
-    
+
     logger.info(`[Remove PREFIX] Deleting database rule: ${rule.id}`);
     await deleteAutomodRule(rule.id);
     logger.info(`[Remove PREFIX] Successfully deleted database rule`);

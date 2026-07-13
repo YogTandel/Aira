@@ -1,9 +1,4 @@
-import {
-  ActionRowBuilder,
-  ButtonBuilder,
-  ButtonStyle,
-  EmbedBuilder,
-} from 'discord.js';
+import { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder } from 'discord.js';
 
 const EMBED_COLOR = 0x5865f2;
 
@@ -16,10 +11,9 @@ export function buildTicketWelcomeMessage(opts: {
   ticketName: string;
   channelId: string;
 }) {
-  const mentions = [
-    `<@${opts.openerId}>`,
-    ...opts.supportRoleIds.map((id) => `<@&${id}>`),
-  ].join(' ');
+  const mentions = [`<@${opts.openerId}>`, ...opts.supportRoleIds.map((id) => `<@&${id}>`)].join(
+    ' ',
+  );
 
   const title = `${opts.categoryEmoji ? `${opts.categoryEmoji} ` : ''}${opts.categoryLabel}`.slice(
     0,
@@ -54,9 +48,7 @@ export function buildClosedTicketControls(channelId: string) {
   const embed = new EmbedBuilder()
     .setColor(0xfee75c)
     .setTitle('Ticket Closed')
-    .setDescription(
-      'This ticket is closed. Staff can delete it with the button below.',
-    );
+    .setDescription('This ticket is closed. Staff can delete it with the button below.');
 
   const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
     new ButtonBuilder()
@@ -72,9 +64,7 @@ export function buildDeleteConfirmControls(channelId: string) {
   const embed = new EmbedBuilder()
     .setColor(0xed4245)
     .setTitle('Confirm Delete')
-    .setDescription(
-      'This will permanently delete the ticket channel/thread. Are you sure?',
-    );
+    .setDescription('This will permanently delete the ticket channel/thread. Are you sure?');
 
   const row = new ActionRowBuilder<ButtonBuilder>().addComponents(
     new ButtonBuilder()

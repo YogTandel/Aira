@@ -104,9 +104,7 @@ export const data = new SlashCommandBuilder()
       .setName('prediction')
       .setDescription('Per-server prediction league')
       .addSubcommand((sub) =>
-        sub
-          .setName('open')
-          .setDescription('Open predictions for the next race (admin)'),
+        sub.setName('open').setDescription('Open predictions for the next race (admin)'),
       )
       .addSubcommand((sub) =>
         sub.setName('close').setDescription('Lock submissions before the race (admin)'),
@@ -118,17 +116,13 @@ export const data = new SlashCommandBuilder()
         sub.setName('mine').setDescription('View your picks for the current round'),
       )
       .addSubcommand((sub) =>
-        sub
-          .setName('list')
-          .setDescription('All submissions (hidden until close)'),
+        sub.setName('list').setDescription('All submissions (hidden until close)'),
       )
       .addSubcommand((sub) =>
         sub.setName('score').setDescription('Grade picks after the race (admin)'),
       )
       .addSubcommand((sub) =>
-        sub
-          .setName('leaderboard')
-          .setDescription('Season points ranking for this server'),
+        sub.setName('leaderboard').setDescription('Season points ranking for this server'),
       ),
   );
 
@@ -180,7 +174,5 @@ export async function executePrefix(message: any, args: string[]) {
   if (sub === 'standings') return standings.executePrefix(message, args.slice(1));
   if (sub === 'help') return help.executePrefix(message);
 
-  return message.reply(
-    buildSimpleReply(`${icons.cross} Unknown subcommand. Try \`f1 help\`.`),
-  );
+  return message.reply(buildSimpleReply(`${icons.cross} Unknown subcommand. Try \`f1 help\`.`));
 }

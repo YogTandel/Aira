@@ -1,8 +1,5 @@
 import { AttachmentBuilder } from 'discord.js';
-import {
-  createTranscript,
-  ExportReturnType,
-} from 'discord-html-transcripts';
+import { createTranscript, ExportReturnType } from 'discord-html-transcripts';
 
 export type TranscriptMeta = {
   openerId: string;

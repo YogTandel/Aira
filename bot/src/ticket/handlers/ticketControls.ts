@@ -1,12 +1,15 @@
 import { MessageFlags } from 'discord.js';
 
 import { canAccessTicket, canManageTicketAdmin } from '@/ticket/access';
-import { bumpStaffClosed, closeTicket, deleteTicketRecord, getPanelById, getTicketByChannel } from '@/ticket/db/ticketDb';
-import { buildChannelTranscript, deliverTranscript } from '@/ticket/transcript';
 import {
-  buildClosedTicketControls,
-  buildDeleteConfirmControls,
-} from '@/ticket/ticketControls';
+  bumpStaffClosed,
+  closeTicket,
+  deleteTicketRecord,
+  getPanelById,
+  getTicketByChannel,
+} from '@/ticket/db/ticketDb';
+import { buildChannelTranscript, deliverTranscript } from '@/ticket/transcript';
+import { buildClosedTicketControls, buildDeleteConfirmControls } from '@/ticket/ticketControls';
 import { sendTicketLog } from '@/ticket/ticketLog';
 import { buildSimpleReply } from '@/ui/SimpleUI';
 import { icons } from '@/utils/icons';
@@ -18,34 +21,30 @@ async function resolveTicketChannel(interaction: any, channelId: string) {
 
 export async function handleTicketControlButton(interaction: any): Promise<boolean> {
   const id = interaction.customId as string;
-  if (!id.startsWith('ticket:close_btn:') &&
-      !id.startsWith('ticket:delete_btn:') &&
-      !id.startsWith('ticket:delete_confirm:') &&
-      !id.startsWith('ticket:delete_cancel:')) {
+  if (
+    !id.startsWith('ticket:close_btn:') &&
+    !id.startsWith('ticket:delete_btn:') &&
+    !id.startsWith('ticket:delete_confirm:') &&
+    !id.startsWith('ticket:delete_cancel:')
+  ) {
     return false;
   }
 
   if (!interaction.guild) {
-    await interaction.reply(
-      buildSimpleReply(`${icons.cross} This only works in a server.`, true),
-    );
+    await interaction.reply(buildSimpleReply(`${icons.cross} This only works in a server.`, true));
     return true;
   }
 
   const channelId = id.split(':').slice(2).join(':');
   const ticket = await getTicketByChannel(channelId);
   if (!ticket) {
-    await interaction.reply(
-      buildSimpleReply(`${icons.cross} Ticket not found.`, true),
-    );
+    await interaction.reply(buildSimpleReply(`${icons.cross} Ticket not found.`, true));
     return true;
   }
 
   const channel = await resolveTicketChannel(interaction, channelId);
   if (!channel) {
-    await interaction.reply(
-      buildSimpleReply(`${icons.cross} Ticket channel not found.`, true),
-    );
+    await interaction.reply(buildSimpleReply(`${icons.cross} Ticket channel not found.`, true));
     return true;
   }
 

@@ -123,9 +123,7 @@ export async function createPanel(input: {
     ticketCategoryId: input.ticketCategoryId ?? null,
     transcriptChannelId: input.transcriptChannelId ?? null,
     logChannelId: input.logChannelId ?? null,
-    supportRoleIds: input.supportRoleIds?.length ?
-      JSON.stringify(input.supportRoleIds)
-    : null,
+    supportRoleIds: input.supportRoleIds?.length ? JSON.stringify(input.supportRoleIds) : null,
     title: input.title ?? null,
     description: input.description ?? null,
     panelImageUrl: input.panelImageUrl ?? null,
@@ -151,14 +149,9 @@ export async function createPanel(input: {
 }
 
 export async function getPanelByName(guildId: string, name: string) {
-  const rows = await db
-    .select()
-    .from(ticketPanels)
-    .where(eq(ticketPanels.guildId, guildId));
+  const rows = await db.select().from(ticketPanels).where(eq(ticketPanels.guildId, guildId));
   const needle = name.trim().toLowerCase();
-  return (
-    rows.find((p) => (p.name || p.title || '').trim().toLowerCase() === needle) ?? null
-  );
+  return rows.find((p) => (p.name || p.title || '').trim().toLowerCase() === needle) ?? null;
 }
 
 export async function getGuildSettings(guildId: string) {
@@ -206,11 +199,7 @@ export async function nextTicketNumber(guildId: string) {
 }
 
 export async function getTicketByChannel(channelId: string) {
-  const rows = await db
-    .select()
-    .from(tickets)
-    .where(eq(tickets.channelId, channelId))
-    .limit(1);
+  const rows = await db.select().from(tickets).where(eq(tickets.channelId, channelId)).limit(1);
   return rows[0] ?? null;
 }
 

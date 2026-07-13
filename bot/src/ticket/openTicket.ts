@@ -1,14 +1,6 @@
-import {
-  ChannelType,
-  MessageFlags,
-  OverwriteType,
-  PermissionFlagsBits,
-} from 'discord.js';
+import { ChannelType, MessageFlags, OverwriteType, PermissionFlagsBits } from 'discord.js';
 
-import {
-  buildPublicPanelMessage,
-  mapPanelItemsToDrafts,
-} from '@/commands/ticket/ui/PanelUI';
+import { buildPublicPanelMessage, mapPanelItemsToDrafts } from '@/commands/ticket/ui/PanelUI';
 import {
   createTicket,
   getGuildSettings,
@@ -91,9 +83,7 @@ export async function openTicketFromPanel(interaction: any, categoryName: string
     await resetPanelSelectMenu(interaction, panel, items);
     return interaction.reply({
       components: [
-        buildSimpleUI(
-          `${icons.cross} You already have an open ticket: <#${existing.channelId}>`,
-        ),
+        buildSimpleUI(`${icons.cross} You already have an open ticket: <#${existing.channelId}>`),
       ],
       flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral,
     });
@@ -131,9 +121,7 @@ export async function openTicketFromPanel(interaction: any, categoryName: string
   if (openMode === 'thread') {
     if (!panelChannel.isTextBased?.() || !('threads' in panelChannel)) {
       return interaction.editReply({
-        components: [
-          buildSimpleUI(`${icons.cross} Panel channel cannot host threads.`),
-        ],
+        components: [buildSimpleUI(`${icons.cross} Panel channel cannot host threads.`)],
         flags: MessageFlags.IsComponentsV2,
       });
     }
@@ -221,9 +209,7 @@ export async function openTicketFromPanel(interaction: any, categoryName: string
   // System Message (panel) is the ticket-open embed body.
   // Per-category custom message overrides it when set on a button/option.
   const welcome =
-    item.customMessage?.trim() ||
-    panel.systemMessage?.trim() ||
-    DEFAULT_SYSTEM_MESSAGE;
+    item.customMessage?.trim() || panel.systemMessage?.trim() || DEFAULT_SYSTEM_MESSAGE;
 
   const body = welcome.replaceAll('{user}', `<@${interaction.user.id}>`);
 
@@ -252,9 +238,7 @@ export async function openTicketFromPanel(interaction: any, categoryName: string
   });
 
   return interaction.editReply({
-    components: [
-      buildSimpleUI(`${icons.tick} Ticket created: ${ticketChannel}`),
-    ],
+    components: [buildSimpleUI(`${icons.tick} Ticket created: ${ticketChannel}`)],
     flags: MessageFlags.IsComponentsV2,
   });
 }

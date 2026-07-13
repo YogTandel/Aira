@@ -23,7 +23,17 @@ export function formatTicketChannelName(format: string, ctx: NamingContext) {
 }
 
 export function findPanelItem(
-  items: Array<TicketItemDraft | { categoryName: string; label: string; customMessage?: string | null; imageUrl?: string | null; emoji?: string | null; description?: string | null }>,
+  items: Array<
+    | TicketItemDraft
+    | {
+        categoryName: string;
+        label: string;
+        customMessage?: string | null;
+        imageUrl?: string | null;
+        emoji?: string | null;
+        description?: string | null;
+      }
+  >,
   categoryName: string,
 ) {
   return items.find((i) => i.categoryName === categoryName) ?? null;

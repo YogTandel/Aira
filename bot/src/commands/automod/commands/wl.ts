@@ -1,5 +1,4 @@
 import { MessageFlags } from 'discord.js';
-import { icons } from '@/utils/icons';
 import { buildWhitelistListUI } from '@/commands/automod/ui/wl/list/ListUI';
 import { buildAutomodWhitelistMainUI } from '@/commands/automod/ui/wl/MainUI';
 import { buildWhitelistEmptyUI } from '@/commands/automod/ui/wl/list/EmptyUI';
@@ -144,7 +143,7 @@ export async function execute(interaction: any) {
   if (sub === 'list') {
     // Sync Discord changes back to DB first
     await syncDiscordAutomodRulesToDB(guild, guildId);
-    
+
     const wl = await getAutomodWhitelist(guildId);
     const users = wl.filter((e) => e.type === 'user').map((e) => ({ userId: e.targetId }));
     const roles = wl.filter((e) => e.type === 'role').map((e) => ({ roleId: e.targetId }));
@@ -273,7 +272,7 @@ export async function executePrefix(message: any, args: string[]) {
   if (sub === 'list') {
     // Sync Discord changes back to DB first
     await syncDiscordAutomodRulesToDB(guild, guildId);
-    
+
     const wl = await getAutomodWhitelist(guildId);
     const users = wl.filter((e) => e.type === 'user').map((e) => ({ userId: e.targetId }));
     const roles = wl.filter((e) => e.type === 'role').map((e) => ({ roleId: e.targetId }));
