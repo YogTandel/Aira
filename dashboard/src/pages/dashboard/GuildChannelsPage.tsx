@@ -156,12 +156,12 @@ function ChannelGroup({ title, channels }: { title: string; channels: DashboardC
       <h2 className='mb-2 px-1 text-[11px] font-semibold tracking-[0.16em] text-muted-foreground uppercase'>
         {title}
       </h2>
-      <div className='overflow-hidden rounded-3xl border border-white/8 bg-white/[0.03]'>
+      <div className='overflow-hidden rounded-3xl border border-white/8 bg-white/3'>
         {channels.map((ch, i) => (
           <div
             key={ch.id}
             className={cn(
-              'flex items-center gap-3 px-4 py-3.5 transition hover:bg-white/[0.03]',
+              'flex items-center gap-3 px-4 py-3.5 transition hover:bg-white/3',
               i > 0 && 'border-t border-white/5',
             )}
           >
