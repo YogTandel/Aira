@@ -55,7 +55,6 @@
     "docker:up": "docker compose up -d --build",
     "docker:down": "docker compose down",
     "docker:logs": "docker compose logs -f",
-    "docker:setup-dozzle": "bash scripts/setup-dozzle.sh",
     "docker:restart": "docker compose up -d --build",
     "lavalink:up": "docker compose up -d lavalink",
     "lavalink:down": "docker compose stop lavalink",

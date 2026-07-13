@@ -219,19 +219,16 @@ services:
       - aira
     mem_limit: 384m
 
-  dozzle:
-    image: amir20/dozzle:v10.6.9
-    container_name: aira-dozzle
+  portainer:
+    image: portainer/portainer-ce:2.27.9
+    container_name: aira-portainer
     restart: unless-stopped
     volumes:
-      - /var/run/docker.sock:/var/run/docker.sock:ro
-      - ./dozzle/data:/data
+      - /var/run/docker.sock:/var/run/docker.sock
+      - portainer-data:/data
     ports:
-      - '${DOZZLE_PORT:-8080}:8080'
-    environment:
-      DOZZLE_AUTH_PROVIDER: simple
-      DOZZLE_NO_ANALYTICS: 'true'
-      DOZZLE_HOSTNAME: Aira
+      - '${PORTAINER_PORT:-9000}:9000'
+    command: ['-H', 'unix:///var/run/docker.sock']
     mem_limit: 128m
 
 networks:
@@ -240,3 +237,4 @@ networks:
 
 volumes:
   redis-data:
+  portainer-data:
