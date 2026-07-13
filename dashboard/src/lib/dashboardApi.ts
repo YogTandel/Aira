@@ -1,0 +1,104 @@
+import { SITE } from '@/lib/site';
+
+const TOKEN_KEY = 'aira_dashboard_token';
+
+export type DashboardUser = {
+  id: string;
+  username: string;
+  globalName: string | null;
+  avatar: string | null;
+  avatarUrl: string;
+};
+
+export type DashboardGuild = {
+  id: string;
+  name: string;
+  icon: string | null;
+  iconUrl: string | null;
+  owner: boolean;
+  permissions: string;
+  botPresent: boolean;
+};
+
+export type DashboardChannel = {
+  id: string;
+  name: string;
+  type: number;
+  typeLabel?: string;
+  parentId: string | null;
+  position: number;
+  isCategory?: boolean;
+};
+
+export function getApiBase() {
+  return SITE.apiBaseUrl;
+}
+
+export function getSessionToken() {
+  return localStorage.getItem(TOKEN_KEY);
+}
+
+export function setSessionToken(token: string) {
+  localStorage.setItem(TOKEN_KEY, token);
+}
+
+export function clearSessionToken() {
+  localStorage.removeItem(TOKEN_KEY);
+}
+
+export function discordLoginUrl() {
+  const base = getApiBase();
+  if (!base) return '#';
+  const returnTo = encodeURIComponent(SITE.url);
+  return `${base}/auth/discord?return_to=${returnTo}`;
+}
+
+export async function apiFetch<T>(
+  path: string,
+  init?: RequestInit,
+): Promise<{ ok: true; data: T } | { ok: false; status: number; error: string }> {
+  const base = getApiBase();
+  if (!base) {
+    return { ok: false, status: 0, error: 'API base URL is not configured (VITE_API_BASE_URL).' };
+  }
+
+  const token = getSessionToken();
+  const headers = new Headers(init?.headers);
+  headers.set('Accept', 'application/json');
+  headers.set('ngrok-skip-browser-warning', 'true');
+  if (token) headers.set('Authorization', `Bearer ${token}`);
+
+  try {
+    const res = await fetch(`${base}${path}`, { ...init, headers });
+    const text = await res.text();
+    let body: unknown = null;
+    try {
+      body = text ? JSON.parse(text) : null;
+    } catch {
+      body = { error: text };
+    }
+
+    if (!res.ok) {
+      const err =
+        body && typeof body === 'object' && 'error' in body
+          ? String((body as { error: unknown }).error)
+          : `Request failed (${res.status})`;
+      if (res.status === 401) clearSessionToken();
+      return { ok: false, status: res.status, error: err };
+    }
+
+    return { ok: true, data: body as T };
+  } catch {
+    return {
+      ok: false,
+      status: 0,
+      error: 'Could not reach the dashboard API. Is ngrok online?',
+    };
+  }
+}
+
+/** Prefer API `typeLabel`; fall back for older responses / unknown types. */
+export function channelTypeLabel(channel: Pick<DashboardChannel, 'type' | 'typeLabel'>) {
+  if (channel.typeLabel) return channel.typeLabel;
+  return `Type ${channel.type}`;
+}

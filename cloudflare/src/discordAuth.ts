@@ -1,0 +1,274 @@
+import { createHmac, timingSafeEqual } from 'node:crypto';
+
+export type DiscordEnv = {
+  DISCORD_CLIENT_ID?: string;
+  DISCORD_CLIENT_SECRET?: string;
+  /** Bot token — used to list channels and detect bot membership. */
+  DISCORD_BOT_TOKEN?: string;
+  /** Must match Discord Developer Portal redirect. */
+  DISCORD_REDIRECT_URI?: string;
+  /** Allowed frontend origins (comma-separated). */
+  DASHBOARD_ORIGINS?: string;
+  SESSION_SECRET?: string;
+};
+
+export function readDiscordEnv(): DiscordEnv {
+  return {
+    DISCORD_CLIENT_ID:
+      process.env.DISCORD_CLIENT_ID?.trim() || process.env.CLIENT_ID?.trim() || undefined,
+    DISCORD_CLIENT_SECRET:
+      process.env.DISCORD_CLIENT_SECRET?.trim() || process.env.CLIENT_SECRET?.trim() || undefined,
+    DISCORD_BOT_TOKEN:
+      process.env.DISCORD_BOT_TOKEN?.trim() || process.env.TOKEN?.trim() || undefined,
+    DISCORD_REDIRECT_URI: process.env.DISCORD_REDIRECT_URI?.trim() || undefined,
+    DASHBOARD_ORIGINS:
+      process.env.DASHBOARD_ORIGINS?.trim() ||
+      'https://airahq.vercel.app,http://localhost:5173',
+    SESSION_SECRET:
+      process.env.SESSION_SECRET?.trim() ||
+      process.env.SPOTIFY_OAUTH_STATE_SECRET?.trim() ||
+      undefined,
+  };
+}
+
+export function allowedOrigins(env: DiscordEnv) {
+  return (env.DASHBOARD_ORIGINS || '')
+    .split(',')
+    .map((s) => s.trim().replace(/\/$/, ''))
+    .filter(Boolean);
+}
+
+export function corsHeaders(env: DiscordEnv, request: Request) {
+  const origin = request.headers.get('Origin') || '';
+  const allowed = allowedOrigins(env);
+  const match = allowed.includes(origin) ? origin : allowed[0] || '*';
+  return {
+    'Access-Control-Allow-Origin': match,
+    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization, ngrok-skip-browser-warning',
+    'Access-Control-Max-Age': '86400',
+    Vary: 'Origin',
+  };
+}
+
+export function json(
+  env: DiscordEnv,
+  request: Request,
+  body: unknown,
+  status = 200,
+  extraHeaders?: Record<string, string>,
+) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: {
+      'Content-Type': 'application/json; charset=utf-8',
+      ...corsHeaders(env, request),
+      ...extraHeaders,
+    },
+  });
+}
+
+const ADMIN = 0x8n;
+const MANAGE_GUILD = 0x20n;
+
+export function canManageGuild(permissions: string | number | bigint) {
+  try {
+    const p = BigInt(permissions);
+    return (p & ADMIN) === ADMIN || (p & MANAGE_GUILD) === MANAGE_GUILD;
+  } catch {
+    return false;
+  }
+}
+
+export type SessionPayload = {
+  accessToken: string;
+  userId: string;
+  username: string;
+  globalName: string | null;
+  avatar: string | null;
+  exp: number;
+};
+
+function b64url(data: Buffer | string) {
+  return Buffer.from(data)
+    .toString('base64')
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/, '');
+}
+
+function fromB64url(data: string) {
+  const pad = data.length % 4 === 0 ? '' : '='.repeat(4 - (data.length % 4));
+  return Buffer.from(data.replace(/-/g, '+').replace(/_/g, '/') + pad, 'base64');
+}
+
+export function signSession(env: DiscordEnv, payload: Omit<SessionPayload, 'exp'>, ttlSec = 60 * 60 * 24 * 7) {
+  if (!env.SESSION_SECRET) throw new Error('SESSION_SECRET is not set');
+  const full: SessionPayload = { ...payload, exp: Math.floor(Date.now() / 1000) + ttlSec };
+  const body = b64url(JSON.stringify(full));
+  const sig = createHmac('sha256', env.SESSION_SECRET).update(body).digest();
+  return `${body}.${b64url(sig)}`;
+}
+
+export function verifySession(env: DiscordEnv, token: string | null | undefined): SessionPayload | null {
+  if (!token || !env.SESSION_SECRET) return null;
+  const [body, sig] = token.split('.');
+  if (!body || !sig) return null;
+  const expected = createHmac('sha256', env.SESSION_SECRET).update(body).digest();
+  const got = fromB64url(sig);
+  if (got.length !== expected.length || !timingSafeEqual(got, expected)) return null;
+  try {
+    const payload = JSON.parse(fromB64url(body).toString('utf8')) as SessionPayload;
+    if (!payload.accessToken || !payload.userId || payload.exp < Math.floor(Date.now() / 1000)) {
+      return null;
+    }
+    return payload;
+  } catch {
+    return null;
+  }
+}
+
+export function bearerToken(request: Request) {
+  const h = request.headers.get('Authorization') || '';
+  const m = h.match(/^Bearer\s+(.+)$/i);
+  return m?.[1]?.trim() || null;
+}
+
+export type DiscordUser = {
+  id: string;
+  username: string;
+  global_name: string | null;
+  avatar: string | null;
+};
+
+export type DiscordGuild = {
+  id: string;
+  name: string;
+  icon: string | null;
+  owner: boolean;
+  permissions: string;
+};
+
+export type DiscordChannel = {
+  id: string;
+  name: string;
+  type: number;
+  parent_id: string | null;
+  position: number;
+};
+
+export async function exchangeCode(
+  env: DiscordEnv,
+  code: string,
+): Promise<{ access_token: string; token_type: string; scope: string }> {
+  if (!env.DISCORD_CLIENT_ID || !env.DISCORD_CLIENT_SECRET || !env.DISCORD_REDIRECT_URI) {
+    throw new Error('Discord OAuth env incomplete');
+  }
+  const body = new URLSearchParams({
+    client_id: env.DISCORD_CLIENT_ID,
+    client_secret: env.DISCORD_CLIENT_SECRET,
+    grant_type: 'authorization_code',
+    code,
+    redirect_uri: env.DISCORD_REDIRECT_URI,
+  });
+  const res = await fetch('https://discord.com/api/v10/oauth2/token', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body,
+  });
+  if (!res.ok) {
+    const text = await res.text();
+    throw new Error(`Token exchange failed (${res.status}): ${text.slice(0, 200)}`);
+  }
+  return res.json() as Promise<{ access_token: string; token_type: string; scope: string }>;
+}
+
+export async function fetchDiscordUser(accessToken: string): Promise<DiscordUser> {
+  const res = await fetch('https://discord.com/api/v10/users/@me', {
+    headers: { Authorization: `Bearer ${accessToken}` },
+  });
+  if (!res.ok) throw new Error(`Failed to fetch user (${res.status})`);
+  return res.json() as Promise<DiscordUser>;
+}
+
+export async function fetchUserGuilds(accessToken: string): Promise<DiscordGuild[]> {
+  const res = await fetch('https://discord.com/api/v10/users/@me/guilds', {
+    headers: { Authorization: `Bearer ${accessToken}` },
+  });
+  if (!res.ok) throw new Error(`Failed to fetch guilds (${res.status})`);
+  return res.json() as Promise<DiscordGuild[]>;
+}
+
+export async function botInGuild(env: DiscordEnv, guildId: string): Promise<boolean> {
+  if (!env.DISCORD_BOT_TOKEN) return false;
+  const res = await fetch(`https://discord.com/api/v10/guilds/${guildId}?with_counts=false`, {
+    headers: { Authorization: `Bot ${env.DISCORD_BOT_TOKEN}` },
+  });
+  return res.ok;
+}
+
+export async function fetchGuildChannels(
+  env: DiscordEnv,
+  guildId: string,
+): Promise<DiscordChannel[]> {
+  if (!env.DISCORD_BOT_TOKEN) throw new Error('Bot token not configured');
+  const res = await fetch(`https://discord.com/api/v10/guilds/${guildId}/channels`, {
+    headers: { Authorization: `Bot ${env.DISCORD_BOT_TOKEN}` },
+  });
+  if (res.status === 403 || res.status === 404) {
+    throw Object.assign(new Error('Bot is not in this server'), { status: 404 });
+  }
+  if (!res.ok) throw new Error(`Failed to fetch channels (${res.status})`);
+  return res.json() as Promise<DiscordChannel[]>;
+}
+
+export function buildAuthorizeUrl(env: DiscordEnv, state: string) {
+  if (!env.DISCORD_CLIENT_ID || !env.DISCORD_REDIRECT_URI) {
+    throw new Error('Discord OAuth env incomplete');
+  }
+  const url = new URL('https://discord.com/api/oauth2/authorize');
+  url.searchParams.set('client_id', env.DISCORD_CLIENT_ID);
+  url.searchParams.set('redirect_uri', env.DISCORD_REDIRECT_URI);
+  url.searchParams.set('response_type', 'code');
+  url.searchParams.set('scope', 'identify guilds');
+  url.searchParams.set('state', state);
+  return url.toString();
+}
+
+export function avatarUrl(user: { id: string; avatar: string | null }, size = 64) {
+  if (user.avatar) {
+    return `https://cdn.discordapp.com/avatars/${user.id}/${user.avatar}.png?size=${size}`;
+  }
+  const idx = Number((BigInt(user.id) >> 22n) % 6n);
+  return `https://cdn.discordapp.com/embed/avatars/${idx}.png`;
+}
+
+export function guildIconUrl(guild: { id: string; icon: string | null }, size = 64) {
+  if (!guild.icon) return null;
+  return `https://cdn.discordapp.com/icons/${guild.id}/${guild.icon}.png?size=${size}`;
+}
+
+/** Discord channel type → label (unknown types stay dynamic as `Type N`). */
+const CHANNEL_TYPE_LABELS: Record<number, string> = {
+  0: 'Text',
+  1: 'DM',
+  2: 'Voice',
+  3: 'Group DM',
+  4: 'Category',
+  5: 'Announcement',
+  10: 'Announcement thread',
+  11: 'Public thread',
+  12: 'Private thread',
+  13: 'Stage',
+  14: 'Directory',
+  15: 'Forum',
+  16: 'Media',
+};
+
+export function channelTypeLabel(type: number) {
+  return CHANNEL_TYPE_LABELS[type] ?? `Type ${type}`;
+}
+
+export function isGuildCategory(type: number) {
+  return type === 4;
+}
