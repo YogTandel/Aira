@@ -100,23 +100,24 @@ plugins:
     allowSearch: true
     allowDirectVideoIds: true
     allowDirectPlaylistIds: true
-    # TV / embedded clients first — better for age-restricted and bot-flagged IPs (see youtube-source OAuth docs).
+    # Only TV uses OAuth (see youtube-source client table). Put it first or age/login errors dominate.
     clients:
       - TV
-      - TVHTML5EMBEDDED
-      - IOS
-      - MWEB
-      - MUSIC
+      - TVHTML5_SIMPLY
       - ANDROID_VR
-      - WEB
       - WEBEMBEDDED
+      - MWEB
+      - WEB
+      - MUSIC
+      - IOS
     oauth:
       enabled: true
-      refreshToken: '${YOUTUBE_OAUTH_REFRESH_TOKEN:}'
-      # Do NOT set skipInitialization without a refresh token — OAuth never completes and playback fails.
+      # Resolves from aira-lavalink container env (docker-compose YOUTUBE_OAUTH_REFRESH_TOKEN)
+      refreshToken: ${YOUTUBE_OAUTH_REFRESH_TOKEN:}
+      # Leave skipInitialization unset — only set true if you inject the token later via POST /youtube
     remoteCipher:
-      url: 'https://cipher.kikkia.dev/'
-      userAgent: 'lavalink-server'
+      url: https://cipher.kikkia.dev/
+      userAgent: aira-lavalink
 
 metrics:
   prometheus:
@@ -133,7 +134,9 @@ logging:
   level:
     root: INFO
     lavalink: INFO
-    dev.lavalink.youtube.http.YoutubeOauth2Handler: INFO
+    # OAuth refresh / device-code lines show up here
+    dev.lavalink.youtube: INFO
+    dev.lavalink.youtube.http.YoutubeOauth2Handler: DEBUG
   logback:
     rollingPolicy:
       maxFileSize: 1GB
