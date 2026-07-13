@@ -178,7 +178,19 @@ export async function exchangeCode(
   });
   if (!res.ok) {
     const text = await res.text();
-    throw new Error(`Token exchange failed (${res.status}): ${text.slice(0, 200)}`);
+    let hint = text.slice(0, 200);
+    try {
+      const parsed = JSON.parse(text) as { error?: string };
+      if (parsed.error === 'invalid_client') {
+        hint =
+          'invalid_client — check DISCORD_CLIENT_SECRET matches CLIENT_ID in the Discord Developer Portal (same app), then restart aira-webhooks';
+      } else if (parsed.error === 'invalid_grant') {
+        hint = 'invalid_grant — code expired or DISCORD_REDIRECT_URI does not exactly match the portal redirect';
+      }
+    } catch {
+      // keep raw snippet
+    }
+    throw new Error(`Token exchange failed (${res.status}): ${hint}`);
   }
   return res.json() as Promise<{ access_token: string; token_type: string; scope: string }>;
 }
