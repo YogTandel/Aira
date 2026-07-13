@@ -228,6 +228,7 @@ services:
       - portainer-data:/data
     ports:
       - '${PORTAINER_PORT:-9000}:9000'
+      - '${PORTAINER_HTTPS_PORT:-9443}:9443'
     command: ['-H', 'unix:///var/run/docker.sock']
     mem_limit: 128m
 
