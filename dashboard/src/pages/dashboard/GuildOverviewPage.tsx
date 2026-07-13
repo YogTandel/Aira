@@ -1,15 +1,27 @@
-import { useOutletContext, useParams } from 'react-router-dom';
-import { Hash, LayoutDashboard, Shield, Users } from 'lucide-react';
+import { Link, useOutletContext, useParams } from 'react-router-dom';
+import { motion } from 'motion/react';
+import { Hash, LayoutDashboard, Settings2, Shield, Users } from 'lucide-react';
 
 import { Badge } from '@/components/ui/badge';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
 import type { DashboardGuild } from '@/lib/dashboardApi';
-import { SITE } from '@/lib/site';
+import { botInviteUrl } from '@/lib/site';
+import { cn } from '@/lib/utils';
 
 type OutletCtx = {
   guilds: DashboardGuild[];
   activeGuild?: DashboardGuild;
 };
+
+function guildInitials(name: string) {
+  return name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((p) => p[0])
+    .join('')
+    .toUpperCase();
+}
 
 export function GuildOverviewPage() {
   const { guildId } = useParams();
@@ -29,67 +41,114 @@ export function GuildOverviewPage() {
       label: 'Permission',
       value: guild.owner ? 'Owner' : 'Manage Server',
       icon: Shield,
+      tone: 'text-primary',
     },
     {
       label: 'Bot status',
-      value: guild.botPresent ? 'Online' : 'Not invited',
+      value: guild.botPresent ? 'Joined' : 'Missing',
       icon: Users,
+      tone: guild.botPresent ? 'text-emerald-400' : 'text-amber-300',
     },
     {
       label: 'Channels',
-      value: guild.botPresent ? 'Ready' : '—',
+      value: guild.botPresent ? 'Available' : 'Locked',
       icon: Hash,
+      tone: 'text-sky-300',
     },
     {
-      label: 'Dashboard',
-      value: SITE.name,
-      icon: LayoutDashboard,
+      label: 'Modules',
+      value: 'Coming soon',
+      icon: Settings2,
+      tone: 'text-violet-300',
     },
   ];
 
   return (
-    <div className='px-4 py-8 sm:px-6'>
-      <div className='mb-6 flex items-center gap-2'>
-        <LayoutDashboard className='size-5 text-primary' />
-        <h1 className='text-2xl font-bold tracking-tight'>Overview</h1>
-      </div>
+    <div className='px-4 py-8 sm:px-8'>
+      <motion.div
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        className='mb-8 flex flex-wrap items-center gap-4'
+      >
+        <div className='flex size-16 items-center justify-center overflow-hidden rounded-2xl bg-[#1c1826] text-lg font-semibold ring-1 ring-white/10'>
+          {guild.iconUrl ? (
+            <img src={guild.iconUrl} alt='' className='size-full object-cover' />
+          ) : (
+            guildInitials(guild.name)
+          )}
+        </div>
+        <div className='min-w-0 flex-1'>
+          <div className='mb-1 flex items-center gap-2 text-primary'>
+            <LayoutDashboard className='size-4' />
+            <p className='text-xs font-semibold tracking-[0.18em] uppercase'>Overview</p>
+          </div>
+          <h1 className='truncate text-3xl font-bold tracking-tight'>{guild.name}</h1>
+          <div className='mt-2 flex flex-wrap gap-2'>
+            {guild.botPresent ? (
+              <Badge className='bg-emerald-500/15 text-emerald-300'>Aira present</Badge>
+            ) : (
+              <Badge className='bg-amber-500/15 text-amber-200'>Invite required</Badge>
+            )}
+            {guild.owner && <Badge variant='outline'>Owner</Badge>}
+          </div>
+        </div>
+        {!guild.botPresent && (
+          <Button
+            className='rounded-full'
+            render={<a href={botInviteUrl(guild.id)} target='_blank' rel='noreferrer' />}
+          >
+            Invite Aira
+          </Button>
+        )}
+      </motion.div>
 
       <div className='mb-8 grid gap-3 sm:grid-cols-2 xl:grid-cols-4'>
-        {stats.map((stat) => {
+        {stats.map((stat, i) => {
           const Icon = stat.icon;
           return (
-            <Card key={stat.label} className='border-border/50 bg-card/70'>
-              <CardContent className='flex items-center gap-3 pt-5'>
-                <div className='flex size-10 items-center justify-center rounded-xl bg-primary/15 text-primary'>
+            <motion.div
+              key={stat.label}
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.05 + i * 0.04 }}
+              className='rounded-3xl border border-white/8 bg-white/[0.03] p-4'
+            >
+              <div className='flex items-center gap-3'>
+                <div
+                  className={cn(
+                    'flex size-10 items-center justify-center rounded-2xl bg-white/5',
+                    stat.tone,
+                  )}
+                >
                   <Icon className='size-5' />
                 </div>
                 <div>
                   <p className='text-xs text-muted-foreground'>{stat.label}</p>
                   <p className='text-lg font-semibold'>{stat.value}</p>
                 </div>
-              </CardContent>
-            </Card>
+              </div>
+            </motion.div>
           );
         })}
       </div>
 
-      <Card className='border-border/50 bg-card/70'>
-        <CardHeader>
-          <div className='flex flex-wrap items-center gap-2'>
-            <CardTitle className='text-base'>{guild.name}</CardTitle>
-            {guild.botPresent ? (
-              <Badge className='bg-primary/20 text-primary'>Aira present</Badge>
-            ) : (
-              <Badge variant='outline'>Invite required</Badge>
-            )}
-          </div>
-          <CardDescription>
-            {guild.botPresent
-              ? 'Open Channels in the sidebar to browse text, voice, and categories. Only servers you can manage are listed.'
-              : 'Invite Aira to this server to load channels and configure modules.'}
-          </CardDescription>
-        </CardHeader>
-      </Card>
+      <div className='rounded-3xl border border-white/8 bg-white/[0.03] p-6'>
+        <h2 className='text-base font-semibold'>Next steps</h2>
+        <p className='mt-2 max-w-2xl text-sm text-muted-foreground'>
+          {guild.botPresent
+            ? 'Browse Channels in the sidebar to inspect text, voice, and categories. Module settings will land here next.'
+            : 'Invite Aira to this server first. After that, channels and configuration unlock automatically.'}
+        </p>
+        {guild.botPresent && (
+          <Button
+            className='mt-4 rounded-full'
+            variant='outline'
+            render={<Link to={`/dashboard/${guild.id}/channels`} />}
+          >
+            Open channels
+          </Button>
+        )}
+      </div>
     </div>
   );
 }

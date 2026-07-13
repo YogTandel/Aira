@@ -45,6 +45,15 @@ export function readDiscordEnv(): DiscordEnv {
     );
   }
 
+  const secret = oauthSecret || cleanEnv(process.env.CLIENT_SECRET);
+  if (secret && (secret.includes('.') || secret.length > 48)) {
+    console.error(
+      `[aira-webhooks] DISCORD_CLIENT_SECRET looks like a bot token or wrong value ` +
+        `(len=${secret.length}). Portal path: Application → OAuth2 → Client Information → Client Secret (Reset). ` +
+        `Do NOT paste Bot → Token.`,
+    );
+  }
+
   return {
     DISCORD_CLIENT_ID: oauthClientId || undefined,
     DISCORD_CLIENT_SECRET: oauthSecret || cleanEnv(process.env.CLIENT_SECRET),
@@ -211,6 +220,15 @@ export async function exchangeCode(
   if (!env.DISCORD_CLIENT_ID || !env.DISCORD_CLIENT_SECRET || !env.DISCORD_REDIRECT_URI) {
     throw new Error(
       'Discord OAuth incomplete: need DISCORD_CLIENT_ID + DISCORD_CLIENT_SECRET + DISCORD_REDIRECT_URI (same OAuth app)',
+    );
+  }
+
+  const secret = env.DISCORD_CLIENT_SECRET;
+  // Bot tokens look like aaa.bbb.ccc and are ~59–72 chars. OAuth client secrets are usually ~32.
+  if (secret.includes('.') || secret.length > 48) {
+    throw new Error(
+      `DISCORD_CLIENT_SECRET looks wrong (len=${secret.length}${secret.includes('.') ? ', contains dots' : ''}). ` +
+        'Use OAuth2 → Client Secret from the Developer Portal — NOT the bot token. Reset the secret and paste the new value.',
     );
   }
 

@@ -87,18 +87,19 @@ export function GuildChannelsPage() {
   }
 
   return (
-    <div className='px-4 py-8 sm:px-6'>
+    <div className='px-4 py-8 sm:px-8'>
       <div className='mb-6 flex flex-wrap items-center justify-between gap-3'>
         <div>
-          <div className='mb-1 flex items-center gap-2'>
-            <Hash className='size-5 text-primary' />
-            <h1 className='text-2xl font-bold tracking-tight'>Channels</h1>
+          <div className='mb-1 flex items-center gap-2 text-primary'>
+            <Hash className='size-4' />
+            <p className='text-xs font-semibold tracking-[0.18em] uppercase'>Channels</p>
           </div>
-          <p className='text-sm text-muted-foreground'>
-            Loaded via Aira after verifying your Manage Server permission.
+          <h1 className='text-3xl font-bold tracking-tight'>Channel list</h1>
+          <p className='mt-2 text-sm text-muted-foreground'>
+            Loaded after verifying Manage Server permission.
           </p>
         </div>
-        <Badge variant='outline'>
+        <Badge variant='outline' className='border-white/15'>
           {channels.filter((c) => !(c.isCategory ?? c.type === 4)).length} channels
         </Badge>
       </div>
@@ -155,13 +156,13 @@ function ChannelGroup({ title, channels }: { title: string; channels: DashboardC
       <h2 className='mb-2 px-1 text-[11px] font-semibold tracking-[0.16em] text-muted-foreground uppercase'>
         {title}
       </h2>
-      <div className='overflow-hidden rounded-2xl border border-border/50 bg-card/60'>
+      <div className='overflow-hidden rounded-3xl border border-white/8 bg-white/[0.03]'>
         {channels.map((ch, i) => (
           <div
             key={ch.id}
             className={cn(
-              'flex items-center gap-3 px-4 py-3',
-              i > 0 && 'border-t border-border/40',
+              'flex items-center gap-3 px-4 py-3.5 transition hover:bg-white/[0.03]',
+              i > 0 && 'border-t border-white/5',
             )}
           >
             <ChannelIcon type={ch.type} />
