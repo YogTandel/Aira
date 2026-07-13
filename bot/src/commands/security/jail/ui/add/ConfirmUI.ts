@@ -10,6 +10,8 @@ import {
 } from 'discord.js';
 
 export function buildJailConfirmUI(client: any, target: any, reason: string) {
+  const targetId = typeof target === 'string' ? target : target.id;
+
   return new ContainerBuilder()
     .addSectionComponents(
       new SectionBuilder()
@@ -30,19 +32,23 @@ export function buildJailConfirmUI(client: any, target: any, reason: string) {
           ),
         )
         .setThumbnailAccessory(
-          new ThumbnailBuilder().setURL(target.displayAvatarURL({ size: 512 })),
+          new ThumbnailBuilder().setURL(
+            typeof target === 'string'
+              ? client.user.displayAvatarURL({ size: 512 })
+              : target.displayAvatarURL({ size: 512 }),
+          ),
         ),
     )
 
     .addActionRowComponents(
       new ActionRowBuilder<ButtonBuilder>().addComponents(
         new ButtonBuilder()
-          .setCustomId('confirm_jail')
+          .setCustomId(`jail_confirm:${targetId}`)
           .setLabel('Jail')
           .setStyle(ButtonStyle.Danger),
 
         new ButtonBuilder()
-          .setCustomId('cancel_jail')
+          .setCustomId(`jail_cancel:${targetId}`)
           .setLabel('Cancel')
           .setStyle(ButtonStyle.Success),
       ),

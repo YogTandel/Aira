@@ -49,6 +49,7 @@ import {
 import { buildCategoryCommandListUI } from '@/commands/help/utils/helpCategoryHandler';
 import { handleSocialNotifyButton } from '@/handlers/socialNotifyButtons';
 import { handleSpotifySelect } from '@/handlers/spotifySelect';
+import { handleJailButton } from '@/commands/security/jail/handlers/buttons';
 import {
   handleCustomizeStatusButton,
   handleCustomizeStatusModal,
@@ -104,6 +105,8 @@ async function handleStatsButton(interaction: any) {
 
 async function handleButtonInteraction(interaction: any) {
   const id = interaction.customId;
+
+  if (await handleJailButton(interaction)) return true;
 
   if (await handleFleetMusicButton(interaction)) return true;
 
