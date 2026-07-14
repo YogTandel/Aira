@@ -144,9 +144,11 @@ async function buildFleetCards(
   return cards;
 }
 
-const panelRenderLocks = new Map<string, Promise<boolean>>();
+const panelRenderLocks = new Map<string, Promise<FleetPanelRenderResult>>();
 const lastPanelImageEditAt = new Map<string, number>();
-const PANEL_IMAGE_MIN_MS = 2_500;
+const PANEL_IMAGE_MIN_MS = 2_000;
+
+export type FleetPanelRenderResult = { ok: boolean; imageUpdated: boolean };
 
 /** Separate card embeds (stacked) + one shared control block at the bottom. */
 export async function renderUnifiedFleetPanel(
@@ -159,10 +161,10 @@ export async function renderUnifiedFleetPanel(
     selectedWorkerId?: WorkerId;
     slotOverrides?: Partial<Record<WorkerId, FleetSlot>>;
   },
-) {
+): Promise<FleetPanelRenderResult> {
   const prev = panelRenderLocks.get(guildId);
   const run = async () => {
-    if (prev) await prev.catch(() => null);
+    if (prev) await prev.catch(() => ({ ok: false, imageUpdated: false }));
     return renderUnifiedFleetPanelInner(client, guildId, options);
   };
 
@@ -187,9 +189,9 @@ async function renderUnifiedFleetPanelInner(
     selectedWorkerId?: WorkerId;
     slotOverrides?: Partial<Record<WorkerId, FleetSlot>>;
   },
-) {
+): Promise<FleetPanelRenderResult> {
   const message = await fetchUnifiedFleetPanelMessage(client, guildId);
-  if (!message) return false;
+  if (!message) return { ok: false, imageUpdated: false };
 
   const guild = client.guilds.cache.get(guildId);
   const presentWorkers = guild
@@ -201,7 +203,8 @@ async function renderUnifiedFleetPanelInner(
     .map((id) => map.get(id))
     .filter((slot): slot is FleetSlot => Boolean(slot));
   const controlOptions = buildPanelControlOptions(displaySlots);
-  let refreshImage = options?.refreshImage !== false;
+  const requestedImage = options?.refreshImage !== false;
+  let refreshImage = requestedImage;
 
   const now = Date.now();
   const lastImageEdit = lastPanelImageEditAt.get(guildId) ?? 0;
@@ -210,12 +213,14 @@ async function renderUnifiedFleetPanelInner(
     !options?.forcePanelUpdate &&
     now - lastImageEdit < PANEL_IMAGE_MIN_MS
   ) {
+    // Wanted a new progress image but rate-limited — skip edit so callers don't mark image fresh.
+    if (requestedImage) return { ok: true, imageUpdated: false };
     refreshImage = false;
   }
 
   if (!refreshImage) {
     await message.edit(buildFleetPanelControlsOnlyPayload(controlOptions));
-    return true;
+    return { ok: true, imageUpdated: false };
   }
 
   const cards = await buildFleetCards(client, guildId, presentWorkers, map, {
@@ -225,7 +230,7 @@ async function renderUnifiedFleetPanelInner(
   lastPanelImageEditAt.set(guildId, Date.now());
 
   if (cards[0]) cacheMusicard(message.id, cards[0].buffer);
-  return true;
+  return { ok: true, imageUpdated: true };
 }
 
 export async function renderFleetPlayerPanel(

@@ -58,13 +58,16 @@ export async function syncFleetPanelIdle(
   clearFleetCardCache(guildId, workerId);
   const idleSlot = buildIdleFleetSlot(workerId, playerBotId(workerId));
 
-  await renderUnifiedFleetPanel(client, guildId, {
+  const rendered = await renderUnifiedFleetPanel(client, guildId, {
     refreshImage: true,
     forcePanelUpdate: true,
     imageWorkerIds: [workerId],
     slotOverrides: { [workerId]: idleSlot },
   });
-  markFleetSlotUi(guildId, workerId, idleSlot, { image: true, controls: true });
+  markFleetSlotUi(guildId, workerId, idleSlot, {
+    image: rendered.imageUpdated,
+    controls: true,
+  });
 }
 
 /** Update shared fleet panel buttons only (no canvas renders). */
@@ -124,13 +127,16 @@ export async function syncFleetPlayingUi(
   const trackChanged = didFleetSlotTrackChange(guildId, workerId, slot!);
 
   if (!options?.vcOnly && (forceImage || trackChanged)) {
-    await renderUnifiedFleetPanel(client, guildId, {
+    const rendered = await renderUnifiedFleetPanel(client, guildId, {
       refreshImage: true,
       forcePanelUpdate: true,
       imageWorkerIds: [workerId],
       slotOverrides: slot ? { [workerId]: slot } : undefined,
     });
-    markFleetSlotUi(guildId, workerId, slot, { image: true, controls: true });
+    markFleetSlotUi(guildId, workerId, slot, {
+      image: rendered.imageUpdated,
+      controls: true,
+    });
     if (!options?.panelOnly && options?.player) {
       await syncFleetVoiceChannelCard(client, guildId, options.player, workerId, {
         refreshImage: true,
@@ -144,12 +150,15 @@ export async function syncFleetPlayingUi(
   const refreshControls = shouldRefreshFleetControls({ guildId, workerId }, slot);
 
   if (!options?.vcOnly && (refreshImage || refreshControls)) {
-    await renderUnifiedFleetPanel(client, guildId, {
+    const rendered = await renderUnifiedFleetPanel(client, guildId, {
       refreshImage,
       imageWorkerIds: refreshImage ? [workerId] : undefined,
       slotOverrides: slot ? { [workerId]: slot } : undefined,
     });
-    markFleetSlotUi(guildId, workerId, slot, { image: refreshImage, controls: true });
+    markFleetSlotUi(guildId, workerId, slot, {
+      image: rendered.imageUpdated,
+      controls: true,
+    });
   }
 
   if (!options?.panelOnly && options?.player) {
@@ -186,24 +195,30 @@ export async function syncFleetPanelFromSlot(
   if (isIdle) {
     resetFleetSlotPanelUi(guildId, workerId);
     clearFleetCardCache(guildId, workerId);
-    await renderUnifiedFleetPanel(client, guildId, {
+    const rendered = await renderUnifiedFleetPanel(client, guildId, {
       refreshImage: true,
       forcePanelUpdate: true,
       imageWorkerIds: [workerId],
       slotOverrides: { [workerId]: eventSlot },
     });
-    markFleetSlotUi(guildId, workerId, eventSlot, { image: true, controls: true });
+    markFleetSlotUi(guildId, workerId, eventSlot, {
+      image: rendered.imageUpdated,
+      controls: true,
+    });
     return;
   }
 
   if (trackChanged) {
-    await renderUnifiedFleetPanel(client, guildId, {
+    const rendered = await renderUnifiedFleetPanel(client, guildId, {
       refreshImage: true,
       forcePanelUpdate: true,
       imageWorkerIds: [eventSlot.workerId],
       slotOverrides: { [eventSlot.workerId]: eventSlot },
     });
-    markFleetSlotUi(guildId, workerId, eventSlot, { image: true, controls: true });
+    markFleetSlotUi(guildId, workerId, eventSlot, {
+      image: rendered.imageUpdated,
+      controls: true,
+    });
     return;
   }
 
@@ -211,12 +226,15 @@ export async function syncFleetPanelFromSlot(
   const refreshControls = shouldRefreshFleetControls({ guildId, workerId }, eventSlot);
   if (!refreshImage && !refreshControls) return;
 
-  await renderUnifiedFleetPanel(client, guildId, {
+  const rendered = await renderUnifiedFleetPanel(client, guildId, {
     refreshImage,
     imageWorkerIds: refreshImage ? [workerId] : undefined,
     slotOverrides: { [eventSlot.workerId]: eventSlot },
   });
-  markFleetSlotUi(guildId, workerId, eventSlot, { image: refreshImage, controls: true });
+  markFleetSlotUi(guildId, workerId, eventSlot, {
+    image: rendered.imageUpdated,
+    controls: true,
+  });
 }
 
 export function resetFleetPlayingUi(guildId: string, player?: any) {

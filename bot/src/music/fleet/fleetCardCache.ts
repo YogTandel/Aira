@@ -1,7 +1,8 @@
 import type { FleetSlot, WorkerId } from '@/music/fleet/types';
+import { getSlotPositionMs } from '@/music/playerPosition';
 
-const PROGRESS_BUCKET_MS = 5_000;
-const PROGRESS_IMAGE_MS = 5_000;
+const PROGRESS_BUCKET_MS = 4_000;
+const PROGRESS_IMAGE_MS = 4_000;
 
 type CachedCard = {
   trackKey: string;
@@ -23,8 +24,8 @@ function buildTrackKey(slot: FleetSlot | undefined) {
   return `${slot.workerId}|${slot.trackTitle}|${slot.trackAuthor ?? ''}|${slot.status}`;
 }
 
-function positionBucket(positionMs: number) {
-  return Math.floor(Math.max(0, positionMs) / PROGRESS_BUCKET_MS);
+function positionBucket(slot: FleetSlot | undefined) {
+  return Math.floor(Math.max(0, getSlotPositionMs(slot ?? {})) / PROGRESS_BUCKET_MS);
 }
 
 export function getCachedFleetCardBuffer(
@@ -36,7 +37,7 @@ export function getCachedFleetCardBuffer(
   if (!entry) return null;
 
   const trackKey = buildTrackKey(slot);
-  const bucket = positionBucket(slot?.positionMs ?? 0);
+  const bucket = positionBucket(slot);
 
   if (entry.trackKey !== trackKey) return null;
   if (entry.positionBucket !== bucket) return null;
@@ -53,7 +54,7 @@ export function setCachedFleetCardBuffer(
 ) {
   cache.set(cacheKey(guildId, workerId), {
     trackKey: buildTrackKey(slot),
-    positionBucket: positionBucket(slot?.positionMs ?? 0),
+    positionBucket: positionBucket(slot),
     lastImageAt: Date.now(),
     buffer,
   });

@@ -8,6 +8,7 @@ import { normalizeAlbumArt } from '@/music/albumArt';
 import { getMusicSettings } from '@/music/db/musicDb';
 import { renderMusicCard } from '@/music/musicardRender';
 import { formatTrackTime } from '@/music/utils';
+import { getSlotPositionMs } from '@/music/playerPosition';
 import { getBotAvatar, getBotProfile } from '@/utils/getBotProfile';
 import { playerBotId, playerLabel } from '@/music/fleet/guildWorkers';
 
@@ -46,7 +47,7 @@ export async function renderFleetSlotMusicard(
   const defaultArt = getBotAvatar(client, profile, guild);
 
   const lengthMs = slot.durationMs;
-  const position = slot.positionMs;
+  const position = getSlotPositionMs(slot);
   const progressPercent = lengthMs
     ? Math.min(100, Math.round((position / lengthMs) * 100))
     : 0;

@@ -1,7 +1,8 @@
 import type { FleetSlot, WorkerId } from '@/music/fleet/types';
+import { getSlotPositionMs } from '@/music/playerPosition';
 
-const PROGRESS_IMAGE_MS = 5_000;
-const PROGRESS_BUCKET_MS = 5_000;
+const PROGRESS_IMAGE_MS = 4_000;
+const PROGRESS_BUCKET_MS = 4_000;
 
 type FleetUiSnapshot = {
   trackKey: string;
@@ -47,8 +48,8 @@ function getSnapshot(scope: { guildId: string; workerId?: WorkerId } | { player:
   return panelUiByScope.get(scopeKey(scope.guildId, scope.workerId));
 }
 
-function positionBucket(positionMs: number) {
-  return Math.floor(Math.max(0, positionMs) / PROGRESS_BUCKET_MS);
+function positionBucket(slot: FleetSlot | undefined) {
+  return Math.floor(Math.max(0, getSlotPositionMs(slot ?? {})) / PROGRESS_BUCKET_MS);
 }
 
 export function shouldRefreshFleetImage(
@@ -60,7 +61,7 @@ export function shouldRefreshFleetImage(
 
   const trackKey = buildTrackKey(slot);
   const snapshot = getSnapshot(scope);
-  const bucket = positionBucket(slot?.positionMs ?? 0);
+  const bucket = positionBucket(slot);
 
   if (!snapshot || snapshot.trackKey !== trackKey) return true;
   if (snapshot.positionBucket !== bucket) return true;
@@ -98,7 +99,8 @@ export function markFleetUiRefreshed(
     paused,
     workerId,
     loop,
-    positionBucket: positionBucket(slot?.positionMs ?? 0),
+    positionBucket:
+      options?.image === false && prev ? prev.positionBucket : positionBucket(slot),
     lastImageAt:
       options?.image === false && prev
         ? prev.lastImageAt
