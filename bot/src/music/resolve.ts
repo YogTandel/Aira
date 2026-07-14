@@ -15,7 +15,8 @@ const URL_PREFIX = /^https?:\/\//i;
 const BARE_LINK =
   /^(www\.)?(youtube\.com|youtu\.be|music\.youtube\.com|open\.spotify\.com|spotify\.link|soundcloud\.com|on\.soundcloud\.com|deezer\.com|music\.apple\.com|twitch\.tv|vimeo\.com|bandcamp\.com)\//i;
 
-const TEXT_SEARCH_PLATFORMS: SearchPlatform[] = ['spsearch', 'scsearch', 'ytmsearch', 'ytsearch'];
+/** Prefer SoundCloud audio on flagged VPS IPs; Spotify search still mirrors to YT/SC via LavaSrc. */
+const TEXT_SEARCH_PLATFORMS: SearchPlatform[] = ['scsearch', 'spsearch', 'ytmsearch', 'ytsearch'];
 
 type SearchPlatform = 'spsearch' | 'ytmsearch' | 'ytsearch' | 'scsearch';
 
@@ -300,16 +301,14 @@ function isPlainTextQuery(query: string) {
   return query.length > 0 && !URL_PREFIX.test(query) && !SPOTIFY_URI.test(query);
 }
 
-/** Spotify first for song-name searches, then YouTube — same for /play and prefix play. */
+/** SoundCloud first (playable on this host), then Spotify metadata mirrors, then YouTube. */
 function orderedTextSearchPlatforms(): SearchPlatform[] {
-  const rest = TEXT_SEARCH_PLATFORMS.filter((p) => p !== 'spsearch');
-  if (LAVALINK_DEFAULT_SEARCH === 'spsearch') return TEXT_SEARCH_PLATFORMS;
-  if (LAVALINK_DEFAULT_SEARCH === 'scsearch') {
-    return ['spsearch', 'scsearch', ...rest];
+  if (LAVALINK_DEFAULT_SEARCH === 'scsearch') return TEXT_SEARCH_PLATFORMS;
+  if (LAVALINK_DEFAULT_SEARCH === 'spsearch') {
+    return ['scsearch', 'spsearch', 'ytmsearch', 'ytsearch'];
   }
-  // Put configured YT platform right after Spotify
-  const withoutPreferred = rest.filter((p) => p !== LAVALINK_DEFAULT_SEARCH);
-  return ['spsearch', LAVALINK_DEFAULT_SEARCH, ...withoutPreferred];
+  const rest = TEXT_SEARCH_PLATFORMS.filter((p) => p !== LAVALINK_DEFAULT_SEARCH);
+  return [LAVALINK_DEFAULT_SEARCH, ...rest];
 }
 
 async function resolvePlainTextQuery(riffy: any, query: string, requester: any) {
