@@ -66,9 +66,16 @@ lavalink:
     soundcloudSearchEnabled: true
     soundcloudFilterOutPreviewTracks: true
     timeouts:
-      connectTimeoutMs: 3000
-      connectionRequestTimeoutMs: 3000
-      socketTimeoutMs: 3000
+      connectTimeoutMs: 10000
+      connectionRequestTimeoutMs: 10000
+      socketTimeoutMs: 15000
+    # Optional HTTP(S) proxy for YouTube fetches (same VPS WARP — no second server).
+    # Leave LAVALINK_HTTP_PROXY_HOST empty to disable.
+    httpConfig:
+      proxyHost: '${LAVALINK_HTTP_PROXY_HOST:}'
+      proxyPort: ${LAVALINK_HTTP_PROXY_PORT:0}
+      proxyUser: '${LAVALINK_HTTP_PROXY_USER:}'
+      proxyPassword: '${LAVALINK_HTTP_PROXY_PASSWORD:}'
 
 plugins:
   lavasearch:

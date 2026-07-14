@@ -19,6 +19,30 @@ services:
       - aira
     mem_limit: 192m
 
+  # Optional: Cloudflare WARP HTTP proxy for Lavalink YouTube (same VPS, free).
+  # Enable: set LAVALINK_HTTP_PROXY_* in .env, then:
+  #   docker compose --profile warp up -d warp-proxy lavalink
+  warp-proxy:
+    profiles: ['warp']
+    image: ghcr.io/shahradelahi/cfw-proxy:latest
+    container_name: aira-warp-proxy
+    restart: unless-stopped
+    environment:
+      HTTP_PORT: '8080'
+      SOCKS5_PORT: '1080'
+      TZ: UTC
+    cap_add:
+      - NET_ADMIN
+      - SYS_MODULE
+    devices:
+      - /dev/net/tun:/dev/net/tun
+    sysctls:
+      net.ipv4.conf.all.src_valid_mark: '1'
+      net.ipv6.conf.all.disable_ipv6: '0'
+    networks:
+      - aira
+    mem_limit: 96m
+
   lavalink:
     image: ghcr.io/lavalink-devs/lavalink:4.2.2
     container_name: aira-lavalink
@@ -38,6 +62,11 @@ services:
       YOUTUBE_OAUTH_REFRESH_TOKEN: '${YOUTUBE_OAUTH_REFRESH_TOKEN:-}'
       YOUTUBE_PO_TOKEN: '${YOUTUBE_PO_TOKEN:-}'
       YOUTUBE_VISITOR_DATA: '${YOUTUBE_VISITOR_DATA:-}'
+      # Empty = no proxy. With profile warp: set to warp-proxy / 8080 in .env
+      LAVALINK_HTTP_PROXY_HOST: '${LAVALINK_HTTP_PROXY_HOST:-}'
+      LAVALINK_HTTP_PROXY_PORT: '${LAVALINK_HTTP_PROXY_PORT:-0}'
+      LAVALINK_HTTP_PROXY_USER: '${LAVALINK_HTTP_PROXY_USER:-}'
+      LAVALINK_HTTP_PROXY_PASSWORD: '${LAVALINK_HTTP_PROXY_PASSWORD:-}'
     # Host access for debug/admin only (not public)
     ports:
       - '127.0.0.1:${LAVALINK_PORT:-2333}:2333'
