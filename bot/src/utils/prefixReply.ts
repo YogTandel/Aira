@@ -32,35 +32,32 @@ function parseContainer(container: any): { text: string; actionRows: any[] } {
 }
 
 /**
- * Build a message payload for prefix replies from a Components V2 ContainerBuilder.
- * The Messages API (message.reply / msg.edit / channel.send) does NOT support
- * Container (type 17) components. This extracts text + optional action rows.
+ * Build a Components V2 message payload from a ContainerBuilder.
  */
 export function buildPrefixPayload(container: any) {
-  const { text, actionRows } = parseContainer(container);
   return {
-    content: text,
-    components: actionRows.length > 0 ? actionRows : undefined,
-    allowedMentions: { parse: [] },
+    components: [container],
+    flags: MessageFlags.IsComponentsV2,
+    allowedMentions: { parse: [] as const },
   };
 }
 
 /**
- * Reply to a prefix command with content extracted from a ContainerBuilder.
+ * Reply to a prefix command with a Components V2 container.
  */
 export async function prefixReply(message: any, container: any) {
   return message.reply(buildPrefixPayload(container));
 }
 
 /**
- * Edit an existing message with content extracted from a ContainerBuilder.
+ * Edit an existing message with a Components V2 container.
  */
 export async function prefixEdit(msg: any, container: any) {
   return msg.edit(buildPrefixPayload(container));
 }
 
 /**
- * Send a new message to a channel with content extracted from a ContainerBuilder.
+ * Send a new message to a channel with a Components V2 container.
  */
 export async function prefixSend(channel: any, container: any) {
   return channel.send(buildPrefixPayload(container));
