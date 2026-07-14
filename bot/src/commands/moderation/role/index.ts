@@ -19,6 +19,10 @@ import { buildRoleNoPermissionUI } from '@/commands/moderation/role/ui/NoPermiss
 import { buildRoleSuccessUI } from '@/commands/moderation/role/ui/SuccessUI';
 import { buildRoleProgressUI } from '@/commands/moderation/role/ui/ProgressUI';
 import {
+  buildRoleGiveCancelUI,
+  buildRoleGiveConfirmUI,
+} from '@/commands/moderation/role/ui/GiveConfirmUI';
+import {
   buildRoleConfigUI,
   PERMISSION_PAGES,
   TOTAL_PAGES,
@@ -47,6 +51,88 @@ function resolveRoleFromString(guild: any, input: string): any | null {
 
   // Try by name (case-insensitive)
   return guild.roles.cache.find((r: any) => r.name.toLowerCase() === input.toLowerCase()) ?? null;
+}
+
+function roleHasAdministrator(role: any): boolean {
+  return Boolean(role?.permissions?.has?.(PermissionFlagsBits.Administrator));
+}
+
+async function resolveMemberFromString(guild: any, input: string) {
+  const mentionMatch = input.match(/^<@!?(\d+)>$/);
+  const id = mentionMatch?.[1] ?? (/^\d{17,20}$/.test(input) ? input : null);
+  if (!id) return null;
+  return guild.members.cache.get(id) ?? (await guild.members.fetch(id).catch(() => null));
+}
+
+type RoleGiveCheck =
+  | { ok: false; title: string; description: string }
+  | { ok: true; targetMember: any; targetRole: any; needsConfirm: boolean };
+
+function validateRoleGive(options: {
+  guild: any;
+  member: any;
+  botMember: any;
+  targetMember: any | null;
+  targetRole: any | null;
+}): RoleGiveCheck {
+  const { guild, member, botMember, targetMember, targetRole } = options;
+
+  if (!targetMember) {
+    return { ok: false, title: 'User Not Found', description: 'That user is not in this server.' };
+  }
+  if (!targetRole) {
+    return { ok: false, title: 'Invalid Role', description: 'Please provide a valid role.' };
+  }
+  if (targetRole.id === guild.id) {
+    return {
+      ok: false,
+      title: 'Invalid Role',
+      description: 'You cannot assign the @everyone role.',
+    };
+  }
+  if (targetRole.managed) {
+    return {
+      ok: false,
+      title: 'Managed Role',
+      description: 'This role is managed by an integration and cannot be manually assigned.',
+    };
+  }
+  if (targetRole.position >= botMember.roles.highest.position) {
+    return {
+      ok: false,
+      title: 'Role Position',
+      description: `The role \`${targetRole.name}\` must be below my highest role.`,
+    };
+  }
+  if (
+    targetRole.position >= member.roles.highest.position &&
+    member.id !== guild.ownerId &&
+    !member.permissions.has(PermissionFlagsBits.Administrator)
+  ) {
+    return {
+      ok: false,
+      title: 'Role Position',
+      description: `The role \`${targetRole.name}\` is positioned above your highest role.`,
+    };
+  }
+  if (targetMember.roles.cache.has(targetRole.id)) {
+    return {
+      ok: false,
+      title: 'Already Has Role',
+      description: `${targetMember} already has ${targetRole}.`,
+    };
+  }
+
+  return {
+    ok: true,
+    targetMember,
+    targetRole,
+    needsConfirm: roleHasAdministrator(targetRole),
+  };
+}
+
+async function giveRoleToMember(targetMember: any, targetRole: any, moderator: any) {
+  await targetMember.roles.add(targetRole, `Role given by ${moderator.tag}`);
 }
 
 /**
@@ -97,6 +183,18 @@ export const data = new SlashCommandBuilder()
             { name: 'Only Users', value: 'users' },
             { name: 'Only Bots', value: 'bots' },
           ),
+      )
+      .addBooleanOption((opt) => opt.setName('help').setDescription('Show help information')),
+  )
+  .addSubcommand(
+    new SlashCommandSubcommandBuilder()
+      .setName('give')
+      .setDescription('Give a role to a specific user')
+      .addUserOption((opt) =>
+        opt.setName('user').setDescription('User to give the role to').setRequired(true),
+      )
+      .addRoleOption((opt) =>
+        opt.setName('role').setDescription('Role to give').setRequired(true),
       )
       .addBooleanOption((opt) => opt.setName('help').setDescription('Show help information')),
   )
@@ -221,6 +319,152 @@ export async function execute(interaction: any) {
       ],
       flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral,
     });
+  }
+
+  /* ──────────────────────────────────────────────────────────────────── */
+  /*  GIVE                                                                 */
+  /* ──────────────────────────────────────────────────────────────────── */
+
+  if (subcommand === 'give') {
+    const targetUser = interaction.options.getUser('user', true);
+    const targetRole = interaction.options.getRole('role', true);
+    const targetMember = await guild.members.fetch(targetUser.id).catch(() => null);
+
+    const check = validateRoleGive({
+      guild,
+      member,
+      botMember,
+      targetMember,
+      targetRole,
+    });
+
+    if (!check.ok) {
+      return interaction.reply({
+        components: [buildRoleErrorUI(interaction.client, guild, check.title, check.description)],
+        flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral,
+        allowedMentions: { parse: [] },
+      });
+    }
+
+    const applyGive = async () => {
+      await giveRoleToMember(check.targetMember, check.targetRole, interaction.user);
+      return buildRoleSuccessUI(
+        interaction.client,
+        guild,
+        'Role Given',
+        `Gave ${check.targetRole} to ${check.targetMember}.`,
+      );
+    };
+
+    if (!check.needsConfirm) {
+      try {
+        return interaction.reply({
+          components: [await applyGive()],
+          flags: MessageFlags.IsComponentsV2,
+          allowedMentions: { parse: [] },
+        });
+      } catch (err) {
+        logger.error(`[Role Give] ${(err as Error).message}`);
+        return interaction.reply({
+          components: [
+            buildRoleErrorUI(
+              interaction.client,
+              guild,
+              'Failed',
+              'Could not give that role. Check my permissions and role position.',
+            ),
+          ],
+          flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral,
+        });
+      }
+    }
+
+    await interaction.reply({
+      components: [
+        buildRoleGiveConfirmUI(
+          interaction.client,
+          guild,
+          check.targetMember,
+          check.targetRole,
+          interaction.user,
+        ),
+      ],
+      flags: MessageFlags.IsComponentsV2,
+      allowedMentions: { parse: [] },
+    });
+
+    const message = await interaction.fetchReply();
+    let finished = false;
+
+    const collector = message.createMessageComponentCollector({
+      time: 30_000,
+      filter: (i: any) =>
+        i.customId === 'role_give_confirm' || i.customId === 'role_give_cancel',
+    });
+
+    collector.on('collect', async (i: any) => {
+      if (i.user.id !== interaction.user.id) {
+        return i.reply({
+          components: [
+            buildRoleErrorUI(
+              interaction.client,
+              guild,
+              'Not Authorized',
+              'Only the command executor can use this interaction.',
+            ),
+          ],
+          flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral,
+        });
+      }
+
+      if (i.customId === 'role_give_confirm') {
+        finished = true;
+        collector.stop('confirmed');
+        await i.deferUpdate();
+        try {
+          await i.editReply({
+            components: [await applyGive()],
+            flags: MessageFlags.IsComponentsV2,
+          });
+        } catch (err) {
+          logger.error(`[Role Give Confirm] ${(err as Error).message}`);
+          await i.editReply({
+            components: [
+              buildRoleErrorUI(
+                interaction.client,
+                guild,
+                'Failed',
+                'Could not give that role. Check my permissions and role position.',
+              ),
+            ],
+            flags: MessageFlags.IsComponentsV2,
+          });
+        }
+        return;
+      }
+
+      if (i.customId === 'role_give_cancel') {
+        finished = true;
+        collector.stop('cancelled');
+        return i.update({
+          components: [buildRoleGiveCancelUI(i.client, guild)],
+        });
+      }
+    });
+
+    collector.on('end', async (_: any, reason: string) => {
+      if (!finished && reason === 'time') {
+        try {
+          await interaction.editReply({
+            components: [buildRoleGiveCancelUI(interaction.client, guild)],
+          });
+        } catch {
+          // Message may already be gone
+        }
+      }
+    });
+
+    return;
   }
 
   /* ──────────────────────────────────────────────────────────────────── */
@@ -806,6 +1050,146 @@ export async function executePrefix(message: any, args: string[]) {
   }
 
   const subcommand = args[0].toLowerCase();
+
+  /* ──────────────────────────────────────────────────────────────────── */
+  /*  GIVE (prefix)                                                       */
+  /* ──────────────────────────────────────────────────────────────────── */
+
+  if (subcommand === 'give') {
+    const userInput = args[1];
+    const roleInput = args.slice(2).join(' ');
+
+    if (!userInput || !roleInput) {
+      return prefixReply(
+        message,
+        buildRoleErrorUI(
+          message.client,
+          guild,
+          'Missing Arguments',
+          'Usage: `role give <user> <role>`',
+        ),
+      );
+    }
+
+    const targetMember = await resolveMemberFromString(guild, userInput);
+    const targetRole = resolveRoleFromString(guild, roleInput);
+
+    const check = validateRoleGive({
+      guild,
+      member,
+      botMember,
+      targetMember,
+      targetRole,
+    });
+
+    if (!check.ok) {
+      return prefixReply(
+        message,
+        buildRoleErrorUI(message.client, guild, check.title, check.description),
+      );
+    }
+
+    const applyGive = async () => {
+      await giveRoleToMember(check.targetMember, check.targetRole, message.author);
+      return buildRoleSuccessUI(
+        message.client,
+        guild,
+        'Role Given',
+        `Gave ${check.targetRole} to ${check.targetMember}.`,
+      );
+    };
+
+    if (!check.needsConfirm) {
+      try {
+        return prefixReply(message, await applyGive());
+      } catch (err) {
+        logger.error(`[Role Give Prefix] ${(err as Error).message}`);
+        return prefixReply(
+          message,
+          buildRoleErrorUI(
+            message.client,
+            guild,
+            'Failed',
+            'Could not give that role. Check my permissions and role position.',
+          ),
+        );
+      }
+    }
+
+    const msg = await prefixSend(
+      message.channel,
+      buildRoleGiveConfirmUI(
+        message.client,
+        guild,
+        check.targetMember,
+        check.targetRole,
+        message.author,
+      ),
+    );
+
+    let finished = false;
+    const collector = msg.createMessageComponentCollector({
+      time: 30_000,
+      filter: (i: any) =>
+        i.customId === 'role_give_confirm' || i.customId === 'role_give_cancel',
+    });
+
+    collector.on('collect', async (i: any) => {
+      if (i.user.id !== message.author.id) {
+        return i.reply({
+          components: [
+            buildRoleErrorUI(
+              message.client,
+              guild,
+              'Not Authorized',
+              'Only the command executor can use this interaction.',
+            ),
+          ],
+          flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral,
+        });
+      }
+
+      if (i.customId === 'role_give_confirm') {
+        finished = true;
+        collector.stop('confirmed');
+        await i.deferUpdate();
+        try {
+          await prefixEdit(msg, await applyGive());
+        } catch (err) {
+          logger.error(`[Role Give Prefix Confirm] ${(err as Error).message}`);
+          await prefixEdit(
+            msg,
+            buildRoleErrorUI(
+              message.client,
+              guild,
+              'Failed',
+              'Could not give that role. Check my permissions and role position.',
+            ),
+          );
+        }
+        return;
+      }
+
+      if (i.customId === 'role_give_cancel') {
+        finished = true;
+        collector.stop('cancelled');
+        return i.update({
+          components: [buildRoleGiveCancelUI(i.client, guild)],
+        });
+      }
+    });
+
+    collector.on('end', async (_: any, reason: string) => {
+      if (!finished && reason === 'time') {
+        try {
+          await prefixEdit(msg, buildRoleGiveCancelUI(message.client, guild));
+        } catch {
+          // Message may already be gone
+        }
+      }
+    });
+    return;
+  }
 
   /* ──────────────────────────────────────────────────────────────────── */
   /*  ALL (prefix)                                                        */
