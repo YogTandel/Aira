@@ -95,7 +95,7 @@ export async function execute(interaction: any) {
   if (!allowed) {
     return interaction.reply({
       ...buildNoPermissionUI(interaction.user),
-      flags: MessageFlags.Ephemeral,
+      flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral,
     });
   }
 
@@ -111,7 +111,7 @@ export async function execute(interaction: any) {
 
   return interaction.reply({
     ...buildNotImplementedUI(interaction.user),
-    flags: MessageFlags.Ephemeral,
+    flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral,
   });
 }
 
