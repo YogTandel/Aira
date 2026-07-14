@@ -39,16 +39,29 @@ export function isSoundCloudTrack(track: any) {
   return source === 'soundcloud' || /soundcloud\.com/i.test(trackUri(track));
 }
 
-/** Keep SoundCloud/HTTP stream but show cleaner Spotify/search artwork + titles when available. */
+/** Keep SoundCloud/HTTP stream; attach Spotify display meta without mutating Riffy's readonly info. */
 function adoptDisplayMeta(from: any, onto: any) {
-  if (!from?.info || !onto?.info) return onto;
-  if (from.info.title) onto.info.title = from.info.title;
-  if (from.info.author) onto.info.author = from.info.author;
-  const art = from.info.artworkUrl ?? from.info.thumbnail;
-  if (art) {
-    onto.info.artworkUrl = art;
-    onto.info.thumbnail = art;
-  }
+  if (!from?.info || !onto) return onto;
+
+  const title = from.info.title ?? from.spotifyMeta?.title;
+  const author = from.info.author ?? from.spotifyMeta?.author;
+  const art =
+    from.info.artworkUrl ??
+    from.info.thumbnail ??
+    from.spotifyMeta?.thumbnail;
+
+  onto.spotifyMeta = {
+    ...(onto.spotifyMeta ?? {}),
+    ...(title ? { title } : {}),
+    ...(author ? { author } : {}),
+    ...(art ? { thumbnail: art } : {}),
+    ...(typeof from.info.length === 'number' && from.info.length > 0
+      ? { length: from.info.length }
+      : from.spotifyMeta?.length
+        ? { length: from.spotifyMeta.length }
+        : {}),
+  };
+
   return onto;
 }
 
