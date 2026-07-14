@@ -76,9 +76,10 @@ plugins:
       - youtube
       - spotify
   lavasrc:
-    # Spotify/Apple mirror → YouTube. ytmsearch first matches bot search default.
+    # Spotify mirrors still need a real stream. Prefer SoundCloud before YouTube when IP is flagged.
     providers:
       - 'ytmsearch:"%ISRC%"'
+      - 'scsearch:%QUERY%'
       - 'ytmsearch:%QUERY%'
       - 'ytsearch:%QUERY%'
     sources:
@@ -100,21 +101,21 @@ plugins:
     allowSearch: true
     allowDirectVideoIds: true
     allowDirectPlaylistIds: true
-    # TV = only OAuth client, but often returns broken AAC streams ("Expected decoding to halt, got: 5").
-    # Prefer WEB* / ANDROID_VR first when poToken is set; keep TV as age-gate fallback.
+    # TV is the only OAuth client. Put it first so we don't burn through login-blocked clients.
+    # TVHTML5_SIMPLY can still play without OAuth on some hosts; WEB* need a clean IP or poToken.
     clients:
+      - TV
+      - TVHTML5_SIMPLY
       - WEBEMBEDDED
       - ANDROID_VR
       - MWEB
       - WEB
-      - IOS
       - ANDROID_MUSIC
       - MUSIC
-      - TV
     oauth:
       enabled: true
       refreshToken: ${YOUTUBE_OAUTH_REFRESH_TOKEN:}
-    # WEB/WEBEMBEDDED bot-check bypass (generate with youtube-trusted-session-generator)
+    # Leave empty on flagged datacenter IPs — generator often fails; OAuth does not need pot.
     pot:
       token: ${YOUTUBE_PO_TOKEN:}
       visitorData: ${YOUTUBE_VISITOR_DATA:}

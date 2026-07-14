@@ -15,7 +15,7 @@ const URL_PREFIX = /^https?:\/\//i;
 const BARE_LINK =
   /^(www\.)?(youtube\.com|youtu\.be|music\.youtube\.com|open\.spotify\.com|spotify\.link|soundcloud\.com|on\.soundcloud\.com|deezer\.com|music\.apple\.com|twitch\.tv|vimeo\.com|bandcamp\.com)\//i;
 
-const TEXT_SEARCH_PLATFORMS: SearchPlatform[] = ['spsearch', 'ytmsearch', 'ytsearch'];
+const TEXT_SEARCH_PLATFORMS: SearchPlatform[] = ['spsearch', 'scsearch', 'ytmsearch', 'ytsearch'];
 
 type SearchPlatform = 'spsearch' | 'ytmsearch' | 'ytsearch' | 'scsearch';
 

@@ -16,7 +16,7 @@ export function setupRiffy(client: any) {
 
   logger.info(`🎵 Configuring ${nodes.length} Lavalink node(s): ${nodes.map((n) => n.name).join(', ')}`);
   logger.info(
-    `🎵 Search: ${LAVALINK_DEFAULT_SEARCH} (play also tries spsearch → ytmsearch → ytsearch)`,
+    `🎵 Search: ${LAVALINK_DEFAULT_SEARCH} (play also tries spsearch → scsearch → ytmsearch → ytsearch)`,
   );
 
   if (!process.env.YOUTUBE_OAUTH_REFRESH_TOKEN?.trim()) {
