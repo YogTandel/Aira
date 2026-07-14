@@ -1,8 +1,9 @@
 const SPOTIFY_TRACK_IN_URL =
-  /(?:https?:\/\/)?(?:open\.)?spotify\.com\/track\/([A-Za-z0-9]+)/i;
+  /(?:https?:\/\/)?(?:open\.)?spotify\.com\/(?:intl-[a-z]{2}\/)?track\/([A-Za-z0-9]+)/i;
 const SPOTIFY_TRACK_URI = /^spotify:track:([A-Za-z0-9]+)/i;
 
 import { cacheGetJson, cacheSetJson } from '@/lib/cache';
+import { logger } from '@/utils/logger';
 
 const SPOTIFY_TOKEN_KEY = 'aira:spotify:token';
 
@@ -84,6 +85,7 @@ async function getAccessToken() {
   };
 
   if (!res.ok || !data.access_token) {
+    logger.warn(`[Spotify] token failed: ${data.error ?? res.status}`);
     return null;
   }
 
@@ -100,7 +102,7 @@ async function getAccessToken() {
   return data.access_token;
 }
 
-export async function fetchSpotifyTrackMeta(trackId: string): Promise<SpotifyTrackMeta | null> {
+async function fetchSpotifyTrackMetaApi(trackId: string): Promise<SpotifyTrackMeta | null> {
   const token = await getAccessToken();
   if (!token) return null;
 
@@ -115,10 +117,15 @@ export async function fetchSpotifyTrackMeta(trackId: string): Promise<SpotifyTra
     duration_ms?: number;
     artists?: Array<{ name?: string }>;
     album?: { name?: string; images?: Array<{ url?: string }> };
-    error?: { message?: string };
+    error?: { message?: string; status?: number };
   };
 
-  if (!res.ok || !data.id) return null;
+  if (!res.ok || !data.id) {
+    logger.warn(
+      `[Spotify] Web API ${res.status} for ${trackId}: ${data.error?.message ?? 'no data'}`,
+    );
+    return null;
+  }
 
   const images = data.album?.images ?? [];
   const thumbnail = images[0]?.url ?? images[1]?.url ?? '';
@@ -132,6 +139,56 @@ export async function fetchSpotifyTrackMeta(trackId: string): Promise<SpotifyTra
     thumbnail,
     explicit: Boolean(data.explicit),
   };
+}
+
+/** No OAuth — works even when Spotify Web API returns 502 (common via WARP/proxy). */
+async function fetchSpotifyTrackMetaOEmbed(trackId: string): Promise<SpotifyTrackMeta | null> {
+  const url = `https://open.spotify.com/track/${trackId}`;
+  try {
+    const res = await fetch(
+      `https://open.spotify.com/oembed?url=${encodeURIComponent(url)}`,
+      { headers: { Accept: 'application/json' } },
+    );
+    if (!res.ok) {
+      logger.warn(`[Spotify] oEmbed ${res.status} for ${trackId}`);
+      return null;
+    }
+
+    const data = (await res.json()) as {
+      title?: string;
+      thumbnail_url?: string;
+    };
+
+    const rawTitle = String(data.title ?? '').trim();
+    if (!rawTitle) return null;
+
+    let title = rawTitle;
+    let artist = 'Unknown Artist';
+    const byMatch = rawTitle.match(/^(.*?)\s+by\s+(.+)$/i);
+    if (byMatch) {
+      title = byMatch[1]!.trim();
+      artist = byMatch[2]!.trim();
+    }
+
+    return {
+      id: trackId,
+      title,
+      artist,
+      album: '',
+      durationMs: 0,
+      thumbnail: data.thumbnail_url ?? '',
+      explicit: false,
+    };
+  } catch (err: any) {
+    logger.warn(`[Spotify] oEmbed failed for ${trackId}: ${err?.message ?? err}`);
+    return null;
+  }
+}
+
+export async function fetchSpotifyTrackMeta(trackId: string): Promise<SpotifyTrackMeta | null> {
+  const fromApi = await fetchSpotifyTrackMetaApi(trackId);
+  if (fromApi) return fromApi;
+  return fetchSpotifyTrackMetaOEmbed(trackId);
 }
 
 /** Attach Spotify metadata without mutating Riffy's readonly track.info. */

@@ -344,7 +344,9 @@ async function rematchTrackViaSoundCloud(riffy: any, track: any, requester: any)
   return resolveViaSoundCloudSearch(riffy, query, requester, track, { allowYouTube: false });
 }
 
-/** Spotify URL → Web API meta → playable SC/YouTube stream (does not rely on LavaSrc stream providers). */
+/** Spotify URL → Web API/oEmbed meta → playable SC/YouTube stream.
+ * Never send the Spotify URL to LavaSrc when the HTTP proxy poisons api.spotify.com (502).
+ */
 async function resolveSpotifyViaYoutubeSearch(riffy: any, query: string, requester: any) {
   const trackId = extractSpotifyTrackId(query);
   if (!trackId) {
@@ -355,7 +357,7 @@ async function resolveSpotifyViaYoutubeSearch(riffy: any, query: string, request
   const meta = await fetchSpotifyTrackMeta(trackId);
   if (!meta) {
     logger.warn(
-      `[Music] Spotify Web API meta failed for ${trackId} (check SPOTIFY_CLIENT_ID/SECRET on the bot)`,
+      `[Music] Spotify meta failed for ${trackId} (Web API + oEmbed). Try searching the song name.`,
     );
     return null;
   }
@@ -401,7 +403,7 @@ async function resolveSpotifyViaYoutubeSearch(riffy: any, query: string, request
   }
 
   logger.warn(
-    `[Music] Spotify track "${meta.artist} - ${meta.title}" had no SC/YT stream (LavaLink proxy/YouTube may be down)`,
+    `[Music] Spotify track "${meta.artist} - ${meta.title}" had no SC/YT stream (check WARP for YouTube)`,
   );
   return null;
 }
@@ -493,27 +495,13 @@ async function resolveQuery(riffy: any, query: string, requester: any) {
 
   const identifier = canonicalMusicUrl(query);
 
-  // Spotify links: resolve via Web API + SC/YT first.
-  // LavaSrc URL identify often returns empty when its HTTP proxy / YT providers are down.
+  // Spotify links: never send the Spotify URL to LavaSrc when HTTP proxy is on —
+  // LavaSrc hits api.spotify.com via WARP and gets 502. Meta → SC/YT only.
   if (isSpotifyUrl(identifier) || isSpotifyUrl(query)) {
     const metaFirst = await resolveSpotifyViaYoutubeSearch(riffy, identifier, requester);
     if (metaFirst) return metaFirst;
 
-    try {
-      const primary = await riffy.resolve({ query: identifier, requester });
-      if (isResolvableLoadType(primary.loadType) && primary.tracks?.length) {
-        const rematch = await rematchTrackViaSoundCloud(riffy, primary.tracks[0], requester);
-        return rematch ?? primary;
-      }
-      logger.warn(
-        `[Music] LavaSrc Spotify URL failed loadType=${primary.loadType} exception=${
-          primary.exception?.message ?? primary.exception ?? 'none'
-        }`,
-      );
-    } catch (err: any) {
-      logger.warn(`[Music] LavaSrc Spotify URL threw: ${err?.message ?? err}`);
-    }
-
+    logger.warn(`[Music] Spotify rematch failed for ${identifier} (no LavaSrc URL fallback)`);
     return { loadType: 'empty', tracks: [], playlistInfo: null, pluginInfo: {}, exception: null };
   }
 
