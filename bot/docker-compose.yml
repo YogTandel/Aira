@@ -1,4 +1,4 @@
-# Aira full stack — manager + 3 workers + Lavalink + Redis + Portainer
+# Aira full stack — manager + 3 workers + Lavalink + Redis + Arcane
 #
 #   docker compose up -d --build
 #   docker compose logs -f aira-manager
@@ -219,18 +219,25 @@ services:
       - aira
     mem_limit: 384m
 
-  portainer:
-    image: portainer/portainer-ce:2.39.5
-    container_name: aira-portainer
+  # Docker UI — https://getarcane.app/
+  arcane:
+    image: ghcr.io/getarcaneapp/manager:latest
+    container_name: aira-arcane
     restart: unless-stopped
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
-      - portainer-data:/data
+      - arcane-data:/app/data
+    environment:
+      APP_URL: ${ARCANE_APP_URL:-http://localhost:3552}
+      ENCRYPTION_KEY: ${ARCANE_ENCRYPTION_KEY:?set ARCANE_ENCRYPTION_KEY in .env}
+      JWT_SECRET: ${ARCANE_JWT_SECRET:?set ARCANE_JWT_SECRET in .env}
+      PUID: '1000'
+      PGID: '1000'
+      TZ: UTC
     ports:
-      - '${PORTAINER_PORT:-9000}:9000'
-      - '${PORTAINER_HTTPS_PORT:-9443}:9443'
-    command: ['-H', 'unix:///var/run/docker.sock']
-    mem_limit: 128m
+      - '${ARCANE_PORT:-3552}:3552'
+    cgroup: host
+    mem_limit: 256m
 
 networks:
   aira:
@@ -238,4 +245,4 @@ networks:
 
 volumes:
   redis-data:
-  portainer-data:
+  arcane-data:
