@@ -1,4 +1,4 @@
-# Aira full stack — manager + 3 workers + Lavalink + Redis + Dozzle
+# Aira full stack — manager + 3 workers + Lavalink + Redis + Portainer
 #
 #   docker compose up -d --build
 #   docker compose logs -f aira-manager
@@ -220,7 +220,7 @@ services:
     mem_limit: 384m
 
   portainer:
-    image: portainer/portainer-ce:2.27.9
+    image: portainer/portainer-ce:2.39.5
     container_name: aira-portainer
     restart: unless-stopped
     volumes:
