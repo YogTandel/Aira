@@ -265,7 +265,7 @@ export function playErrorText(
     case 'music_booting':
       return `${icons.cross} Music is still starting after a restart. Try again in a few seconds.`;
     case 'spotify_api':
-      return `${icons.cross} Could not load that Spotify track. Try the **song name**, or restart WARP (\`docker compose --profile warp up -d\`).`;
+      return `${icons.cross} Could not load that Spotify track. Check \`SPOTIFY_CLIENT_ID\` / \`SPOTIFY_CLIENT_SECRET\` on the bot, or try the **song name**.`;
     case 'play_failed':
       return `${icons.cross} Failed to connect to voice. Try \`/leave\` then play again.`;
     case 'empty':

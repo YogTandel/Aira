@@ -344,40 +344,13 @@ async function rematchTrackViaSoundCloud(riffy: any, track: any, requester: any)
   return resolveViaSoundCloudSearch(riffy, query, requester, track, { allowYouTube: false });
 }
 
-/** Spotify URL → Web API/oEmbed meta → playable SC/YouTube stream.
- * Never send the Spotify URL to LavaSrc when the HTTP proxy poisons api.spotify.com (502).
- */
-async function resolveSpotifyViaYoutubeSearch(riffy: any, query: string, requester: any) {
-  const trackId = extractSpotifyTrackId(query);
-  if (!trackId) {
-    logger.warn(`[Music] No Spotify track id in: ${query}`);
-    return null;
-  }
-
-  const meta = await fetchSpotifyTrackMeta(trackId);
-  if (!meta) {
-    logger.warn(
-      `[Music] Spotify meta failed for ${trackId} (Web API + oEmbed). Try searching the song name.`,
-    );
-    return null;
-  }
-
-  const metaTrack = {
-    info: {
-      title: meta.title,
-      author: meta.artist,
-      artworkUrl: meta.thumbnail,
-      thumbnail: meta.thumbnail,
-      length: meta.durationMs,
-    },
-  };
-
-  const searchQueries = [
-    `${meta.artist} - ${meta.title}`,
-    `${meta.title} ${meta.artist}`,
-    meta.title,
-  ].filter((q, i, arr) => q && arr.indexOf(q) === i);
-
+async function rematchSearchQueries(
+  riffy: any,
+  requester: any,
+  metaTrack: any,
+  searchQueries: string[],
+  label: string,
+) {
   for (const searchQuery of searchQueries) {
     const sc = await resolveViaSoundCloudSearch(riffy, searchQuery, requester, metaTrack, {
       allowYouTube: false,
@@ -396,15 +369,92 @@ async function resolveSpotifyViaYoutubeSearch(riffy: any, query: string, request
         { allowYouTube: true },
       );
       if (yt) {
-        logger.info(`[Music] Spotify → ${platform}: ${meta.title}`);
+        logger.info(`[Music] Spotify → ${platform} (${label}): ${searchQuery}`);
         return yt;
       }
     }
   }
 
-  logger.warn(
-    `[Music] Spotify track "${meta.artist} - ${meta.title}" had no SC/YT stream (check WARP for YouTube)`,
-  );
+  return null;
+}
+
+/**
+ * Aria-Melody style: Spotify meta on the bot → playable SC/YT stream.
+ * Never send the Spotify URL to LavaSrc when WARP poisons api.spotify.com (502).
+ */
+async function resolveSpotifyViaYoutubeSearch(riffy: any, query: string, requester: any) {
+  const trackId = extractSpotifyTrackId(query);
+  if (!trackId) {
+    logger.warn(`[Music] No Spotify track id in: ${query}`);
+    return null;
+  }
+
+  const meta = await fetchSpotifyTrackMeta(trackId);
+  if (meta) {
+    const metaTrack = {
+      info: {
+        title: meta.title,
+        author: meta.artist,
+        artworkUrl: meta.thumbnail,
+        thumbnail: meta.thumbnail,
+        length: meta.durationMs,
+      },
+    };
+
+    const searchQueries = [
+      `${meta.artist} - ${meta.title}`,
+      `${meta.title} ${meta.artist}`,
+      meta.title,
+    ].filter((q, i, arr) => q && arr.indexOf(q) === i);
+
+    const rematched = await rematchSearchQueries(
+      riffy,
+      requester,
+      metaTrack,
+      searchQueries,
+      'meta',
+    );
+    if (rematched) return rematched;
+
+    logger.warn(
+      `[Music] Spotify track "${meta.artist} - ${meta.title}" had no SC/YT stream (check WARP for YouTube)`,
+    );
+  } else {
+    logger.warn(
+      `[Music] Spotify meta failed for ${trackId} (Web API + oEmbed + song.link). Trying riffy-spotify…`,
+    );
+  }
+
+  // Aria-Melody path: riffy-spotify plugin returns unresolved tracks with title/author.
+  try {
+    const pluginResolve = await riffy.resolve({ query, requester });
+    const track = pluginResolve?.tracks?.[0];
+    const title = String(track?.info?.title ?? '').trim();
+    const author = String(track?.info?.author ?? '').trim();
+    if (title && isResolvableLoadType(pluginResolve.loadType)) {
+      // Prefer a real encoded SC/YT track — don't rely on play()-time spsearch/scsearch alone.
+      if (track.track) {
+        const rematch = await rematchTrackViaSoundCloud(riffy, track, requester);
+        return rematch ?? pluginResolve;
+      }
+
+      const searchQueries = [author ? `${author} - ${title}` : title, title].filter(
+        (q, i, arr) => q && arr.indexOf(q) === i,
+      );
+      const rematched = await rematchSearchQueries(
+        riffy,
+        requester,
+        track,
+        searchQueries,
+        'riffy-spotify',
+      );
+      if (rematched) return rematched;
+      return pluginResolve;
+    }
+  } catch (err: any) {
+    logger.warn(`[Music] riffy-spotify resolve threw: ${err?.message ?? err}`);
+  }
+
   return null;
 }
 

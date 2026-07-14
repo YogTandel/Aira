@@ -6,6 +6,8 @@ import { cacheGetJson, cacheSetJson } from '@/lib/cache';
 import { logger } from '@/utils/logger';
 
 const SPOTIFY_TOKEN_KEY = 'aira:spotify:token';
+const BROWSER_UA =
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36';
 
 export type SpotifyTrackMeta = {
   id: string;
@@ -26,9 +28,12 @@ export type EnrichedTrackMeta = {
   isExplicit?: boolean;
 };
 
-function getCredentials() {
-  const clientId = process.env.SPOTIFY_CLIENT_ID?.trim();
-  const clientSecret = process.env.SPOTIFY_CLIENT_SECRET?.trim();
+/** Prefer Aira env names; also accept Aria-Melody `SPOTIFY_CLIENTID` / `SPOTIFY_SECRET`. */
+export function getSpotifyCredentials() {
+  const clientId =
+    process.env.SPOTIFY_CLIENT_ID?.trim() || process.env.SPOTIFY_CLIENTID?.trim() || '';
+  const clientSecret =
+    process.env.SPOTIFY_CLIENT_SECRET?.trim() || process.env.SPOTIFY_SECRET?.trim() || '';
   if (!clientId || !clientSecret) return null;
   return { clientId, clientSecret };
 }
@@ -58,8 +63,13 @@ export function getEnrichedTrackInfo(track: any) {
 }
 
 async function getAccessToken() {
-  const creds = getCredentials();
-  if (!creds) return null;
+  const creds = getSpotifyCredentials();
+  if (!creds) {
+    logger.warn(
+      '[Spotify] Missing SPOTIFY_CLIENT_ID / SPOTIFY_CLIENT_SECRET (or Aria-Melody SPOTIFY_CLIENTID / SPOTIFY_SECRET)',
+    );
+    return null;
+  }
 
   const cached = await cacheGetJson<{ accessToken: string; expiresAt: number }>(SPOTIFY_TOKEN_KEY);
   if (cached && Date.now() < cached.expiresAt - 60_000) {
@@ -72,73 +82,83 @@ async function getAccessToken() {
     client_secret: creds.clientSecret,
   });
 
-  const res = await fetch('https://accounts.spotify.com/api/token', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body,
-  });
+  try {
+    const res = await fetch('https://accounts.spotify.com/api/token', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body,
+    });
 
-  const data = (await res.json()) as {
-    access_token?: string;
-    expires_in?: number;
-    error?: string;
-  };
+    const data = (await res.json()) as {
+      access_token?: string;
+      expires_in?: number;
+      error?: string;
+    };
 
-  if (!res.ok || !data.access_token) {
-    logger.warn(`[Spotify] token failed: ${data.error ?? res.status}`);
+    if (!res.ok || !data.access_token) {
+      logger.warn(`[Spotify] token failed: ${data.error ?? res.status}`);
+      return null;
+    }
+
+    const expiresIn = data.expires_in ?? 3600;
+    await cacheSetJson(
+      SPOTIFY_TOKEN_KEY,
+      {
+        accessToken: data.access_token,
+        expiresAt: Date.now() + expiresIn * 1000,
+      },
+      expiresIn,
+    );
+
+    return data.access_token;
+  } catch (err: any) {
+    logger.warn(`[Spotify] token request threw: ${err?.message ?? err}`);
     return null;
   }
-
-  const expiresIn = data.expires_in ?? 3600;
-  await cacheSetJson(
-    SPOTIFY_TOKEN_KEY,
-    {
-      accessToken: data.access_token,
-      expiresAt: Date.now() + expiresIn * 1000,
-    },
-    expiresIn,
-  );
-
-  return data.access_token;
 }
 
 async function fetchSpotifyTrackMetaApi(trackId: string): Promise<SpotifyTrackMeta | null> {
   const token = await getAccessToken();
   if (!token) return null;
 
-  const res = await fetch(`https://api.spotify.com/v1/tracks/${trackId}`, {
-    headers: { Authorization: `Bearer ${token}` },
-  });
+  try {
+    const res = await fetch(`https://api.spotify.com/v1/tracks/${trackId}`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
 
-  const data = (await res.json()) as {
-    id?: string;
-    name?: string;
-    explicit?: boolean;
-    duration_ms?: number;
-    artists?: Array<{ name?: string }>;
-    album?: { name?: string; images?: Array<{ url?: string }> };
-    error?: { message?: string; status?: number };
-  };
+    const data = (await res.json()) as {
+      id?: string;
+      name?: string;
+      explicit?: boolean;
+      duration_ms?: number;
+      artists?: Array<{ name?: string }>;
+      album?: { name?: string; images?: Array<{ url?: string }> };
+      error?: { message?: string; status?: number };
+    };
 
-  if (!res.ok || !data.id) {
-    logger.warn(
-      `[Spotify] Web API ${res.status} for ${trackId}: ${data.error?.message ?? 'no data'}`,
-    );
+    if (!res.ok || !data.id) {
+      logger.warn(
+        `[Spotify] Web API ${res.status} for ${trackId}: ${data.error?.message ?? 'no data'}`,
+      );
+      return null;
+    }
+
+    const images = data.album?.images ?? [];
+    const thumbnail = images[0]?.url ?? images[1]?.url ?? '';
+
+    return {
+      id: data.id,
+      title: data.name ?? 'Unknown Track',
+      artist: data.artists?.[0]?.name ?? 'Unknown Artist',
+      album: data.album?.name ?? '',
+      durationMs: data.duration_ms ?? 0,
+      thumbnail,
+      explicit: Boolean(data.explicit),
+    };
+  } catch (err: any) {
+    logger.warn(`[Spotify] Web API threw for ${trackId}: ${err?.message ?? err}`);
     return null;
   }
-
-  const images = data.album?.images ?? [];
-  const thumbnail = images[0]?.url ?? images[1]?.url ?? '';
-
-  return {
-    id: data.id,
-    title: data.name ?? 'Unknown Track',
-    artist: data.artists?.[0]?.name ?? 'Unknown Artist',
-    album: data.album?.name ?? '',
-    durationMs: data.duration_ms ?? 0,
-    thumbnail,
-    explicit: Boolean(data.explicit),
-  };
 }
 
 /** No OAuth — works even when Spotify Web API returns 502 (common via WARP/proxy). */
@@ -147,7 +167,12 @@ async function fetchSpotifyTrackMetaOEmbed(trackId: string): Promise<SpotifyTrac
   try {
     const res = await fetch(
       `https://open.spotify.com/oembed?url=${encodeURIComponent(url)}`,
-      { headers: { Accept: 'application/json' } },
+      {
+        headers: {
+          Accept: 'application/json',
+          'User-Agent': BROWSER_UA,
+        },
+      },
     );
     if (!res.ok) {
       logger.warn(`[Spotify] oEmbed ${res.status} for ${trackId}`);
@@ -185,10 +210,73 @@ async function fetchSpotifyTrackMetaOEmbed(trackId: string): Promise<SpotifyTrac
   }
 }
 
+/**
+ * Odesli / song.link — often reachable when Spotify.com is blocked on VPS IPs.
+ * Same approach Melody needs when LavaSrc is behind a bad proxy: get title elsewhere, then SC/YT.
+ */
+async function fetchSpotifyTrackMetaSongLink(trackId: string): Promise<SpotifyTrackMeta | null> {
+  const spotifyUrl = `https://open.spotify.com/track/${trackId}`;
+  try {
+    const res = await fetch(
+      `https://api.song.link/v1-alpha.1/links?url=${encodeURIComponent(spotifyUrl)}&userCountry=US`,
+      {
+        headers: {
+          Accept: 'application/json',
+          'User-Agent': BROWSER_UA,
+        },
+      },
+    );
+    if (!res.ok) {
+      logger.warn(`[Spotify] song.link ${res.status} for ${trackId}`);
+      return null;
+    }
+
+    const data = (await res.json()) as {
+      entitiesByUniqueId?: Record<
+        string,
+        {
+          id?: string;
+          type?: string;
+          title?: string;
+          artistName?: string;
+          thumbnailUrl?: string;
+        }
+      >;
+      linksByPlatform?: { spotify?: { entityUniqueId?: string } };
+    };
+
+    const entityId = data.linksByPlatform?.spotify?.entityUniqueId;
+    const entity =
+      (entityId && data.entitiesByUniqueId?.[entityId]) ||
+      Object.values(data.entitiesByUniqueId ?? {}).find((e) => e?.type === 'song');
+
+    const title = String(entity?.title ?? '').trim();
+    const artist = String(entity?.artistName ?? '').trim();
+    if (!title) return null;
+
+    return {
+      id: trackId,
+      title,
+      artist: artist || 'Unknown Artist',
+      album: '',
+      durationMs: 0,
+      thumbnail: entity?.thumbnailUrl ?? '',
+      explicit: false,
+    };
+  } catch (err: any) {
+    logger.warn(`[Spotify] song.link failed for ${trackId}: ${err?.message ?? err}`);
+    return null;
+  }
+}
+
 export async function fetchSpotifyTrackMeta(trackId: string): Promise<SpotifyTrackMeta | null> {
   const fromApi = await fetchSpotifyTrackMetaApi(trackId);
   if (fromApi) return fromApi;
-  return fetchSpotifyTrackMetaOEmbed(trackId);
+
+  const fromOEmbed = await fetchSpotifyTrackMetaOEmbed(trackId);
+  if (fromOEmbed) return fromOEmbed;
+
+  return fetchSpotifyTrackMetaSongLink(trackId);
 }
 
 /** Attach Spotify metadata without mutating Riffy's readonly track.info. */
