@@ -173,6 +173,44 @@ async function flushPlayerFilters(player: any) {
   }
 }
 
+/**
+ * Explicitly pin speed/pitch to 1.0 on the node.
+ * Soft sync can skip clearFilters while Lavalink still has a stuck timescale —
+ * Discord then plays “a bit too fast” (not louder, faster).
+ */
+export async function ensureNativePlaybackRate(player: any) {
+  const filters = player?.filters;
+  if (!filters) return;
+
+  const desired = normalizeDesiredFilter(player.activeFilter as MusicFilterId | null);
+  // User-selected speed filters keep their timescale.
+  if (desired === 'nightcore' || desired === 'vaporwave' || desired === 'slowmode') {
+    return;
+  }
+
+  try {
+    if (typeof filters.clearFilters === 'function') {
+      await filters.clearFilters();
+      clearFilterStateLocal(filters);
+      // Re-apply non-speed filters if needed (bassboost / 8d / karaoke).
+      if (desired) {
+        applyFilterEffectLocal(filters, desired);
+        await flushPlayerFilters(player);
+      }
+      player._syncedFilter = desired;
+      return;
+    }
+
+    filters.timescale = { speed: 1.0, pitch: 1.0, rate: 1.0 };
+    await flushPlayerFilters(player);
+    filters.timescale = null;
+    await flushPlayerFilters(player);
+    player._syncedFilter = desired;
+  } catch {
+    // ignore filter transport races
+  }
+}
+
 async function pushFilterState(player: any, desired: MusicFilterId | null) {
   const filters = player.filters;
   if (!filters) return;
@@ -186,6 +224,11 @@ async function pushFilterState(player: any, desired: MusicFilterId | null) {
   }
 
   if (!desired) {
+    // Extra unity ping so the node cannot keep a leftover rate > 1.
+    filters.timescale = { speed: 1.0, pitch: 1.0, rate: 1.0 };
+    await flushPlayerFilters(player);
+    filters.timescale = null;
+    await flushPlayerFilters(player);
     player._syncedFilter = null;
     return;
   }

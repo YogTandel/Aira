@@ -24,6 +24,9 @@ lavalink:
     - dependency: 'com.github.topi314.lavasearch:lavasearch-plugin:1.0.0'
       repository: 'https://maven.lavalink.dev/releases'
       snapshot: false
+    - dependency: 'com.github.topi314.lavalyrics:lavalyrics-plugin:1.1.0'
+      repository: 'https://maven.lavalink.dev/releases'
+      snapshot: false
   server:
     password: '${LAVALINK_PASSWORD:youshallnotpass}'
     sources:
@@ -48,16 +51,15 @@ lavalink:
       channelMix: true
       lowPass: true
     nonAllocatingFrameBuffer: false
-    # NAS buffer absorbs JVM GC pauses + WARP proxy jitter.
-    # Too low → audio lag then Discord catch-up (sounds faster than normal).
-    bufferDurationMs: 2000
-    frameBufferDurationMs: 10000
+    # Larger NAS buffer: WARP/proxy jitter underruns make Discord catch up (sounds too fast).
+    bufferDurationMs: 4000
+    frameBufferDurationMs: 15000
     playerUpdateInterval: 5
     readTimeout: 60000
     requestTimeout: 60000
     trackStuckThresholdMs: 10000
     useSeekGhosting: false
-    # Prefer stable pitch/speed over max encoder quality on ARM VPS.
+    # HIGH can add latency pressure under WARP; MEDIUM stays stable on VPS.
     opusEncodingQuality: 10
     resamplingQuality: MEDIUM
     gcWarnings: true
@@ -82,6 +84,11 @@ plugins:
     sources:
       - youtube
       - spotify
+  lavalyrics:
+    sources:
+      - spotify
+      - youtube
+      - deezer
   lavasrc:
     # Spotify/Apple still need a playable stream. SC first helps when YouTube is blocked.
     providers:

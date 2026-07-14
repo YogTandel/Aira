@@ -1,6 +1,6 @@
-import { logger } from '@/utils/logger';
-import { syncPlayerAudioState } from '@/music/playerControls';
+import { ensureNativePlaybackRate, syncPlayerAudioState } from '@/music/playerControls';
 import { getOrCreateMusicPlayer, getPlayer } from '@/music/utils';
+import { logger } from '@/utils/logger';
 
 export function isPlayerConnected(player: any) {
   return Boolean(player?.connected);
@@ -46,6 +46,7 @@ export async function startPlayerPlayback(
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
       await syncPlayerAudioState(active, { force: true });
+      await ensureNativePlaybackRate(active);
       await active.play();
       return { ok: true as const, player: active };
     } catch (err: any) {

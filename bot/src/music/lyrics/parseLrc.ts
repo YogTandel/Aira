@@ -7,6 +7,7 @@ export type LyricsPayload = {
   plainLyrics: string | null;
   syncedLines: LrcLine[];
   trackSignature: string;
+  provider?: string;
 };
 
 const LRC_LINE =
@@ -46,16 +47,23 @@ export function findActiveLineIndex(lines: LrcLine[], positionMs: number) {
   return index;
 }
 
-export function buildLyricsWindow(lines: LrcLine[], activeIndex: number, radius = 2) {
+/** Soundy-style centered window (default ~10 lines of context). */
+export function buildLyricsWindow(lines: LrcLine[], activeIndex: number, totalLines = 11) {
+  if (!lines.length) return [];
+
   if (activeIndex < 0) {
-    return lines.slice(0, Math.min(lines.length, radius * 2 + 1)).map((line) => ({
+    return lines.slice(0, Math.min(lines.length, totalLines)).map((line) => ({
       ...line,
       active: false,
     }));
   }
 
-  const start = Math.max(0, activeIndex - radius);
-  const end = Math.min(lines.length, activeIndex + radius + 1);
+  let start = Math.max(0, activeIndex - Math.floor(totalLines / 2));
+  if (start + totalLines > lines.length) {
+    start = Math.max(0, lines.length - totalLines);
+  }
+  const end = Math.min(lines.length, start + totalLines);
+
   return lines.slice(start, end).map((line, i) => ({
     ...line,
     active: start + i === activeIndex,

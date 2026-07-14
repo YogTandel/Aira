@@ -49,7 +49,7 @@ import { buildSimpleReply } from '@/ui/SimpleUI';
 import { formatTrackPlaybackError } from '@/music/trackErrors';
 import { rememberCurrentTrack } from '@/music/trackHistory';
 import { getPlayer } from '@/music/utils';
-import { syncPlayerAudioState } from '@/music/playerControls';
+import { syncPlayerAudioState, ensureNativePlaybackRate } from '@/music/playerControls';
 import { runSoundyAutoplay } from '@/music/autoplay';
 import {
   clearPlayerLeaveTimeouts,
@@ -109,8 +109,9 @@ export function registerMusicEvents(client: any) {
       clearPlayerLeaveTimeouts(player);
 
       rememberCurrentTrack(player, track);
-      // Soft sync — force only clears when dirty / migrate (see playerControls).
+      // Soft sync + hard unity rate so leftover timescale cannot make audio “slightly fast”.
       await syncPlayerAudioState(player);
+      await ensureNativePlaybackRate(player);
 
       void setPlayingVoiceStatus(client, player, track);
       void enrichTrackFromSpotify(track);
@@ -127,6 +128,8 @@ export function registerMusicEvents(client: any) {
             artist: info.author ?? 'Unknown',
             album: null,
             durationMs: info.length,
+            encodedTrack: track?.track ?? track?.encoded ?? null,
+            isrc: track?.info?.isrc ?? null,
           });
         }
         startWorkerFleetStateUpdater(player, client);

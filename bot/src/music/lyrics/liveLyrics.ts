@@ -1,9 +1,13 @@
 import {
-  ActionRowBuilder,
   ButtonBuilder,
   ButtonStyle,
-  EmbedBuilder,
-  Routes,
+  ContainerBuilder,
+  MessageFlags,
+  SectionBuilder,
+  SeparatorBuilder,
+  SeparatorSpacingSize,
+  TextDisplayBuilder,
+  ThumbnailBuilder,
 } from 'discord.js';
 
 import { icons } from '@/utils/icons';
@@ -11,6 +15,9 @@ import { buildSimpleReply } from '@/ui/SimpleUI';
 import { getLyricsSlot } from '@/music/lyrics/resolveLyricsWorker';
 import type { FleetSlot, WorkerId } from '@/music/fleet/types';
 import { playerLabel } from '@/music/fleet/guildWorkers';
+import { getPlayer } from '@/music/utils';
+import { getEnrichedTrackInfo } from '@/music/spotifyApi';
+import { isManagerBot, isWorkerBot, getWorkerId } from '@/config/botRole';
 
 import { fetchLyricsForSlot } from '@/music/lyrics/fetchLyricsForTrack';
 import {
@@ -28,76 +35,131 @@ type LiveSession = {
   client: any;
   lines: LrcLine[];
   trackSignature: string;
+  provider?: string;
   interactionToken?: string;
   applicationId?: string;
   message?: any;
-  interval: ReturnType<typeof setInterval>;
   frozen: boolean;
   lastPositionMs: number;
   lastActiveIndex: number;
+  interval: ReturnType<typeof setInterval>;
 };
 
 const sessions = new Map<string, LiveSession>();
-const TICK_MS = 1_500;
+/** Soundy Musixmatch path uses 1s; keep the same. */
+const TICK_MS = 1_000;
+const LYRICS_LINES = 11;
 
 function sessionKey(userId: string) {
   return userId;
 }
 
-function formatLiveEmbed(slot: FleetSlot, window: ReturnType<typeof buildLyricsWindow>, positionMs: number) {
-  const body = window
-    .map((line) => (line.active ? `**${line.text}**` : `_${line.text}_`))
-    .join('\n');
-
+function formatPosition(positionMs: number) {
   const mins = Math.floor(positionMs / 60_000);
   const secs = Math.floor((positionMs % 60_000) / 1000);
-  const time = `${mins}:${secs.toString().padStart(2, '0')}`;
-
-  return new EmbedBuilder()
-    .setTitle(`Now Playing — ${slot.trackTitle ?? 'Unknown'}`)
-    .setDescription(body || '_Waiting for lyrics…_')
-    .setFooter({
-      text: `${slot.trackAuthor ?? 'Unknown'} · Player ${slot.workerId} · ${time}`,
-    });
+  return `${mins}:${secs.toString().padStart(2, '0')}`;
 }
 
-function liveComponents(workerId: WorkerId) {
-  return [
-    new ActionRowBuilder<ButtonBuilder>().addComponents(
-      new ButtonBuilder()
-        .setCustomId(`music:${workerId}:lyrics:close`)
-        .setLabel('Close Live Lyrics')
-        .setStyle(ButtonStyle.Danger),
+/** Soundy-style Components V2 lyrics card: thumbnail + scrolling bold line. */
+function buildLiveLyricsContainer(input: {
+  slot: FleetSlot;
+  window: ReturnType<typeof buildLyricsWindow>;
+  positionMs: number;
+  workerId: WorkerId;
+  provider?: string;
+  artUrl?: string | null;
+}) {
+  const body = input.window
+    .map((line) => {
+      const text = line.text || '...';
+      return line.active ? `**${text}**` : `-# ${text}`;
+    })
+    .join('\n');
+
+  const title = input.slot.trackTitle ?? 'Unknown';
+  const artist = input.slot.trackAuthor ?? 'Unknown';
+  const provider = input.provider ? ` · ${input.provider}` : '';
+  const art = input.artUrl || input.slot.trackArtUrl;
+
+  const container = new ContainerBuilder();
+
+  const header = new SectionBuilder().addTextDisplayComponents(
+    new TextDisplayBuilder().setContent(
+      `# Lyrics for ${title}\n\n${body || '-# Waiting for lyrics…'}\n\n-# ${artist} · ${playerLabel(input.workerId)} · ${formatPosition(input.positionMs)}${provider}`,
     ),
-  ];
+  );
+
+  if (art) {
+    header.setThumbnailAccessory(
+      new ThumbnailBuilder().setURL(art).setDescription(`${title} - ${artist}`),
+    );
+  }
+
+  container.addSectionComponents(header);
+  container.addSeparatorComponents(
+    new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small),
+  );
+  container.addSectionComponents(
+    new SectionBuilder()
+      .addTextDisplayComponents(
+        new TextDisplayBuilder().setContent(`-# Live synced lyrics`),
+      )
+      .setButtonAccessory(
+        new ButtonBuilder()
+          .setCustomId(`music:${input.workerId}:lyrics:close`)
+          .setLabel('Close')
+          .setStyle(ButtonStyle.Danger),
+      ),
+  );
+
+  return container;
+}
+
+function livePayload(container: ContainerBuilder) {
+  return {
+    components: [container],
+    embeds: [],
+    flags: MessageFlags.IsComponentsV2,
+  };
 }
 
 async function resolveLiveSlot(session: LiveSession): Promise<FleetSlot | null> {
   return getLyricsSlot(session.client, session.guildId, session.workerId);
 }
 
-async function editLiveMessage(session: LiveSession, embed: EmbedBuilder) {
-  const payload = {
-    embeds: [embed],
-    components: liveComponents(session.workerId),
-  };
+function resolveEncodedTrack(client: any, guildId: string, workerId: WorkerId) {
+  // Encoded track exists only on the process that owns the player.
+  if (isWorkerBot() && getWorkerId() !== workerId) return null;
+  if (isManagerBot() && workerId !== '0') return null;
 
-  if (session.message) {
+  const player = getPlayer(client, guildId);
+  if (!player?.current) return null;
+
+  return player.current.track || player.current.encoded || null;
+}
+
+async function editLiveMessage(session: LiveSession, container: ContainerBuilder) {
+  const payload = livePayload(container);
+
+  if (session.message?.edit) {
     await session.message.edit(payload);
     return;
   }
 
-  if (!session.interactionToken || !session.applicationId) return;
-
-  await session.client.rest.patch(
-    Routes.webhookMessage(session.applicationId, session.interactionToken, '@original'),
-    {
-      body: {
-        embeds: [embed.toJSON()],
-        components: liveComponents(session.workerId).map((row) => row.toJSON()),
+  // Prefer Discord.js interaction edit if present on any open handle
+  if (session.interactionToken && session.applicationId && session.client?.rest) {
+    const { Routes } = await import('discord.js');
+    await session.client.rest.patch(
+      Routes.webhookMessage(session.applicationId, session.interactionToken, '@original'),
+      {
+        body: {
+          components: [container.toJSON()],
+          embeds: [],
+          flags: MessageFlags.IsComponentsV2,
+        },
       },
-    },
-  );
+    );
+  }
 }
 
 export async function startLiveLyrics(interaction: any, workerId: WorkerId) {
@@ -116,6 +178,12 @@ export async function startLiveLyrics(interaction: any, workerId: WorkerId) {
   await interaction.deferReply();
 
   try {
+    const encodedTrack = resolveEncodedTrack(
+      interaction.client,
+      interaction.guild.id,
+      workerId,
+    );
+
     const lyrics = await fetchLyricsForSlot({
       guildId: interaction.guild.id,
       workerId,
@@ -123,6 +191,7 @@ export async function startLiveLyrics(interaction: any, workerId: WorkerId) {
       artist: liveSlot.trackAuthor ?? 'Unknown',
       album: liveSlot.trackAlbum,
       durationMs: liveSlot.durationMs,
+      encodedTrack,
     });
 
     if (!lyrics.syncedLines.length) {
@@ -144,13 +213,24 @@ export async function startLiveLyrics(interaction: any, workerId: WorkerId) {
     });
 
     const activeIndex = findActiveLineIndex(lyrics.syncedLines, liveSlot.positionMs);
-    const window = buildLyricsWindow(lyrics.syncedLines, activeIndex);
-    const embed = formatLiveEmbed(liveSlot, window, liveSlot.positionMs);
+    const window = buildLyricsWindow(lyrics.syncedLines, activeIndex, LYRICS_LINES);
 
-    await interaction.editReply({
-      embeds: [embed],
-      components: liveComponents(workerId),
+    let artUrl = liveSlot.trackArtUrl;
+    const player = getPlayer(interaction.client, interaction.guild.id);
+    if (player?.current) {
+      artUrl = getEnrichedTrackInfo(player.current).thumbnail ?? artUrl;
+    }
+
+    const container = buildLiveLyricsContainer({
+      slot: liveSlot,
+      window,
+      positionMs: liveSlot.positionMs,
+      workerId,
+      provider: lyrics.provider,
+      artUrl,
     });
+
+    const reply = await interaction.editReply(livePayload(container));
 
     const session: LiveSession = {
       guildId: interaction.guild.id,
@@ -159,9 +239,10 @@ export async function startLiveLyrics(interaction: any, workerId: WorkerId) {
       client: interaction.client,
       lines: lyrics.syncedLines,
       trackSignature,
+      provider: lyrics.provider,
       interactionToken: interaction.token || undefined,
       applicationId: interaction.applicationId,
-      message: interaction._lyricsMessage,
+      message: interaction._lyricsMessage ?? reply,
       frozen: liveSlot.paused,
       lastPositionMs: liveSlot.positionMs,
       lastActiveIndex: activeIndex,
@@ -211,15 +292,20 @@ async function tickLiveLyrics(userId: string) {
     if (!frozen) session.lastPositionMs = positionMs;
 
     const activeIndex = findActiveLineIndex(session.lines, positionMs);
-    const timeChanged =
-      Math.floor(session.lastPositionMs / 1000) !== Math.floor(positionMs / 1000);
-    if (activeIndex === session.lastActiveIndex && !frozen && !timeChanged) return;
+    if (activeIndex === session.lastActiveIndex && !frozen) return;
 
     session.lastActiveIndex = activeIndex;
-    const window = buildLyricsWindow(session.lines, activeIndex);
-    const embed = formatLiveEmbed(slot, window, positionMs);
+    const window = buildLyricsWindow(session.lines, activeIndex, LYRICS_LINES);
+    const container = buildLiveLyricsContainer({
+      slot,
+      window,
+      positionMs,
+      workerId: session.workerId,
+      provider: session.provider,
+      artUrl: slot.trackArtUrl,
+    });
 
-    await editLiveMessage(session, embed);
+    await editLiveMessage(session, container);
   } catch (err) {
     logger.warn('[LiveLyrics] tick error:', err);
   }
@@ -247,6 +333,11 @@ export async function closeLiveLyrics(interaction: any) {
     content: `${icons.music} Live lyrics closed.`,
     embeds: [],
     components: [],
+    flags: undefined,
+  }).catch(async () => {
+    await interaction.editReply({
+      ...buildSimpleReply(`${icons.music} Live lyrics closed.`),
+    }).catch(() => null);
   });
 }
 
