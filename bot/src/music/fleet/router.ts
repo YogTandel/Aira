@@ -77,6 +77,7 @@ export async function fleetPlay(options: {
         count: result.count,
         title: result.title,
         workerId: result.workerId,
+        queued: Boolean(result.queued),
       };
     }
 
@@ -85,6 +86,7 @@ export async function fleetPlay(options: {
       type: 'track',
       title: result.title ?? 'Unknown',
       workerId: result.workerId,
+      queued: Boolean(result.queued),
     };
   } catch {
     return { ok: false, reason: 'timeout' };

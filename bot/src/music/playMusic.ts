@@ -30,7 +30,15 @@ import { logger } from '@/utils/logger';
 import type { WorkerId } from '@/music/fleet/types';
 
 export type PlayMusicResult =
-  | { ok: true; title?: string; count?: number; type: 'track' | 'playlist'; workerId?: WorkerId }
+  | {
+      ok: true;
+      title?: string;
+      count?: number;
+      type: 'track' | 'playlist';
+      workerId?: WorkerId;
+      /** True when a track was already playing/paused — only enqueue, don't show a new now-playing card. */
+      queued?: boolean;
+    }
   | {
       ok: false;
       reason:
@@ -152,10 +160,16 @@ export async function playMusicFromQuery(options: {
       type: 'playlist',
       count: totalAdded,
       title: multiUrls.length > 1 ? 'your links' : firstTrackTitle,
+      queued: isAlreadyPlaying,
     };
   }
 
-  return { ok: true, type: 'track', title: firstTrackTitle || 'Unknown' };
+  return {
+    ok: true,
+    type: 'track',
+    title: firstTrackTitle || 'Unknown',
+    queued: isAlreadyPlaying,
+  };
 }
 
 export async function playMusicFromMember(
@@ -212,6 +226,7 @@ export async function playMusicFromMember(
       title: result.title,
       count: result.count,
       workerId: result.workerId,
+      queued: result.queued,
     };
   }
 

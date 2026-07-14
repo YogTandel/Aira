@@ -76,6 +76,12 @@ async function playQuery(
     }
 
     if (isManagerBot() && isFleetMode() && result.workerId) {
+      // Already playing — reply with queue text only (panel/VC card updates separately).
+      if (result.queued) {
+        const payload = buildSimpleReply(fleetPlayAddedText(result), false);
+        return isSlash ? source.editReply(payload) : source.reply(payload);
+      }
+
       const cardPayload = await buildFleetPlayChannelReply(
         source.client,
         source.guild.id,

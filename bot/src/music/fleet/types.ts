@@ -32,7 +32,14 @@ export type FleetState = {
 };
 
 export type FleetPlayResult =
-  | { ok: true; title?: string; count?: number; type: 'track' | 'playlist'; workerId: WorkerId }
+  | {
+      ok: true;
+      title?: string;
+      count?: number;
+      type: 'track' | 'playlist';
+      workerId: WorkerId;
+      queued?: boolean;
+    }
   | {
       ok: false;
       reason:

@@ -45,6 +45,7 @@ export type FleetEvent =
       title?: string;
       count?: number;
       resultType?: 'track' | 'playlist';
+      queued?: boolean;
       message?: string;
       data?: unknown;
     }

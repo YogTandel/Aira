@@ -69,10 +69,19 @@ export async function handleMusicPanelMessage(message: any, client: any) {
             ? `Player ${slot.workerId}`
             : 'a player';
       const channelName = message.member?.voice?.channel?.name ?? 'your channel';
-      await sendTempSuccess(
-        message.channel,
-        `${icons.music} Assigned to **${label}** in **${channelName}**.`,
-      );
+
+      if (result.queued) {
+        const queuedText =
+          result.type === 'playlist'
+            ? `${icons.music} Added **${result.count}** track${result.count === 1 ? '' : 's'}${result.title ? ` from **${result.title}**` : ''} on ${label}.`
+            : `${icons.music} Added **${result.title ?? 'track'}** to the queue on ${label}.`;
+        await sendTempSuccess(message.channel, queuedText);
+      } else {
+        await sendTempSuccess(
+          message.channel,
+          `${icons.music} Assigned to **${label}** in **${channelName}**.`,
+        );
+      }
     }
 
     return true;
