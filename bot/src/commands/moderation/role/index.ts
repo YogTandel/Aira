@@ -104,15 +104,12 @@ function validateRoleGive(options: {
       description: `The role \`${targetRole.name}\` must be below my highest role.`,
     };
   }
-  if (
-    targetRole.position >= member.roles.highest.position &&
-    member.id !== guild.ownerId &&
-    !member.permissions.has(PermissionFlagsBits.Administrator)
-  ) {
+  // Your highest role must sit above the role you're assigning (admins included).
+  if (targetRole.position >= member.roles.highest.position && member.id !== guild.ownerId) {
     return {
       ok: false,
       title: 'Role Position',
-      description: `The role \`${targetRole.name}\` is positioned above your highest role.`,
+      description: `Your highest role must be above \`${targetRole.name}\` to give it.`,
     };
   }
   if (targetMember.roles.cache.has(targetRole.id)) {
@@ -507,7 +504,7 @@ export async function execute(interaction: any) {
 
     if (
       targetRole.position >= member.roles.highest.position &&
-      !member.permissions.has(PermissionFlagsBits.Administrator)
+      member.id !== guild.ownerId
     ) {
       return interaction.reply({
         components: [
@@ -515,7 +512,7 @@ export async function execute(interaction: any) {
             interaction.client,
             guild,
             'Role Position',
-            `The role \`${targetRole.name}\` is positioned above your highest role.`,
+            `Your highest role must be above \`${targetRole.name}\` to ${action} it.`,
           ),
         ],
         flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral,

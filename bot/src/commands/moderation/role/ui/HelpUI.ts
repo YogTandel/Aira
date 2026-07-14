@@ -32,6 +32,7 @@ export function buildRoleHelpUI(client: any, guild: any) {
             `> \`role config <role>\``,
             ``,
             `-# Requires \`Manage Roles\` permission`,
+            `-# Your highest role must be above the role you assign`,
             `-# Roles with Administrator need confirmation`,
             `-# Target role must be below the bot's highest role`,
           ].join('\n'),
