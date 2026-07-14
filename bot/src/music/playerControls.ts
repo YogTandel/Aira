@@ -1,4 +1,4 @@
-import { DEFAULT_PLAYER_VOLUME, getPlayerVolumePercent, setPlayerVolume } from '@/music/volume';
+import { getPlayerVolumePercent, setPlayerVolume } from '@/music/volume';
 
 export type LoopMode = 'none' | 'track' | 'queue';
 
@@ -240,15 +240,8 @@ export async function syncPlayerAudioState(
 ) {
   if (!player) return;
 
-  // Existing sessions often sat at the old soft default (100) which is quiet on current
-  // YouTube/SoundCloud streams — bump once to the louder default.
-  let savedVolume = getPlayerVolumePercent(player);
-  if (!player._airaVolBoosted && savedVolume === 100) {
-    savedVolume = DEFAULT_PLAYER_VOLUME;
-    player._airaVolBoosted = true;
-  } else {
-    player._airaVolBoosted = true;
-  }
+  // Cap / keep whatever volume the user (or default) set — no auto-boost.
+  const savedVolume = getPlayerVolumePercent(player);
 
   const desired = normalizeDesiredFilter(player.activeFilter as MusicFilterId | null);
 

@@ -1,14 +1,14 @@
 /**
  * Lavalink player volume uses 0–1000 where 100 ≈ “unity”.
- * Current YouTube/SoundCloud streams often need a boost above 100 to match
- * Discord’s perceived loudness of older playback.
+ * Range for users: 1–150 (default 100).
  */
-export const DEFAULT_PLAYER_VOLUME = 150;
-export const MAX_PLAYER_VOLUME = 200;
+export const DEFAULT_PLAYER_VOLUME = 100;
+export const MIN_PLAYER_VOLUME = 1;
+export const MAX_PLAYER_VOLUME = 150;
 
 export function clampPlayerVolume(value: number) {
   if (!Number.isFinite(value)) return DEFAULT_PLAYER_VOLUME;
-  return Math.max(0, Math.min(MAX_PLAYER_VOLUME, Math.round(value)));
+  return Math.max(MIN_PLAYER_VOLUME, Math.min(MAX_PLAYER_VOLUME, Math.round(value)));
 }
 
 export function getPlayerVolumePercent(player: any) {
