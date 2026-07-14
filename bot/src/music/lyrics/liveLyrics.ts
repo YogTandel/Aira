@@ -177,6 +177,27 @@ export async function startLiveLyrics(interaction: any, workerId: WorkerId) {
 
   await interaction.deferReply();
 
+  // Show something immediately so Discord isn't stuck on "thinking…".
+  let artUrl = liveSlot.trackArtUrl;
+  const player = getPlayer(interaction.client, interaction.guild.id);
+  if (player?.current) {
+    artUrl = getEnrichedTrackInfo(player.current).thumbnail ?? artUrl;
+  }
+
+  const loadingContainer = buildLiveLyricsContainer({
+    slot: liveSlot,
+    window: [{ text: 'Fetching synced lyrics…', active: true, timeMs: 0 }],
+    positionMs: liveSlot.positionMs,
+    workerId,
+    artUrl,
+  });
+
+  try {
+    await interaction.editReply(livePayload(loadingContainer));
+  } catch {
+    // continue fetch even if loading edit fails
+  }
+
   try {
     const encodedTrack = resolveEncodedTrack(
       interaction.client,
@@ -214,12 +235,6 @@ export async function startLiveLyrics(interaction: any, workerId: WorkerId) {
 
     const activeIndex = findActiveLineIndex(lyrics.syncedLines, liveSlot.positionMs);
     const window = buildLyricsWindow(lyrics.syncedLines, activeIndex, LYRICS_LINES);
-
-    let artUrl = liveSlot.trackArtUrl;
-    const player = getPlayer(interaction.client, interaction.guild.id);
-    if (player?.current) {
-      artUrl = getEnrichedTrackInfo(player.current).thumbnail ?? artUrl;
-    }
 
     const container = buildLiveLyricsContainer({
       slot: liveSlot,

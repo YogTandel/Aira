@@ -34,7 +34,7 @@ export async function fetchLyricsFromLavalink(encodedTrack: string): Promise<{
     const url = `${nodeBaseUrl(node)}/v4/lyrics?track=${encodeURIComponent(encoded)}&skipTrackSource=true`;
     const res = await fetch(url, {
       headers: { Authorization: node.password },
-      signal: AbortSignal.timeout(12_000),
+      signal: AbortSignal.timeout(4_000),
     });
 
     if (!res.ok) {

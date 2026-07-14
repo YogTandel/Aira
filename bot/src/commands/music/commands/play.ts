@@ -13,6 +13,9 @@ import {
 } from '@/music/fleet/renderFleetCard';
 import type { WorkerId } from '@/music/fleet/types';
 import { registerFleetPlayReply, syncFleetPlayReplyCard } from '@/music/fleet/fleetPlayReply';
+import { markFleetVcCardActive, syncFleetVoiceChannelCard } from '@/music/fleet/fleetVcCard';
+import { getMusicSettings, isFleetMusicPanel } from '@/music/db/musicDb';
+import { syncFleetPlayingUi } from '@/music/fleet/syncFleetPlayingUi';
 import { getPlayer } from '@/music/utils';
 import { logger } from '@/utils/logger';
 
@@ -34,12 +37,28 @@ async function buildFleetPlayChannelReply(
   return payload;
 }
 
-function fleetPlayAddedText(result: { type: string; title?: string; count?: number; workerId?: WorkerId }) {
+function fleetPlayAddedText(result: {
+  type: string;
+  title?: string;
+  count?: number;
+  workerId?: WorkerId;
+}) {
   const label = result.workerId === '0' ? 'Main Aira' : `Player ${result.workerId}`;
   if (result.type === 'playlist') {
     return `${icons.music} Added **${result.count}** track${result.count === 1 ? '' : 's'}${result.title ? ` from **${result.title}**` : ''} on ${label}.`;
   }
   return `${icons.music} Added **${result.title}** to the queue on ${label}.`;
+}
+
+function fleetPlayNowText(
+  result: { type: string; title?: string; count?: number; workerId?: WorkerId },
+  voiceChannelName: string,
+) {
+  const label = result.workerId === '0' ? 'Aira' : `Player ${result.workerId}`;
+  if (result.type === 'playlist') {
+    return `${icons.music} Playing **${result.count}** track${result.count === 1 ? '' : 's'}${result.title ? ` from **${result.title}**` : ''} on **${label}** in **${voiceChannelName}**.`;
+  }
+  return `${icons.music} Playing **${result.title ?? 'track'}** on **${label}** in **${voiceChannelName}**.`;
 }
 
 async function playQuery(
@@ -76,10 +95,47 @@ async function playQuery(
     }
 
     if (isManagerBot() && isFleetMode() && result.workerId) {
+      const settings = await getMusicSettings(source.guild.id);
+      const voiceChannelName = source.member?.voice?.channel?.name ?? 'voice';
+
       // Already playing — reply with queue text only (panel/VC card updates separately).
       if (result.queued) {
         const payload = buildSimpleReply(fleetPlayAddedText(result), false);
         return isSlash ? source.editReply(payload) : source.reply(payload);
+      }
+
+      // Setup panel mode: keep slash reply short — send the musicard in VC chat.
+      if (isFleetMusicPanel(settings)) {
+        const payload = buildSimpleReply(fleetPlayNowText(result, voiceChannelName), false);
+        const sent = isSlash ? await source.editReply(payload) : await source.reply(payload);
+
+        if (result.workerId === '0') {
+          const player = getPlayer(source.client, source.guild.id);
+          if (player) {
+            markFleetVcCardActive(player);
+            void syncFleetVoiceChannelCard(
+              source.client,
+              source.guild.id,
+              player,
+              '0',
+              { refreshImage: true },
+            ).catch(() => null);
+            void syncFleetPlayingUi(source.client, source.guild.id, {
+              player,
+              workerId: '0',
+              forceImage: true,
+            }).catch(() => null);
+          }
+        } else {
+          // Worker owns the VC card via trackStart; refresh setup panel from Redis.
+          void syncFleetPlayingUi(source.client, source.guild.id, {
+            workerId: result.workerId,
+            forceImage: true,
+            panelOnly: true,
+          }).catch(() => null);
+        }
+
+        return sent;
       }
 
       const cardPayload = await buildFleetPlayChannelReply(

@@ -300,6 +300,62 @@ export function extractMusicUrls(text: string): string[] {
   return found;
 }
 
+function trackLengthMs(track: any) {
+  const length = Number(track?.info?.length ?? track?.info?.duration ?? 0);
+  return Number.isFinite(length) && length > 0 ? length : 0;
+}
+
+function expectedLengthFromDisplay(displayFrom?: any) {
+  return (
+    trackLengthMs(displayFrom) ||
+    Number(displayFrom?.spotifyMeta?.length ?? 0) ||
+    0
+  );
+}
+
+/** Prefer official-length rematches; avoid hour-long mixes winning over a 5m Spotify track. */
+function scoreRematchCandidate(track: any, expectedMs: number) {
+  let score = 0;
+  const length = trackLengthMs(track);
+  const title = String(track?.info?.title ?? '').toLowerCase();
+
+  if (expectedMs > 0 && length > 0) {
+    const diff = Math.abs(length - expectedMs);
+    const ratio = length / expectedMs;
+    if (diff <= 3_000) score += 120;
+    else if (diff <= 8_000) score += 90;
+    else if (diff <= 15_000) score += 55;
+    else if (diff <= 30_000) score += 20;
+    else if (ratio >= 1.5 || length - expectedMs >= 90_000) score -= 80;
+    else score -= 25;
+  }
+
+  if (!isYouTubeBackedTrack(track)) score += 8;
+  if (/\b(official audio|official music video|lyrics|topic)\b/.test(title)) score += 12;
+  if (/\b(mix|mashup|playlist|compilation|medley|hours?|nightcore|sped ?up)\b/.test(title)) {
+    score -= 40;
+  }
+
+  return score;
+}
+
+function pickBestRematchTrack(tracks: any[], expectedMs: number, options?: { allowYouTube?: boolean }) {
+  const pool = tracks.filter((t) => options?.allowYouTube || !isYouTubeBackedTrack(t));
+  const candidates = pool.length ? pool : options?.allowYouTube ? tracks : [];
+  if (!candidates.length) return null;
+
+  let best = candidates[0];
+  let bestScore = Number.NEGATIVE_INFINITY;
+  for (const track of candidates.slice(0, 12)) {
+    const score = scoreRematchCandidate(track, expectedMs);
+    if (score > bestScore) {
+      bestScore = score;
+      best = track;
+    }
+  }
+  return best;
+}
+
 async function resolveViaSearchPlatform(
   riffy: any,
   query: string,
@@ -321,17 +377,18 @@ async function resolveViaSearchPlatform(
       return null;
     }
 
-    const preferNonYt = resolved.tracks.filter((t: any) => !isYouTubeBackedTrack(t));
-    let pick = preferNonYt[0] ?? (options?.allowYouTube ? resolved.tracks[0] : null);
+    const expectedMs = expectedLengthFromDisplay(displayFrom);
+    let pick = pickBestRematchTrack(resolved.tracks, expectedMs, options);
     if (!pick && platform === 'scsearch') {
-      // scsearch sometimes mislabels — still try the first result if allowed
       pick = options?.allowYouTube ? resolved.tracks[0] : null;
     }
     if (!pick) return null;
     if (!options?.allowYouTube && isYouTubeBackedTrack(pick)) return null;
 
     if (displayFrom) adoptDisplayMeta(displayFrom, pick);
-    logger.info(`[Music] ${platform} match for "${query}": ${pick.info?.title ?? 'Unknown'}`);
+    logger.info(
+      `[Music] ${platform} match for "${query}": ${pick.info?.title ?? 'Unknown'} (${formatDurationLabel(trackLengthMs(pick))})`,
+    );
     return { ...resolved, tracks: [pick, ...resolved.tracks.filter((t: any) => t !== pick)] };
   } catch (err: any) {
     logger.warn(`[Music] ${platform} failed for "${query}": ${err?.message ?? err}`);

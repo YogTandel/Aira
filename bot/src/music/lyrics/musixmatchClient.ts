@@ -33,6 +33,9 @@ async function getClient() {
   return clientPromise;
 }
 
+// Warm the Musixmatch client at process start so /lyrics isn't waiting on import.
+void getClient();
+
 function toLrcLines(synced: MusixmatchSyncedLine[]): LrcLine[] {
   return synced
     .map((lyric) => ({

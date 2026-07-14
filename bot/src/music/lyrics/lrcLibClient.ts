@@ -9,6 +9,7 @@ type LrcLibRecord = {
 };
 
 const INVALID_ALBUM = /^(youtube|spotify|soundcloud|bandcamp|http|unknown|local)$/i;
+const REQUEST_TIMEOUT_MS = 4_000;
 
 function cleanAlbum(album?: string | null) {
   const value = album?.trim() ?? '';
@@ -51,7 +52,7 @@ function pickBestRecord(records: LrcLibRecord[], durationSec?: number) {
 async function requestLrcLib(url: string) {
   const res = await fetch(url, {
     headers: { 'User-Agent': 'AiraDiscordBot/1.0 (https://github.com/YogTandel/Aira)' },
-    signal: AbortSignal.timeout(12_000),
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
   });
 
   if (res.status === 404) return null;
@@ -94,6 +95,18 @@ async function fetchBySearch(input: {
   return Array.isArray(data) ? data : [data];
 }
 
+function asPayload(record: LrcLibRecord | null) {
+  if (!record) return { plainLyrics: null, syncedLyrics: null };
+  return {
+    plainLyrics: record.plainLyrics?.trim() || null,
+    syncedLyrics: record.syncedLyrics?.trim() || null,
+  };
+}
+
+/**
+ * Fast path: run the two most reliable LRCLIB strategies in parallel
+ * (exact get + search), instead of up to 6 serial 12s attempts.
+ */
 export async function fetchLyricsFromLrcLib(input: {
   trackName: string;
   artistName: string;
@@ -105,38 +118,35 @@ export async function fetchLyricsFromLrcLib(input: {
   const albumName = cleanAlbum(input.albumName);
   const durationSec = input.durationSec && input.durationSec > 0 ? input.durationSec : undefined;
 
-  const attempts: Array<() => Promise<LrcLibRecord | null>> = [
-    () => fetchByGet({ trackName, artistName, albumName, durationSec }),
-    () => fetchByGet({ trackName, artistName, albumName: '', durationSec }),
-    () => fetchByGet({ trackName, artistName, albumName: '', durationSec: undefined }),
-    async () => {
-      const results = await fetchBySearch({ trackName, artistName, albumName });
-      return results ? pickBestRecord(results, durationSec) : null;
-    },
-    async () => {
-      const results = await fetchBySearch({ trackName, artistName: '' });
-      return results ? pickBestRecord(results, durationSec) : null;
-    },
-    async () => {
-      const results = await fetchBySearch({ trackName });
-      return results ? pickBestRecord(results, durationSec) : null;
-    },
-  ];
+  const [getResult, searchResult] = await Promise.allSettled([
+    fetchByGet({ trackName, artistName, albumName, durationSec }),
+    fetchBySearch({ trackName, artistName, albumName }).then((results) =>
+      results ? pickBestRecord(results, durationSec) : null,
+    ),
+  ]);
 
-  for (const attempt of attempts) {
-    try {
-      const record = await attempt();
-      if (!record) continue;
-
-      const plainLyrics = record.plainLyrics?.trim() || null;
-      const syncedLyrics = record.syncedLyrics?.trim() || null;
-      if (plainLyrics || syncedLyrics) {
-        return { plainLyrics, syncedLyrics };
-      }
-    } catch {
-      // try next strategy
-    }
+  const candidates: LrcLibRecord[] = [];
+  if (getResult.status === 'fulfilled' && getResult.value) candidates.push(getResult.value);
+  if (searchResult.status === 'fulfilled' && searchResult.value) {
+    candidates.push(searchResult.value);
   }
 
-  return { plainLyrics: null, syncedLyrics: null };
+  if (candidates.length) {
+    const best = pickBestRecord(candidates, durationSec);
+    const payload = asPayload(best);
+    if (payload.plainLyrics || payload.syncedLyrics) return payload;
+  }
+
+  // One cheap last try without album/duration if exact get missed.
+  try {
+    const fallback = await fetchByGet({
+      trackName,
+      artistName,
+      albumName: '',
+      durationSec: undefined,
+    });
+    return asPayload(fallback);
+  } catch {
+    return { plainLyrics: null, syncedLyrics: null };
+  }
 }

@@ -18,16 +18,32 @@ export function getPlayerPositionMs(player: any) {
   if (!timestamp) return position;
 
   const elapsed = Math.max(0, Date.now() - timestamp);
-  const duration = getStreamDurationMs(player);
+  // Prefer catalog/display length when the rematch stream is a long wrong mix,
+  // so progress saturates at e.g. 4:54 instead of dragging toward 14:32.
+  const catalog = Number(player.current?.spotifyMeta?.length ?? 0);
+  const stream = getStreamDurationMs(player);
+  const duration =
+    catalog > 0 && stream > 0 && (stream / catalog >= 1.35 || stream - catalog >= 90_000)
+      ? catalog
+      : stream || catalog;
 
   const estimated = position + elapsed;
   if (duration > 0) return Math.min(duration, estimated);
   return estimated;
 }
 
+function getEffectiveEndDurationMs(player: any) {
+  const catalog = Number(player?.current?.spotifyMeta?.length ?? 0);
+  const stream = getStreamDurationMs(player);
+  if (catalog > 0 && stream > 0 && (stream / catalog >= 1.35 || stream - catalog >= 90_000)) {
+    return catalog;
+  }
+  return stream || catalog;
+}
+
 /**
  * True when loop/autoplay are off, queue empty, and Lavalink position has been
- * stuck at/near stream end without advancing (missed TrackEnd / stuck player).
+ * stuck at/near track end without advancing (missed TrackEnd / stuck player).
  */
 export function shouldForceNaturalQueueEnd(player: any, stallMs = 3_000): boolean {
   if (!player?.current || !player.playing || player.paused) return false;
@@ -35,7 +51,7 @@ export function shouldForceNaturalQueueEnd(player: any, stallMs = 3_000): boolea
   if (normalizeLoopMode(player.loop) !== 'none') return false;
   if (player.isAutoplay === true) return false;
 
-  const duration = getStreamDurationMs(player);
+  const duration = getEffectiveEndDurationMs(player);
   if (duration <= 0) return false;
 
   const position = Number(player.position) || 0;

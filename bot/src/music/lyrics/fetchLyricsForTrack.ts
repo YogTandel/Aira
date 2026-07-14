@@ -12,9 +12,129 @@ import type { WorkerId } from '@/music/fleet/types';
 import { logger } from '@/utils/logger';
 
 const LYRICS_TTL_SEC = 86_400;
+const SOURCE_TIMEOUT_MS = 4_500;
 
 function lyricsCacheKey(guildId: string, workerId: WorkerId, signature: string) {
   return `aira:lyrics:v3:${guildId}:${workerId}:${signature}`;
+}
+
+function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T | null> {
+  return Promise.race([
+    promise.catch(() => null),
+    new Promise<null>((resolve) => setTimeout(() => resolve(null), ms)),
+  ]);
+}
+
+type PartialResult = {
+  plainLyrics: string | null;
+  syncedLines: ReturnType<typeof parseLrc>;
+  provider: string;
+};
+
+function scoreResult(result: PartialResult | null) {
+  if (!result) return -1;
+  if (result.syncedLines.length) return 100 + result.syncedLines.length;
+  if (result.plainLyrics) return 10;
+  return -1;
+}
+
+async function raceLyricsSources(input: {
+  title: string;
+  artist: string;
+  album?: string | null;
+  durationMs?: number;
+  encodedTrack?: string | null;
+  isrc?: string | null;
+}): Promise<PartialResult | null> {
+  const durationSec = input.durationMs ? Math.round(input.durationMs / 1000) : undefined;
+  const sources: Array<Promise<PartialResult | null>> = [];
+
+  if (input.encodedTrack) {
+    sources.push(
+      withTimeout(
+        fetchLyricsFromLavalink(input.encodedTrack).then((fromNode) => {
+          if (!fromNode) return null;
+          return {
+            plainLyrics: fromNode.plainLyrics,
+            syncedLines: fromNode.syncedLines,
+            provider: fromNode.provider,
+          };
+        }),
+        SOURCE_TIMEOUT_MS,
+      ),
+    );
+  }
+
+  sources.push(
+    withTimeout(
+      fetchLyricsFromLrcLib({
+        trackName: input.title,
+        artistName: input.artist,
+        albumName: input.album ?? undefined,
+        durationSec,
+      }).then((remote) => {
+        const syncedLines = remote.syncedLyrics ? parseLrc(remote.syncedLyrics) : [];
+        if (!syncedLines.length && !remote.plainLyrics) return null;
+        return {
+          plainLyrics: remote.plainLyrics,
+          syncedLines,
+          provider: 'LRCLIB',
+        };
+      }),
+      SOURCE_TIMEOUT_MS,
+    ),
+  );
+
+  sources.push(
+    withTimeout(
+      fetchSyncedFromMusixmatch({
+        title: input.title,
+        artist: input.artist,
+        isrc: input.isrc,
+      }).then((mm) => {
+        if (!mm) return null;
+        return {
+          plainLyrics: mm.plainLyrics,
+          syncedLines: mm.syncedLines,
+          provider: mm.provider,
+        };
+      }),
+      SOURCE_TIMEOUT_MS,
+    ),
+  );
+
+  // First synced wins immediately; otherwise wait for best plain after all settle.
+  return new Promise((resolve) => {
+    let pending = sources.length;
+    let bestPlain: PartialResult | null = null;
+    let done = false;
+
+    const finish = (result: PartialResult | null) => {
+      if (done) return;
+      done = true;
+      resolve(result);
+    };
+
+    for (const source of sources) {
+      void source.then((result) => {
+        if (done) return;
+
+        if (result?.syncedLines.length) {
+          finish(result);
+          return;
+        }
+
+        if (scoreResult(result) > scoreResult(bestPlain)) {
+          bestPlain = result;
+        }
+
+        pending -= 1;
+        if (pending <= 0) finish(bestPlain);
+      });
+    }
+
+    if (!sources.length) finish(null);
+  });
 }
 
 export async function fetchLyricsForSlot(input: {
@@ -39,59 +159,11 @@ export async function fetchLyricsForSlot(input: {
   const cached = await cacheGetJson<LyricsPayload>(cacheKey);
   if (cached?.syncedLines?.length || cached?.plainLyrics) return cached;
 
-  const durationSec = input.durationMs ? Math.round(input.durationMs / 1000) : undefined;
+  const remote = await raceLyricsSources(input);
 
-  // 1) Soundy path: Lavalink lavaliytics (when we have an encoded track)
-  if (input.encodedTrack) {
-    const fromNode = await fetchLyricsFromLavalink(input.encodedTrack);
-    if (fromNode && (fromNode.syncedLines.length || fromNode.plainLyrics)) {
-      let syncedLines = fromNode.syncedLines;
-      if (
-        !syncedLines.length &&
-        fromNode.plainLyrics &&
-        input.durationMs &&
-        input.durationMs > 0
-      ) {
-        syncedLines = estimateSyncedLines(fromNode.plainLyrics, input.durationMs);
-      }
-      const payload: LyricsPayload = {
-        plainLyrics: fromNode.plainLyrics,
-        syncedLines,
-        trackSignature,
-        provider: fromNode.provider,
-      };
-      await cacheSet(cacheKey, JSON.stringify(payload), LYRICS_TTL_SEC);
-      logger.info(`[Lyrics] ${input.title} via Lavalink (${fromNode.provider})`);
-      return payload;
-    }
-  }
-
-  // 2) LRCLIB
-  const remote = await fetchLyricsFromLrcLib({
-    trackName: input.title,
-    artistName: input.artist,
-    albumName: input.album ?? undefined,
-    durationSec,
-  });
-
-  let syncedLines = remote.syncedLyrics ? parseLrc(remote.syncedLyrics) : [];
-  let plainLyrics = remote.plainLyrics;
-  let provider = syncedLines.length || plainLyrics ? 'LRCLIB' : null;
-
-  // 3) Soundy Musixmatch fallback (@mjba/lyrics) when synced still missing
-  if (!syncedLines.length) {
-    const mm = await fetchSyncedFromMusixmatch({
-      title: input.title,
-      artist: input.artist,
-      isrc: input.isrc,
-    });
-    if (mm) {
-      if (mm.syncedLines.length) syncedLines = mm.syncedLines;
-      if (mm.plainLyrics) plainLyrics = mm.plainLyrics;
-      provider = mm.provider;
-      logger.info(`[Lyrics] ${input.title} via Musixmatch`);
-    }
-  }
+  let syncedLines = remote?.syncedLines ?? [];
+  let plainLyrics = remote?.plainLyrics ?? null;
+  let provider = remote?.provider;
 
   if (!syncedLines.length && plainLyrics && input.durationMs && input.durationMs > 0) {
     syncedLines = estimateSyncedLines(plainLyrics, input.durationMs);
@@ -101,10 +173,15 @@ export async function fetchLyricsForSlot(input: {
     plainLyrics,
     syncedLines,
     trackSignature,
-    provider: provider ?? undefined,
+    provider,
   };
 
-  await cacheSet(cacheKey, JSON.stringify(payload), LYRICS_TTL_SEC);
+  void cacheSet(cacheKey, JSON.stringify(payload), LYRICS_TTL_SEC).catch(() => null);
+
+  if (provider) {
+    logger.info(`[Lyrics] ${input.title} via ${provider}`);
+  }
+
   return payload;
 }
 

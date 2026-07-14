@@ -11,6 +11,7 @@ import {
 } from 'discord.js';
 
 import { icons } from '@/utils/icons';
+import { getDisplayLengthMs, getEnrichedTrackInfo } from '@/music/spotifyApi';
 
 export interface QueuePagination {
   page: number;
@@ -30,11 +31,14 @@ export function buildQueueUI(
   pagination?: QueuePagination,
 ) {
   const icon = guild.iconURL({ size: 1024 }) ?? undefined;
+  const currentInfo = getEnrichedTrackInfo(current);
+  const currentArt =
+    currentInfo.thumbnail || icon || 'https://cdn.discordapp.com/embed/avatars/0.png';
 
   const lines = [
     `${icons.music} **Queue**`,
     '',
-    `> **Now Playing:** [${current.info.title}](${current.info.uri}) — \`${formatDuration(current.info.length)}\``,
+    `> **Now Playing:** [${currentInfo.title}](${current.info.uri}) — \`${formatDuration(getDisplayLengthMs(current))}\``,
   ];
 
   if (queue.length > 0) {
@@ -42,8 +46,9 @@ export function buildQueueUI(
     const startIndex = pagination?.startIndex ?? 0;
     for (let i = 0; i < queue.length; i++) {
       const track = queue[i];
+      const info = getEnrichedTrackInfo(track);
       lines.push(
-        `> \`${startIndex + i + 1}.\` [${track.info.title}](${track.info.uri}) — \`${formatDuration(track.info.length)}\``,
+        `> \`${startIndex + i + 1}.\` [${info.title}](${track.info.uri}) — \`${formatDuration(getDisplayLengthMs(track))}\``,
       );
     }
   } else {
@@ -64,11 +69,7 @@ export function buildQueueUI(
     .addSectionComponents(
       new SectionBuilder()
         .addTextDisplayComponents(new TextDisplayBuilder().setContent(lines.join('\n')))
-        .setThumbnailAccessory(
-          new ThumbnailBuilder().setURL(
-            current.info.thumbnail ?? icon ?? 'https://cdn.discordapp.com/embed/avatars/0.png',
-          ),
-        ),
+        .setThumbnailAccessory(new ThumbnailBuilder().setURL(currentArt)),
     )
     .addSeparatorComponents(
       new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small),

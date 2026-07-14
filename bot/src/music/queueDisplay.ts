@@ -1,6 +1,7 @@
 import { MessageFlags } from 'discord.js';
 
 import { buildQueueUI } from '@/commands/music/ui/buildQueueUI';
+import { getDisplayLengthMs } from '@/music/spotifyApi';
 import { formatDurationLabel } from '@/music/utils';
 
 export const QUEUE_PAGE_SIZE = 10;
@@ -22,7 +23,7 @@ export function buildQueueReply(
   const queue = player.queue.slice(start, start + QUEUE_PAGE_SIZE);
 
   const totalDuration = player.queue.reduce(
-    (acc: number, track: any) => acc + (track.info.length ?? 0),
+    (acc: number, track: any) => acc + getDisplayLengthMs(track),
     0,
   );
 

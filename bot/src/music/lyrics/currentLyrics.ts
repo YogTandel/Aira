@@ -26,6 +26,14 @@ export async function showCurrentLyrics(interaction: any, workerId: WorkerId) {
   await interaction.deferReply();
 
   try {
+    await interaction.editReply(
+      buildSimpleReply(`${icons.music} Fetching lyrics for **${slot.trackTitle}**…`),
+    );
+  } catch {
+    // continue
+  }
+
+  try {
     const lyrics = await fetchLyricsForSlot({
       guildId: interaction.guild.id,
       workerId,

@@ -173,6 +173,11 @@ export function registerMusicEvents(client: any) {
             workerId: '0',
             forceImage: true,
           });
+          // Always (re)post the musicard in VC chat on start when setup panel is active.
+          const { syncFleetVoiceChannelCard } = await import('@/music/fleet/fleetVcCard');
+          await syncFleetVoiceChannelCard(client, player.guildId, player, '0', {
+            refreshImage: true,
+          }).catch(() => null);
           startManagerFleetStateUpdater(player, client);
         } else {
           await syncPanelPlaying(player, client, track);

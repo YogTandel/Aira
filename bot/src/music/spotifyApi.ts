@@ -28,6 +28,54 @@ export type EnrichedTrackMeta = {
   isExplicit?: boolean;
 };
 
+function positiveMs(value: unknown) {
+  const n = Number(value);
+  return Number.isFinite(n) && n > 0 ? n : 0;
+}
+
+/** Lavalink-reported stream length. */
+export function getStreamLengthMs(track: any) {
+  const info = track?.info ?? {};
+  return positiveMs(info.length) || positiveMs(info.duration);
+}
+
+/** Spotify / catalog length when we rematched from Spotify. */
+export function getCatalogLengthMs(track: any) {
+  return positiveMs(track?.spotifyMeta?.length);
+}
+
+/**
+ * Display / queue duration.
+ * Prefer stream length when it agrees with catalog.
+ * If the stream is a long remix/mix (~1.35× or +90s), trust catalog
+ * so Billie Jean doesn't show as 14:32 after a bad YouTube rematch.
+ */
+export function getDisplayLengthMs(track: any) {
+  const stream = getStreamLengthMs(track);
+  const catalog = positiveMs(track?.spotifyMeta?.length);
+  if (!stream) return catalog;
+  if (!catalog) return stream;
+
+  const ratio = stream / catalog;
+  if (ratio >= 1.35 || stream - catalog >= 90_000) return catalog;
+  if (ratio <= 0.65 || catalog - stream >= 90_000) return stream;
+  return stream;
+}
+
+export function getEnrichedTrackInfo(track: any) {
+  const info = track?.info ?? {};
+  const enriched = track?.spotifyMeta as EnrichedTrackMeta | undefined;
+
+  return {
+    title: enriched?.title ?? info.title,
+    author: enriched?.author ?? info.author,
+    thumbnail:
+      enriched?.thumbnail ?? info.thumbnail ?? info.artworkUrl ?? info.imageUrl,
+    length: getDisplayLengthMs(track),
+    isExplicit: enriched?.isExplicit ?? info.isExplicit ?? info.explicit,
+  };
+}
+
 /** Prefer Aira env names; also accept Aria-Melody `SPOTIFY_CLIENTID` / `SPOTIFY_SECRET`. */
 export function getSpotifyCredentials() {
   const clientId =
@@ -46,29 +94,6 @@ export function extractSpotifyTrackId(value: string) {
   if (uriMatch?.[1]) return uriMatch[1];
 
   return null;
-}
-
-export function getEnrichedTrackInfo(track: any) {
-  const info = track?.info ?? {};
-  const enriched = track?.spotifyMeta as EnrichedTrackMeta | undefined;
-
-  // Prefer Lavalink stream length for progress — Spotify duration often differs
-  // (shorter bar fills early while audio keeps going; looks like a stuck loop).
-  const streamLength =
-    typeof info.length === 'number' && info.length > 0
-      ? info.length
-      : typeof info.duration === 'number' && info.duration > 0
-        ? info.duration
-        : undefined;
-
-  return {
-    title: enriched?.title ?? info.title,
-    author: enriched?.author ?? info.author,
-    thumbnail:
-      enriched?.thumbnail ?? info.thumbnail ?? info.artworkUrl ?? info.imageUrl,
-    length: streamLength ?? enriched?.length,
-    isExplicit: enriched?.isExplicit ?? info.isExplicit ?? info.explicit,
-  };
 }
 
 async function getAccessToken() {
