@@ -52,12 +52,21 @@ export function getEnrichedTrackInfo(track: any) {
   const info = track?.info ?? {};
   const enriched = track?.spotifyMeta as EnrichedTrackMeta | undefined;
 
+  // Prefer Lavalink stream length for progress — Spotify duration often differs
+  // (shorter bar fills early while audio keeps going; looks like a stuck loop).
+  const streamLength =
+    typeof info.length === 'number' && info.length > 0
+      ? info.length
+      : typeof info.duration === 'number' && info.duration > 0
+        ? info.duration
+        : undefined;
+
   return {
     title: enriched?.title ?? info.title,
     author: enriched?.author ?? info.author,
     thumbnail:
       enriched?.thumbnail ?? info.thumbnail ?? info.artworkUrl ?? info.imageUrl,
-    length: enriched?.length ?? info.length,
+    length: streamLength ?? enriched?.length,
     isExplicit: enriched?.isExplicit ?? info.isExplicit ?? info.explicit,
   };
 }

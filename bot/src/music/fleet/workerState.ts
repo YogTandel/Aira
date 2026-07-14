@@ -42,7 +42,10 @@ export function buildFleetSlotFromPlayer(
     trackAlbum: active ? (track?.spotifyMeta?.album ?? null) : null,
     trackArtUrl: active ? normalizeAlbumArt(info?.thumbnail) || null : null,
     positionMs: active ? getPlayerPositionMs(player) : 0,
-    durationMs: active ? (info?.length ?? track?.info?.duration ?? 0) : 0,
+    // Always use Lavalink stream length for the progress bar.
+    durationMs: active
+      ? Number(track?.info?.length ?? track?.info?.duration ?? info?.length ?? 0) || 0
+      : 0,
     memberCount: members,
     paused: Boolean(player?.paused) && active,
     loop: controls?.loop ?? 'none',

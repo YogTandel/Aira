@@ -3,28 +3,31 @@ import { getMusicSettings, isFleetMusicPanel, isMusicPanelChannel } from '@/musi
 import { playErrorText, playMusicFromMember } from '@/music/playMusic';
 import { getWorkerForMember } from '@/music/fleet/assign';
 import { renderUnifiedFleetPanel } from '@/music/fleet/masterPanel';
+import { buildSimpleReply } from '@/ui/SimpleUI';
 import { icons } from '@/utils/icons';
 import { logger } from '@/utils/logger';
 
 const ERROR_TTL_MS = 6_000;
 const SUCCESS_TTL_MS = 8_000;
 
-async function sendTempError(channel: any, text: string) {
+async function sendTempNotice(channel: any, text: string, ttlMs: number) {
   const msg = await channel
-    .send({ content: text, allowedMentions: { parse: [] } })
+    .send({
+      ...buildSimpleReply(text),
+      allowedMentions: { parse: [] },
+    })
     .catch(() => null);
   if (!msg) return;
 
-  setTimeout(() => msg.delete().catch(() => null), ERROR_TTL_MS);
+  setTimeout(() => msg.delete().catch(() => null), ttlMs);
+}
+
+async function sendTempError(channel: any, text: string) {
+  await sendTempNotice(channel, text, ERROR_TTL_MS);
 }
 
 async function sendTempSuccess(channel: any, text: string) {
-  const msg = await channel
-    .send({ content: text, allowedMentions: { parse: [] } })
-    .catch(() => null);
-  if (!msg) return;
-
-  setTimeout(() => msg.delete().catch(() => null), SUCCESS_TTL_MS);
+  await sendTempNotice(channel, text, SUCCESS_TTL_MS);
 }
 
 export async function handleMusicPanelMessage(message: any, client: any) {

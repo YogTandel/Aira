@@ -20,6 +20,7 @@ import { updateFleetSlot } from '@/music/fleet/state';
 import { destroyGuildPlayer } from '@/music/playerConnection';
 import { syncFleetPlayingUi, resetFleetPlayingUi, syncFleetPanelIdle } from '@/music/fleet/syncFleetPlayingUi';
 import { syncFleetPlayReplyCard } from '@/music/fleet/fleetPlayReply';
+import { maybeForceNaturalQueueEnd } from '@/music/forceNaturalEnd';
 import { logger } from '@/utils/logger';
 
 const SEEK_STEP_MS = 10_000;
@@ -52,6 +53,8 @@ export function startWorkerFleetStateUpdater(player: any, client: any) {
   player._fleetStateTimer = setInterval(() => {
     if (!player?.connected) return;
 
+    maybeForceNaturalQueueEnd(player);
+
     const active = Boolean(player.playing || player.paused);
     if (player.current && active) {
       void setPlayingVoiceStatus(client, player, player.current);
@@ -77,6 +80,8 @@ export function startManagerFleetStateUpdater(player: any, client: any) {
 
   player._fleetStateTimer = setInterval(() => {
     if (!player?.connected) return;
+
+    maybeForceNaturalQueueEnd(player);
 
     const active = Boolean(player.playing || player.paused);
     if (player.current && active) {

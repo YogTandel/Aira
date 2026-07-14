@@ -51,17 +51,16 @@ lavalink:
       channelMix: true
       lowPass: true
     nonAllocatingFrameBuffer: false
-    # Larger NAS buffer: WARP/proxy jitter underruns make Discord catch up (sounds too fast).
-    bufferDurationMs: 4000
-    frameBufferDurationMs: 15000
+    # Balance: too high → lag at song start; too low → mid-song catch-up (sounds fast).
+    bufferDurationMs: 1000
+    frameBufferDurationMs: 7000
     playerUpdateInterval: 5
     readTimeout: 60000
     requestTimeout: 60000
     trackStuckThresholdMs: 10000
     useSeekGhosting: false
-    # HIGH can add latency pressure under WARP; MEDIUM stays stable on VPS.
     opusEncodingQuality: 10
-    resamplingQuality: MEDIUM
+    resamplingQuality: LOW
     gcWarnings: true
     youtubeSearchEnabled: true
     youtubePlaylistLoadLimit: 6

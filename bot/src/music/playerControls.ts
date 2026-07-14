@@ -174,11 +174,14 @@ async function flushPlayerFilters(player: any) {
 }
 
 /**
- * Explicitly pin speed/pitch to 1.0 on the node.
- * Soft sync can skip clearFilters while Lavalink still has a stuck timescale —
- * Discord then plays “a bit too fast” (not louder, faster).
+ * Pin speed/pitch to 1.0 on the node.
+ * Prefer calling this BEFORE play() — clearFilters mid-stream causes start lag.
+ * When already playing, only clear if a stuck timescale is detected.
  */
-export async function ensureNativePlaybackRate(player: any) {
+export async function ensureNativePlaybackRate(
+  player: any,
+  options?: { force?: boolean },
+) {
   const filters = player?.filters;
   if (!filters) return;
 
@@ -188,11 +191,20 @@ export async function ensureNativePlaybackRate(player: any) {
     return;
   }
 
+  const stuck = hasStuckSpeedFilter(filters);
+  if (!options?.force && !stuck && player._syncedFilter === desired) {
+    return;
+  }
+
+  // Already playing + clean → never clearFilters (stutter at song start).
+  if (!options?.force && (player.playing || player.paused) && !stuck) {
+    return;
+  }
+
   try {
     if (typeof filters.clearFilters === 'function') {
       await filters.clearFilters();
       clearFilterStateLocal(filters);
-      // Re-apply non-speed filters if needed (bassboost / 8d / karaoke).
       if (desired) {
         applyFilterEffectLocal(filters, desired);
         await flushPlayerFilters(player);
@@ -201,8 +213,6 @@ export async function ensureNativePlaybackRate(player: any) {
       return;
     }
 
-    filters.timescale = { speed: 1.0, pitch: 1.0, rate: 1.0 };
-    await flushPlayerFilters(player);
     filters.timescale = null;
     await flushPlayerFilters(player);
     player._syncedFilter = desired;
@@ -215,7 +225,6 @@ async function pushFilterState(player: any, desired: MusicFilterId | null) {
   const filters = player.filters;
   if (!filters) return;
 
-  // Always clear server-side first — skipping leave a stuck timescale (sounds sped up).
   if (typeof filters.clearFilters === 'function') {
     await filters.clearFilters();
   } else {
@@ -224,16 +233,10 @@ async function pushFilterState(player: any, desired: MusicFilterId | null) {
   }
 
   if (!desired) {
-    // Extra unity ping so the node cannot keep a leftover rate > 1.
-    filters.timescale = { speed: 1.0, pitch: 1.0, rate: 1.0 };
-    await flushPlayerFilters(player);
-    filters.timescale = null;
-    await flushPlayerFilters(player);
     player._syncedFilter = null;
     return;
   }
 
-  // clearFilters wiped local state — re-apply the chosen effect once.
   clearFilterStateLocal(filters);
   applyFilterEffectLocal(filters, desired);
   await flushPlayerFilters(player);

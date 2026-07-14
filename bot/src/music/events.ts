@@ -51,6 +51,7 @@ import { rememberCurrentTrack } from '@/music/trackHistory';
 import { getPlayer } from '@/music/utils';
 import { syncPlayerAudioState, ensureNativePlaybackRate } from '@/music/playerControls';
 import { runSoundyAutoplay } from '@/music/autoplay';
+import { clearNaturalEndWatch, maybeForceNaturalQueueEnd } from '@/music/forceNaturalEnd';
 import {
   clearPlayerLeaveTimeouts,
   clearQueueEndLeaveTimeout,
@@ -86,6 +87,8 @@ export function registerMusicEvents(client: any) {
     if (player?._vcCardFinalized) return;
     if (!player?.current || (!player.playing && !player.paused)) return;
 
+    maybeForceNaturalQueueEnd(player);
+
     refreshLiveLyricsForGuild(player.guildId);
 
     if (isWorkerBot()) {
@@ -109,9 +112,11 @@ export function registerMusicEvents(client: any) {
       clearPlayerLeaveTimeouts(player);
 
       rememberCurrentTrack(player, track);
-      // Soft sync + hard unity rate so leftover timescale cannot make audio “slightly fast”.
+      clearNaturalEndWatch(player);
+      // Volume/UI only — never clearFilters here (track already playing → start lag).
       await syncPlayerAudioState(player);
-      await ensureNativePlaybackRate(player);
+      await ensureNativePlaybackRate(player); // no-op unless stuck timescale
+
 
       void setPlayingVoiceStatus(client, player, track);
       void enrichTrackFromSpotify(track);

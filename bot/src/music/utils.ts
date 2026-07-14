@@ -47,13 +47,24 @@ export function getOrCreateMusicPlayer(
     }
   }
 
-  return riffy.createConnection({
+  const player = riffy.createConnection({
     guildId,
     voiceChannel: voiceChannelId,
     textChannel: textChannelId,
     deaf: true,
     defaultVolume: DEFAULT_PLAYER_VOLUME,
   });
+
+  if (player) {
+    try {
+      player.setLoop('none');
+    } catch {
+      // ignore
+    }
+    player.isAutoplay = false;
+  }
+
+  return player;
 }
 
 export function getVoiceChannel(member: any) {

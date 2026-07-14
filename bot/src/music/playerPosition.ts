@@ -1,3 +1,12 @@
+import { normalizeLoopMode } from '@/music/playerControls';
+
+/** Lavalink-reported stream duration (not Spotify display meta). */
+export function getStreamDurationMs(player: any) {
+  const info = player?.current?.info;
+  const length = Number(info?.length ?? info?.duration ?? 0);
+  return length > 0 ? length : 0;
+}
+
 /** Live playback position with interpolation between Lavalink playerUpdate events. */
 export function getPlayerPositionMs(player: any) {
   if (!player) return 0;
@@ -9,14 +18,41 @@ export function getPlayerPositionMs(player: any) {
   if (!timestamp) return position;
 
   const elapsed = Math.max(0, Date.now() - timestamp);
-  const duration =
-    player.current?.info?.length ??
-    player.current?.info?.duration ??
-    0;
+  const duration = getStreamDurationMs(player);
 
   const estimated = position + elapsed;
   if (duration > 0) return Math.min(duration, estimated);
   return estimated;
+}
+
+/**
+ * True when loop/autoplay are off, queue empty, and Lavalink position has been
+ * stuck at/near stream end without advancing (missed TrackEnd / stuck player).
+ */
+export function shouldForceNaturalQueueEnd(player: any, stallMs = 3_000): boolean {
+  if (!player?.current || !player.playing || player.paused) return false;
+  if ((player.queue?.length ?? 0) > 0) return false;
+  if (normalizeLoopMode(player.loop) !== 'none') return false;
+  if (player.isAutoplay === true) return false;
+
+  const duration = getStreamDurationMs(player);
+  if (duration <= 0) return false;
+
+  const position = Number(player.position) || 0;
+  if (position < duration - 750) {
+    player._endStallPosition = undefined;
+    player._endStallSince = undefined;
+    return false;
+  }
+
+  if (player._endStallPosition !== position) {
+    player._endStallPosition = position;
+    player._endStallSince = Date.now();
+    return false;
+  }
+
+  const since = Number(player._endStallSince) || Date.now();
+  return Date.now() - since >= stallMs;
 }
 
 /** Interpolate fleet slot position from the last Redis publish timestamp. */

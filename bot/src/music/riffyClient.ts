@@ -1,9 +1,8 @@
-import { LAVALINK_DEFAULT_SEARCH, lavalinkNodes } from '@/config/lavalink';
-import { syncPlayerAudioState } from '@/music/playerControls';
+import { ensureNativePlaybackRate, syncPlayerAudioState } from '@/music/playerControls';
 import { logger } from '@/utils/logger';
 import { sendLavalinkStatusLog } from '@/utils/webhookLogger';
 import { Riffy } from 'riffy';
-
+import { LAVALINK_DEFAULT_SEARCH, lavalinkNodes } from '@/config/lavalink';
 export function setupRiffy(client: any) {
   const nodes = lavalinkNodes.map((node) => ({
     name: node.name,
@@ -105,7 +104,9 @@ export function setupRiffy(client: any) {
       `🎵 Player migrated in guild ${player.guildId}: ${oldNode.name} → ${newNode.name}`,
     );
     player._syncedFilter = undefined;
-    void syncPlayerAudioState(player, { force: true }).catch((err) => {
+    void syncPlayerAudioState(player, { force: true })
+      .then(() => ensureNativePlaybackRate(player, { force: true }))
+      .catch((err) => {
       logger.error(`🎵 Failed to re-sync filters after migration in ${player.guildId}:`, err);
     });
   });
