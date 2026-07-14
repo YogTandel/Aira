@@ -36,7 +36,7 @@ export function buildMusicHelpUI(client: any, guild: any, user: any, prefix: str
             `> \`/clearqueue\` → Clear upcoming tracks (keeps now playing)`,
             `> \`/queue\` → View the upcoming tracks`,
             `> \`/nowplaying\` → Show the current track card`,
-            `> \`/volume <0-100>\` → Set playback volume`,
+            `> \`/volume <0-200>\` → Set playback volume (default 150)`,
             `> \`/loop <none|track|queue>\` → Loop mode`,
             `> \`/autoplay <on|off>\` → Auto-play related songs when the queue ends`,
           ].join('\n'),

@@ -1,4 +1,4 @@
-import { getPlayerVolumePercent, setPlayerVolume } from '@/music/volume';
+import { DEFAULT_PLAYER_VOLUME, getPlayerVolumePercent, setPlayerVolume } from '@/music/volume';
 
 export type LoopMode = 'none' | 'track' | 'queue';
 
@@ -210,7 +210,16 @@ function isFilterSyncCurrent(player: any, desired: MusicFilterId | null) {
 export async function syncPlayerAudioState(player: any) {
   if (!player) return;
 
-  const savedVolume = getPlayerVolumePercent(player);
+  // Existing sessions often sat at the old soft default (100) which is quiet on current
+  // YouTube/SoundCloud streams — bump once to the louder default.
+  let savedVolume = getPlayerVolumePercent(player);
+  if (!player._airaVolBoosted && savedVolume === 100) {
+    savedVolume = DEFAULT_PLAYER_VOLUME;
+    player._airaVolBoosted = true;
+  } else {
+    player._airaVolBoosted = true;
+  }
+
   const desired = normalizeDesiredFilter(player.activeFilter as MusicFilterId | null);
 
   // Skip no-op clears — mid-playback filter resets cause audible lag/speed glitches.

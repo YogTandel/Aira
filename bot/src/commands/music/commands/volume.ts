@@ -1,7 +1,7 @@
 import { icons } from '@/utils/icons';
 import { buildSimpleReply } from '@/ui/SimpleUI';
 import { assertPlayer, assertSameVoice, assertVoice } from '@/music/utils';
-import { setPlayerVolume } from '@/music/volume';
+import { MAX_PLAYER_VOLUME, setPlayerVolume } from '@/music/volume';
 
 export async function run(source: any, amount: number) {
   const member = source.member ?? source.guild?.members?.cache?.get(source.user?.id ?? source.author?.id);
@@ -30,8 +30,13 @@ export async function execute(interaction: any) {
 
 export async function executePrefix(message: any, args: string[]) {
   const amount = parseInt(args[0] ?? '', 10);
-  if (Number.isNaN(amount) || amount < 0 || amount > 100) {
-    return message.reply(buildSimpleReply(`${icons.cross} Volume must be between 0 and 100.`, false));
+  if (Number.isNaN(amount) || amount < 0 || amount > MAX_PLAYER_VOLUME) {
+    return message.reply(
+      buildSimpleReply(
+        `${icons.cross} Volume must be between 0 and ${MAX_PLAYER_VOLUME}.`,
+        false,
+      ),
+    );
   }
   return run(message, amount);
 }

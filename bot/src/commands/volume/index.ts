@@ -7,10 +7,10 @@ export const aliases = [...MUSIC_ALIASES.volume];
 export const data = guildSlash('volume', 'Set playback volume').addIntegerOption((opt) =>
   opt
     .setName('amount')
-    .setDescription('Volume level (0-100)')
+    .setDescription('Volume level (0-200)')
     .setRequired(true)
     .setMinValue(0)
-    .setMaxValue(100),
+    .setMaxValue(200),
 );
 
 export const execute = volume.execute;

@@ -1,6 +1,10 @@
-/** Lavalink volume: 100 = normal full level; values above 100 amplify further (max 1000). */
-export const DEFAULT_PLAYER_VOLUME = 100;
-export const MAX_PLAYER_VOLUME = 100;
+/**
+ * Lavalink player volume uses 0–1000 where 100 ≈ “unity”.
+ * Current YouTube/SoundCloud streams often need a boost above 100 to match
+ * Discord’s perceived loudness of older playback.
+ */
+export const DEFAULT_PLAYER_VOLUME = 150;
+export const MAX_PLAYER_VOLUME = 200;
 
 export function clampPlayerVolume(value: number) {
   if (!Number.isFinite(value)) return DEFAULT_PLAYER_VOLUME;
