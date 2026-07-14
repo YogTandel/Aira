@@ -273,10 +273,11 @@ export async function fetchSpotifyTrackMeta(trackId: string): Promise<SpotifyTra
   const fromApi = await fetchSpotifyTrackMetaApi(trackId);
   if (fromApi) return fromApi;
 
-  const fromOEmbed = await fetchSpotifyTrackMetaOEmbed(trackId);
-  if (fromOEmbed) return fromOEmbed;
+  // Prefer song.link when possible — Spotify oEmbed often returns title only (no "by Artist").
+  const fromSongLink = await fetchSpotifyTrackMetaSongLink(trackId);
+  if (fromSongLink) return fromSongLink;
 
-  return fetchSpotifyTrackMetaSongLink(trackId);
+  return fetchSpotifyTrackMetaOEmbed(trackId);
 }
 
 /** Attach Spotify metadata without mutating Riffy's readonly track.info. */

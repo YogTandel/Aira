@@ -421,7 +421,7 @@ async function resolveSpotifyViaYoutubeSearch(riffy: any, query: string, request
     );
   } else {
     logger.warn(
-      `[Music] Spotify meta failed for ${trackId} (Web API + oEmbed + song.link). Trying riffy-spotify…`,
+      `[Music] Spotify meta failed for ${trackId} (Web API + song.link + oEmbed). Trying riffy-spotify…`,
     );
   }
 
