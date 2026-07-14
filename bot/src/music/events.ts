@@ -49,7 +49,7 @@ import { buildSimpleReply } from '@/ui/SimpleUI';
 import { formatTrackPlaybackError } from '@/music/trackErrors';
 import { rememberCurrentTrack } from '@/music/trackHistory';
 import { getPlayer } from '@/music/utils';
-import { syncPlayerAudioState, ensureNativePlaybackRate } from '@/music/playerControls';
+import { syncPlayerVolumeOnly, ensureNativePlaybackRate } from '@/music/playerControls';
 import { runSoundyAutoplay } from '@/music/autoplay';
 import { clearNaturalEndWatch, maybeForceNaturalQueueEnd } from '@/music/forceNaturalEnd';
 import {
@@ -113,9 +113,9 @@ export function registerMusicEvents(client: any) {
 
       rememberCurrentTrack(player, track);
       clearNaturalEndWatch(player);
-      // Volume/UI only — never clearFilters here (track already playing → start lag).
-      await syncPlayerAudioState(player);
-      await ensureNativePlaybackRate(player); // no-op unless stuck timescale
+      // Never clearFilters while audio is already flowing — only volume + stuck recovery.
+      syncPlayerVolumeOnly(player);
+      await ensureNativePlaybackRate(player);
 
 
       void setPlayingVoiceStatus(client, player, track);

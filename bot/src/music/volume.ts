@@ -18,6 +18,8 @@ export function getPlayerVolumePercent(player: any) {
 export function setPlayerVolume(player: any, volume?: number) {
   if (!player?.setVolume) return DEFAULT_PLAYER_VOLUME;
   const clamped = clampPlayerVolume(volume ?? player.volume ?? DEFAULT_PLAYER_VOLUME);
+  // Avoid a Lavalink volume REST call when nothing changed (causes start stutter).
+  if (Number(player.volume) === clamped) return clamped;
   player.setVolume(clamped);
   return clamped;
 }

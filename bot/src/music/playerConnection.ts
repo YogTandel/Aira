@@ -1,4 +1,4 @@
-import { ensureNativePlaybackRate, syncPlayerAudioState } from '@/music/playerControls';
+import { preparePlayerForPlay } from '@/music/playerControls';
 import { getOrCreateMusicPlayer, getPlayer } from '@/music/utils';
 import { logger } from '@/utils/logger';
 
@@ -45,8 +45,8 @@ export async function startPlayerPlayback(
 
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
-      await syncPlayerAudioState(active, { force: true });
-      await ensureNativePlaybackRate(active, { force: true });
+      // Soft sync only — force clearFilters before play causes song-start lag.
+      await preparePlayerForPlay(active);
       await active.play();
       return { ok: true as const, player: active };
     } catch (err: any) {

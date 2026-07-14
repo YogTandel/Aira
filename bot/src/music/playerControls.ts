@@ -272,6 +272,36 @@ function hasStuckSpeedFilter(filters: any) {
   );
 }
 
+/** Volume only — safe to call on trackStart while audio is already flowing. */
+export function syncPlayerVolumeOnly(player: any) {
+  if (!player) return;
+  setPlayerVolume(player, getPlayerVolumePercent(player));
+}
+
+/**
+ * Lightweight start sync: never clearFilters unless a stuck timescale is present.
+ * Heavy force clears belong on node migrate / recovery only.
+ */
+export async function preparePlayerForPlay(player: any) {
+  if (!player) return;
+
+  const desired = normalizeDesiredFilter(player.activeFilter as MusicFilterId | null);
+  const stuck =
+    desired !== 'nightcore' &&
+    desired !== 'vaporwave' &&
+    desired !== 'slowmode' &&
+    hasStuckSpeedFilter(player.filters);
+
+  if (stuck || (desired && !filterLooksApplied(player.filters, desired))) {
+    await syncPlayerAudioState(player);
+    return;
+  }
+
+  player.activeFilter = desired;
+  player._syncedFilter = desired;
+  syncPlayerVolumeOnly(player);
+}
+
 function isFilterSyncCurrent(player: any, desired: MusicFilterId | null) {
   if (player._syncedFilter !== desired) return false;
   if (desired) return filterLooksApplied(player.filters, desired);

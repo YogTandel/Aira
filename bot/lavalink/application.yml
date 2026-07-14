@@ -51,9 +51,9 @@ lavalink:
       channelMix: true
       lowPass: true
     nonAllocatingFrameBuffer: false
-    # Balance: too high → lag at song start; too low → mid-song catch-up (sounds fast).
-    bufferDurationMs: 1000
-    frameBufferDurationMs: 7000
+    # Defaults: lower buffer = snappier song starts. Raised values caused audible start lag.
+    bufferDurationMs: 400
+    frameBufferDurationMs: 5000
     playerUpdateInterval: 5
     readTimeout: 60000
     requestTimeout: 60000
