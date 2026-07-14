@@ -65,8 +65,6 @@ export async function run(source: any, name: string) {
     return isSlash ? source.editReply(err) : source.reply(err);
   }
 
-  player.isAutoplay = false;
-
   let added = 0;
   const requester = source.user ?? source.author;
 

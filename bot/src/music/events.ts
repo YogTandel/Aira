@@ -48,9 +48,35 @@ import { logger } from '@/utils/logger';
 import { buildSimpleReply } from '@/ui/SimpleUI';
 import { formatTrackPlaybackError } from '@/music/trackErrors';
 import { rememberCurrentTrack } from '@/music/trackHistory';
-import { checkEmptyVoiceChannel } from '@/music/voiceMonitor';
 import { getPlayer } from '@/music/utils';
 import { syncPlayerAudioState } from '@/music/playerControls';
+import { runSoundyAutoplay } from '@/music/autoplay';
+import {
+  clearPlayerLeaveTimeouts,
+  clearQueueEndLeaveTimeout,
+  scheduleQueueEndLeave,
+} from '@/music/leaveTimeouts';
+
+async function destroyIfStillIdle(client: any, guildId: string) {
+  const stay247 = await isStay247Enabled(guildId);
+  if (stay247) return;
+
+  const current = getPlayer(client, guildId);
+  if (!current) return;
+  if (current.playing || current.paused || current.current) return;
+  if ((current.queue?.length ?? 0) > 0) return;
+
+  try {
+    current.destroy();
+  } catch {
+    // ignore
+  }
+}
+
+async function tryAutoplay(client: any, player: any) {
+  if (player.isAutoplay !== true) return false;
+  return runSoundyAutoplay(player, client.riffy);
+}
 
 export function registerMusicEvents(client: any) {
   const riffy = client.riffy;
@@ -80,9 +106,11 @@ export function registerMusicEvents(client: any) {
       player._fleetIdlePanelSynced = false;
       markFleetVcCardActive(player);
       markFleetPlayReplyActive(player.guildId, '0');
+      clearPlayerLeaveTimeouts(player);
 
       rememberCurrentTrack(player, track);
-      await syncPlayerAudioState(player, { force: true });
+      // Soft sync — force only clears when dirty / migrate (see playerControls).
+      await syncPlayerAudioState(player);
 
       void setPlayingVoiceStatus(client, player, track);
       void enrichTrackFromSpotify(track);
@@ -108,7 +136,6 @@ export function registerMusicEvents(client: any) {
           forceImage: true,
           vcOnly: true,
         });
-        await checkEmptyVoiceChannel(client, player.guildId);
         return;
       }
 
@@ -143,7 +170,6 @@ export function registerMusicEvents(client: any) {
           await syncPanelPlaying(player, client, track);
           startNowPlayingUpdater(player, client);
         }
-        await checkEmptyVoiceChannel(client, player.guildId);
         return;
       }
 
@@ -151,7 +177,6 @@ export function registerMusicEvents(client: any) {
       if (!channel?.isTextBased?.()) return;
 
       if (isManagerBot() && isFleetMode()) {
-        await checkEmptyVoiceChannel(client, player.guildId);
         return;
       }
 
@@ -164,7 +189,6 @@ export function registerMusicEvents(client: any) {
           await syncPanelPlaying(player, client, track);
         }
         startNowPlayingUpdater(player, client);
-        await checkEmptyVoiceChannel(client, player.guildId);
         return;
       }
 
@@ -191,7 +215,6 @@ export function registerMusicEvents(client: any) {
       }
 
       startNowPlayingUpdater(player, client);
-      await checkEmptyVoiceChannel(client, player.guildId);
     } catch (err) {
       logger.error('[Music] trackStart error:', err);
     }
@@ -207,15 +230,14 @@ export function registerMusicEvents(client: any) {
 
       // Leave voice immediately on Stop — don't wait on Discord card/panel edits.
       if (endedByStop && !stay247 && getPlayer(client, player.guildId)) {
+        clearQueueEndLeaveTimeout(player.guildId);
         void setIdleVoiceStatus(client, player).catch(() => null);
         player.destroy();
       }
 
       if (isWorkerBot()) {
-        if (player.isAutoplay === true) {
-          player.autoplay(player);
-          return;
-        }
+        if (await tryAutoplay(client, player)) return;
+
         markFleetVcCardFinalized(player);
         const workerId = getWorkerId();
         if (workerId) {
@@ -231,9 +253,8 @@ export function registerMusicEvents(client: any) {
         }
         if (!endedByStop) {
           await setIdleVoiceStatus(client, player);
-          await checkEmptyVoiceChannel(client, player.guildId);
           if (!stay247 && getPlayer(client, player.guildId)) {
-            player.destroy();
+            scheduleQueueEndLeave(player.guildId, () => destroyIfStillIdle(client, player.guildId));
           }
         }
         return;
@@ -273,16 +294,12 @@ export function registerMusicEvents(client: any) {
           }).catch(() => null);
         }
 
-        if (player.isAutoplay === true) {
-          player.autoplay(player);
-          return;
-        }
+        if (await tryAutoplay(client, player)) return;
 
         if (!endedByStop) {
           await setIdleVoiceStatus(client, player);
-          await checkEmptyVoiceChannel(client, player.guildId);
           if (!stay247 && getPlayer(client, player.guildId)) {
-            player.destroy();
+            scheduleQueueEndLeave(player.guildId, () => destroyIfStillIdle(client, player.guildId));
           }
         }
 
@@ -294,16 +311,12 @@ export function registerMusicEvents(client: any) {
         return;
       }
 
-      if (player.isAutoplay === true) {
-        player.autoplay(player);
-        return;
-      }
+      if (await tryAutoplay(client, player)) return;
 
       if (!endedByStop) {
         await setIdleVoiceStatus(client, player);
-        await checkEmptyVoiceChannel(client, player.guildId);
         if (!stay247 && getPlayer(client, player.guildId)) {
-          player.destroy();
+          scheduleQueueEndLeave(player.guildId, () => destroyIfStillIdle(client, player.guildId));
         }
       }
     } catch (err) {
@@ -356,6 +369,7 @@ export function registerMusicEvents(client: any) {
       }
     }
 
+    // Soundy: skip to next if queue has tracks; otherwise leave queueEnd / leave timers to clean up.
     if (hasQueue) {
       try {
         player.stop();
@@ -382,42 +396,43 @@ export function registerMusicEvents(client: any) {
       await channel.send(buildSimpleReply(notice, false)).catch(() => null);
     }
 
-    try {
-      player.stop();
-    } catch {
-      // ignore
+    if (hasQueue) {
+      try {
+        player.stop();
+      } catch {
+        // ignore
+      }
+      return;
     }
 
-    if (!hasQueue) {
-      await setIdleVoiceStatus(client, player);
-      if (hasMusicPanel(settings)) {
-        if (isWorkerBot()) {
-          const workerId = getWorkerId();
-          if (workerId) {
-            const idleSlot = buildIdleFleetSlot(workerId, client.user?.id ?? '');
-            await updateFleetSlot(player.guildId, idleSlot);
-            await publishFleetEvent(player.guildId, {
-              type: 'WORKER_STATE',
-              guildId: player.guildId,
-              slot: idleSlot,
-            });
-          } else {
-            void syncFleetPlayerState(client, player.guildId);
-          }
-        } else if (isManagerBot() && isFleetMode() && isFleetMusicPanel(settings)) {
-          stopFleetStateUpdater(player);
-          const idleSlot = buildIdleFleetSlot('0', client.user?.id ?? '');
+    await setIdleVoiceStatus(client, player);
+    if (hasMusicPanel(settings)) {
+      if (isWorkerBot()) {
+        const workerId = getWorkerId();
+        if (workerId) {
+          const idleSlot = buildIdleFleetSlot(workerId, client.user?.id ?? '');
           await updateFleetSlot(player.guildId, idleSlot);
           await publishFleetEvent(player.guildId, {
             type: 'WORKER_STATE',
             guildId: player.guildId,
             slot: idleSlot,
           });
-          resetFleetPlayingUi(player.guildId, player);
-          await syncFleetPanelIdle(client, player.guildId, '0').catch(() => null);
         } else {
-          await syncPanelIdle(client, player.guildId).catch(() => null);
+          void syncFleetPlayerState(client, player.guildId);
         }
+      } else if (isManagerBot() && isFleetMode() && isFleetMusicPanel(settings)) {
+        stopFleetStateUpdater(player);
+        const idleSlot = buildIdleFleetSlot('0', client.user?.id ?? '');
+        await updateFleetSlot(player.guildId, idleSlot);
+        await publishFleetEvent(player.guildId, {
+          type: 'WORKER_STATE',
+          guildId: player.guildId,
+          slot: idleSlot,
+        });
+        resetFleetPlayingUi(player.guildId, player);
+        await syncFleetPanelIdle(client, player.guildId, '0').catch(() => null);
+      } else {
+        await syncPanelIdle(client, player.guildId).catch(() => null);
       }
     }
   });

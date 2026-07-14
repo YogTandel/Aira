@@ -233,21 +233,32 @@ function isFilterSyncCurrent(player: any, desired: MusicFilterId | null) {
   return !hasPendingFilterPayload(player.filters) && !hasStuckSpeedFilter(player.filters);
 }
 
-/** Reset Lavalink filters + volume so every track starts with consistent audio. */
+/** Sync volume + desired filter. Avoid clearFilters every track (Soundy leaves filters alone). */
 export async function syncPlayerAudioState(
   player: any,
   options?: { force?: boolean },
 ) {
   if (!player) return;
 
-  // Cap / keep whatever volume the user (or default) set — no auto-boost.
   const savedVolume = getPlayerVolumePercent(player);
-
   const desired = normalizeDesiredFilter(player.activeFilter as MusicFilterId | null);
 
-  // Force on track boundaries so Lavalink cannot keep a leftover nightcore/timescale.
   if (!options?.force && isFilterSyncCurrent(player, desired)) {
     player.activeFilter = desired;
+    setPlayerVolume(player, savedVolume);
+    return;
+  }
+
+  // Soft path: only force-clear when dirty (stuck timescale) or explicit force (migrate/recovery).
+  const dirty =
+    Boolean(options?.force) ||
+    hasStuckSpeedFilter(player.filters) ||
+    (desired === null && hasPendingFilterPayload(player.filters)) ||
+    (desired !== null && !filterLooksApplied(player.filters, desired));
+
+  if (!dirty) {
+    player.activeFilter = desired;
+    player._syncedFilter = desired;
     setPlayerVolume(player, savedVolume);
     return;
   }

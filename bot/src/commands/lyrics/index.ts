@@ -32,7 +32,6 @@ export const data = new SlashCommandBuilder()
         { name: 'Main Aira', value: '0' },
         { name: 'Player 1', value: '1' },
         { name: 'Player 2', value: '2' },
-        { name: 'Player 3', value: '3' },
       ),
   );
 

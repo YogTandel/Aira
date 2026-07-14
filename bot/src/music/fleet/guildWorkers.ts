@@ -109,7 +109,7 @@ export function buildFleetPresenceNote(present: WorkerId[]) {
   }
 
   if (!extraWorkers.length) {
-    return 'Main Aira is ready. Invite Player 1–3 anytime for extra slots.';
+    return 'Main Aira is ready. Invite Player 1–2 anytime for extra slots.';
   }
 
   return `${labels.join(', ')} available in this server.`;

@@ -1,4 +1,17 @@
 import {
+  getMusicSettings,
+  hasMusicPanel,
+  isMusicPanelChannel,
+  isStay247Enabled,
+} from '@/music/db/musicDb';
+import {
+  clearEmptyVcTimeout,
+  clearPausedForEmptyVc,
+  markPausedForEmptyVc,
+  scheduleEmptyVcLeave,
+  wasPausedForEmptyVc,
+} from '@/music/leaveTimeouts';
+import {
   editNowPlayingState,
   resolveMusicardBuffer,
   stopNowPlayingUpdater,
@@ -6,22 +19,31 @@ import {
 import { syncPanelIdle } from '@/music/panel';
 import { isWorkerBot } from '@/config/botRole';
 import { syncFleetPlayerState } from '@/music/fleet/workerControl';
-import {
-  getMusicSettings,
-  hasMusicPanel,
-  isMusicPanelChannel,
-  isStay247Enabled,
-} from '@/music/db/musicDb';
 import { setIdleVoiceStatus } from '@/music/voiceChannelStatus';
 import { getPlayer } from '@/music/utils';
+import { logger } from '@/utils/logger';
 
-export function countHumansInVoiceChannel(voiceChannel: any) {
+/** Prefer voiceStates cache (worker intents); fall back to channel.members. */
+export function countHumansInVoiceChannel(guild: any, voiceChannelId: string, voiceChannel?: any) {
+  try {
+    const states = guild?.voiceStates?.cache;
+    if (states?.filter) {
+      return states.filter(
+        (vs: any) => vs.channelId === voiceChannelId && vs.member && !vs.member.user?.bot,
+      ).size;
+    }
+  } catch {
+    // fall through
+  }
+
   if (!voiceChannel?.members) return 0;
-  return voiceChannel.members.filter((member: any) => !member.user.bot).size;
+  return voiceChannel.members.filter((member: any) => !member.user?.bot).size;
 }
 
 export async function stopPlaybackClearQueue(client: any, player: any, destroy = false) {
   stopNowPlayingUpdater(player);
+  clearEmptyVcTimeout(player.guildId);
+  clearPausedForEmptyVc(player.guildId);
   player.queueEndedByUser = 'empty_vc';
 
   if (typeof player.queue?.clear === 'function') {
@@ -29,7 +51,11 @@ export async function stopPlaybackClearQueue(client: any, player: any, destroy =
   }
 
   if (player.playing || player.paused) {
-    player.stop();
+    try {
+      player.stop();
+    } catch {
+      // ignore
+    }
   }
 
   if (isWorkerBot()) {
@@ -62,24 +88,99 @@ export async function stopPlaybackClearQueue(client: any, player: any, destroy =
   }
 }
 
-export async function checkEmptyVoiceChannel(client: any, guildId: string) {
-  const player = getPlayer(client, guildId);
-  if (!player?.connected) return;
-  if (!player.current || (!player.playing && !player.paused)) return;
-
-  const guild = client.guilds.cache.get(guildId) ?? (await client.guilds.fetch(guildId).catch(() => null));
-  if (!guild) return;
+async function resolveVoiceChannel(client: any, guildId: string, voiceChannelId: string) {
+  const guild =
+    client.guilds.cache.get(guildId) ?? (await client.guilds.fetch(guildId).catch(() => null));
+  if (!guild) return { guild: null, voiceChannel: null };
 
   const voiceChannel =
-    guild.channels.cache.get(player.voiceChannel) ??
-    (await guild.channels.fetch(player.voiceChannel).catch(() => null));
+    guild.channels.cache.get(voiceChannelId) ??
+    (await guild.channels.fetch(voiceChannelId).catch(() => null));
 
-  if (!voiceChannel?.isVoiceBased?.()) return;
+  if (!voiceChannel?.isVoiceBased?.()) return { guild, voiceChannel: null };
+  return { guild, voiceChannel };
+}
 
-  if (countHumansInVoiceChannel(voiceChannel) > 0) return;
+/**
+ * Soundy-style empty VC: pause → 30s grace → destroy (unless 24/7).
+ * Rejoin within grace → resume.
+ */
+export async function handleVoiceChannelOccupancy(client: any, guildId: string) {
+  const player = getPlayer(client, guildId);
+  if (!player?.connected) return;
+  if (!player.voiceChannel) return;
 
+  const { guild, voiceChannel } = await resolveVoiceChannel(
+    client,
+    guildId,
+    player.voiceChannel,
+  );
+  if (!guild || !voiceChannel) return;
+
+  const humans = countHumansInVoiceChannel(guild, player.voiceChannel, voiceChannel);
   const stay247 = await isStay247Enabled(guildId);
-  await stopPlaybackClearQueue(client, player, !stay247);
+
+  if (humans > 0) {
+    clearEmptyVcTimeout(guildId);
+    if (wasPausedForEmptyVc(guildId) && player.paused) {
+      try {
+        player.pause(false);
+      } catch (err) {
+        logger.warn(`[Music] resume after empty-VC failed in ${guildId}:`, err);
+      }
+    }
+    clearPausedForEmptyVc(guildId);
+    return;
+  }
+
+  // No humans in bot VC
+  if (!player.current || (!player.playing && !player.paused)) {
+    if (!stay247) {
+      await stopPlaybackClearQueue(client, player, true);
+    }
+    return;
+  }
+
+  if (player.playing) {
+    try {
+      player.pause(true);
+      markPausedForEmptyVc(guildId);
+    } catch (err) {
+      logger.warn(`[Music] pause for empty-VC failed in ${guildId}:`, err);
+    }
+  } else if (player.paused) {
+    markPausedForEmptyVc(guildId);
+  }
+
+  if (stay247) {
+    clearEmptyVcTimeout(guildId);
+    return;
+  }
+
+  scheduleEmptyVcLeave(guildId, async () => {
+    const current = getPlayer(client, guildId);
+    if (!current?.connected) return;
+
+    const { guild: g, voiceChannel: vc } = await resolveVoiceChannel(
+      client,
+      guildId,
+      current.voiceChannel,
+    );
+    if (!g || !vc) return;
+
+    const stillEmpty = countHumansInVoiceChannel(g, current.voiceChannel, vc) === 0;
+    if (!stillEmpty) {
+      clearPausedForEmptyVc(guildId);
+      return;
+    }
+
+    await stopPlaybackClearQueue(client, current, true);
+  });
+}
+
+/** @deprecated Prefer handleVoiceChannelOccupancy — kept for any stray imports. */
+export async function checkEmptyVoiceChannel(client: any, guildId: string) {
+  return handleVoiceChannelOccupancy(client, guildId);
 }
 
 export function registerMusicVoiceMonitor(client: any) {
@@ -91,14 +192,33 @@ export function registerMusicVoiceMonitor(client: any) {
       const player = getPlayer(client, guildId);
       if (!player) return;
 
+      const botId = client.user?.id;
+      // Bot kicked / left VC entirely
+      if (
+        botId &&
+        oldState?.id === botId &&
+        oldState?.channelId &&
+        !newState?.channelId
+      ) {
+        clearEmptyVcTimeout(guildId);
+        clearPausedForEmptyVc(guildId);
+        try {
+          if (getPlayer(client, guildId)) player.destroy();
+        } catch {
+          // ignore
+        }
+        return;
+      }
+
+      // Ignore mute/deaf-only updates (Soundy Listener).
+      if (oldState?.channelId === newState?.channelId) return;
+
       const botChannelId = player.voiceChannel;
       const affectedChannel =
-        oldState.channelId === botChannelId ||
-        newState.channelId === botChannelId;
-
+        oldState.channelId === botChannelId || newState.channelId === botChannelId;
       if (!affectedChannel) return;
 
-      await checkEmptyVoiceChannel(client, guildId);
+      await handleVoiceChannelOccupancy(client, guildId);
     } catch {
       // ignore transient voice state errors
     }

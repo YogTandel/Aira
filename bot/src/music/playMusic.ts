@@ -106,7 +106,7 @@ export async function playMusicFromQuery(options: {
 
   if (panelMessage) activePlayer.message = panelMessage;
 
-  activePlayer.isAutoplay = false;
+  // Do not reset autoplay — Soundy persists enabledAutoplay across /play.
 
   const isAlreadyPlaying = activePlayer.playing || activePlayer.paused || Boolean(activePlayer.current);
   if (isAlreadyPlaying && activePlayer.current) {

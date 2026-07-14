@@ -40,7 +40,8 @@ function parseFleetWorkerIds(): string[] {
   return [
     process.env.WORKER_1_BOT_ID?.trim(),
     process.env.WORKER_2_BOT_ID?.trim(),
-    process.env.WORKER_3_BOT_ID?.trim(),
+    // Worker 3 off for now — re-enable by adding WORKER_3_BOT_ID to FLEET_WORKER_IDS JSON
+    // and starting compose profile worker3.
   ].filter((id): id is string => Boolean(id));
 }
 

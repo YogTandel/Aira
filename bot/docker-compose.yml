@@ -239,6 +239,7 @@ services:
     mem_limit: 384m
 
   aira-worker-3:
+    profiles: ['worker3']
     build:
       context: .
       dockerfile: Dockerfile

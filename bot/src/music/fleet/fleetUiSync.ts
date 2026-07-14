@@ -125,7 +125,7 @@ export function didFleetTrackChange(
   return !snapshot || snapshot.trackKey !== trackKey;
 }
 
-/** Per-player track change (fleet workers 1–3). */
+/** Per-player track change (fleet workers 1–2). */
 export function didFleetSlotTrackChange(guildId: string, workerId: WorkerId, slot: FleetSlot) {
   return didFleetTrackChange({ guildId, workerId }, slot);
 }

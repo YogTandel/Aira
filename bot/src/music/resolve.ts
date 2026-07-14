@@ -379,7 +379,7 @@ async function rematchSearchQueries(
 }
 
 /**
- * Aria-Melody style: Spotify meta on the bot → playable SC/YT stream.
+ * Spotify URL → bot-side meta → playable SC/YT stream.
  * Never send the Spotify URL to LavaSrc when WARP poisons api.spotify.com (502).
  */
 async function resolveSpotifyViaYoutubeSearch(riffy: any, query: string, requester: any) {
@@ -390,71 +390,41 @@ async function resolveSpotifyViaYoutubeSearch(riffy: any, query: string, request
   }
 
   const meta = await fetchSpotifyTrackMeta(trackId);
-  if (meta) {
-    const metaTrack = {
-      info: {
-        title: meta.title,
-        author: meta.artist,
-        artworkUrl: meta.thumbnail,
-        thumbnail: meta.thumbnail,
-        length: meta.durationMs,
-      },
-    };
-
-    const searchQueries = [
-      `${meta.artist} - ${meta.title}`,
-      `${meta.title} ${meta.artist}`,
-      meta.title,
-    ].filter((q, i, arr) => q && arr.indexOf(q) === i);
-
-    const rematched = await rematchSearchQueries(
-      riffy,
-      requester,
-      metaTrack,
-      searchQueries,
-      'meta',
-    );
-    if (rematched) return rematched;
-
+  if (!meta) {
     logger.warn(
-      `[Music] Spotify track "${meta.artist} - ${meta.title}" had no SC/YT stream (check WARP for YouTube)`,
+      `[Music] Spotify meta failed for ${trackId} (Web API + song.link + oEmbed)`,
     );
-  } else {
-    logger.warn(
-      `[Music] Spotify meta failed for ${trackId} (Web API + song.link + oEmbed). Trying riffy-spotify…`,
-    );
+    return null;
   }
 
-  // Aria-Melody path: riffy-spotify plugin returns unresolved tracks with title/author.
-  try {
-    const pluginResolve = await riffy.resolve({ query, requester });
-    const track = pluginResolve?.tracks?.[0];
-    const title = String(track?.info?.title ?? '').trim();
-    const author = String(track?.info?.author ?? '').trim();
-    if (title && isResolvableLoadType(pluginResolve.loadType)) {
-      // Prefer a real encoded SC/YT track — don't rely on play()-time spsearch/scsearch alone.
-      if (track.track) {
-        const rematch = await rematchTrackViaSoundCloud(riffy, track, requester);
-        return rematch ?? pluginResolve;
-      }
+  const metaTrack = {
+    info: {
+      title: meta.title,
+      author: meta.artist,
+      artworkUrl: meta.thumbnail,
+      thumbnail: meta.thumbnail,
+      length: meta.durationMs,
+    },
+  };
 
-      const searchQueries = [author ? `${author} - ${title}` : title, title].filter(
-        (q, i, arr) => q && arr.indexOf(q) === i,
-      );
-      const rematched = await rematchSearchQueries(
-        riffy,
-        requester,
-        track,
-        searchQueries,
-        'riffy-spotify',
-      );
-      if (rematched) return rematched;
-      return pluginResolve;
-    }
-  } catch (err: any) {
-    logger.warn(`[Music] riffy-spotify resolve threw: ${err?.message ?? err}`);
-  }
+  // Soundy-like: one rematch pass (SC first, then YT) with a short query list.
+  const searchQueries = [
+    `${meta.artist} - ${meta.title}`,
+    meta.title,
+  ].filter((q, i, arr) => q && arr.indexOf(q) === i);
 
+  const rematched = await rematchSearchQueries(
+    riffy,
+    requester,
+    metaTrack,
+    searchQueries,
+    'meta',
+  );
+  if (rematched) return rematched;
+
+  logger.warn(
+    `[Music] Spotify track "${meta.artist} - ${meta.title}" had no SC/YT stream (check WARP for YouTube)`,
+  );
   return null;
 }
 
@@ -491,6 +461,7 @@ function orderedTextSearchPlatforms(): SearchPlatform[] {
 async function resolvePlainTextQuery(riffy: any, query: string, requester: any) {
   let youtubeFallback: any = null;
   let last: any = null;
+  // Soundy-shaped: try Spotify catalog first, then SC, then YT — stop at first playable.
   const platforms = orderedTextSearchPlatforms();
 
   for (const platform of platforms) {
@@ -504,22 +475,29 @@ async function resolvePlainTextQuery(riffy: any, query: string, requester: any) 
       last = resolved;
       if (!isResolvableLoadType(resolved.loadType) || !resolved.tracks?.length) continue;
 
-      // Spotify hit → keep display meta, rematch SoundCloud stream when YouTube would fail.
       if (platform === 'spsearch') {
         const rematch = await rematchTrackViaSoundCloud(riffy, resolved.tracks[0], requester);
         if (rematch) {
           logger.info(`[Music] Text "${query}" via Spotify → SoundCloud stream`);
           return rematch;
         }
-        logger.info(`[Music] Text "${query}" via Spotify (no SC rematch)`);
+        // Keep Spotify result so play can rematch via Track.resolve if needed.
+        logger.info(`[Music] Text "${query}" via Spotify`);
         return resolved;
+      }
+
+      if (platform === 'scsearch') {
+        const nonYoutube = resolved.tracks.filter((t: any) => !isYouTubeBackedTrack(t));
+        const pick = nonYoutube[0] ?? resolved.tracks[0];
+        if (pick) {
+          logger.info(`[Music] Text "${query}" via scsearch`);
+          return { ...resolved, tracks: [pick, ...resolved.tracks.filter((t: any) => t !== pick)] };
+        }
       }
 
       const nonYoutube = resolved.tracks.filter((t: any) => !isYouTubeBackedTrack(t));
       if (nonYoutube.length) {
-        if (platform !== platforms[0]) {
-          logger.info(`[Music] Text "${query}" via ${platform}`);
-        }
+        logger.info(`[Music] Text "${query}" via ${platform}`);
         return { ...resolved, tracks: nonYoutube };
       }
 
@@ -527,11 +505,6 @@ async function resolvePlainTextQuery(riffy: any, query: string, requester: any) 
     } catch (err: any) {
       logger.warn(`[Music] ${platform} failed for "${query}": ${err?.message ?? err}`);
     }
-  }
-
-  if (youtubeFallback?.tracks?.[0]) {
-    const rematch = await rematchTrackViaSoundCloud(riffy, youtubeFallback.tracks[0], requester);
-    if (rematch) return rematch;
   }
 
   return youtubeFallback ?? last;

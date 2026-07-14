@@ -1,10 +1,10 @@
 export type WorkerId = '0' | '1' | '2' | '3';
 
-/** Main Aira (0) + worker bots (1–3) = 4 music players. */
-export const FLEET_PLAYER_IDS: WorkerId[] = ['0', '1', '2', '3'];
+/** Main Aira (0) + active workers. Worker 3 kept in the type for reopen later. */
+export const FLEET_PLAYER_IDS: WorkerId[] = ['0', '1', '2'];
 
-/** Worker-only ids (no main bot). */
-export const WORKER_IDS: WorkerId[] = ['1', '2', '3'];
+/** Active worker bots only (worker 3 disabled for now). */
+export const WORKER_IDS: WorkerId[] = ['1', '2'];
 
 export type FleetSlotStatus = 'idle' | 'connecting' | 'playing' | 'paused';
 

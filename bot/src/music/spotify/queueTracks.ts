@@ -69,8 +69,6 @@ export async function queueSpotifyTracks(
     return send(buildSimpleReply(`${icons.cross} Could not create a music player.`, false));
   }
 
-  player.isAutoplay = false;
-
   let added = 0;
   const requester = source.user ?? source.author;
   const total = tracks.length;

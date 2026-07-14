@@ -87,7 +87,7 @@ export const data = new SlashCommandBuilder()
       .addSubcommand((sub) =>
         sub
           .setName('invite')
-          .setDescription('Get invite links for fleet worker bots (Player 1–3)'),
+          .setDescription('Get invite links for fleet worker bots (Player 1–2)'),
       ),
   );
 
