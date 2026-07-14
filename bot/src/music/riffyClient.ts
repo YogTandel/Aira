@@ -16,7 +16,7 @@ export function setupRiffy(client: any) {
 
   logger.info(`🎵 Configuring ${nodes.length} Lavalink node(s): ${nodes.map((n) => n.name).join(', ')}`);
   logger.info(
-    `🎵 Search: ${LAVALINK_DEFAULT_SEARCH} (play tries scsearch → spsearch → ytmsearch → ytsearch)`,
+    `🎵 Search: ${LAVALINK_DEFAULT_SEARCH} (/play + prefix + autocomplete: Spotify first, SC stream rematch)`,
   );
 
   if (!process.env.YOUTUBE_OAUTH_REFRESH_TOKEN?.trim()) {
@@ -30,7 +30,7 @@ export function setupRiffy(client: any) {
       const guild = client.guilds.cache.get(payload.d.guild_id);
       if (guild) guild.shard.send(payload);
     },
-    // Song-name /play always leans Spotify via LavaSrc (audio may still mirror to YT).
+    // Spotify catalog for search; resolve.ts rematches SoundCloud for playback when needed.
     defaultSearchPlatform: 'spsearch',
     restVersion: 'v4',
     autoResume: false,

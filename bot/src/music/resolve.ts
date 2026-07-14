@@ -15,10 +15,42 @@ const URL_PREFIX = /^https?:\/\//i;
 const BARE_LINK =
   /^(www\.)?(youtube\.com|youtu\.be|music\.youtube\.com|open\.spotify\.com|spotify\.link|soundcloud\.com|on\.soundcloud\.com|deezer\.com|music\.apple\.com|twitch\.tv|vimeo\.com|bandcamp\.com)\//i;
 
-/** Prefer SoundCloud audio on flagged VPS IPs; Spotify search still mirrors to YT/SC via LavaSrc. */
-const TEXT_SEARCH_PLATFORMS: SearchPlatform[] = ['scsearch', 'spsearch', 'ytmsearch', 'ytsearch'];
+/** Prefer Spotify catalog for /play + prefix + autocomplete (clean title/art). */
+const TEXT_SEARCH_PLATFORMS: SearchPlatform[] = ['spsearch', 'scsearch', 'ytmsearch', 'ytsearch'];
 
 type SearchPlatform = 'spsearch' | 'ytmsearch' | 'ytsearch' | 'scsearch';
+
+function trackSourceName(track: any) {
+  return String(track?.info?.sourceName ?? '').toLowerCase();
+}
+
+function trackUri(track: any) {
+  return String(track?.info?.uri ?? '');
+}
+
+export function isYouTubeBackedTrack(track: any) {
+  const source = trackSourceName(track);
+  if (source === 'youtube' || source === 'youtubemusic') return true;
+  return YOUTUBE_URL.test(trackUri(track));
+}
+
+export function isSoundCloudTrack(track: any) {
+  const source = trackSourceName(track);
+  return source === 'soundcloud' || /soundcloud\.com/i.test(trackUri(track));
+}
+
+/** Keep SoundCloud/HTTP stream but show cleaner Spotify/search artwork + titles when available. */
+function adoptDisplayMeta(from: any, onto: any) {
+  if (!from?.info || !onto?.info) return onto;
+  if (from.info.title) onto.info.title = from.info.title;
+  if (from.info.author) onto.info.author = from.info.author;
+  const art = from.info.artworkUrl ?? from.info.thumbnail;
+  if (art) {
+    onto.info.artworkUrl = art;
+    onto.info.thumbnail = art;
+  }
+  return onto;
+}
 
 export function isSpotifyUrl(query: string) {
   return SPOTIFY_URL.test(query) || SPOTIFY_SHORT.test(query) || SPOTIFY_URI.test(query);
@@ -255,12 +287,63 @@ export function extractMusicUrls(text: string): string[] {
   return found;
 }
 
+async function resolveViaSoundCloudSearch(
+  riffy: any,
+  query: string,
+  requester: any,
+  displayFrom?: any,
+) {
+  try {
+    const resolved = (await riffy.resolve({
+      query,
+      source: 'scsearch',
+      requester,
+    })) as any;
+    if (!isResolvableLoadType(resolved.loadType) || !resolved.tracks?.length) return null;
+
+    const scTracks = resolved.tracks.filter((t: any) => isSoundCloudTrack(t) || !isYouTubeBackedTrack(t));
+    const pick = scTracks[0] ?? resolved.tracks[0];
+    if (!pick || isYouTubeBackedTrack(pick)) return null;
+
+    if (displayFrom) adoptDisplayMeta(displayFrom, pick);
+    logger.info(`[Music] SoundCloud match for "${query}": ${pick.info?.title ?? 'Unknown'}`);
+    return { ...resolved, tracks: [pick, ...resolved.tracks.filter((t: any) => t !== pick)] };
+  } catch {
+    return null;
+  }
+}
+
+async function rematchTrackViaSoundCloud(riffy: any, track: any, requester: any) {
+  const title = String(track?.info?.title ?? '').trim();
+  if (!title) return null;
+  const author = String(track?.info?.author ?? '').trim();
+  const query = author ? `${author} - ${title}` : title;
+  return resolveViaSoundCloudSearch(riffy, query, requester, track);
+}
+
 async function resolveSpotifyViaYoutubeSearch(riffy: any, query: string, requester: any) {
   const trackId = extractSpotifyTrackId(query);
   if (!trackId) return null;
 
   const meta = await fetchSpotifyTrackMeta(trackId);
   if (!meta) return null;
+
+  const metaTrack = {
+    info: {
+      title: meta.title,
+      author: meta.artist,
+      artworkUrl: meta.thumbnail,
+      thumbnail: meta.thumbnail,
+    },
+  };
+
+  const sc = await resolveViaSoundCloudSearch(
+    riffy,
+    `${meta.artist} - ${meta.title}`,
+    requester,
+    metaTrack,
+  );
+  if (sc) return sc;
 
   const searches = [
     `ytmsearch:${meta.artist} - ${meta.title}`,
@@ -301,17 +384,19 @@ function isPlainTextQuery(query: string) {
   return query.length > 0 && !URL_PREFIX.test(query) && !SPOTIFY_URI.test(query);
 }
 
-/** SoundCloud first (playable on this host), then Spotify metadata mirrors, then YouTube. */
+/** Spotify first (metadata), then SoundCloud/YouTube — same for /play, prefix, autocomplete. */
 function orderedTextSearchPlatforms(): SearchPlatform[] {
-  if (LAVALINK_DEFAULT_SEARCH === 'scsearch') return TEXT_SEARCH_PLATFORMS;
-  if (LAVALINK_DEFAULT_SEARCH === 'spsearch') {
-    return ['scsearch', 'spsearch', 'ytmsearch', 'ytsearch'];
-  }
+  if (LAVALINK_DEFAULT_SEARCH === 'spsearch') return TEXT_SEARCH_PLATFORMS;
   const rest = TEXT_SEARCH_PLATFORMS.filter((p) => p !== LAVALINK_DEFAULT_SEARCH);
-  return [LAVALINK_DEFAULT_SEARCH, ...rest];
+  // Always try Spotify early so /play autocomplete keeps catalog titles/art.
+  if (LAVALINK_DEFAULT_SEARCH === 'scsearch') {
+    return ['spsearch', 'scsearch', ...rest.filter((p) => p !== 'spsearch' && p !== 'scsearch')];
+  }
+  return ['spsearch', LAVALINK_DEFAULT_SEARCH, ...rest.filter((p) => p !== 'spsearch')];
 }
 
 async function resolvePlainTextQuery(riffy: any, query: string, requester: any) {
+  let youtubeFallback: any = null;
   let last: any = null;
   const platforms = orderedTextSearchPlatforms();
 
@@ -324,18 +409,39 @@ async function resolvePlainTextQuery(riffy: any, query: string, requester: any) 
       })) as any;
 
       last = resolved;
-      if (isResolvableLoadType(resolved.loadType) && resolved.tracks?.length) {
+      if (!isResolvableLoadType(resolved.loadType) || !resolved.tracks?.length) continue;
+
+      // Spotify hit → keep display meta, rematch SoundCloud stream when YouTube would fail.
+      if (platform === 'spsearch') {
+        const rematch = await rematchTrackViaSoundCloud(riffy, resolved.tracks[0], requester);
+        if (rematch) {
+          logger.info(`[Music] Text "${query}" via Spotify → SoundCloud stream`);
+          return rematch;
+        }
+        logger.info(`[Music] Text "${query}" via Spotify (no SC rematch)`);
+        return resolved;
+      }
+
+      const nonYoutube = resolved.tracks.filter((t: any) => !isYouTubeBackedTrack(t));
+      if (nonYoutube.length) {
         if (platform !== platforms[0]) {
           logger.info(`[Music] Text "${query}" via ${platform}`);
         }
-        return resolved;
+        return { ...resolved, tracks: nonYoutube };
       }
+
+      if (!youtubeFallback) youtubeFallback = resolved;
     } catch (err: any) {
       logger.warn(`[Music] ${platform} failed for "${query}": ${err?.message ?? err}`);
     }
   }
 
-  return last;
+  if (youtubeFallback?.tracks?.[0]) {
+    const rematch = await rematchTrackViaSoundCloud(riffy, youtubeFallback.tracks[0], requester);
+    if (rematch) return rematch;
+  }
+
+  return youtubeFallback ?? last;
 }
 
 async function resolveQuery(riffy: any, query: string, requester: any) {
@@ -348,6 +454,10 @@ async function resolveQuery(riffy: any, query: string, requester: any) {
   const primary = await riffy.resolve({ query: identifier, requester });
 
   if (isResolvableLoadType(primary.loadType) && primary.tracks?.length) {
+    if (isSpotifyUrl(identifier) || primary.tracks.some((t: any) => isYouTubeBackedTrack(t))) {
+      const rematch = await rematchTrackViaSoundCloud(riffy, primary.tracks[0], requester);
+      if (rematch) return rematch;
+    }
     return primary;
   }
 
@@ -517,7 +627,7 @@ export async function enqueueMusicQuery(
   return enqueueResolvedMusic(player, resolved.resolve, requester);
 }
 
-/** Live search suggestions for /play autocomplete. */
+/** Live search suggestions for /play autocomplete — Spotify catalog first (same as play). */
 export async function searchMusicSuggestions(riffy: any, query: string, requester: any) {
   const normalized = normalizeMusicQuery(query);
   if (!normalized) return [];
@@ -547,10 +657,7 @@ export async function searchMusicSuggestions(riffy: any, query: string, requeste
         const lengthMs = track.info.length ?? 0;
         const duration = lengthMs > 0 ? ` · ${formatDurationLabel(lengthMs)}` : '';
         const label = `${title}${author}${duration}`;
-        return {
-          name: label.length > 100 ? `${label.substring(0, 97)}...` : label,
-          value: (track.info.uri ?? title).slice(0, 100),
-        };
+        return buildAutocompleteChoice(label, track.info.uri ?? title);
       });
     } catch {
       continue;

@@ -76,8 +76,7 @@ plugins:
       - youtube
       - spotify
   lavasrc:
-    # Prefer SoundCloud for Spotify mirrors — YouTube finds the video (ISRC) then playback
-    # dies on this Oracle IP (TV AAC / bot-check). scsearch first avoids that path when SC has the track.
+    # Spotify/Apple still need a playable stream. SC first helps when YouTube is blocked.
     providers:
       - 'scsearch:%QUERY%'
       - 'ytmsearch:"%ISRC%"'
