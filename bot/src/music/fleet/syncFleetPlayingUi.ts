@@ -24,20 +24,38 @@ function isIdleSlot(slot: FleetSlot | undefined) {
   return !slot?.trackTitle || slot.status === 'idle';
 }
 
+function isActivelyPlaying(player: any) {
+  return Boolean(player && (player.playing || player.paused));
+}
+
+function hasQueuedTracks(player: any) {
+  return (player?.queue?.length ?? 0) > 0;
+}
+
 async function resolveSlot(
   client: any,
   guildId: string,
   workerId: WorkerId,
   player?: any,
 ): Promise<FleetSlot | undefined> {
-  if (player && (player.playing || player.paused)) {
-    return buildFleetSlotFromPlayer(workerId, guildId, client, player);
+  if (player) {
+    if (isActivelyPlaying(player)) {
+      return buildFleetSlotFromPlayer(workerId, guildId, client, player);
+    }
+    // Queue finished — never resurface a stale Redis "playing" card.
+    if (!hasQueuedTracks(player)) {
+      return buildIdleFleetSlot(workerId, playerBotId(workerId));
+    }
   }
 
   if (workerId === '0' && isManagerBot()) {
     const localPlayer = getPlayer(client, guildId);
-    if (localPlayer && (localPlayer.playing || localPlayer.paused)) {
+    if (isActivelyPlaying(localPlayer)) {
       return buildFleetSlotFromPlayer('0', guildId, client, localPlayer);
+    }
+    // Destroyed or stopped with nothing next — ignore stale Redis playing state.
+    if (!localPlayer || !hasQueuedTracks(localPlayer)) {
+      return buildIdleFleetSlot('0', playerBotId('0'));
     }
   }
 

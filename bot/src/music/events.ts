@@ -77,6 +77,7 @@ export function registerMusicEvents(client: any) {
     try {
       stopNowPlayingUpdater(player);
       player.queueEndedByUser = undefined;
+      player._fleetIdlePanelSynced = false;
       markFleetVcCardActive(player);
       markFleetPlayReplyActive(player.guildId, '0');
 
@@ -327,7 +328,29 @@ export function registerMusicEvents(client: any) {
 
     if (hasMusicPanel(settings) && !hasQueue) {
       if (isWorkerBot()) {
-        void syncFleetPlayerState(client, player.guildId);
+        const workerId = getWorkerId();
+        if (workerId) {
+          const idleSlot = buildIdleFleetSlot(workerId, client.user?.id ?? '');
+          await updateFleetSlot(player.guildId, idleSlot);
+          await publishFleetEvent(player.guildId, {
+            type: 'WORKER_STATE',
+            guildId: player.guildId,
+            slot: idleSlot,
+          });
+        } else {
+          void syncFleetPlayerState(client, player.guildId);
+        }
+      } else if (isManagerBot() && isFleetMode() && isFleetMusicPanel(settings)) {
+        stopFleetStateUpdater(player);
+        const idleSlot = buildIdleFleetSlot('0', client.user?.id ?? '');
+        await updateFleetSlot(player.guildId, idleSlot);
+        await publishFleetEvent(player.guildId, {
+          type: 'WORKER_STATE',
+          guildId: player.guildId,
+          slot: idleSlot,
+        });
+        resetFleetPlayingUi(player.guildId, player);
+        await syncFleetPanelIdle(client, player.guildId, '0').catch(() => null);
       } else {
         await syncPanelIdle(client, player.guildId).catch(() => null);
       }
@@ -369,11 +392,82 @@ export function registerMusicEvents(client: any) {
       await setIdleVoiceStatus(client, player);
       if (hasMusicPanel(settings)) {
         if (isWorkerBot()) {
-          void syncFleetPlayerState(client, player.guildId);
+          const workerId = getWorkerId();
+          if (workerId) {
+            const idleSlot = buildIdleFleetSlot(workerId, client.user?.id ?? '');
+            await updateFleetSlot(player.guildId, idleSlot);
+            await publishFleetEvent(player.guildId, {
+              type: 'WORKER_STATE',
+              guildId: player.guildId,
+              slot: idleSlot,
+            });
+          } else {
+            void syncFleetPlayerState(client, player.guildId);
+          }
+        } else if (isManagerBot() && isFleetMode() && isFleetMusicPanel(settings)) {
+          stopFleetStateUpdater(player);
+          const idleSlot = buildIdleFleetSlot('0', client.user?.id ?? '');
+          await updateFleetSlot(player.guildId, idleSlot);
+          await publishFleetEvent(player.guildId, {
+            type: 'WORKER_STATE',
+            guildId: player.guildId,
+            slot: idleSlot,
+          });
+          resetFleetPlayingUi(player.guildId, player);
+          await syncFleetPanelIdle(client, player.guildId, '0').catch(() => null);
         } else {
           await syncPanelIdle(client, player.guildId).catch(() => null);
         }
       }
+    }
+  });
+
+  // Belt-and-suspenders: if queueEnd is delayed/missed, still clear the fleet card.
+  riffy.on('trackEnd', async (player: any, _track: any, payload: any) => {
+    try {
+      const reason = String(payload?.reason ?? '').toUpperCase();
+      if (reason === 'REPLACED') return;
+      if (player.isAutoplay === true) return;
+      if ((player.queue?.length ?? 0) > 0) return;
+      if (player.playing || player.paused) return;
+
+      const settings = await getMusicSettings(player.guildId);
+      if (!hasMusicPanel(settings)) return;
+
+      stopFleetStateUpdater(player);
+
+      if (isWorkerBot()) {
+        const workerId = getWorkerId();
+        if (!workerId) return;
+        markFleetVcCardFinalized(player);
+        resetFleetPlayingUi(player.guildId, player);
+        const idleSlot = buildIdleFleetSlot(workerId, client.user?.id ?? '');
+        await updateFleetSlot(player.guildId, idleSlot);
+        await publishFleetEvent(player.guildId, {
+          type: 'WORKER_STATE',
+          guildId: player.guildId,
+          slot: idleSlot,
+        });
+        await endFleetVoiceChannelCard(player, workerId).catch(() => null);
+        return;
+      }
+
+      if (isManagerBot() && isFleetMode() && isFleetMusicPanel(settings)) {
+        markFleetVcCardFinalized(player);
+        const idleSlot = buildIdleFleetSlot('0', client.user?.id ?? '');
+        await updateFleetSlot(player.guildId, idleSlot);
+        await publishFleetEvent(player.guildId, {
+          type: 'WORKER_STATE',
+          guildId: player.guildId,
+          slot: idleSlot,
+        });
+        resetFleetPlayingUi(player.guildId, player);
+        await endFleetVoiceChannelCard(player, '0').catch(() => null);
+        await endFleetPlayReplyCard(player.guildId, '0', player).catch(() => null);
+        await syncFleetPanelIdle(client, player.guildId, '0').catch(() => null);
+      }
+    } catch (err) {
+      logger.error('[Music] trackEnd idle sync error:', err);
     }
   });
 }

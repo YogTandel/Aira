@@ -51,9 +51,19 @@ export function startWorkerFleetStateUpdater(player: any, client: any) {
 
   player._fleetStateTimer = setInterval(() => {
     if (!player?.connected) return;
-    if (player.current && (player.playing || player.paused)) {
+
+    const active = Boolean(player.playing || player.paused);
+    if (player.current && active) {
       void setPlayingVoiceStatus(client, player, player.current);
     }
+
+    if (!active && (player.queue?.length ?? 0) === 0) {
+      void import('@/music/fleet/workerControl').then(({ syncFleetPlayerState }) =>
+        syncFleetPlayerState(client, player.guildId).catch(() => null),
+      );
+      return;
+    }
+
     void import('@/music/fleet/workerControl').then(({ syncFleetPlayerState }) =>
       syncFleetPlayerState(client, player.guildId).catch(() => null),
     );
@@ -67,9 +77,24 @@ export function startManagerFleetStateUpdater(player: any, client: any) {
 
   player._fleetStateTimer = setInterval(() => {
     if (!player?.connected) return;
-    if (player.current && (player.playing || player.paused)) {
+
+    const active = Boolean(player.playing || player.paused);
+    if (player.current && active) {
       void setPlayingVoiceStatus(client, player, player.current);
     }
+
+    // Song finished but queueEnd missed / race — force idle panel instead of stale art.
+    if (!active && (player.queue?.length ?? 0) === 0) {
+      void publishManagerFleetState(client, player.guildId);
+      if (!player._fleetIdlePanelSynced) {
+        player._fleetIdlePanelSynced = true;
+        void syncFleetPanelIdle(client, player.guildId, '0').catch(() => null);
+      }
+      return;
+    }
+
+    player._fleetIdlePanelSynced = false;
+
     void publishManagerFleetState(client, player.guildId);
     void syncFleetPlayingUi(client, player.guildId, { player }).catch(() => null);
     void syncFleetPlayReplyCard(client, player.guildId, '0', { player }).catch(() => null);

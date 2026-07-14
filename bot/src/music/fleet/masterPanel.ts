@@ -82,15 +82,22 @@ function resolveDisplaySlot(
   if (overrides?.[workerId]) return overrides[workerId];
 
   const cached = state.slots.find((s) => s.workerId === workerId);
-  if (cached && (cached.status === 'idle' || !cached.trackTitle)) {
-    return cached;
-  }
 
   if (workerId === '0' && isManagerBot()) {
     const player = getPlayer(client, guildId);
-    if (player && (player.playing || player.paused)) {
+    if (player && (player.playing || player.paused) && player.current) {
       return buildFleetSlotFromPlayer('0', guildId, client, player);
     }
+    // Live player not active — don't keep a finished track on the setup panel.
+    if (!player || (!(player.playing || player.paused) && (player.queue?.length ?? 0) === 0)) {
+      if (cached && (cached.status === 'playing' || cached.status === 'paused' || cached.trackTitle)) {
+        return buildIdleFleetSlot('0', playerBotId('0'));
+      }
+    }
+  }
+
+  if (cached && (cached.status === 'idle' || !cached.trackTitle)) {
+    return cached;
   }
 
   return cached;
