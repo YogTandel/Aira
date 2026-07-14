@@ -60,6 +60,10 @@ import {
   handleCustomizeActivityModal,
   handleCustomizeActivitySelect,
 } from '@/commands/customize/handlers/activityInteractions';
+import {
+  handleCreateInviteButton,
+  handleCreateInviteSelect,
+} from '@/commands/utility/createinvite/handlers/interactions';
 import { Client, ContainerBuilder, MessageFlags, TextDisplayBuilder } from 'discord.js';
 import { buildSimpleReply } from '@/ui/SimpleUI';
 import { handleAntinukeCategory } from '@/commands/security/antinuke/utils/handleAntinukeCategory';
@@ -127,6 +131,8 @@ async function handleButtonInteraction(interaction: any) {
   if (await handleCustomizeStatusButton(interaction)) return true;
 
   if (await handleCustomizeActivityButton(interaction)) return true;
+
+  if (await handleCreateInviteButton(interaction)) return true;
 
   // ── Help buttons ────────────────────────────────────────────────────────
   if (id === 'help_close') {
@@ -543,6 +549,10 @@ export function createInteractionHandler(commands: any, client: Client) {
       }
 
       if (interaction.isStringSelectMenu() && (await handleCustomizeActivitySelect(interaction))) {
+        return;
+      }
+
+      if (interaction.isStringSelectMenu() && (await handleCreateInviteSelect(interaction))) {
         return;
       }
 
