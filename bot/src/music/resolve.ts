@@ -287,30 +287,53 @@ export function extractMusicUrls(text: string): string[] {
   return found;
 }
 
+async function resolveViaSearchPlatform(
+  riffy: any,
+  query: string,
+  requester: any,
+  platform: SearchPlatform,
+  displayFrom?: any,
+  options?: { allowYouTube?: boolean },
+) {
+  try {
+    const resolved = (await riffy.resolve({
+      query,
+      source: platform,
+      requester,
+    })) as any;
+    if (!isResolvableLoadType(resolved.loadType) || !resolved.tracks?.length) {
+      logger.warn(
+        `[Music] ${platform} empty for "${query}" (loadType=${resolved.loadType ?? 'null'})`,
+      );
+      return null;
+    }
+
+    const preferNonYt = resolved.tracks.filter((t: any) => !isYouTubeBackedTrack(t));
+    let pick = preferNonYt[0] ?? (options?.allowYouTube ? resolved.tracks[0] : null);
+    if (!pick && platform === 'scsearch') {
+      // scsearch sometimes mislabels — still try the first result if allowed
+      pick = options?.allowYouTube ? resolved.tracks[0] : null;
+    }
+    if (!pick) return null;
+    if (!options?.allowYouTube && isYouTubeBackedTrack(pick)) return null;
+
+    if (displayFrom) adoptDisplayMeta(displayFrom, pick);
+    logger.info(`[Music] ${platform} match for "${query}": ${pick.info?.title ?? 'Unknown'}`);
+    return { ...resolved, tracks: [pick, ...resolved.tracks.filter((t: any) => t !== pick)] };
+  } catch (err: any) {
+    logger.warn(`[Music] ${platform} failed for "${query}": ${err?.message ?? err}`);
+    return null;
+  }
+}
+
 async function resolveViaSoundCloudSearch(
   riffy: any,
   query: string,
   requester: any,
   displayFrom?: any,
+  options?: { allowYouTube?: boolean },
 ) {
-  try {
-    const resolved = (await riffy.resolve({
-      query,
-      source: 'scsearch',
-      requester,
-    })) as any;
-    if (!isResolvableLoadType(resolved.loadType) || !resolved.tracks?.length) return null;
-
-    const scTracks = resolved.tracks.filter((t: any) => isSoundCloudTrack(t) || !isYouTubeBackedTrack(t));
-    const pick = scTracks[0] ?? resolved.tracks[0];
-    if (!pick || isYouTubeBackedTrack(pick)) return null;
-
-    if (displayFrom) adoptDisplayMeta(displayFrom, pick);
-    logger.info(`[Music] SoundCloud match for "${query}": ${pick.info?.title ?? 'Unknown'}`);
-    return { ...resolved, tracks: [pick, ...resolved.tracks.filter((t: any) => t !== pick)] };
-  } catch {
-    return null;
-  }
+  return resolveViaSearchPlatform(riffy, query, requester, 'scsearch', displayFrom, options);
 }
 
 async function rematchTrackViaSoundCloud(riffy: any, track: any, requester: any) {
@@ -318,15 +341,24 @@ async function rematchTrackViaSoundCloud(riffy: any, track: any, requester: any)
   if (!title) return null;
   const author = String(track?.info?.author ?? '').trim();
   const query = author ? `${author} - ${title}` : title;
-  return resolveViaSoundCloudSearch(riffy, query, requester, track);
+  return resolveViaSoundCloudSearch(riffy, query, requester, track, { allowYouTube: false });
 }
 
+/** Spotify URL → Web API meta → playable SC/YouTube stream (does not rely on LavaSrc stream providers). */
 async function resolveSpotifyViaYoutubeSearch(riffy: any, query: string, requester: any) {
   const trackId = extractSpotifyTrackId(query);
-  if (!trackId) return null;
+  if (!trackId) {
+    logger.warn(`[Music] No Spotify track id in: ${query}`);
+    return null;
+  }
 
   const meta = await fetchSpotifyTrackMeta(trackId);
-  if (!meta) return null;
+  if (!meta) {
+    logger.warn(
+      `[Music] Spotify Web API meta failed for ${trackId} (check SPOTIFY_CLIENT_ID/SECRET on the bot)`,
+    );
+    return null;
+  }
 
   const metaTrack = {
     info: {
@@ -334,34 +366,43 @@ async function resolveSpotifyViaYoutubeSearch(riffy: any, query: string, request
       author: meta.artist,
       artworkUrl: meta.thumbnail,
       thumbnail: meta.thumbnail,
+      length: meta.durationMs,
     },
   };
 
-  const sc = await resolveViaSoundCloudSearch(
-    riffy,
+  const searchQueries = [
     `${meta.artist} - ${meta.title}`,
-    requester,
-    metaTrack,
-  );
-  if (sc) return sc;
+    `${meta.title} ${meta.artist}`,
+    meta.title,
+  ].filter((q, i, arr) => q && arr.indexOf(q) === i);
 
-  const searches = [
-    `ytmsearch:${meta.artist} - ${meta.title}`,
-    `ytsearch:${meta.artist} - ${meta.title}`,
-  ];
+  for (const searchQuery of searchQueries) {
+    const sc = await resolveViaSoundCloudSearch(riffy, searchQuery, requester, metaTrack, {
+      allowYouTube: false,
+    });
+    if (sc) return sc;
+  }
 
-  for (const searchQuery of searches) {
-    try {
-      const resolved = (await riffy.resolve({ query: searchQuery, requester })) as any;
-      if (isResolvableLoadType(resolved.loadType) && resolved.tracks?.length) {
-        logger.info(`[Music] Spotify → YouTube fallback: ${meta.title}`);
-        return resolved;
+  for (const searchQuery of searchQueries) {
+    for (const platform of ['ytmsearch', 'ytsearch'] as SearchPlatform[]) {
+      const yt = await resolveViaSearchPlatform(
+        riffy,
+        searchQuery,
+        requester,
+        platform,
+        metaTrack,
+        { allowYouTube: true },
+      );
+      if (yt) {
+        logger.info(`[Music] Spotify → ${platform}: ${meta.title}`);
+        return yt;
       }
-    } catch {
-      // try next
     }
   }
 
+  logger.warn(
+    `[Music] Spotify track "${meta.artist} - ${meta.title}" had no SC/YT stream (LavaLink proxy/YouTube may be down)`,
+  );
   return null;
 }
 
@@ -451,33 +492,56 @@ async function resolveQuery(riffy: any, query: string, requester: any) {
   }
 
   const identifier = canonicalMusicUrl(query);
+
+  // Spotify links: resolve via Web API + SC/YT first.
+  // LavaSrc URL identify often returns empty when its HTTP proxy / YT providers are down.
+  if (isSpotifyUrl(identifier) || isSpotifyUrl(query)) {
+    const metaFirst = await resolveSpotifyViaYoutubeSearch(riffy, identifier, requester);
+    if (metaFirst) return metaFirst;
+
+    try {
+      const primary = await riffy.resolve({ query: identifier, requester });
+      if (isResolvableLoadType(primary.loadType) && primary.tracks?.length) {
+        const rematch = await rematchTrackViaSoundCloud(riffy, primary.tracks[0], requester);
+        return rematch ?? primary;
+      }
+      logger.warn(
+        `[Music] LavaSrc Spotify URL failed loadType=${primary.loadType} exception=${
+          primary.exception?.message ?? primary.exception ?? 'none'
+        }`,
+      );
+    } catch (err: any) {
+      logger.warn(`[Music] LavaSrc Spotify URL threw: ${err?.message ?? err}`);
+    }
+
+    return { loadType: 'empty', tracks: [], playlistInfo: null, pluginInfo: {}, exception: null };
+  }
+
   const primary = await riffy.resolve({ query: identifier, requester });
 
   if (isResolvableLoadType(primary.loadType) && primary.tracks?.length) {
-    if (isSpotifyUrl(identifier) || primary.tracks.some((t: any) => isYouTubeBackedTrack(t))) {
+    if (primary.tracks.some((t: any) => isYouTubeBackedTrack(t))) {
       const rematch = await rematchTrackViaSoundCloud(riffy, primary.tracks[0], requester);
       if (rematch) return rematch;
     }
     return primary;
   }
 
-  if (isSpotifyUrl(query)) {
-    const spotifyFallback = await resolveSpotifyViaYoutubeSearch(riffy, identifier, requester);
-    if (spotifyFallback) return spotifyFallback;
-  }
-
   if (isYouTubeUrl(query)) {
     const id = extractYouTubeVideoId(identifier);
     if (id) {
-      for (const searchQuery of [`ytmsearch:${id}`, `ytsearch:${id}`]) {
-        try {
-          const resolved = (await riffy.resolve({ query: searchQuery, requester })) as any;
-          if (isResolvableLoadType(resolved.loadType) && resolved.tracks?.length) {
-            logger.info(`[Music] YouTube search fallback for video ${id}`);
-            return resolved;
-          }
-        } catch {
-          // try next
+      for (const platform of ['ytmsearch', 'ytsearch'] as SearchPlatform[]) {
+        const resolved = await resolveViaSearchPlatform(
+          riffy,
+          id,
+          requester,
+          platform,
+          undefined,
+          { allowYouTube: true },
+        );
+        if (resolved) {
+          logger.info(`[Music] YouTube search fallback for video ${id}`);
+          return resolved;
         }
       }
     }

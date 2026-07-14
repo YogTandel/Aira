@@ -82,7 +82,7 @@ export function registerMusicEvents(client: any) {
       markFleetPlayReplyActive(player.guildId, '0');
 
       rememberCurrentTrack(player, track);
-      await syncPlayerAudioState(player);
+      await syncPlayerAudioState(player, { force: true });
 
       void setPlayingVoiceStatus(client, player, track);
       void enrichTrackFromSpotify(track);

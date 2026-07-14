@@ -48,18 +48,18 @@ lavalink:
       channelMix: true
       lowPass: true
     nonAllocatingFrameBuffer: false
-    # NAS buffer absorbs JVM GC pauses. Too low → audio lag then Discord catch-up (sounds faster).
-    # 1000–1500ms is safer on shared/ARM hosts; do not lower frameBuffer below 1000.
-    bufferDurationMs: 1200
-    frameBufferDurationMs: 7000
+    # NAS buffer absorbs JVM GC pauses + WARP proxy jitter.
+    # Too low → audio lag then Discord catch-up (sounds faster than normal).
+    bufferDurationMs: 2000
+    frameBufferDurationMs: 10000
     playerUpdateInterval: 5
     readTimeout: 60000
     requestTimeout: 60000
     trackStuckThresholdMs: 10000
-    useSeekGhosting: true
-    # LOW/MEDIUM saves CPU on free ARM VPS; HIGH can cause pitch/speed glitches
-    opusEncodingQuality: 8
-    resamplingQuality: LOW
+    useSeekGhosting: false
+    # Prefer stable pitch/speed over max encoder quality on ARM VPS.
+    opusEncodingQuality: 10
+    resamplingQuality: MEDIUM
     gcWarnings: true
     youtubeSearchEnabled: true
     youtubePlaylistLoadLimit: 6

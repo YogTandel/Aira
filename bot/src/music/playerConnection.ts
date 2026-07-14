@@ -45,7 +45,7 @@ export async function startPlayerPlayback(
 
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
-      await syncPlayerAudioState(active);
+      await syncPlayerAudioState(active, { force: true });
       await active.play();
       return { ok: true as const, player: active };
     } catch (err: any) {

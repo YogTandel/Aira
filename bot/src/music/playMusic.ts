@@ -265,7 +265,7 @@ export function playErrorText(
     case 'music_booting':
       return `${icons.cross} Music is still starting after a restart. Try again in a few seconds.`;
     case 'spotify_api':
-      return `${icons.cross} Could not load that track. Try a YouTube link or search by song name.`;
+      return `${icons.cross} Could not load that track. Try a song name, or check Lavalink/WARP (\`docker compose --profile warp ps\`).`;
     case 'play_failed':
       return `${icons.cross} Failed to connect to voice. Try \`/leave\` then play again.`;
     case 'empty':

@@ -177,8 +177,22 @@ async function pushFilterState(player: any, desired: MusicFilterId | null) {
   const filters = player.filters;
   if (!filters) return;
 
+  // Always clear server-side first — skipping leave a stuck timescale (sounds sped up).
+  if (typeof filters.clearFilters === 'function') {
+    await filters.clearFilters();
+  } else {
+    clearFilterStateLocal(filters);
+    await flushPlayerFilters(player);
+  }
+
+  if (!desired) {
+    player._syncedFilter = null;
+    return;
+  }
+
+  // clearFilters wiped local state — re-apply the chosen effect once.
   clearFilterStateLocal(filters);
-  if (desired) applyFilterEffectLocal(filters, desired);
+  applyFilterEffectLocal(filters, desired);
   await flushPlayerFilters(player);
   player._syncedFilter = desired;
 }
@@ -188,9 +202,11 @@ function filterLooksApplied(filters: any, desired: MusicFilterId) {
     case 'bassboost':
       return Array.isArray(filters?.equalizer) && filters.equalizer.length > 0;
     case 'nightcore':
+      return Boolean(filters?.timescale?.rate && Number(filters.timescale.rate) > 1.05);
     case 'vaporwave':
+      return Boolean(filters?.timescale?.pitch && Number(filters.timescale.pitch) < 0.95);
     case 'slowmode':
-      return Boolean(filters?.timescale);
+      return Boolean(filters?.timescale?.rate && Number(filters.timescale.rate) < 0.95);
     case '8d':
       return Boolean(filters?.rotation);
     case 'karaoke':
@@ -200,14 +216,28 @@ function filterLooksApplied(filters: any, desired: MusicFilterId) {
   }
 }
 
+function hasStuckSpeedFilter(filters: any) {
+  if (!filters?.timescale) return false;
+  const { speed = 1, pitch = 1, rate = 1 } = filters.timescale;
+  return (
+    Math.abs(Number(speed) - 1) > 0.02 ||
+    Math.abs(Number(pitch) - 1) > 0.02 ||
+    Math.abs(Number(rate) - 1) > 0.02
+  );
+}
+
 function isFilterSyncCurrent(player: any, desired: MusicFilterId | null) {
   if (player._syncedFilter !== desired) return false;
   if (desired) return filterLooksApplied(player.filters, desired);
-  return !hasPendingFilterPayload(player.filters);
+  // Clean intent — still resync if local state still holds a timescale.
+  return !hasPendingFilterPayload(player.filters) && !hasStuckSpeedFilter(player.filters);
 }
 
 /** Reset Lavalink filters + volume so every track starts with consistent audio. */
-export async function syncPlayerAudioState(player: any) {
+export async function syncPlayerAudioState(
+  player: any,
+  options?: { force?: boolean },
+) {
   if (!player) return;
 
   // Existing sessions often sat at the old soft default (100) which is quiet on current
@@ -222,8 +252,8 @@ export async function syncPlayerAudioState(player: any) {
 
   const desired = normalizeDesiredFilter(player.activeFilter as MusicFilterId | null);
 
-  // Skip no-op clears — mid-playback filter resets cause audible lag/speed glitches.
-  if (isFilterSyncCurrent(player, desired)) {
+  // Force on track boundaries so Lavalink cannot keep a leftover nightcore/timescale.
+  if (!options?.force && isFilterSyncCurrent(player, desired)) {
     player.activeFilter = desired;
     setPlayerVolume(player, savedVolume);
     return;

@@ -106,7 +106,7 @@ export function setupRiffy(client: any) {
     );
     // New node has a clean filter graph — force re-apply so speed/pitch cannot drift.
     player._syncedFilter = undefined;
-    void syncPlayerAudioState(player).catch((err) => {
+    void syncPlayerAudioState(player, { force: true }).catch((err) => {
       logger.error(`🎵 Failed to re-sync filters after migration in ${player.guildId}:`, err);
     });
   });
