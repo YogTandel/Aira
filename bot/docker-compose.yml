@@ -19,18 +19,49 @@ services:
       - aira
     mem_limit: 192m
 
-  # Optional: Cloudflare WARP HTTP/SOCKS proxy for Lavalink YouTube (same VPS, free).
-  # ARM64-safe image (Oracle Ampere). Old cfw-proxy was amd64-only → exec format error.
+  # Optional: Cloudflare WARP for Lavalink YouTube (same VPS, free, ARM64).
+  # Oracle often blocks WARP UDP 2408 — use endpoint :4500 (IPsec NAT-T).
   # Enable: set LAVALINK_HTTP_PROXY_* in .env, then:
-  #   docker compose --profile warp up -d warp-proxy lavalink
-  warp-proxy:
+  #   docker compose --profile warp up -d --force-recreate warp-socks warp-proxy lavalink
+  # Verify: docker compose exec aira-manager wget -qO- -e use_proxy=yes -e http_proxy=http://warp-proxy:9091 https://www.cloudflare.com/cdn-cgi/trace
+  warp-socks:
     profiles: ['warp']
-    image: ghcr.io/mon-ius/docker-warp-socks:v5
-    container_name: aira-warp-proxy
+    image: zhengxiongzhao/warp-svc:latest
+    container_name: aira-warp-socks
     restart: unless-stopped
+    environment:
+      BIND_ADDR: '0.0.0.0'
+      BIND_PORT: '1080'
+      # Datacenter UDP 2408 is often QoS'd; 4500 works more often on Oracle
+      ENDPOINT_IP: '162.159.192.1:4500'
+      TZ: UTC
+    cap_add:
+      - NET_ADMIN
+      - SYS_MODULE
+    devices:
+      - /dev/net/tun:/dev/net/tun
+    sysctls:
+      net.ipv4.conf.all.src_valid_mark: '1'
     networks:
       - aira
-    mem_limit: 128m
+    mem_limit: 64m
+
+  # Lavalink httpConfig needs an HTTP proxy; warp-svc only speaks SOCKS5
+  warp-proxy:
+    profiles: ['warp']
+    image: gogost/gost:latest
+    container_name: aira-warp-proxy
+    restart: unless-stopped
+    depends_on:
+      - warp-socks
+    command:
+      - -L
+      - http://:9091
+      - -F
+      - socks5://warp-socks:1080
+    networks:
+      - aira
+    mem_limit: 32m
 
   lavalink:
     image: ghcr.io/lavalink-devs/lavalink:4.2.2
