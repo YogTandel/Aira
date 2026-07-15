@@ -1,27 +1,28 @@
-export type LavalinkNodeConfig = {
-  name: string;
-  host: string;
-  port: number;
-  password: string;
-  secure: boolean;
-  regions?: string[];
-};
+import { nodes as configuredNodes, type LavalinkNodeConfig } from '@/config/nodes';
+
+export type { LavalinkNodeConfig };
 
 type RawLavalinkNode = {
   name?: string;
+  id?: string;
   host: string;
   port: number | string;
-  password: string;
+  password?: string;
+  authorization?: string;
   secure?: boolean;
   regions?: string[];
 };
 
-function normalizeNode(node: RawLavalinkNode, index: number): LavalinkNodeConfig {
+function normalizeNode(node: RawLavalinkNode, index: number): LavalinkNodeConfig | null {
+  const host = node.host?.trim();
+  const password = (node.password ?? node.authorization ?? '').trim();
+  if (!host || !password) return null;
+
   return {
-    name: node.name?.trim() || `node-${index + 1}`,
-    host: node.host.trim(),
+    name: (node.name ?? node.id)?.trim() || `node-${index + 1}`,
+    host,
     port: Number(node.port),
-    password: node.password,
+    password,
     secure: Boolean(node.secure),
     regions: node.regions,
   };
@@ -32,9 +33,11 @@ function parseNodesJson(raw: string): LavalinkNodeConfig[] | null {
     const parsed = JSON.parse(raw) as RawLavalinkNode[];
     if (!Array.isArray(parsed) || parsed.length === 0) return null;
 
-    return parsed
-      .filter((node) => node?.host && node?.password)
-      .map((node, index) => normalizeNode(node, index));
+    const nodes = parsed
+      .map((node, index) => normalizeNode(node, index))
+      .filter((node): node is LavalinkNodeConfig => Boolean(node));
+
+    return nodes.length ? nodes : null;
   } catch {
     return null;
   }
@@ -43,28 +46,36 @@ function parseNodesJson(raw: string): LavalinkNodeConfig[] | null {
 /**
  * Lavalink nodes — supports multiple nodes for failover.
  *
- * Option A (recommended): LAVALINK_NODES JSON array
- * Option B: single local node via LAVALINK_HOST / PORT / PASSWORD / SECURE
+ * Priority:
+ * 1. `src/config/nodes.ts` (edit this to add nodes — Soundy-style)
+ * 2. `LAVALINK_NODES` JSON env
+ * 3. Single node from `LAVALINK_*` env
  */
 function loadLavalinkNodes(): LavalinkNodeConfig[] {
+  const fromFile = configuredNodes
+    .map((node, index) => normalizeNode(node, index))
+    .filter((node): node is LavalinkNodeConfig => Boolean(node));
+
+  if (fromFile.length) return fromFile;
+
   const fromJson = process.env.LAVALINK_NODES
     ? parseNodesJson(process.env.LAVALINK_NODES)
     : null;
 
   if (fromJson?.length) return fromJson;
 
-  return [
-    normalizeNode(
-      {
-        name: process.env.LAVALINK_NAME || 'local',
-        host: process.env.LAVALINK_HOST || 'localhost',
-        port: process.env.LAVALINK_PORT || 2333,
-        password: process.env.LAVALINK_PASSWORD || 'youshallnotpass',
-        secure: process.env.LAVALINK_SECURE === 'true',
-      },
-      0,
-    ),
-  ];
+  const fallback = normalizeNode(
+    {
+      name: process.env.LAVALINK_NAME || 'local',
+      host: process.env.LAVALINK_HOST || 'localhost',
+      port: process.env.LAVALINK_PORT || 2333,
+      password: process.env.LAVALINK_PASSWORD || 'youshallnotpass',
+      secure: process.env.LAVALINK_SECURE === 'true',
+    },
+    0,
+  );
+
+  return fallback ? [fallback] : [];
 }
 
 export const lavalinkNodes = loadLavalinkNodes();
