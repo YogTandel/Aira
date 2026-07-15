@@ -1,4 +1,4 @@
-import { socialNotifyConfig } from '@/social/embed/config';
+import { socialEmbedConfig, socialNotifyConfig } from '@/social/embed/config';
 import { fetchText, getSocialHttpProxy, normalizeTarget, socialFetch } from '@/social/notify/fetchers/http';
 import { unescapeJsonString } from '@/social/notify/format';
 import { logger } from '@/utils/logger';
@@ -162,9 +162,23 @@ async function fetchViaDirectHtml(username: string): Promise<InstagramProfileSna
   return parseProfileFromHtml(username, html);
 }
 
+async function fetchViaOgInstagram(username: string): Promise<InstagramProfileSnapshot | null> {
+  // Public embed hosts often still return OG tags when Meta login-walls datacenter IPs.
+  const base = socialEmbedConfig.ogInstagramBaseUrl.replace(/\/$/, '');
+  const url = `${base}/${encodeURIComponent(username)}`;
+  const html = await fetchText(url, {
+    headers: {
+      Accept: 'text/html,application/xhtml+xml',
+      'Accept-Language': 'en-US,en;q=0.9',
+      'User-Agent': BROWSER_UA,
+    },
+  });
+  return parseProfileFromHtml(username, html);
+}
+
 /**
  * Resolve a public Instagram profile + latest post snapshot.
- * Prefer INSTAGRAM_PROXY_URL (HTML), then web_profile_info via SOCIAL_HTTP_PROXY / WARP, then direct HTML.
+ * Prefer INSTAGRAM_PROXY_URL → web_profile_info → direct HTML → OGInstagram.
  */
 export async function fetchInstagramProfile(
   username: string,
@@ -202,10 +216,18 @@ export async function fetchInstagramProfile(
     errors.push(`direct HTML: ${(err as Error).message}`);
   }
 
+  try {
+    const fromOg = await fetchViaOgInstagram(target);
+    if (fromOg) return fromOg;
+    errors.push('oginstagram empty');
+  } catch (err) {
+    errors.push(`oginstagram: ${(err as Error).message}`);
+  }
+
   logger.warn(`[Instagram] profile fetch failed for @${target}: ${errors.join(' | ')}`);
   throw new Error(
     socialNotifyConfig.instagramProxyUrl || getSocialHttpProxy()
-      ? `Could not load Instagram profile @${target} (Meta blocked or proxy returned no data)`
+      ? `Could not load Instagram profile @${target} (Meta blocked or proxy returned no data).`
       : `Could not load Instagram profile @${target}. Set INSTAGRAM_PROXY_URL or SOCIAL_HTTP_PROXY / WARP (Meta blocks datacenter IPs).`,
   );
 }

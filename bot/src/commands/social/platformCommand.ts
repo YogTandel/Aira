@@ -395,7 +395,9 @@ export function buildPlatformCommand(config: PlatformConfig) {
 
       return interaction.reply(
         buildSimpleReply(
-          `${icons.tick} Subscribed <#${channel.id}> to **${config.label}** \`${target}\`.`,
+          result.warning
+            ? `${icons.tick} ${result.warning}`
+            : `${icons.tick} Subscribed <#${channel.id}> to **${config.label}** \`${target}\`.`,
           true,
         ),
       );
@@ -562,7 +564,9 @@ export function buildPlatformCommand(config: PlatformConfig) {
         buildPrefixMentionReply(
           message.author,
           result.ok
-            ? `${icons.tick} Subscribed <#${message.channel.id}> to **${config.label}** \`${targetRaw}\`.`
+            ? result.warning
+              ? `${icons.tick} ${result.warning}`
+              : `${icons.tick} Subscribed <#${message.channel.id}> to **${config.label}** \`${targetRaw}\`.`
             : `${icons.cross} ${result.message}`,
         ),
       );

@@ -40,13 +40,15 @@ export async function subscribeCreator(options: {
   target: string;
   createdBy: string;
   streamSettings?: SocialStreamSettings;
-}): Promise<{ ok: true } | { ok: false; message: string }> {
+}): Promise<{ ok: true; warning?: string } | { ok: false; message: string }> {
   const count = await countGuildSubscriptions(options.guildId);
   if (!canAddMore(options.guildId, count)) {
     return { ok: false, message: 'Subscription limit reached for this server.' };
   }
 
   let verifiedTarget = options.target;
+  let softInstagram = false;
+
   if (options.platform === 'youtube') {
     const { verifyYoutubeChannel } = await import('@/social/notify/youtube/fetchChannelState');
     try {
@@ -60,29 +62,46 @@ export async function subscribeCreator(options: {
   } else {
     try {
       verifiedTarget = await normalizeSubscribeTarget(options.platform, options.target);
-      const fetched = await fetchPlatformContent(options.platform, verifiedTarget);
-      if (
-        options.platform === 'instagram' &&
-        (!fetched.contents || fetched.contents.length === 0)
-      ) {
-        // Profile may exist with no posts yet — meta resolve below still proves the account.
-      }
+      await fetchPlatformContent(options.platform, verifiedTarget);
     } catch (err) {
-      return {
-        ok: false,
-        message: `Could not verify ${options.label} target: ${(err as Error).message}`,
-      };
+      // Meta blocks anonymous scrapes — still allow Instagram subscribe by exact username.
+      if (options.platform === 'instagram') {
+        verifiedTarget = await normalizeSubscribeTarget(options.platform, options.target);
+        if (!/^[\w.]{2,30}$/.test(verifiedTarget)) {
+          return { ok: false, message: 'Invalid Instagram username.' };
+        }
+        softInstagram = true;
+      } else {
+        return {
+          ok: false,
+          message: `Could not verify ${options.label} target: ${(err as Error).message}`,
+        };
+      }
     }
   }
 
-  let meta;
+  let meta: {
+    target: string;
+    platformId?: string;
+    displayName: string;
+    avatarUrl?: string;
+  };
+
   try {
     meta = await resolveSubscriptionMeta(options.platform, verifiedTarget);
   } catch (err) {
-    return {
-      ok: false,
-      message: `Could not load ${options.label} profile: ${(err as Error).message}`,
-    };
+    if (options.platform === 'instagram') {
+      meta = {
+        target: verifiedTarget,
+        displayName: `@${verifiedTarget}`,
+      };
+      softInstagram = true;
+    } else {
+      return {
+        ok: false,
+        message: `Could not load ${options.label} profile: ${(err as Error).message}`,
+      };
+    }
   }
 
   await addSubscription({
@@ -96,6 +115,14 @@ export async function subscribeCreator(options: {
     streamSettings: options.streamSettings,
     createdBy: options.createdBy,
   });
+
+  if (softInstagram) {
+    return {
+      ok: true,
+      warning:
+        `Subscribed to **@${meta.target}**, but Meta blocked profile lookup — avatars/alerts need \`INSTAGRAM_PROXY_URL\` or \`SOCIAL_HTTP_PROXY\` / WARP until Meta access works.`,
+    };
+  }
 
   return { ok: true };
 }
