@@ -11,6 +11,10 @@ import { FALLBACK_ART, safeDiscordMediaUrl } from '@/music/albumArt';
 import type { NotifySubscription } from '@/social/notify/db';
 import { updateSubscriptionMeta } from '@/social/notify/db';
 import {
+  instagramAvatarForDiscord,
+  isUsableDiscordAvatarUrl,
+} from '@/social/notify/instagramAvatar';
+import {
   getCreatorProfile,
   resolveCreatorProfiles,
   type CreatorProfile,
@@ -57,11 +61,24 @@ function subscriptionSubtitle(sub: NotifySubscription): string | undefined {
   }
 }
 
+function resolveIconUrl(sub: NotifySubscription, profile?: CreatorProfile | null): string {
+  if (sub.platform === 'instagram') {
+    return instagramAvatarForDiscord(sub.target, profile?.iconUrl ?? sub.avatarUrl);
+  }
+  return safeDiscordMediaUrl(profile?.iconUrl ?? sub.avatarUrl, FALLBACK_ART);
+}
+
 function profileFromSubscription(sub: NotifySubscription): CreatorProfile | null {
-  if (!sub.displayName) return null;
+  if (!sub.displayName && !sub.avatarUrl) return null;
+
+  // Soft IG subs have a handle displayName but no Discord-usable avatar — still refresh.
+  if (sub.platform === 'instagram' && !isUsableDiscordAvatarUrl(sub.avatarUrl)) {
+    return null;
+  }
+
   return {
-    name: sub.displayName,
-    iconUrl: safeDiscordMediaUrl(sub.avatarUrl, FALLBACK_ART),
+    name: sub.displayName ?? `@${sub.target}`,
+    iconUrl: resolveIconUrl(sub),
     subtitle: subscriptionSubtitle(sub),
     url: subscriptionProfileUrl(sub),
   };
@@ -90,8 +107,6 @@ export async function buildSubscriptionListUI(
 ) {
   const filtered = subs.filter((s) => s.platform === platform.platform && s.enabled);
 
-  // Prefer cached meta. Only scrape profiles that are missing a display name,
-  // and never wait longer than Discord's interaction window.
   const needsFetch = filtered.filter((sub) => !profileFromSubscription(sub));
   const profiles = needsFetch.length
     ? await Promise.race([
@@ -108,17 +123,23 @@ export async function buildSubscriptionListUI(
   for (const sub of needsFetch) {
     const key = (sub.platformId ?? sub.target).toLowerCase();
     const profile = profiles.get(key);
-    if (!profile?.name) continue;
+    const avatarUrl =
+      sub.platform === 'instagram'
+        ? instagramAvatarForDiscord(sub.target, profile?.iconUrl ?? sub.avatarUrl)
+        : profile?.iconUrl;
 
-    await updateSubscriptionMeta(sub.id, {
-      displayName: profile.name,
-      avatarUrl: profile.iconUrl,
-      ...(sub.platform === 'youtube' &&
-      !sub.platformId &&
-      /^UC[\w-]{22}$/i.test(sub.target)
-        ? { platformId: sub.target }
-        : {}),
-    }).catch(() => {});
+    // Always persist Discord-usable IG avatars (unavatar) even when Meta scrape fails.
+    if (sub.platform === 'instagram' || profile?.name) {
+      await updateSubscriptionMeta(sub.id, {
+        displayName: profile?.name ?? sub.displayName ?? `@${sub.target}`,
+        avatarUrl: avatarUrl ?? profile?.iconUrl,
+        ...(sub.platform === 'youtube' &&
+        !sub.platformId &&
+        /^UC[\w-]{22}$/i.test(sub.target)
+          ? { platformId: sub.target }
+          : {}),
+      }).catch(() => {});
+    }
   }
 
   const container = new ContainerBuilder().addTextDisplayComponents(
@@ -137,15 +158,22 @@ export async function buildSubscriptionListUI(
   );
 
   for (const sub of filtered) {
-    const profile =
-      profileFromSubscription(sub) ??
-      getCreatorProfile(profiles, sub.platformId ?? sub.target);
-    const iconUrl = safeDiscordMediaUrl(profile.iconUrl, FALLBACK_ART);
+    const cached = profileFromSubscription(sub);
+    const fetched = getCreatorProfile(profiles, sub.platformId ?? sub.target);
+    const profile: CreatorProfile = cached ?? {
+      ...fetched,
+      iconUrl: resolveIconUrl(sub, fetched),
+      url: fetched.url ?? subscriptionProfileUrl(sub),
+      subtitle: fetched.subtitle ?? subscriptionSubtitle(sub),
+      name: fetched.name || sub.displayName || `@${sub.target}`,
+    };
+
+    const iconUrl = resolveIconUrl(sub, profile);
     const handle = `@${sub.target}`;
     const nameIsHandle =
       profile.name.replace(/^@/, '').toLowerCase() === sub.target.toLowerCase();
 
-    const lines = [formatCreatorTitle(profile), `> Alerts in <#${sub.channelId}>`];
+    const lines = [formatCreatorTitle({ ...profile, iconUrl }), `> Alerts in <#${sub.channelId}>`];
     if (!nameIsHandle) lines.push(`> ${handle}`);
 
     container.addSectionComponents(

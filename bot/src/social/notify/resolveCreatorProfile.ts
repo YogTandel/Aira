@@ -182,6 +182,7 @@ async function resolveInstagramProfilesFromWeb(
 ): Promise<Map<string, CreatorProfile>> {
   const map = new Map<string, CreatorProfile>();
   const { fetchInstagramProfile } = await import('@/social/notify/fetchers/instagramClient');
+  const { instagramAvatarForDiscord } = await import('@/social/notify/instagramAvatar');
 
   await Promise.all(
     targets.map(async (target) => {
@@ -190,15 +191,15 @@ async function resolveInstagramProfilesFromWeb(
         const profile = await fetchInstagramProfile(key);
         map.set(key, {
           name: profile.displayName,
-          iconUrl: profile.avatarUrl ?? FALLBACK_ICON,
+          iconUrl: instagramAvatarForDiscord(profile.username, profile.avatarUrl),
           subtitle: `@${profile.username}`,
           url: `https://www.instagram.com/${encodeURIComponent(profile.username)}/`,
         });
       } catch {
         map.set(key, {
           name: `@${key}`,
-          iconUrl: FALLBACK_ICON,
-          subtitle: 'Instagram',
+          iconUrl: instagramAvatarForDiscord(key),
+          subtitle: `@${key}`,
           url: `https://www.instagram.com/${encodeURIComponent(key)}/`,
         });
       }

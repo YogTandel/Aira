@@ -11,6 +11,7 @@ import {
 
 import { FALLBACK_ART, safeDiscordMediaUrl } from '@/music/albumArt';
 import type { NotifyPlatform } from '@/social/notify/db';
+import { instagramAvatarForDiscord } from '@/social/notify/instagramAvatar';
 import type { CreatorSuggestion } from '@/social/notify/search/types';
 
 type PickerConfig = {
@@ -34,12 +35,15 @@ export function buildCreatorPickerUI(
     const lines = [`**${item.name}**`];
     if (item.subtitle) lines.push(`> ${item.subtitle}`);
 
+    const thumb =
+      config.platform === 'instagram'
+        ? instagramAvatarForDiscord(item.value, item.iconUrl)
+        : safeDiscordMediaUrl(item.iconUrl, FALLBACK_ART);
+
     container.addSectionComponents(
       new SectionBuilder()
         .addTextDisplayComponents(new TextDisplayBuilder().setContent(lines.join('\n')))
-        .setThumbnailAccessory(
-          new ThumbnailBuilder().setURL(safeDiscordMediaUrl(item.iconUrl, FALLBACK_ART)),
-        ),
+        .setThumbnailAccessory(new ThumbnailBuilder().setURL(thumb)),
     );
 
     container.addActionRowComponents(

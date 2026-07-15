@@ -94,12 +94,13 @@ async function resolveXMeta(username: string): Promise<SubscriptionMeta> {
 
 async function resolveInstagramMeta(username: string): Promise<SubscriptionMeta> {
   const { fetchInstagramProfile } = await import('@/social/notify/fetchers/instagramClient');
+  const { instagramAvatarForDiscord } = await import('@/social/notify/instagramAvatar');
   const profile = await fetchInstagramProfile(username);
 
   return {
     target: profile.username,
     displayName: profile.displayName,
-    avatarUrl: profile.avatarUrl,
+    avatarUrl: instagramAvatarForDiscord(profile.username, profile.avatarUrl),
   };
 }
 

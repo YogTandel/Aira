@@ -91,9 +91,11 @@ export async function subscribeCreator(options: {
     meta = await resolveSubscriptionMeta(options.platform, verifiedTarget);
   } catch (err) {
     if (options.platform === 'instagram') {
+      const { instagramAvatarForDiscord } = await import('@/social/notify/instagramAvatar');
       meta = {
         target: verifiedTarget,
         displayName: `@${verifiedTarget}`,
+        avatarUrl: instagramAvatarForDiscord(verifiedTarget),
       };
       softInstagram = true;
     } else {
@@ -111,7 +113,13 @@ export async function subscribeCreator(options: {
     target: meta.target,
     platformId: meta.platformId,
     displayName: meta.displayName,
-    avatarUrl: meta.avatarUrl,
+    avatarUrl:
+      options.platform === 'instagram'
+        ? (await import('@/social/notify/instagramAvatar')).instagramAvatarForDiscord(
+            meta.target,
+            meta.avatarUrl,
+          )
+        : meta.avatarUrl,
     streamSettings: options.streamSettings,
     createdBy: options.createdBy,
   });
