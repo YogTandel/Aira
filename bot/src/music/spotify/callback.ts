@@ -20,29 +20,31 @@ import { logger } from '@/utils/logger';
 const FALLBACK_ICON = 'https://cdn.discordapp.com/embed/avatars/0.png';
 
 function htmlPage(title: string, body: string): Response {
-  const html = `<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>${title} · Aira</title>
-  <style>
-    body { font-family: system-ui, sans-serif; background: #0b0d10; color: #e8eaed;
-      display: flex; min-height: 100vh; align-items: center; justify-content: center; margin: 0; }
-    .card { max-width: 420px; padding: 2rem; border-radius: 12px; background: #151920;
-      border: 1px solid #2a3140; text-align: center; }
-    h1 { font-size: 1.25rem; margin: 0 0 0.75rem; }
-    p { margin: 0; color: #9aa3b2; line-height: 1.5; }
-    a { color: #1db954; }
-  </style>
-</head>
-<body>
-  <div class="card">
-    <h1>${title}</h1>
-    <p>${body}</p>
-  </div>
-</body>
-</html>`;
+  const html = `
+    <!DOCTYPE html>
+    <html lang="en">
+    <head>
+      <meta charset="utf-8" />
+      <meta name="viewport" content="width=device-width, initial-scale=1" />
+      <title>${title} · Aira</title>
+      <style>
+        body { font-family: system-ui, sans-serif; background: #0b0d10; color: #e8eaed;
+          display: flex; min-height: 100vh; align-items: center; justify-content: center; margin: 0; }
+        .card { max-width: 420px; padding: 2rem; border-radius: 12px; background: #151920;
+          border: 1px solid #2a3140; text-align: center; }
+        h1 { font-size: 1.25rem; margin: 0 0 0.75rem; }
+        p { margin: 0; color: #9aa3b2; line-height: 1.5; }
+        a { color: #1db954; }
+      </style>
+    </head>
+    <body>
+      <div class="card">
+        <h1>${title}</h1>
+        <p>${body}</p>
+      </div>
+    </body>
+    </html>
+  `;
   return new Response(html, {
     headers: { 'Content-Type': 'text/html; charset=utf-8' },
   });
@@ -84,9 +86,7 @@ async function sendSpotifyLinkedDm(
       flags: MessageFlags.IsComponentsV2,
     });
   } catch (err) {
-    logger.warn(
-      `[SpotifyOAuth] Could not DM ${discordUserId}: ${(err as Error).message}`,
-    );
+    logger.warn(`[SpotifyOAuth] Could not DM ${discordUserId}: ${(err as Error).message}`);
   }
 }
 
@@ -107,7 +107,10 @@ export async function handleSpotifyOAuthCallback(
   const code = url.searchParams.get('code');
   const state = url.searchParams.get('state');
   if (!code || !state) {
-    return htmlPage('Missing code', 'Invalid callback. Run <code>/spotify link</code> again in Discord.');
+    return htmlPage(
+      'Missing code',
+      'Invalid callback. Run <code>/spotify link</code> again in Discord.',
+    );
   }
 
   const stateResult = await consumeOAuthState(state);
