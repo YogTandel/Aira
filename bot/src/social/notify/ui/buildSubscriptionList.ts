@@ -11,6 +11,7 @@ import { FALLBACK_ART, safeDiscordMediaUrl } from '@/music/albumArt';
 import type { NotifySubscription } from '@/social/notify/db';
 import { updateSubscriptionMeta } from '@/social/notify/db';
 import {
+  ensureInstagramDiscordAvatar,
   instagramAvatarForDiscord,
   isUsableDiscordAvatarUrl,
 } from '@/social/notify/instagramAvatar';
@@ -71,7 +72,6 @@ function resolveIconUrl(sub: NotifySubscription, profile?: CreatorProfile | null
 function profileFromSubscription(sub: NotifySubscription): CreatorProfile | null {
   if (!sub.displayName && !sub.avatarUrl) return null;
 
-  // Soft IG subs have a handle displayName but no Discord-usable avatar — still refresh.
   if (sub.platform === 'instagram' && !isUsableDiscordAvatarUrl(sub.avatarUrl)) {
     return null;
   }
@@ -107,6 +107,67 @@ export async function buildSubscriptionListUI(
 ) {
   const filtered = subs.filter((s) => s.platform === platform.platform && s.enabled);
 
+  // Instagram: never scrape Meta on list (429 / login walls). Use Discord-safe avatars only.
+  if (platform.platform === 'instagram') {
+    const avatarByTarget = new Map<string, string>();
+    await Promise.all(
+      filtered.map(async (sub) => {
+        const avatarUrl = await ensureInstagramDiscordAvatar(sub.target, sub.avatarUrl);
+        avatarByTarget.set(sub.target.toLowerCase(), avatarUrl);
+        if (avatarUrl !== sub.avatarUrl || !sub.displayName) {
+          await updateSubscriptionMeta(sub.id, {
+            displayName: sub.displayName ?? `@${sub.target}`,
+            avatarUrl,
+          }).catch(() => {});
+        }
+      }),
+    );
+
+    const container = new ContainerBuilder().addTextDisplayComponents(
+      new TextDisplayBuilder().setContent(
+        [
+          mentionUserId ? `<@${mentionUserId}>` : null,
+          `${platformIcon(platform.platform)} **${platform.label} subscriptions**`,
+          '',
+          filtered.length
+            ? `> ${filtered.length} active subscription${filtered.length === 1 ? '' : 's'}`
+            : '> No active subscriptions in this server.',
+        ]
+          .filter(Boolean)
+          .join('\n'),
+      ),
+    );
+
+    for (const sub of filtered) {
+      const name = sub.displayName ?? `@${sub.target}`;
+      const iconUrl =
+        avatarByTarget.get(sub.target.toLowerCase()) ??
+        instagramAvatarForDiscord(sub.target, sub.avatarUrl);
+      const nameIsHandle = name.replace(/^@/, '').toLowerCase() === sub.target.toLowerCase();
+      const lines = [
+        formatCreatorTitle({
+          name,
+          url: subscriptionProfileUrl(sub),
+          iconUrl,
+        }),
+        `> Alerts in <#${sub.channelId}>`,
+      ];
+      if (!nameIsHandle) lines.push(`> @${sub.target}`);
+
+      container.addSectionComponents(
+        new SectionBuilder()
+          .addTextDisplayComponents(new TextDisplayBuilder().setContent(lines.join('\n')))
+          .setThumbnailAccessory(new ThumbnailBuilder().setURL(iconUrl)),
+      );
+    }
+
+    return {
+      components: [container],
+      flags: MessageFlags.IsComponentsV2,
+      ...(mentionUserId ? { allowedMentions: { users: [mentionUserId] } } : {}),
+    };
+  }
+
   const needsFetch = filtered.filter((sub) => !profileFromSubscription(sub));
   const profiles = needsFetch.length
     ? await Promise.race([
@@ -123,23 +184,17 @@ export async function buildSubscriptionListUI(
   for (const sub of needsFetch) {
     const key = (sub.platformId ?? sub.target).toLowerCase();
     const profile = profiles.get(key);
-    const avatarUrl =
-      sub.platform === 'instagram'
-        ? instagramAvatarForDiscord(sub.target, profile?.iconUrl ?? sub.avatarUrl)
-        : profile?.iconUrl;
+    if (!profile?.name) continue;
 
-    // Always persist Discord-usable IG avatars (unavatar) even when Meta scrape fails.
-    if (sub.platform === 'instagram' || profile?.name) {
-      await updateSubscriptionMeta(sub.id, {
-        displayName: profile?.name ?? sub.displayName ?? `@${sub.target}`,
-        avatarUrl: avatarUrl ?? profile?.iconUrl,
-        ...(sub.platform === 'youtube' &&
-        !sub.platformId &&
-        /^UC[\w-]{22}$/i.test(sub.target)
-          ? { platformId: sub.target }
-          : {}),
-      }).catch(() => {});
-    }
+    await updateSubscriptionMeta(sub.id, {
+      displayName: profile.name,
+      avatarUrl: profile.iconUrl,
+      ...(sub.platform === 'youtube' &&
+      !sub.platformId &&
+      /^UC[\w-]{22}$/i.test(sub.target)
+        ? { platformId: sub.target }
+        : {}),
+    }).catch(() => {});
   }
 
   const container = new ContainerBuilder().addTextDisplayComponents(

@@ -1,5 +1,5 @@
 import { socialEmbedConfig, socialNotifyConfig } from '@/social/embed/config';
-import { fetchText, getSocialHttpProxy, normalizeTarget, socialFetch } from '@/social/notify/fetchers/http';
+import { fetchText, normalizeTarget, socialFetch } from '@/social/notify/fetchers/http';
 import { unescapeJsonString } from '@/social/notify/format';
 import { logger } from '@/utils/logger';
 
@@ -225,9 +225,5 @@ export async function fetchInstagramProfile(
   }
 
   logger.warn(`[Instagram] profile fetch failed for @${target}: ${errors.join(' | ')}`);
-  throw new Error(
-    socialNotifyConfig.instagramProxyUrl || getSocialHttpProxy()
-      ? `Could not load Instagram profile @${target} (Meta blocked or proxy returned no data).`
-      : `Could not load Instagram profile @${target}. Set INSTAGRAM_PROXY_URL or SOCIAL_HTTP_PROXY / WARP (Meta blocks datacenter IPs).`,
-  );
+  throw new Error(`Could not load Instagram profile @${target}.`);
 }

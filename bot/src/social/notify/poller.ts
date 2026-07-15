@@ -92,9 +92,13 @@ async function processSubscription(client: Client, sub: NotifySubscription) {
     }
     await processContentSubscription(client, sub);
   } catch (err) {
-    logger.warn(
-      `[SocialNotify] ${sub.platform}/${sub.target} in ${sub.guildId}: ${(err as Error).message}`,
-    );
+    const msg = (err as Error).message || String(err);
+    // Instagram Meta blocks/429s are expected without a working scrape path — don't spam warn.
+    if (sub.platform === 'instagram') {
+      logger.debug(`[SocialNotify] ${sub.platform}/${sub.target}: ${msg}`);
+    } else {
+      logger.warn(`[SocialNotify] ${sub.platform}/${sub.target} in ${sub.guildId}: ${msg}`);
+    }
   }
 }
 
