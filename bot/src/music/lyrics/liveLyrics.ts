@@ -18,8 +18,9 @@ import { playerLabel } from '@/music/fleet/guildWorkers';
 import { getPlayer } from '@/music/utils';
 import { getEnrichedTrackInfo } from '@/music/spotifyApi';
 import { isManagerBot, isWorkerBot, getWorkerId } from '@/config/botRole';
-
+import { safeDiscordMediaUrl } from '@/music/albumArt';
 import { fetchLyricsForSlot } from '@/music/lyrics/fetchLyricsForTrack';
+import { beginLyricsResponse } from '@/music/lyrics/lyricsRespond';
 import {
   buildLyricsWindow,
   buildTrackSignature,
@@ -79,7 +80,7 @@ function buildLiveLyricsContainer(input: {
   const title = input.slot.trackTitle ?? 'Unknown';
   const artist = input.slot.trackAuthor ?? 'Unknown';
   const provider = input.provider ? ` · ${input.provider}` : '';
-  const art = input.artUrl || input.slot.trackArtUrl;
+  const art = safeDiscordMediaUrl(input.artUrl || input.slot.trackArtUrl);
 
   const container = new ContainerBuilder();
 
@@ -89,11 +90,9 @@ function buildLiveLyricsContainer(input: {
     ),
   );
 
-  if (art) {
-    header.setThumbnailAccessory(
-      new ThumbnailBuilder().setURL(art).setDescription(`${title} - ${artist}`),
-    );
-  }
+  header.setThumbnailAccessory(
+    new ThumbnailBuilder().setURL(art).setDescription(`${title} - ${artist}`),
+  );
 
   container.addSectionComponents(header);
   container.addSeparatorComponents(
@@ -164,9 +163,10 @@ async function editLiveMessage(session: LiveSession, container: ContainerBuilder
 
 export async function startLiveLyrics(interaction: any, workerId: WorkerId) {
   const resolved = await getLyricsSlot(interaction.client, interaction.guild.id, workerId);
+  const { send, sendError, getMessage } = await beginLyricsResponse(interaction);
 
   if (!resolved || (resolved.status !== 'playing' && resolved.status !== 'paused') || !resolved.trackTitle) {
-    await interaction.reply(
+    await sendError(
       buildSimpleReply(`${icons.cross} Start playback on ${playerLabel(workerId)} first.`),
     );
     return;
@@ -174,8 +174,6 @@ export async function startLiveLyrics(interaction: any, workerId: WorkerId) {
 
   const liveSlot = resolved;
   const trackTitle = liveSlot.trackTitle!;
-
-  await interaction.deferReply();
 
   // Show something immediately so Discord isn't stuck on "thinking…".
   let artUrl = liveSlot.trackArtUrl;
@@ -193,7 +191,7 @@ export async function startLiveLyrics(interaction: any, workerId: WorkerId) {
   });
 
   try {
-    await interaction.editReply(livePayload(loadingContainer));
+    await send(livePayload(loadingContainer));
   } catch {
     // continue fetch even if loading edit fails
   }
@@ -216,11 +214,11 @@ export async function startLiveLyrics(interaction: any, workerId: WorkerId) {
     });
 
     if (!lyrics.syncedLines.length) {
-      await interaction.editReply({
-        ...buildSimpleReply(
+      await send(
+        buildSimpleReply(
           `${icons.cross} Live sync unavailable for **${liveSlot.trackTitle}**. Try Current Lyrics.`,
         ),
-      });
+      );
       return;
     }
 
@@ -245,7 +243,7 @@ export async function startLiveLyrics(interaction: any, workerId: WorkerId) {
       artUrl,
     });
 
-    const reply = await interaction.editReply(livePayload(container));
+    const reply = await send(livePayload(container));
 
     const session: LiveSession = {
       guildId: interaction.guild.id,
@@ -257,7 +255,7 @@ export async function startLiveLyrics(interaction: any, workerId: WorkerId) {
       provider: lyrics.provider,
       interactionToken: interaction.token || undefined,
       applicationId: interaction.applicationId,
-      message: interaction._lyricsMessage ?? reply,
+      message: interaction._lyricsMessage ?? getMessage() ?? reply,
       frozen: liveSlot.paused,
       lastPositionMs: liveSlot.positionMs,
       lastActiveIndex: activeIndex,
@@ -269,9 +267,7 @@ export async function startLiveLyrics(interaction: any, workerId: WorkerId) {
     sessions.set(sessionKey(interaction.user.id), session);
   } catch (err) {
     logger.error('[LiveLyrics] start error:', err);
-    await interaction.editReply({
-      ...buildSimpleReply(`${icons.cross} Could not start live lyrics.`),
-    });
+    await send(buildSimpleReply(`${icons.cross} Could not start live lyrics.`)).catch(() => null);
   }
 }
 
@@ -344,15 +340,10 @@ export async function endLiveLyricsForWorker(guildId: string, workerId: WorkerId
 
 export async function closeLiveLyrics(interaction: any) {
   endLiveLyricsSession(interaction.user.id);
-  await interaction.update({
-    content: `${icons.music} Live lyrics closed.`,
-    embeds: [],
-    components: [],
-    flags: undefined,
-  }).catch(async () => {
-    await interaction.editReply({
-      ...buildSimpleReply(`${icons.music} Live lyrics closed.`),
-    }).catch(() => null);
+  // Live lyrics is Components V2 — must update with V2 payload (not classic content/embeds).
+  const payload = buildSimpleReply(`${icons.music} Live lyrics closed.`);
+  await interaction.update(payload).catch(async () => {
+    await interaction.editReply(payload).catch(() => null);
   });
 }
 

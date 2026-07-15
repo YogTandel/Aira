@@ -1,15 +1,11 @@
 import 'dotenv/config';
-import { Sentry } from '@/lib/sentry';
+import { getSentryInitOptions, Sentry } from '@/lib/sentry';
 
 /**
  * INIT SENTRY EARLY (before anything else)
  */
 if (process.env.SENTRY_DSN) {
-  Sentry.init({
-    dsn: process.env.SENTRY_DSN,
-    tracesSampleRate: 1.0,
-    environment: process.env.NODE_ENV || 'development',
-  });
+  Sentry.init(getSentryInitOptions());
 }
 
 /**

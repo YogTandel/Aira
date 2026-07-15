@@ -10,9 +10,30 @@ const musicardRoot = path.dirname(require.resolve('musicard/package.json'));
 const generateSvg = require(path.join(musicardRoot, 'dist/Functions/GenerateSvg.js')).default as (
   svg: string,
 ) => string;
-const { MeltBS } = require(path.join(musicardRoot, 'dist/Theme/BaseStructure.js')) as {
+const { MeltBS: rawMeltBS } = require(path.join(musicardRoot, 'dist/Theme/BaseStructure.js')) as {
   MeltBS: (options: Record<string, unknown>) => string;
 };
+
+/** musicard MeltBS console.log(volumeBarStyle) every render — mute that noise. */
+function MeltBS(options: Record<string, unknown>) {
+  const originalLog = console.log;
+  console.log = (...args: unknown[]) => {
+    if (
+      args.length === 1 &&
+      typeof args[0] === 'object' &&
+      args[0] !== null &&
+      'barColor' in (args[0] as Record<string, unknown>)
+    ) {
+      return;
+    }
+    originalLog.apply(console, args as []);
+  };
+  try {
+    return rawMeltBS(options);
+  } finally {
+    console.log = originalLog;
+  }
+}
 
 import { FALLBACK_ART, loadCanvasArt, loadCanvasCover, normalizeAlbumArt } from '@/music/albumArt';
 import { fitCanvasText } from '@/music/canvasText';

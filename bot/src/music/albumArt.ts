@@ -9,6 +9,25 @@ export function normalizeAlbumArt(value: unknown): string {
   return '';
 }
 
+/** Discord media accessories / embed images only accept http(s) URLs. */
+export function isValidDiscordMediaUrl(value: unknown): value is string {
+  const url = normalizeAlbumArt(value);
+  if (!url || url.length > 2048) return false;
+  try {
+    const parsed = new URL(url);
+    return (
+      (parsed.protocol === 'http:' || parsed.protocol === 'https:') &&
+      !/\s/.test(url)
+    );
+  } catch {
+    return false;
+  }
+}
+
+export function safeDiscordMediaUrl(value: unknown, fallback = FALLBACK_ART): string {
+  return isValidDiscordMediaUrl(value) ? normalizeAlbumArt(value) : fallback;
+}
+
 /** Fetch remote art so canvas/cropify can load Discord attachments and custom URLs. */
 export async function resolveCanvasImageSource(url: string): Promise<string | Buffer> {
   const normalized = normalizeAlbumArt(url);

@@ -8,6 +8,7 @@ import {
 import { icons } from '@/utils/icons';
 import { buildSimpleReply } from '@/ui/SimpleUI';
 import { fetchLyricsForSlot } from '@/music/lyrics/fetchLyricsForTrack';
+import { beginLyricsResponse } from '@/music/lyrics/lyricsRespond';
 import type { WorkerId } from '@/music/fleet/types';
 import { getLyricsSlot } from '@/music/lyrics/resolveLyricsWorker';
 import { playerLabel } from '@/music/fleet/guildWorkers';
@@ -15,20 +16,18 @@ import { playerLabel } from '@/music/fleet/guildWorkers';
 const PAGE_SIZE = 3500;
 
 export async function showCurrentLyrics(interaction: any, workerId: WorkerId) {
+  const { send, sendError } = await beginLyricsResponse(interaction);
+
   const slot = await getLyricsSlot(interaction.client, interaction.guild.id, workerId);
   if (!slot?.trackTitle) {
-    await interaction.reply(
+    await sendError(
       buildSimpleReply(`${icons.cross} Nothing is playing on ${playerLabel(workerId)}.`),
     );
     return;
   }
 
-  await interaction.deferReply();
-
   try {
-    await interaction.editReply(
-      buildSimpleReply(`${icons.music} Fetching lyrics for **${slot.trackTitle}**…`),
-    );
+    await send(buildSimpleReply(`${icons.music} Fetching lyrics for **${slot.trackTitle}**…`));
   } catch {
     // continue
   }
@@ -45,7 +44,7 @@ export async function showCurrentLyrics(interaction: any, workerId: WorkerId) {
 
     const text = lyrics.plainLyrics?.trim();
     if (!text) {
-      await interaction.editReply(
+      await send(
         buildSimpleReply(`${icons.cross} No lyrics found for **${slot.trackTitle}**.`),
       );
       return;
@@ -57,7 +56,7 @@ export async function showCurrentLyrics(interaction: any, workerId: WorkerId) {
         .setDescription(text)
         .setFooter({ text: slot.trackAuthor ?? 'Unknown' });
 
-      await interaction.editReply({ embeds: [embed], components: [] });
+      await send({ embeds: [embed], components: [] });
       return;
     }
 
@@ -75,20 +74,25 @@ export async function showCurrentLyrics(interaction: any, workerId: WorkerId) {
         .setDisabled(text.length <= PAGE_SIZE),
     );
 
-    await interaction.editReply({ embeds: [embed], components: [row] });
+    await send({ embeds: [embed], components: [row] });
   } catch {
-    await interaction.editReply(
+    await send(
       buildSimpleReply(`${icons.cross} Could not fetch lyrics right now.`),
-    );
+    ).catch(() => null);
   }
 }
 
 export async function showCurrentLyricsEmbed(interaction: any, workerId: WorkerId, page = 0) {
   const slot = await getLyricsSlot(interaction.client, interaction.guild.id, workerId);
   if (!slot?.trackTitle) {
-    await interaction.reply(
-      buildSimpleReply(`${icons.cross} Nothing is playing on ${playerLabel(workerId)}.`),
+    const payload = buildSimpleReply(
+      `${icons.cross} Nothing is playing on ${playerLabel(workerId)}.`,
     );
+    if (interaction.deferred || interaction.replied) {
+      await interaction.followUp(payload).catch(() => interaction.editReply(payload).catch(() => null));
+    } else {
+      await interaction.reply(payload);
+    }
     return;
   }
 
@@ -123,9 +127,13 @@ export async function showCurrentLyricsEmbed(interaction: any, workerId: WorkerI
       .setDisabled(start + PAGE_SIZE >= text.length),
   );
 
+  const payload = { embeds: [embed], components: [row] };
   if (interaction.deferred || interaction.replied) {
-    await interaction.editReply({ embeds: [embed], components: [row] });
+    // Page buttons use deferUpdate — update the same lyrics message.
+    await interaction.editReply(payload).catch(async () => {
+      await interaction.message?.edit?.(payload).catch(() => null);
+    });
   } else {
-    await interaction.reply({ embeds: [embed], components: [row] });
+    await interaction.reply(payload);
   }
 }

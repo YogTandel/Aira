@@ -71,7 +71,11 @@ async function sendSpotifyLinkedDm(
           ),
         )
         .setThumbnailAccessory(
-          new ThumbnailBuilder().setURL(profile.avatarUrl || FALLBACK_ICON),
+          new ThumbnailBuilder().setURL(
+            typeof profile.avatarUrl === 'string' && /^https?:\/\//i.test(profile.avatarUrl)
+              ? profile.avatarUrl
+              : FALLBACK_ICON,
+          ),
         ),
     );
 
