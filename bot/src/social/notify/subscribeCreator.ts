@@ -120,7 +120,7 @@ export async function subscribeCreator(options: {
     return {
       ok: true,
       warning:
-        `Subscribed to **@${meta.target}**, but Meta blocked profile lookup — set \`SOCIAL_HTTP_PROXY=http://warp-proxy:9091\` (WARP) and recreate the manager. Do not use ngrok for this.`,
+        `Subscribed to **@${meta.target}**. Profile details may take a bit to load — alerts will work once Instagram access is available.`,
     };
   }
 
