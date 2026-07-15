@@ -1,75 +1,78 @@
-import { socialNotifyConfig } from '@/social/embed/config';
-import { fetchText, normalizeTarget } from '@/social/notify/fetchers/http';
-import { splitEmbedText, unescapeJsonString } from '@/social/notify/format';
+import { splitEmbedText } from '@/social/notify/format';
+import {
+  fetchInstagramProfile,
+  type InstagramProfileSnapshot,
+} from '@/social/notify/fetchers/instagramClient';
+import { normalizeTarget } from '@/social/notify/fetchers/http';
 import type { FetchResult, NotifyContent } from '@/social/notify/types';
 import type { CreatorSuggestion } from '@/social/notify/search/types';
 import { truncateChoice } from '@/social/notify/search/types';
 
-export async function fetchInstagram(username: string): Promise<FetchResult> {
-  const target = normalizeTarget(username);
-  const profileUrl = `https://www.instagram.com/${encodeURIComponent(target)}/`;
+function contentFromSnapshot(profile: InstagramProfileSnapshot): NotifyContent | null {
+  if (!profile.latestShortcode) return null;
 
-  const fetchUrl = socialNotifyConfig.instagramProxyUrl
-    ? `${socialNotifyConfig.instagramProxyUrl.replace(/\/$/, '')}/${encodeURIComponent(target)}`
-    : profileUrl;
+  const path = profile.latestIsReel ? 'reel' : 'p';
+  const originalUrl = `https://www.instagram.com/${path}/${profile.latestShortcode}/`;
+  const text = profile.latestCaption
+    ? splitEmbedText(profile.latestCaption)
+    : { title: `New post from ${profile.displayName}` };
 
-  const html = await fetchText(fetchUrl, {
-    headers: {
-      Accept: 'text/html',
-      'Accept-Language': 'en-US,en;q=0.9',
-    },
-  });
-
-  const shortcode =
-    html.match(/"shortcode":"([A-Za-z0-9_-]+)"/)?.[1] ??
-    html.match(/instagram\.com\/p\/([A-Za-z0-9_-]+)/)?.[1] ??
-    html.match(/instagram\.com\/reel\/([A-Za-z0-9_-]+)/)?.[1];
-
-  if (!shortcode) return { contents: [], live: false };
-
-  const isReel = /instagram\.com\/reel\//.test(html) || html.includes(`"is_video":true`);
-  const path = isReel ? 'reel' : 'p';
-  const originalUrl = `https://www.instagram.com/${path}/${shortcode}/`;
-
-  const thumb =
-    html.match(/"display_url":"([^"]+)"/)?.[1]?.replace(/\\u0026/g, '&') ??
-    html.match(/property="og:image" content="([^"]+)"/)?.[1];
-
-  const rawCaption =
-    html.match(/"edge_media_to_caption"[^}]*"text":"([^"]*)"/)?.[1] ??
-    html.match(/property="og:description" content="([^"]+)"/)?.[1];
-  const caption = rawCaption ? unescapeJsonString(rawCaption) : undefined;
-
-  const fullName = html.match(/"full_name":"([^"]*)"/)?.[1];
-  const displayName = fullName ? unescapeJsonString(fullName) : `@${target}`;
-  const profilePic =
-    html.match(/"profile_pic_url_hd":"([^"]+)"/)?.[1] ??
-    html.match(/"profile_pic_url":"([^"]+)"/)?.[1];
-  const text = caption ? splitEmbedText(caption) : { title: `New post from ${displayName}` };
-
-  const contents: NotifyContent[] = [
-    {
-      kind: 'post',
-      platform: 'instagram',
-      target,
-      contentId: shortcode,
-      title: text.title,
-      description: text.description,
-      originalUrl,
-      thumbnailUrl: thumb ? unescapeJsonString(thumb) : undefined,
-      authorName: displayName,
-      authorIconUrl: profilePic ? unescapeJsonString(profilePic) : undefined,
-    },
-  ];
-
-  return { contents, live: false };
+  return {
+    kind: 'post',
+    platform: 'instagram',
+    target: profile.username,
+    contentId: profile.latestShortcode,
+    title: text.title,
+    description: text.description,
+    originalUrl,
+    thumbnailUrl: profile.latestThumbUrl,
+    authorName: profile.displayName,
+    authorIconUrl: profile.avatarUrl,
+  };
 }
 
+export async function fetchInstagram(username: string): Promise<FetchResult> {
+  const profile = await fetchInstagramProfile(username);
+  const content = contentFromSnapshot(profile);
+  return { contents: content ? [content] : [], live: false };
+}
+
+/** Autocomplete stays local/fast — Discord requires a respond within ~3s. */
 export function suggestInstagramUsers(query: string): CreatorSuggestion[] {
-  const user = normalizeTarget(query);
+  const fromUrl = normalizeInstagramTarget(query);
+  const user = fromUrl || normalizeTarget(query);
   if (user.length < 2 || !/^[\w.]{1,30}$/.test(user)) return [];
 
   return [{ name: truncateChoice(`@${user}`), value: user.slice(0, 100) }];
+}
+
+/**
+ * `/instagram find` — verify the username via proxy and return display name + avatar when possible.
+ */
+export async function searchInstagramCreators(query: string): Promise<CreatorSuggestion[]> {
+  const user = normalizeInstagramTarget(query);
+  if (user.length < 2 || !/^[\w.]{1,30}$/.test(user)) return [];
+
+  try {
+    const profile = await fetchInstagramProfile(user);
+    return [
+      {
+        name: truncateChoice(profile.displayName),
+        value: profile.username.slice(0, 100),
+        subtitle: `@${profile.username}`,
+        iconUrl: profile.avatarUrl,
+      },
+    ];
+  } catch {
+    // Still offer the handle so subscribe can try verify again.
+    return [
+      {
+        name: truncateChoice(`@${user}`),
+        value: user.slice(0, 100),
+        subtitle: 'Could not verify via Meta — check username / proxy',
+      },
+    ];
+  }
 }
 
 export function normalizeInstagramTarget(input: string): string {

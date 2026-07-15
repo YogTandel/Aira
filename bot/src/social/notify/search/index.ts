@@ -1,5 +1,8 @@
 import type { NotifyPlatform } from '@/social/notify/db';
-import { suggestInstagramUsers } from '@/social/notify/fetchers/instagram';
+import {
+  searchInstagramCreators,
+  suggestInstagramUsers,
+} from '@/social/notify/fetchers/instagram';
 import { searchKickChannels } from '@/social/notify/fetchers/kick';
 import { searchTwitchChannels } from '@/social/notify/fetchers/twitch';
 import { searchXUsers } from '@/social/notify/fetchers/x';
@@ -11,6 +14,7 @@ export type { CreatorSuggestion } from '@/social/notify/search/types';
 export async function searchCreators(
   platform: NotifyPlatform,
   query: string,
+  options?: { lightweight?: boolean },
 ): Promise<CreatorSuggestion[]> {
   switch (platform) {
     case 'youtube':
@@ -22,7 +26,9 @@ export async function searchCreators(
     case 'x':
       return searchXUsers(query);
     case 'instagram':
-      return suggestInstagramUsers(query);
+      // Autocomplete must stay under Discord's ~3s window — no Meta round-trip.
+      if (options?.lightweight) return suggestInstagramUsers(query);
+      return searchInstagramCreators(query);
     default:
       return [];
   }

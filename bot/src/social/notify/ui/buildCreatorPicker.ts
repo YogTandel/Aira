@@ -9,11 +9,9 @@ import {
   ThumbnailBuilder,
 } from 'discord.js';
 
+import { FALLBACK_ART, safeDiscordMediaUrl } from '@/music/albumArt';
 import type { NotifyPlatform } from '@/social/notify/db';
 import type { CreatorSuggestion } from '@/social/notify/search/types';
-
-const FALLBACK_ICON =
-  'https://cdn.discordapp.com/embed/avatars/0.png';
 
 type PickerConfig = {
   platform: NotifyPlatform;
@@ -40,7 +38,7 @@ export function buildCreatorPickerUI(
       new SectionBuilder()
         .addTextDisplayComponents(new TextDisplayBuilder().setContent(lines.join('\n')))
         .setThumbnailAccessory(
-          new ThumbnailBuilder().setURL(item.iconUrl ?? FALLBACK_ICON),
+          new ThumbnailBuilder().setURL(safeDiscordMediaUrl(item.iconUrl, FALLBACK_ART)),
         ),
     );
 

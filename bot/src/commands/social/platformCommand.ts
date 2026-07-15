@@ -87,7 +87,7 @@ export const PLATFORM_CONFIGS: PlatformConfig[] = [
     commandName: 'instagram',
     label: 'Instagram',
     targetOption: 'user',
-    targetDescription: 'Search @username — use /instagram find to see avatars',
+    targetDescription: 'Instagram @username (use /instagram find to verify + avatars)',
     normalize: normalizeInstagramTarget,
     aliases: ['insta', 'ig'],
   },
@@ -310,8 +310,9 @@ export function buildPlatformCommand(config: PlatformConfig) {
     const sub = interaction.options.getSubcommand();
 
     if (sub === 'list') {
+      await interaction.deferReply();
       const subs = await listGuildSubscriptions(interaction.guild.id);
-      return interaction.reply(await buildSubscriptionListUI(config, subs));
+      return interaction.editReply(await buildSubscriptionListUI(config, subs));
     }
 
     if (!canManage(interaction)) {
@@ -328,14 +329,15 @@ export function buildPlatformCommand(config: PlatformConfig) {
           : interaction.options.getString(config.targetOption, true);
 
     if (sub === 'find') {
+      await interaction.deferReply({ ephemeral: true });
       const results = await searchCreators(config.platform, rawTarget);
       if (!results.length) {
-        return interaction.reply(
+        return interaction.editReply(
           buildSimpleReply(`${icons.cross} No ${config.label} creators found for that search.`, true),
         );
       }
 
-      return interaction.reply(buildCreatorPickerUI(config, results));
+      return interaction.editReply(buildCreatorPickerUI(config, results));
     }
 
     if (sub === 'subscribe') {
@@ -639,43 +641,47 @@ export function buildPlatformCommand(config: PlatformConfig) {
   }
 
   async function autocomplete(interaction: any) {
-    const focused = interaction.options.getFocused(true);
-    if (focused.name !== config.targetOption && focused.name !== 'query') {
-      return interaction.respond([]);
-    }
-
-    const query = String(focused.value ?? '').trim();
-    const sub = interaction.options.getSubcommand();
-
-    if ((sub === 'unsubscribe' || sub === 'test') && interaction.guild) {
-      const subs = await listGuildSubscriptions(interaction.guild.id);
-      const platformSubs = subs.filter((s) => s.platform === config.platform && s.enabled);
-      const q = query.toLowerCase();
-      const matches = platformSubs
-        .filter((s) => !q || s.target.toLowerCase().includes(q))
-        .slice(0, 25)
-        .map((s) => ({
-          name: s.target.slice(0, 100),
-          value: s.target.slice(0, 100),
-        }));
-
-      if (sub === 'unsubscribe' || matches.length) {
-        return interaction.respond(matches);
-      }
-    }
-
-    if (query.length < 2) {
-      return interaction.respond([]);
-    }
-
     try {
-      const results = await searchCreators(config.platform, query);
+      const focused = interaction.options.getFocused(true);
+      if (focused.name !== config.targetOption && focused.name !== 'query') {
+        return interaction.respond([]);
+      }
+
+      const query = String(focused.value ?? '').trim();
+      const sub = interaction.options.getSubcommand(false) ?? '';
+
+      if ((sub === 'unsubscribe' || sub === 'test') && interaction.guild) {
+        const subs = await listGuildSubscriptions(interaction.guild.id);
+        const platformSubs = subs.filter((s) => s.platform === config.platform && s.enabled);
+        const q = query.toLowerCase();
+        const matches = platformSubs
+          .filter((s) => !q || s.target.toLowerCase().includes(q) || (s.displayName || '').toLowerCase().includes(q))
+          .slice(0, 25)
+          .map((s) => ({
+            name: (s.displayName ? `${s.displayName} (@${s.target})` : s.target).slice(0, 100),
+            value: s.target.slice(0, 100),
+          }));
+
+        if (sub === 'unsubscribe' || matches.length) {
+          return interaction.respond(matches);
+        }
+      }
+
+      if (query.length < 2) {
+        return interaction.respond([]);
+      }
+
+      const results = await searchCreators(config.platform, query, { lightweight: true });
       return interaction.respond(toAutocompleteChoices(results));
     } catch (err) {
       logger.debug(
         `[Social] ${config.commandName} autocomplete: ${(err as Error)?.message ?? err}`,
       );
-      return interaction.respond([]);
+      try {
+        if (!interaction.responded) await interaction.respond([]);
+      } catch {
+        // expired
+      }
     }
   }
 

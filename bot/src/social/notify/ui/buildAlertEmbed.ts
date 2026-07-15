@@ -7,8 +7,8 @@ import {
 
 import { platformColors } from '@/social/embed/config';
 import { rewriteUrl } from '@/social/embed/rewrite';
+import { isValidDiscordMediaUrl, safeDiscordMediaUrl } from '@/music/albumArt';
 import type { NotifyContent } from '@/social/notify/types';
-
 function fixedUrlFor(originalUrl: string): string {
   return rewriteUrl(originalUrl)?.fixedUrl ?? originalUrl;
 }
@@ -76,16 +76,14 @@ export function buildAlertPayload(content: NotifyContent) {
     embed.setAuthor({
       name: content.authorName,
       url: authorUrl(content),
-      iconURL: content.authorIconUrl,
+      ...(isValidDiscordMediaUrl(content.authorIconUrl)
+        ? { iconURL: safeDiscordMediaUrl(content.authorIconUrl) }
+        : {}),
     });
   }
 
-  if (content.thumbnailUrl) {
-    if (content.kind === 'live') {
-      embed.setImage(content.thumbnailUrl);
-    } else {
-      embed.setImage(content.thumbnailUrl);
-    }
+  if (isValidDiscordMediaUrl(content.thumbnailUrl)) {
+    embed.setImage(safeDiscordMediaUrl(content.thumbnailUrl));
   }
 
   const row = new ActionRowBuilder<ButtonBuilder>().addComponents(

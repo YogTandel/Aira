@@ -20,7 +20,13 @@ export const socialNotifyConfig = {
   twitchClientSecret: process.env.TWITCH_CLIENT_SECRET?.trim() || '',
   youtubeApiKey: process.env.YOUTUBE_API_KEY?.trim() || '',
   xBearerToken: readBearerToken(process.env.X_BEARER_TOKEN),
+  /** HTML profile proxy: GET {base}/{username} returns Instagram profile HTML. */
   instagramProxyUrl: process.env.INSTAGRAM_PROXY_URL?.trim() || '',
+  /**
+   * HTTP CONNECT proxy for Meta scrapes (e.g. http://warp-proxy:9091).
+   * Falls back to LAVALINK_HTTP_PROXY_* when unset so WARP can be shared.
+   */
+  socialHttpProxy: process.env.SOCIAL_HTTP_PROXY?.trim() || '',
   webhookBaseUrl: process.env.AIRA_WEBHOOK_BASE_URL?.trim().replace(/\/$/, '') || '',
   botWebhookPort: Number(process.env.BOT_WEBHOOK_PORT) || 3920,
 } as const;

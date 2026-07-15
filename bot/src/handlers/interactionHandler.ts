@@ -601,8 +601,23 @@ export function createInteractionHandler(commands: any, client: Client) {
 
       if (interaction.isAutocomplete()) {
         const command = commands.get(interaction.commandName);
-        if (command?.autocomplete) {
-          await command.autocomplete(interaction);
+        try {
+          if (command?.autocomplete) {
+            await command.autocomplete(interaction);
+          } else if (!interaction.responded) {
+            await interaction.respond([]);
+          }
+        } catch (err) {
+          if (!isUnknownInteractionError(err)) {
+            logger.warn(
+              `Autocomplete ${interaction.commandName}: ${(err as Error)?.message ?? err}`,
+            );
+          }
+          try {
+            if (!interaction.responded) await interaction.respond([]);
+          } catch {
+            // expired
+          }
         }
         return;
       }

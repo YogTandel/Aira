@@ -1,8 +1,7 @@
 import { socialNotifyConfig } from '@/social/embed/config';
 import type { NotifyPlatform } from '@/social/notify/db';
-import { fetchJson, fetchText } from '@/social/notify/fetchers/http';
+import { fetchJson } from '@/social/notify/fetchers/http';
 import { getTwitchToken } from '@/social/notify/fetchers/twitchAuth';
-import { unescapeJsonString } from '@/social/notify/format';
 import { resolveYoutubeChannelId } from '@/social/notify/youtube/resolveChannel';
 import { fetchYoutubeChannelInfo } from '@/social/notify/youtube/fetchChannelState';
 
@@ -182,36 +181,25 @@ async function resolveInstagramProfilesFromWeb(
   targets: string[],
 ): Promise<Map<string, CreatorProfile>> {
   const map = new Map<string, CreatorProfile>();
+  const { fetchInstagramProfile } = await import('@/social/notify/fetchers/instagramClient');
 
   await Promise.all(
     targets.map(async (target) => {
       const key = target.toLowerCase();
       try {
-        const profileUrl = `https://www.instagram.com/${encodeURIComponent(key)}/`;
-        const fetchUrl = socialNotifyConfig.instagramProxyUrl
-          ? `${socialNotifyConfig.instagramProxyUrl.replace(/\/$/, '')}/${encodeURIComponent(key)}`
-          : profileUrl;
-
-        const html = await fetchText(fetchUrl, {
-          headers: { Accept: 'text/html', 'Accept-Language': 'en-US,en;q=0.9' },
-        });
-
-        const fullName = html.match(/"full_name":"([^"]*)"/)?.[1];
-        const profilePic =
-          html.match(/"profile_pic_url_hd":"([^"]+)"/)?.[1] ??
-          html.match(/"profile_pic_url":"([^"]+)"/)?.[1];
-
+        const profile = await fetchInstagramProfile(key);
         map.set(key, {
-          name: fullName ? unescapeJsonString(fullName) : `@${key}`,
-          iconUrl: profilePic ? unescapeJsonString(profilePic) : FALLBACK_ICON,
-          subtitle: `@${key}`,
-          url: profileUrl,
+          name: profile.displayName,
+          iconUrl: profile.avatarUrl ?? FALLBACK_ICON,
+          subtitle: `@${profile.username}`,
+          url: `https://www.instagram.com/${encodeURIComponent(profile.username)}/`,
         });
       } catch {
         map.set(key, {
           name: `@${key}`,
           iconUrl: FALLBACK_ICON,
           subtitle: 'Instagram',
+          url: `https://www.instagram.com/${encodeURIComponent(key)}/`,
         });
       }
     }),

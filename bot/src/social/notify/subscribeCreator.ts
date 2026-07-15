@@ -60,7 +60,13 @@ export async function subscribeCreator(options: {
   } else {
     try {
       verifiedTarget = await normalizeSubscribeTarget(options.platform, options.target);
-      await fetchPlatformContent(options.platform, verifiedTarget);
+      const fetched = await fetchPlatformContent(options.platform, verifiedTarget);
+      if (
+        options.platform === 'instagram' &&
+        (!fetched.contents || fetched.contents.length === 0)
+      ) {
+        // Profile may exist with no posts yet — meta resolve below still proves the account.
+      }
     } catch (err) {
       return {
         ok: false,

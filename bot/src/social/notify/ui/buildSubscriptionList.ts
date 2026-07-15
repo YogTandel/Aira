@@ -7,6 +7,7 @@ import {
 } from 'discord.js';
 
 import type { PlatformConfig } from '@/commands/social/platformCommand';
+import { FALLBACK_ART, safeDiscordMediaUrl } from '@/music/albumArt';
 import type { NotifySubscription } from '@/social/notify/db';
 import { updateSubscriptionMeta } from '@/social/notify/db';
 import {
@@ -15,8 +16,6 @@ import {
   type CreatorProfile,
 } from '@/social/notify/resolveCreatorProfile';
 import { icons } from '@/utils/icons';
-
-const FALLBACK_ICON = 'https://cdn.discordapp.com/embed/avatars/0.png';
 
 function subscriptionProfileUrl(sub: NotifySubscription): string | undefined {
   switch (sub.platform) {
@@ -62,7 +61,7 @@ function profileFromSubscription(sub: NotifySubscription): CreatorProfile | null
   if (!sub.displayName) return null;
   return {
     name: sub.displayName,
-    iconUrl: sub.avatarUrl ?? FALLBACK_ICON,
+    iconUrl: safeDiscordMediaUrl(sub.avatarUrl, FALLBACK_ART),
     subtitle: subscriptionSubtitle(sub),
     url: subscriptionProfileUrl(sub),
   };
@@ -90,27 +89,36 @@ export async function buildSubscriptionListUI(
   mentionUserId?: string,
 ) {
   const filtered = subs.filter((s) => s.platform === platform.platform && s.enabled);
+
+  // Prefer cached meta. Only scrape profiles that are missing a display name,
+  // and never wait longer than Discord's interaction window.
   const needsFetch = filtered.filter((sub) => !profileFromSubscription(sub));
   const profiles = needsFetch.length
-    ? await resolveCreatorProfiles(
-        platform.platform,
-        needsFetch.map((sub) => sub.platformId ?? sub.target),
-      )
+    ? await Promise.race([
+        resolveCreatorProfiles(
+          platform.platform,
+          needsFetch.map((sub) => sub.platformId ?? sub.target),
+        ),
+        new Promise<Map<string, CreatorProfile>>((resolve) =>
+          setTimeout(() => resolve(new Map()), 2_500),
+        ),
+      ])
     : new Map<string, CreatorProfile>();
 
   for (const sub of needsFetch) {
-    const profile = getCreatorProfile(profiles, sub.platformId ?? sub.target);
-    if (!sub.displayName) {
-      await updateSubscriptionMeta(sub.id, {
-        displayName: profile.name,
-        avatarUrl: profile.iconUrl,
-        ...(sub.platform === 'youtube' &&
-        !sub.platformId &&
-        /^UC[\w-]{22}$/i.test(sub.target)
-          ? { platformId: sub.target }
-          : {}),
-      }).catch(() => {});
-    }
+    const key = (sub.platformId ?? sub.target).toLowerCase();
+    const profile = profiles.get(key);
+    if (!profile?.name) continue;
+
+    await updateSubscriptionMeta(sub.id, {
+      displayName: profile.name,
+      avatarUrl: profile.iconUrl,
+      ...(sub.platform === 'youtube' &&
+      !sub.platformId &&
+      /^UC[\w-]{22}$/i.test(sub.target)
+        ? { platformId: sub.target }
+        : {}),
+    }).catch(() => {});
   }
 
   const container = new ContainerBuilder().addTextDisplayComponents(
@@ -132,15 +140,18 @@ export async function buildSubscriptionListUI(
     const profile =
       profileFromSubscription(sub) ??
       getCreatorProfile(profiles, sub.platformId ?? sub.target);
+    const iconUrl = safeDiscordMediaUrl(profile.iconUrl, FALLBACK_ART);
+    const handle = `@${sub.target}`;
+    const nameIsHandle =
+      profile.name.replace(/^@/, '').toLowerCase() === sub.target.toLowerCase();
+
     const lines = [formatCreatorTitle(profile), `> Alerts in <#${sub.channelId}>`];
-    if (profile.subtitle?.startsWith('@')) lines.push(`> ${profile.subtitle}`);
+    if (!nameIsHandle) lines.push(`> ${handle}`);
 
     container.addSectionComponents(
       new SectionBuilder()
         .addTextDisplayComponents(new TextDisplayBuilder().setContent(lines.join('\n')))
-        .setThumbnailAccessory(
-          new ThumbnailBuilder().setURL(profile.iconUrl ?? FALLBACK_ICON),
-        ),
+        .setThumbnailAccessory(new ThumbnailBuilder().setURL(iconUrl)),
     );
   }
 

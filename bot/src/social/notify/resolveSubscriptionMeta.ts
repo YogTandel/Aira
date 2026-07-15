@@ -1,8 +1,7 @@
 import { socialNotifyConfig } from '@/social/embed/config';
 import type { NotifyPlatform } from '@/social/notify/db';
-import { fetchJson, fetchText } from '@/social/notify/fetchers/http';
+import { fetchJson } from '@/social/notify/fetchers/http';
 import { getTwitchToken } from '@/social/notify/fetchers/twitchAuth';
-import { unescapeJsonString } from '@/social/notify/format';
 import { fetchYoutubeChannelInfo } from '@/social/notify/youtube/fetchChannelState';
 import { resolveYoutubeChannelId } from '@/social/notify/youtube/resolveChannel';
 
@@ -94,25 +93,13 @@ async function resolveXMeta(username: string): Promise<SubscriptionMeta> {
 }
 
 async function resolveInstagramMeta(username: string): Promise<SubscriptionMeta> {
-  const key = username.trim().toLowerCase();
-  const profileUrl = `https://www.instagram.com/${encodeURIComponent(key)}/`;
-  const fetchUrl = socialNotifyConfig.instagramProxyUrl
-    ? `${socialNotifyConfig.instagramProxyUrl.replace(/\/$/, '')}/${encodeURIComponent(key)}`
-    : profileUrl;
-
-  const html = await fetchText(fetchUrl, {
-    headers: { Accept: 'text/html', 'Accept-Language': 'en-US,en;q=0.9' },
-  });
-
-  const fullName = html.match(/"full_name":"([^"]*)"/)?.[1];
-  const profilePic =
-    html.match(/"profile_pic_url_hd":"([^"]+)"/)?.[1] ??
-    html.match(/"profile_pic_url":"([^"]+)"/)?.[1];
+  const { fetchInstagramProfile } = await import('@/social/notify/fetchers/instagramClient');
+  const profile = await fetchInstagramProfile(username);
 
   return {
-    target: key,
-    displayName: fullName ? unescapeJsonString(fullName) : `@${key}`,
-    avatarUrl: profilePic ? unescapeJsonString(profilePic) : undefined,
+    target: profile.username,
+    displayName: profile.displayName,
+    avatarUrl: profile.avatarUrl,
   };
 }
 
