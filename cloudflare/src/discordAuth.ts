@@ -100,7 +100,7 @@ export function corsHeaders(env: DiscordEnv, request: Request) {
   const match = allowed.includes(origin) ? origin : allowed[0] || '*';
   return {
     'Access-Control-Allow-Origin': match,
-    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+    'Access-Control-Allow-Methods': 'GET, POST, PUT, OPTIONS',
     'Access-Control-Allow-Headers': 'Content-Type, Authorization, ngrok-skip-browser-warning',
     'Access-Control-Max-Age': '86400',
     Vary: 'Origin',

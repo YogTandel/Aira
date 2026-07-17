@@ -187,18 +187,20 @@ export function GuildSettingsPage() {
   const [draft, setDraft] = useState<Draft | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     if (!guildId) return;
     setLoading(true);
-    setError(null);
+    setLoadError(null);
+    setSaveError(null);
     setNotice(null);
 
     const result = await fetchGuildSettings(guildId);
     if (!result.ok) {
-      setError(result.error);
+      setLoadError(result.error);
       setPayload(null);
       setDraft(null);
     } else {
@@ -255,14 +257,14 @@ export function GuildSettingsPage() {
     }
 
     setSaving(true);
-    setError(null);
+    setSaveError(null);
     setNotice(null);
 
     const result = await saveGuildSettings(guildId, body);
     setSaving(false);
 
     if (!result.ok) {
-      setError(result.error);
+      setSaveError(result.error);
       return;
     }
 
@@ -334,6 +336,9 @@ export function GuildSettingsPage() {
             )}
             {saving ? 'Saving…' : dirty ? 'Save changes' : 'Saved'}
           </Button>
+          {saveError && (
+            <p className='max-w-xs text-right text-xs text-red-300/90'>{saveError}</p>
+          )}
           {notice && (
             <p className='text-xs text-emerald-300/90'>{notice}</p>
           )}
@@ -345,8 +350,8 @@ export function GuildSettingsPage() {
           <Loader2 className='size-5 animate-spin text-primary' />
           Loading settings…
         </div>
-      ) : error ? (
-        <SettingsPanel title='Could not load settings' description={error}>
+      ) : loadError ? (
+        <SettingsPanel title='Could not load settings' description={loadError}>
           <Button variant='outline' className='rounded-full' onClick={() => void load()}>
             Retry
           </Button>

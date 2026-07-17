@@ -152,12 +152,14 @@ export async function apiFetch<T>(
     }
 
     return { ok: true, data: body as T };
-  } catch {
-    return {
-      ok: false,
-      status: 0,
-      error: 'Could not reach the dashboard API. Is ngrok online?',
-    };
+  } catch (err) {
+    const message =
+      err instanceof TypeError
+        ? 'Could not reach the dashboard API. Check that ngrok/VPS webhooks are online.'
+        : err instanceof Error
+          ? err.message
+          : 'Could not reach the dashboard API.';
+    return { ok: false, status: 0, error: message };
   }
 }
 
