@@ -45,17 +45,26 @@ export function setupRiffy(client: any) {
 
   client.riffy = riffy;
 
-  const lavalinkLogContext = (node: any) => ({
-    client,
-    node: {
-      name: node.name,
-      host: node.host,
-      port: node.port,
-      secure: node.secure,
-    },
-    connectedCount: () => getConnectedLavalinkNodes(client).length,
-    totalCount: nodes.length,
-  });
+  /** Riffy may pass a Node or a Player (unknown NodeLink WS events). */
+  const resolveAudioNode = (target: any) => {
+    if (target?.host != null || target?.name != null) return target;
+    return target?.node ?? null;
+  };
+
+  const lavalinkLogContext = (target: any) => {
+    const node = resolveAudioNode(target);
+    return {
+      client,
+      node: {
+        name: node?.name ?? 'unknown',
+        host: node?.host,
+        port: node?.port,
+        secure: node?.secure,
+      },
+      connectedCount: () => getConnectedLavalinkNodes(client).length,
+      totalCount: nodes.length,
+    };
+  };
 
   riffy.on('nodeConnect', (node: any) => {
     logger.info(`🎵 Audio node "${node.name}" connected (${node.host}:${node.port})`);
@@ -94,13 +103,25 @@ export function setupRiffy(client: any) {
     }).catch(() => {});
   });
 
-  riffy.on('nodeError', (node: any, error: Error) => {
-    logger.error(`🎵 Audio node "${node.name}" error: ${error.message}`);
-    const ctx = lavalinkLogContext(node);
+  // NodeLink sends extra WS events (PlayerCreated/Connected, FiltersChanged, …).
+  // Riffy still emits nodeError for those even after forwarding them as NodeLink events.
+  const isBenignNodeLinkUnknownEvent = (message: string) =>
+    /Node encountered an unknown event: '/.test(message);
+
+  riffy.on('nodeError', (target: any, error: Error) => {
+    const message = error?.message ?? String(error);
+    if (isBenignNodeLinkUnknownEvent(message)) {
+      logger.debug(`🎵 Ignoring NodeLink WS event noise: ${message}`);
+      return;
+    }
+    const node = resolveAudioNode(target);
+    const name = node?.name ?? 'unknown';
+    logger.error(`🎵 Audio node "${name}" error: ${message}`);
+    const ctx = lavalinkLogContext(target);
     sendLavalinkStatusLog({
       event: 'error',
       ...ctx,
-      error: error.message,
+      error: message,
       connectedCount: ctx.connectedCount(),
     }).catch(() => {});
   });
