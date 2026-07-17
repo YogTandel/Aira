@@ -55,7 +55,7 @@ export const data = new SlashCommandBuilder()
   .addSubcommand((sub) =>
     sub
       .setName('setup')
-      .setDescription('Create #aira-music panel channel (admin only)')
+      .setDescription('Create the single-card #aira-music panel (admin only)')
       .addChannelOption((opt) =>
         opt
           .setName('category')
@@ -82,7 +82,7 @@ export const data = new SlashCommandBuilder()
       .addSubcommand((sub) =>
         sub
           .setName('setup')
-          .setDescription('Deploy fleet player cards in the music channel (admin only)'),
+          .setDescription('Multi-bot fleet cards (needs Player 1–3 invited) — not the single card'),
       )
       .addSubcommand((sub) =>
         sub

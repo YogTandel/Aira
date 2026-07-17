@@ -64,8 +64,8 @@ export function buildMusicHelpUI(client: any, guild: any, user: any, prefix: str
         new TextDisplayBuilder().setContent(
           [
             `**- ${icons.paintbrush} Panel & theme**`,
-            `> \`/music setup [category]\` → Create the #aira-music channel (admin)`,
-            `> \`/music fleet setup\` → Deploy fleet player cards in that channel (admin)`,
+            `> \`/music setup [category]\` → Single-card panel in #aira-music (admin)`,
+            `> \`/music fleet setup\` → Multi-bot fleet cards — needs workers invited (admin)`,
             `> \`/music fleet invite\` → Get invite links for Player 1–3 worker bots`,
             `> \`/music listbots\` → Fleet player status and invite links`,
             `> \`/music reset\` → Reset the music panel (admin)`,

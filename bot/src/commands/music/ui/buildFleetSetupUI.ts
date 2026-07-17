@@ -158,6 +158,9 @@ export function buildFleetSetupMissingWorkersPayload(options: {
   const lines = [
     `${icons.cross} **Invite at least one fleet worker** before running fleet setup.`,
     '',
+    'This is **`/music fleet setup`** only (multi-bot).',
+    'For the **single music card**, use **`/music setup`** instead — no workers needed.',
+    '',
     'Fleet mode needs **Main Aira** plus **Player 1, 2, or 3** in this server.',
     '',
     '- **Worker bots not in server:**',
