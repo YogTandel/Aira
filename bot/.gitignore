@@ -34,10 +34,16 @@ report.[0-9]_.[0-9]_.[0-9]_.[0-9]_.json
 .DS_Store
 drizzle
 
-# Lavalink runtime files
-bot/lavalink/Lavalink.jar
-bot/lavalink/plugins/
-bot/lavalink/logs/
+# Lavalink leftover runtime (migrated to NodeLink — do not commit jars)
+lavalink/Lavalink.jar
+lavalink/*.jar
+lavalink/plugins/
+lavalink/logs/
+lavalink/nginx/
+
+# NodeLink local runtime (if any)
+nodelink/.env
+nodelink/logs/
 
 # Ticket transcripts (bind-mounted from ./data/transcripts on the VPS)
 data/
@@ -46,3 +52,4 @@ Myriot.txt
 Automod.md
 .fallow
 lavalink.zip
+.tmp-riffy/
