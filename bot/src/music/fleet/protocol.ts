@@ -75,9 +75,14 @@ export function fleetStateKey(guildId: string) {
   return `aira:fleet:state:${guildId}`;
 }
 
-/** Cross-guild lock — one worker/manager can only play in one guild at a time. */
-export function fleetBusyKey(workerId: WorkerId) {
-  return `aira:fleet:busy:${workerId}`;
+/**
+ * Per-server claim lock. A single bot token can be in one voice channel per
+ * guild simultaneously, so the lock is scoped to (guild, worker): playback in
+ * one server never blocks another. Within a guild it just guards against two
+ * simultaneous plays claiming the same worker.
+ */
+export function fleetBusyKey(workerId: WorkerId, guildId: string) {
+  return `aira:fleet:busy:${guildId}:${workerId}`;
 }
 
 export function fleetCmdChannel(workerId: WorkerId) {

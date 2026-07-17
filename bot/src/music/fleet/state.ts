@@ -96,18 +96,21 @@ function slotIsGloballyBusy(slot: FleetSlot) {
   );
 }
 
-export async function getWorkerBusyGlobally(workerId: WorkerId): Promise<WorkerBusyLock | null> {
+export async function getWorkerBusy(
+  workerId: WorkerId,
+  guildId: string,
+): Promise<WorkerBusyLock | null> {
   const redis = getRedis();
   if (!redis) return null;
 
-  const raw = await redis.get(fleetBusyKey(workerId)).catch(() => null);
+  const raw = await redis.get(fleetBusyKey(workerId, guildId)).catch(() => null);
   if (!raw) return null;
 
   try {
     const lock = JSON.parse(raw) as WorkerBusyLock;
     if (!lock?.guildId) return null;
     if (Date.now() - (lock.updatedAt || 0) > BUSY_STALE_MS) {
-      await redis.del(fleetBusyKey(workerId)).catch(() => null);
+      await redis.del(fleetBusyKey(workerId, guildId)).catch(() => null);
       return null;
     }
     return lock;
@@ -116,15 +119,17 @@ export async function getWorkerBusyGlobally(workerId: WorkerId): Promise<WorkerB
   }
 }
 
-/** True if this worker is actively playing in a different guild. */
-export async function isWorkerBusyElsewhere(workerId: WorkerId, guildId: string) {
-  const lock = await getWorkerBusyGlobally(workerId);
-  return Boolean(lock && lock.guildId !== guildId);
+/**
+ * Per-server locks mean a worker busy in another guild never blocks this one.
+ * Kept for callers/back-compat; always false now.
+ */
+export async function isWorkerBusyElsewhere(_workerId: WorkerId, _guildId: string) {
+  return false;
 }
 
 /**
  * Atomically claim a worker for this guild (SET NX).
- * Returns false if another guild already holds the lock.
+ * Only guards against a concurrent claim within the same guild.
  */
 export async function tryClaimWorker(
   workerId: WorkerId,
@@ -140,14 +145,16 @@ export async function tryClaimWorker(
 
   if (!redis) return true;
 
-  const existing = await getWorkerBusyGlobally(workerId);
-  if (existing?.guildId === guildId) {
-    await redis.set(fleetBusyKey(workerId), payload, 'EX', FLEET_STATE_TTL_SEC).catch(() => null);
+  const existing = await getWorkerBusy(workerId, guildId);
+  if (existing) {
+    await redis
+      .set(fleetBusyKey(workerId, guildId), payload, 'EX', FLEET_STATE_TTL_SEC)
+      .catch(() => null);
     return true;
   }
 
   const result = await redis
-    .set(fleetBusyKey(workerId), payload, 'EX', FLEET_STATE_TTL_SEC, 'NX')
+    .set(fleetBusyKey(workerId, guildId), payload, 'EX', FLEET_STATE_TTL_SEC, 'NX')
     .catch(() => null);
 
   return result === 'OK';
@@ -161,26 +168,22 @@ export async function refreshWorkerBusy(
   const redis = getRedis();
   if (!redis) return;
 
-  const existing = await getWorkerBusyGlobally(workerId);
-  if (existing && existing.guildId !== guildId) return;
-
   const payload = JSON.stringify({
     guildId,
     voiceChannelId,
     updatedAt: Date.now(),
   } satisfies WorkerBusyLock);
 
-  await redis.set(fleetBusyKey(workerId), payload, 'EX', FLEET_STATE_TTL_SEC).catch(() => null);
+  await redis
+    .set(fleetBusyKey(workerId, guildId), payload, 'EX', FLEET_STATE_TTL_SEC)
+    .catch(() => null);
 }
 
 export async function clearWorkerBusy(workerId: WorkerId, guildId: string) {
   const redis = getRedis();
   if (!redis) return;
 
-  const existing = await getWorkerBusyGlobally(workerId);
-  if (existing && existing.guildId !== guildId) return;
-
-  await redis.del(fleetBusyKey(workerId)).catch(() => null);
+  await redis.del(fleetBusyKey(workerId, guildId)).catch(() => null);
 }
 
 export async function updateFleetSlot(guildId: string, slot: FleetSlot) {

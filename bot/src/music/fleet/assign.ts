@@ -1,7 +1,6 @@
 import { isManagerBot } from '@/config/botRole';
 import {
   getFleetState,
-  isWorkerBusyElsewhere,
   tryClaimWorker,
 } from '@/music/fleet/state';
 import type { FleetPlayResult, WorkerId } from '@/music/fleet/types';
@@ -88,8 +87,7 @@ export async function assignWorker(
   );
 
   for (const slot of candidates) {
-    if (await isWorkerBusyElsewhere(slot.workerId, guildId)) continue;
-
+    // Per-server claim only — a worker busy in another guild never blocks this one.
     const claimed = await tryClaimWorker(slot.workerId, guildId, voiceChannelId);
     if (!claimed) continue;
 
