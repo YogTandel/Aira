@@ -47,25 +47,10 @@ async function raceLyricsSources(input: {
   isrc?: string | null;
 }): Promise<PartialResult | null> {
   const durationSec = input.durationMs ? Math.round(input.durationMs / 1000) : undefined;
-  const sources: Array<Promise<PartialResult | null>> = [];
 
-  if (input.encodedTrack) {
-    sources.push(
-      withTimeout(
-        fetchLyricsFromLavalink(input.encodedTrack).then((fromNode) => {
-          if (!fromNode) return null;
-          return {
-            plainLyrics: fromNode.plainLyrics,
-            syncedLines: fromNode.syncedLines,
-            provider: fromNode.provider,
-          };
-        }),
-        SOURCE_TIMEOUT_MS,
-      ),
-    );
-  }
-
-  sources.push(
+  // Prefer direct providers first. NodeLink /v4/loadlyrics often fails loudly
+  // (and spam both bot + NodeLink logs) while LRCLIB/Musixmatch still succeed.
+  const primary: Array<Promise<PartialResult | null>> = [
     withTimeout(
       fetchLyricsFromLrcLib({
         trackName: input.title,
@@ -83,9 +68,6 @@ async function raceLyricsSources(input: {
       }),
       SOURCE_TIMEOUT_MS,
     ),
-  );
-
-  sources.push(
     withTimeout(
       fetchSyncedFromMusixmatch({
         title: input.title,
@@ -101,9 +83,31 @@ async function raceLyricsSources(input: {
       }),
       SOURCE_TIMEOUT_MS,
     ),
-  );
+  ];
 
-  // First synced wins immediately; otherwise wait for best plain after all settle.
+  const primaryBest = await raceBestResult(primary);
+  if (primaryBest?.syncedLines.length) return primaryBest;
+
+  if (input.encodedTrack) {
+    const fromNode = await withTimeout(
+      fetchLyricsFromLavalink(input.encodedTrack).then((node) => {
+        if (!node) return null;
+        return {
+          plainLyrics: node.plainLyrics,
+          syncedLines: node.syncedLines,
+          provider: node.provider,
+        };
+      }),
+      SOURCE_TIMEOUT_MS,
+    );
+    if (scoreResult(fromNode) > scoreResult(primaryBest)) return fromNode;
+  }
+
+  return primaryBest;
+}
+
+/** First synced result wins; otherwise wait for the best plain text. */
+function raceBestResult(sources: Array<Promise<PartialResult | null>>): Promise<PartialResult | null> {
   return new Promise((resolve) => {
     let pending = sources.length;
     let bestPlain: PartialResult | null = null;

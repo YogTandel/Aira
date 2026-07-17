@@ -59,9 +59,8 @@ export async function fetchLyricsFromLavalink(encodedTrack: string): Promise<{
     });
 
     if (!res.ok) {
-      if (res.status !== 404) {
-        logger.warn(`[Lyrics] NodeLink lyrics HTTP ${res.status}`);
-      }
+      // Expected when NodeLink has no lyrics / source failed — live lyrics falls back to LRCLIB.
+      logger.debug(`[Lyrics] NodeLink lyrics HTTP ${res.status}`);
       return null;
     }
 
@@ -85,7 +84,7 @@ export async function fetchLyricsFromLavalink(encodedTrack: string): Promise<{
 
     return { plainLyrics, syncedLines, provider: provider || 'NodeLink' };
   } catch (err: any) {
-    logger.warn(`[Lyrics] NodeLink lyrics failed: ${err?.message ?? err}`);
+    logger.debug(`[Lyrics] NodeLink lyrics skipped: ${err?.message ?? err}`);
     return null;
   }
 }

@@ -317,8 +317,11 @@ async function tickLiveLyrics(userId: string) {
     });
 
     await editLiveMessage(session, container);
-  } catch (err) {
-    logger.warn('[LiveLyrics] tick error:', err);
+  } catch (err: any) {
+    const code = err?.code ?? err?.rawError?.code;
+    // Unknown interaction / expired token / message deleted — normal when session ends.
+    if (code === 10062 || code === 10008 || code === 50027) return;
+    logger.debug(`[LiveLyrics] tick skipped: ${err?.message ?? err}`);
   }
 }
 
