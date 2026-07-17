@@ -1,6 +1,7 @@
 import { buildMusicQueryFromMessage } from '@/music/resolve';
 import { getMusicSettings, isFleetMusicPanel, isMusicPanelChannel } from '@/music/db/musicDb';
 import { playErrorText, playMusicFromMember } from '@/music/playMusic';
+import { buildQueuedPlayReply } from '@/music/buildQueuedPlayReply';
 import { getWorkerForMember } from '@/music/fleet/assign';
 import { renderUnifiedFleetPanel } from '@/music/fleet/masterPanel';
 import { buildSimpleReply } from '@/ui/SimpleUI';
@@ -10,10 +11,10 @@ import { logger } from '@/utils/logger';
 const ERROR_TTL_MS = 6_000;
 const SUCCESS_TTL_MS = 8_000;
 
-async function sendTempNotice(channel: any, text: string, ttlMs: number) {
+async function sendTempNotice(channel: any, payload: any, ttlMs: number) {
   const msg = await channel
     .send({
-      ...buildSimpleReply(text),
+      ...payload,
       allowedMentions: { parse: [] },
     })
     .catch(() => null);
@@ -23,11 +24,11 @@ async function sendTempNotice(channel: any, text: string, ttlMs: number) {
 }
 
 async function sendTempError(channel: any, text: string) {
-  await sendTempNotice(channel, text, ERROR_TTL_MS);
+  await sendTempNotice(channel, buildSimpleReply(text), ERROR_TTL_MS);
 }
 
-async function sendTempSuccess(channel: any, text: string) {
-  await sendTempNotice(channel, text, SUCCESS_TTL_MS);
+async function sendTempSuccess(channel: any, payload: any) {
+  await sendTempNotice(channel, payload, SUCCESS_TTL_MS);
 }
 
 export async function handleMusicPanelMessage(message: any, client: any) {
@@ -74,11 +75,7 @@ export async function handleMusicPanelMessage(message: any, client: any) {
       const channelName = message.member?.voice?.channel?.name ?? 'your channel';
 
       if (result.queued) {
-        const queuedText =
-          result.type === 'playlist'
-            ? `${icons.music} Added **${result.count}** track${result.count === 1 ? '' : 's'}${result.title ? ` from **${result.title}**` : ''} on ${label}.`
-            : `${icons.music} Added **${result.title ?? 'track'}** to the queue on ${label}.`;
-        await sendTempSuccess(message.channel, queuedText);
+        await sendTempSuccess(message.channel, buildQueuedPlayReply(result, { fleetLabel: true }));
       } else {
         await sendTempSuccess(
           message.channel,

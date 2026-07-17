@@ -1,12 +1,25 @@
 import { db } from '@/db';
 import { eq, and } from 'drizzle-orm';
-import { antinuke, antinukeProtections } from '@/db/schema';
+import { antinuke, antinukeProtections, extraOwners } from '@/db/schema';
 import { isWhitelistedForProtection } from '@/commands/security/antinuke/utils/antinukeLimit';
+import { ensureProtectionSync } from '@/commands/security/antinuke/services/antinukeService';
 
 export async function handleAntinuke(guild: any, user: any, key: string) {
   const config = await db.select().from(antinuke).where(eq(antinuke.guildId, guild.id)).limit(1);
 
   if (!config[0]?.enabled) return;
+
+  await ensureProtectionSync(guild.id);
+
+  if (user.id === guild.ownerId) return;
+
+  const trustedOwner = await db
+    .select()
+    .from(extraOwners)
+    .where(and(eq(extraOwners.guildId, guild.id), eq(extraOwners.userId, user.id)))
+    .limit(1);
+
+  if (trustedOwner.length > 0) return;
 
   const protection = await db
     .select()

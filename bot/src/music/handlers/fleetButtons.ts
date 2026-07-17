@@ -117,7 +117,7 @@ export async function handleFleetMusicButton(interaction: any) {
     if (action === 'features') return false;
 
     if (action === 'playlist') {
-      const deferred = await safeDeferReply(interaction, { ephemeral: true });
+      const deferred = await safeDeferReply(interaction, { flags: MessageFlags.Ephemeral });
       const resolved = await resolveFleetWorkerForInteraction(interaction);
       if (!resolved.ok) {
         if (deferred) {
@@ -167,7 +167,7 @@ export async function handleFleetMusicButton(interaction: any) {
 
       const deferred = isQueuePage
         ? await safeDeferUpdate(interaction)
-        : await safeDeferReply(interaction, { ephemeral: true });
+        : await safeDeferReply(interaction, { flags: MessageFlags.Ephemeral });
 
       const resolved = await resolveFleetWorkerForInteraction(interaction);
       if (!resolved.ok) {
@@ -274,7 +274,7 @@ export async function handleFleetMusicButton(interaction: any) {
   }
 
   if (action === 'playlist') {
-    const deferred = await safeDeferReply(interaction, { ephemeral: true });
+    const deferred = await safeDeferReply(interaction, { flags: MessageFlags.Ephemeral });
     const state = await getFleetState(interaction.guild.id);
     const slot = state.slots.find((s) => s.workerId === workerId);
     if (!slot?.trackTitle) {
@@ -315,7 +315,7 @@ export async function handleFleetMusicButton(interaction: any) {
 
     const deferred = isQueuePage
       ? await safeDeferUpdate(interaction)
-      : await safeDeferReply(interaction, { ephemeral: true });
+      : await safeDeferReply(interaction, { flags: MessageFlags.Ephemeral });
 
     const voiceCheck = await assertSameVoiceAsSlot(interaction, workerId);
     if (!voiceCheck.ok) {

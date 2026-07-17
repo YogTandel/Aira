@@ -329,7 +329,7 @@ export function buildPlatformCommand(config: PlatformConfig) {
           : interaction.options.getString(config.targetOption, true);
 
     if (sub === 'find') {
-      await interaction.deferReply({ ephemeral: true });
+      await interaction.deferReply({ flags: MessageFlags.Ephemeral });
       const results = await searchCreators(config.platform, rawTarget);
       if (!results.length) {
         return interaction.editReply(
@@ -492,7 +492,7 @@ export function buildPlatformCommand(config: PlatformConfig) {
         );
       }
 
-      await interaction.deferReply({ ephemeral: true });
+      await interaction.deferReply({ flags: MessageFlags.Ephemeral });
       try {
         const messageType = config.streamAlerts
           ? (interaction.options.getString('message_type') as 'online' | 'offline' | null)

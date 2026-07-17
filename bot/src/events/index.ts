@@ -12,11 +12,24 @@ import roleCreateHandler from '@/events/guild/roleCreate';
 import roleDeleteHandler from '@/events/guild/roleDelete';
 import roleUpdateHandler from '@/events/guild/roleUpdate';
 import roleMembersHandler from '@/events/guild/roleMembers';
-import emojiUpdateHandler from '@/events/guild/emojiUpdate';
 import guildUpdateHandler from '@/events/guild/guildUpdate';
 import channelDeleteHandler from '@/events/guild/channelDelete';
 import webhookUpdateHandler from '@/events/guild/webhookUpdate';
 import channelCreateHandler from '@/events/guild/channelCreate';
+import channelUpdateHandler from '@/events/guild/channelUpdate';
+import {
+  emojiCreateHandler,
+  emojiDeleteHandler,
+  emojiUpdateHandler,
+  stickerCreateHandler,
+  stickerDeleteHandler,
+  stickerUpdateHandler,
+} from '@/events/guild/emojiSticker';
+import {
+  automodRuleCreateHandler,
+  automodRuleDeleteHandler,
+  automodRuleUpdateHandler,
+} from '@/events/guild/automodRule';
 import automodActionHandler from '@/events/guild/automodAction';
 import messageDeleteHandler from '@/events/guild/messageDeleteHandler';
 import messageDeleteBulkHandler from '@/events/guild/messageDeleteBulkHandler';
@@ -26,6 +39,7 @@ export function registerEvents(client: any) {
   // CHANNEL
   client.on('channelDelete', channelDeleteHandler);
   client.on('channelCreate', channelCreateHandler);
+  client.on('channelUpdate', channelUpdateHandler);
 
   // ROLE
   client.on('roleCreate', roleCreateHandler);
@@ -47,7 +61,17 @@ export function registerEvents(client: any) {
   client.on('webhooksUpdate', webhookUpdateHandler);
 
   // EMOJI / STICKER
+  client.on('emojiCreate', emojiCreateHandler);
+  client.on('emojiDelete', emojiDeleteHandler);
   client.on('emojiUpdate', emojiUpdateHandler);
+  client.on('stickerCreate', stickerCreateHandler);
+  client.on('stickerDelete', stickerDeleteHandler);
+  client.on('stickerUpdate', stickerUpdateHandler);
+
+  // AUTO-MODERATION RULES
+  client.on('autoModerationRuleCreate', automodRuleCreateHandler);
+  client.on('autoModerationRuleUpdate', automodRuleUpdateHandler);
+  client.on('autoModerationRuleDelete', automodRuleDeleteHandler);
 
   // SERVER SETTINGS
   client.on('guildUpdate', guildUpdateHandler);

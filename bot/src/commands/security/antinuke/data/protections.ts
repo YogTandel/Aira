@@ -30,4 +30,11 @@ export const PROTECTIONS = [
   },
   { key: 'event', label: 'Event', limit: 0, punishment: 'Ban', description: 'Events' },
   { key: 'server', label: 'Server', limit: 0, punishment: 'Ban', description: 'Server settings' },
+  {
+    key: 'automod_rule',
+    label: 'AutoMod Rules',
+    limit: 0,
+    punishment: 'Ban',
+    description: 'Auto-mod rule changes',
+  },
 ];

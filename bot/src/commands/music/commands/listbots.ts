@@ -1,4 +1,4 @@
-import { EmbedBuilder } from 'discord.js';
+import { EmbedBuilder, MessageFlags } from 'discord.js';
 
 import { getFleetState } from '@/music/fleet/state';
 import { isFleetMode, isManagerBot } from '@/config/botRole';
@@ -80,7 +80,7 @@ export async function execute(interaction: any) {
   }
 
   const embed = await buildListbotsEmbed(interaction.guild);
-  await interaction.reply({ embeds: [embed], ephemeral: true });
+  await interaction.reply({ embeds: [embed], flags: MessageFlags.Ephemeral });
 }
 
 export async function executePrefix(message: any) {

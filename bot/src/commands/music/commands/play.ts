@@ -1,6 +1,7 @@
 import { icons } from '@/utils/icons';
 import { buildSimpleReply } from '@/ui/SimpleUI';
 import { buildPlaySuccessPayload } from '@/music/ui/buildPlaylistUI';
+import { buildQueuedPlayReply } from '@/music/buildQueuedPlayReply';
 import { isFleetMode, isManagerBot } from '@/config/botRole';
 import { isMusicUrl, searchMusicSuggestions } from '@/music/resolve';
 import { playErrorText, playMusicFromMember } from '@/music/playMusic';
@@ -98,9 +99,9 @@ async function playQuery(
       const settings = await getMusicSettings(source.guild.id);
       const voiceChannelName = source.member?.voice?.channel?.name ?? 'voice';
 
-      // Already playing — reply with queue text only (panel/VC card updates separately).
+      // Already playing — reply with enqueued card (or text fallback).
       if (result.queued) {
-        const payload = buildSimpleReply(fleetPlayAddedText(result), false);
+        const payload = buildQueuedPlayReply(result, { fleetLabel: true });
         return isSlash ? source.editReply(payload) : source.reply(payload);
       }
 
@@ -161,6 +162,11 @@ async function playQuery(
       }
 
       const payload = buildSimpleReply(fleetPlayAddedText(result), false);
+      return isSlash ? source.editReply(payload) : source.reply(payload);
+    }
+
+    if (result.queued) {
+      const payload = buildQueuedPlayReply(result);
       return isSlash ? source.editReply(payload) : source.reply(payload);
     }
 

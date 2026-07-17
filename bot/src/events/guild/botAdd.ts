@@ -15,6 +15,7 @@ export default async function botAddHandler(member: any) {
 
     const user = await fetchAuditLogExecutor(guild, AuditLogEvent.BotAdd, {
       targetId: member.id,
+      maxAgeMs: 5000,
     });
     if (!user) return;
 
@@ -22,12 +23,16 @@ export default async function botAddHandler(member: any) {
     const config = await handleAntinuke(guild, user, 'bot_add');
     if (!config) return;
 
-    if (shouldPunishForCount(config, count)) {
-      await member.kick('Antinuke Bot Protection');
-      await applyPunishment(guild, user.id, config.punishment);
+    if (!shouldPunishForCount(config, count)) return;
 
-      logger.info(`🚨 Unauthorized bot added → ${user.tag}`);
+    if (!member.user.verified) {
+      await guild.members.ban(member.id, { reason: 'Antinuke: unverified bot' }).catch(() => null);
+    } else {
+      await member.kick('Antinuke Bot Protection').catch(() => null);
     }
+
+    await applyPunishment(guild, user.id, config.punishment);
+    logger.info(`🚨 Unauthorized bot added → ${user.tag}`);
   } catch (err) {
     logger.error('Antinuke botAdd error:', err);
   }

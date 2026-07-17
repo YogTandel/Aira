@@ -49,6 +49,10 @@ async function publishResult(
     count?: number;
     resultType?: 'track' | 'playlist';
     queued?: boolean;
+    uri?: string;
+    artworkUrl?: string;
+    durationMs?: number;
+    queuePosition?: number;
     message?: string;
     data?: unknown;
   },
@@ -259,6 +263,10 @@ export async function handleFleetPlay(client: any, command: Extract<FleetCommand
       count: result.count,
       resultType: result.type,
       queued: result.queued,
+      uri: result.uri,
+      artworkUrl: result.artworkUrl,
+      durationMs: result.durationMs,
+      queuePosition: result.queuePosition,
     });
   } catch (err: any) {
     logger.error('[Fleet] play error:', err);

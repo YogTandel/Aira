@@ -69,6 +69,38 @@ export async function setAntinukeState(guildId: string, enabled: boolean) {
   }
 }
 
+const syncedProtectionGuilds = new Set<string>();
+
+/**
+ * Ensures new protection keys exist for guilds that enabled antinuke before updates.
+ */
+export async function syncMissingProtections(guildId: string) {
+  const existing = await db
+    .select()
+    .from(antinukeProtections)
+    .where(eq(antinukeProtections.guildId, guildId));
+
+  const existingKeys = new Set(existing.map((e) => e.key));
+
+  const toInsert = PROTECTIONS.filter((p) => !existingKeys.has(p.key)).map((p) => ({
+    guildId,
+    key: p.key,
+    enabled: true,
+    limit: p.limit,
+    punishment: p.punishment.toLowerCase() as 'ban',
+  }));
+
+  if (toInsert.length > 0) {
+    await db.insert(antinukeProtections).values(toInsert);
+  }
+}
+
+export async function ensureProtectionSync(guildId: string) {
+  if (syncedProtectionGuilds.has(guildId)) return;
+  await syncMissingProtections(guildId);
+  syncedProtectionGuilds.add(guildId);
+}
+
 /**
  * GET STATE
  */

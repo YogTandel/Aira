@@ -39,6 +39,10 @@ export type FleetPlayResult =
       type: 'track' | 'playlist';
       workerId: WorkerId;
       queued?: boolean;
+      uri?: string;
+      artworkUrl?: string;
+      durationMs?: number;
+      queuePosition?: number;
     }
   | {
       ok: false;

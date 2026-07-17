@@ -1,29 +1,23 @@
 import { AuditLogEvent } from 'discord.js';
 
 import { logger } from '@/utils/logger';
-import { trackAction } from '@/commands/security/antinuke/services/antinukeCache';
-import { applyPunishment } from '@/commands/security/antinuke/services/antinukePunish';
-import { handleAntinuke } from '@/commands/security/antinuke/services/antinukeExecutor';
-import { fetchAuditLogExecutor } from '@/commands/security/antinuke/utils/fetchAuditLogExecutor';
-import { shouldPunishForCount } from '@/commands/security/antinuke/utils/antinukeLimit';
+import { processAntinukeAudit } from '@/commands/security/antinuke/utils/processAntinukeAudit';
 
 export default async function channelCreateHandler(channel: any) {
   try {
     const guild = channel.guild;
+    if (!guild) return;
 
-    const user = await fetchAuditLogExecutor(guild, AuditLogEvent.ChannelCreate, {
+    await processAntinukeAudit({
+      guild,
+      protectionKey: 'channel',
+      auditType: AuditLogEvent.ChannelCreate,
       targetId: channel.id,
+      logLabel: 'Channel create abuse',
+      revert: async () => {
+        await channel.delete().catch(() => null);
+      },
     });
-    if (!user) return;
-
-    const count = await trackAction(guild.id, user.id, 'channel');
-    const config = await handleAntinuke(guild, user, 'channel');
-    if (!config) return;
-
-    if (shouldPunishForCount(config, count)) {
-      await applyPunishment(guild, user.id, config.punishment);
-      logger.info(`🚨 Channel create abuse → ${user.tag}`);
-    }
   } catch (err) {
     logger.error('Antinuke channelCreate error:', err);
   }

@@ -78,6 +78,10 @@ export async function fleetPlay(options: {
         title: result.title,
         workerId: result.workerId,
         queued: Boolean(result.queued),
+        uri: result.uri,
+        artworkUrl: result.artworkUrl,
+        durationMs: result.durationMs,
+        queuePosition: result.queuePosition,
       };
     }
 
@@ -87,6 +91,10 @@ export async function fleetPlay(options: {
       title: result.title ?? 'Unknown',
       workerId: result.workerId,
       queued: Boolean(result.queued),
+      uri: result.uri,
+      artworkUrl: result.artworkUrl,
+      durationMs: result.durationMs,
+      queuePosition: result.queuePosition,
     };
   } catch {
     return { ok: false, reason: 'timeout' };

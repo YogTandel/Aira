@@ -41,11 +41,18 @@ export async function safeDeferUpdate(interaction: any) {
   }
 }
 
-export async function safeDeferReply(interaction: any, options?: { ephemeral?: boolean }) {
+export async function safeDeferReply(
+  interaction: any,
+  options?: { flags?: number; ephemeral?: boolean },
+) {
   if (interaction.deferred || interaction.replied) return false;
   try {
+    const flags =
+      options?.flags ??
+      (options?.ephemeral ? MessageFlags.Ephemeral : undefined);
+
     await interaction.deferReply({
-      flags: options?.ephemeral ? MessageFlags.Ephemeral : undefined,
+      flags,
     });
     return true;
   } catch (err) {

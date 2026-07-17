@@ -46,6 +46,10 @@ export type FleetEvent =
       count?: number;
       resultType?: 'track' | 'playlist';
       queued?: boolean;
+      uri?: string;
+      artworkUrl?: string;
+      durationMs?: number;
+      queuePosition?: number;
       message?: string;
       data?: unknown;
     }

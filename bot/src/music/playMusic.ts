@@ -12,6 +12,8 @@ import {
   resolveMusicQuery,
 } from '@/music/resolve';
 import { setIdleVoiceStatus, setPlayingVoiceStatus } from '@/music/voiceChannelStatus';
+import { getDisplayLengthMs, getEnrichedTrackInfo } from '@/music/spotifyApi';
+import { safeDiscordMediaUrl } from '@/music/albumArt';
 import {
   assertPlayVoice,
   getOrCreateMusicPlayer,
@@ -38,6 +40,10 @@ export type PlayMusicResult =
       workerId?: WorkerId;
       /** True when a track was already playing/paused — only enqueue, don't show a new now-playing card. */
       queued?: boolean;
+      uri?: string;
+      artworkUrl?: string;
+      durationMs?: number;
+      queuePosition?: number;
     }
   | {
       ok: false;
@@ -61,6 +67,23 @@ function mapResolveReason(reason: string): PlayMusicResult {
   if (reason === 'spotify_api') return { ok: false, reason: 'spotify_api' };
   if (reason === 'error') return { ok: false, reason: 'error' };
   return { ok: false, reason: 'empty' };
+}
+
+function extractQueuedTrackMeta(player: any) {
+  const queue = player?.queue;
+  if (!queue?.length) return null;
+
+  const track = typeof queue.at === 'function' ? queue.at(-1) : queue[queue.length - 1];
+  if (!track) return null;
+
+  const info = getEnrichedTrackInfo(track);
+  return {
+    title: info.title ?? track.info?.title ?? 'Unknown',
+    uri: track.info?.uri ?? '',
+    artworkUrl: safeDiscordMediaUrl(info.thumbnail ?? track.info?.artworkUrl ?? track.info?.thumbnail),
+    durationMs: getDisplayLengthMs(track),
+    queuePosition: queue.length,
+  };
 }
 
 export async function playMusicFromQuery(options: {
@@ -155,20 +178,25 @@ export async function playMusicFromQuery(options: {
   }
 
   if (totalAdded > 1) {
+    const queuedMeta = isAlreadyPlaying ? extractQueuedTrackMeta(activePlayer) : null;
     return {
       ok: true,
       type: 'playlist',
       count: totalAdded,
       title: multiUrls.length > 1 ? 'your links' : firstTrackTitle,
       queued: isAlreadyPlaying,
+      ...(queuedMeta ?? {}),
     };
   }
+
+  const queuedMeta = isAlreadyPlaying ? extractQueuedTrackMeta(activePlayer) : null;
 
   return {
     ok: true,
     type: 'track',
-    title: firstTrackTitle || 'Unknown',
+    title: firstTrackTitle || queuedMeta?.title || 'Unknown',
     queued: isAlreadyPlaying,
+    ...(queuedMeta ?? {}),
   };
 }
 
@@ -227,6 +255,10 @@ export async function playMusicFromMember(
       count: result.count,
       workerId: result.workerId,
       queued: result.queued,
+      uri: result.uri,
+      artworkUrl: result.artworkUrl,
+      durationMs: result.durationMs,
+      queuePosition: result.queuePosition,
     };
   }
 
