@@ -1,6 +1,14 @@
-import { buildNowPlayingControlsOnly, buildNowPlayingEditPayload } from '@/commands/music/ui/buildNowPlayingUI';
+import { AttachmentBuilder } from 'discord.js';
+
+import { buildNowPlayingControlsOnly, buildNowPlayingEditPayload, buildNowPlayingPayload } from '@/commands/music/ui/buildNowPlayingUI';
 import { deployMasterPanel } from '@/music/fleet/masterPanel';
-import { hasMusicPanel, getMusicSettings, setMusicPanel, isFleetMusicPanel } from '@/music/db/musicDb';
+import {
+  hasMusicPanel,
+  getMusicSettings,
+  setMusicPanel,
+  isFleetMusicPanel,
+  invalidateMusicSettingsCache,
+} from '@/music/db/musicDb';
 import { renderMusicCard } from '@/music/musicardRender';
 import { getPlayerControlState } from '@/music/playerControls';
 import { buildIdleMusicControlRows } from '@/music/ui/buildMusicControls';
@@ -13,8 +21,13 @@ import {
 } from '@/music/nowPlayingCard';
 import { getPlayer } from '@/music/utils';
 import { getBotAvatar, getBotProfile } from '@/utils/getBotProfile';
+import { logger } from '@/utils/logger';
 
 export const MUSIC_PANEL_CHANNEL_NAME = 'aira-music';
+
+function musicardAttachment(musicard: Buffer) {
+  return new AttachmentBuilder(musicard, { name: 'nowplaying.png' });
+}
 
 export async function renderFleetIdlePanelCard(client: any, guildId: string) {
   const { theme, mode } = await getMusicSettings(guildId);
@@ -60,14 +73,15 @@ export async function renderIdlePanelCard(client: any, guildId: string) {
 
 export function buildIdlePanelPayload(musicard: Buffer) {
   return {
-    files: [{ attachment: musicard, name: 'nowplaying.png' }],
+    files: [musicardAttachment(musicard)],
     components: buildIdleMusicControlRows(),
   };
 }
 
 export function buildIdlePanelEditPayload(musicard: Buffer) {
   return {
-    files: [{ attachment: musicard, name: 'nowplaying.png' }],
+    files: [musicardAttachment(musicard)],
+    attachments: [],
     components: buildIdleMusicControlRows(),
   };
 }
@@ -93,13 +107,27 @@ export async function syncPanelIdle(client: any, guildId: string) {
   if (!message) return false;
 
   const musicard = await renderIdlePanelCard(client, guildId);
-  await message.edit(buildIdlePanelEditPayload(musicard));
-  cacheMusicard(message.id, musicard);
-  return true;
+  try {
+    await message.edit(buildIdlePanelEditPayload(musicard));
+    cacheMusicard(message.id, musicard);
+    return true;
+  } catch (err) {
+    logger.warn(`[Music] idle panel edit failed for ${guildId}, resending:`, err);
+    const channel = message.channel;
+    await message.delete().catch(() => null);
+    const sent = await channel.send(buildIdlePanelPayload(musicard));
+    cacheMusicard(sent.id, musicard);
+    await setMusicPanel(guildId, channel.id, sent.id, 'standard');
+    return true;
+  }
 }
 
-/** Update the guild panel to match current playback (does not change player.message). */
+/**
+ * Replace the standard setup card with the now-playing musicard.
+ * Falls back to delete+resend when Discord edit keeps stale idle art.
+ */
 export async function syncPanelPlaying(player: any, client: any, track?: any) {
+  await invalidateMusicSettingsCache(player.guildId);
   const settings = await getMusicSettings(player.guildId);
   if (!hasMusicPanel(settings)) return false;
 
@@ -108,17 +136,72 @@ export async function syncPanelPlaying(player: any, client: any, track?: any) {
     return renderUnifiedFleetPanel(client, player.guildId);
   }
 
-  const message = await fetchPanelMessage(client, player.guildId);
-  if (!message) return false;
+  const activeTrack = track ?? player.current;
+  if (!activeTrack) return false;
 
-  if (track || player.current) {
-    const musicard = await renderNowPlayingCard(player, track ?? player.current);
-    await message.edit(buildNowPlayingEditPayload(musicard, player));
-    cacheMusicard(message.id, musicard);
-    return true;
+  let message = await fetchPanelMessage(client, player.guildId);
+  const musicard = await renderNowPlayingCard(player, activeTrack);
+  const editPayload = {
+    ...buildNowPlayingEditPayload(musicard, player),
+    files: [musicardAttachment(musicard)],
+  };
+  const sendPayload = {
+    ...buildNowPlayingPayload(musicard, player),
+    files: [musicardAttachment(musicard)],
+  };
+
+  if (message) {
+    try {
+      await message.edit(editPayload);
+      cacheMusicard(message.id, musicard);
+      player.message = message;
+      player._standardPanelTrackKey =
+        activeTrack?.info?.identifier ?? activeTrack?.info?.uri ?? activeTrack?.info?.title;
+      logger.info(`[Music] standard panel → playing (${player.guildId})`);
+      return true;
+    } catch (err) {
+      logger.warn(`[Music] panel edit failed for ${player.guildId}, resending card:`, err);
+      const channel = message.channel;
+      await message.delete().catch(() => null);
+      message = null;
+
+      const sent = await channel.send(sendPayload);
+      cacheMusicard(sent.id, musicard);
+      await setMusicPanel(player.guildId, channel.id, sent.id, 'standard');
+      player.message = sent;
+      player._standardPanelTrackKey =
+        activeTrack?.info?.identifier ?? activeTrack?.info?.uri ?? activeTrack?.info?.title;
+      logger.info(`[Music] standard panel resent → playing (${player.guildId})`);
+      return true;
+    }
   }
 
-  return syncNowPlayingMessage(message, player, { rerender: true });
+  if (!settings.panelChannelId) return false;
+  const channel = await client.channels.fetch(settings.panelChannelId).catch(() => null);
+  if (!channel?.isTextBased?.()) return false;
+
+  const sent = await channel.send(sendPayload);
+  cacheMusicard(sent.id, musicard);
+  await setMusicPanel(player.guildId, channel.id, sent.id, 'standard');
+  player.message = sent;
+  player._standardPanelTrackKey =
+    activeTrack?.info?.identifier ?? activeTrack?.info?.uri ?? activeTrack?.info?.title;
+  logger.info(`[Music] standard panel created → playing (${player.guildId})`);
+  return true;
+}
+
+/** If audio is playing but the setup card is still idle, force a refresh (playerUpdate safety net). */
+export async function ensureStandardPanelPlaying(client: any, player: any) {
+  if (!player?.current || (!player.playing && !player.paused)) return false;
+
+  const settings = await getMusicSettings(player.guildId);
+  if (!hasMusicPanel(settings) || isFleetMusicPanel(settings)) return false;
+
+  const trackKey =
+    player.current?.info?.identifier ?? player.current?.info?.uri ?? player.current?.info?.title;
+  if (player._standardPanelTrackKey === trackKey) return true;
+
+  return syncPanelPlaying(player, client, player.current);
 }
 
 /**
@@ -146,13 +229,11 @@ export async function syncStandardPanelFromSlot(
 
   const isIdle = slot.status === 'idle' || !slot.trackTitle;
   if (isIdle) {
-    // Never gray the panel while Main Aira is still playing locally.
     const localPlayer = getPlayer(client, guildId);
     if (localPlayer?.current || localPlayer?.playing || localPlayer?.paused) {
       return syncPanelPlaying(localPlayer, client, localPlayer.current);
     }
 
-    // Another worker may still be playing — don't wipe the whole panel.
     const { getFleetState } = await import('@/music/fleet/state');
     const state = await getFleetState(guildId);
     const otherActive = state.slots.find(
@@ -195,12 +276,11 @@ export async function syncStandardPanelFromSlot(
     mode,
   );
 
-  // Route controls to the worker that owns playback (`music:1:pause`, etc.).
   const workerId = slot.workerId && ['0', '1', '2', '3'].includes(slot.workerId) ? slot.workerId : '0';
   const idPrefix = `music:${workerId}`;
 
-  await message.edit(
-    buildNowPlayingEditPayload(
+  await message.edit({
+    ...buildNowPlayingEditPayload(
       musicard,
       slot.paused,
       {
@@ -215,7 +295,8 @@ export async function syncStandardPanelFromSlot(
       },
       idPrefix,
     ),
-  );
+    files: [musicardAttachment(musicard)],
+  });
   cacheMusicard(message.id, musicard);
   return true;
 }
@@ -232,7 +313,10 @@ export async function mirrorPlayingViews(client: any, player: any, sourceMessage
     getCachedMusicard(sourceMessage.id) ?? resolveMusicardBuffer(player, sourceMessage);
   const state = getPlayerControlState(player);
   const editPayload = musicard
-    ? buildNowPlayingEditPayload(musicard, player, { kind: 'active', state })
+    ? {
+        ...buildNowPlayingEditPayload(musicard, player, { kind: 'active', state }),
+        files: [musicardAttachment(musicard)],
+      }
     : buildNowPlayingControlsOnly({ kind: 'active', state }, player);
 
   const target =

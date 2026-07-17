@@ -304,6 +304,8 @@ export async function playMusicFromMember(
       query,
       requesterId: member.user?.id ?? member.id,
       guild: member.guild,
+      client,
+      workerId: voice.workerId,
     });
 
     if (!result.ok) return result;

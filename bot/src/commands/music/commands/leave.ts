@@ -3,6 +3,7 @@ import { buildSimpleReply } from '@/ui/SimpleUI';
 import { stopPlaybackClearQueue } from '@/music/voiceMonitor';
 import { isStay247Enabled } from '@/music/db/musicDb';
 import { tryFleetMusicAction } from '@/music/fleet/commandBridge';
+import { setIdleVoiceStatus } from '@/music/voiceChannelStatus';
 import {
   assertPlayer,
   assertSameVoice,
@@ -36,6 +37,7 @@ export async function run(source: any) {
   if (stay247) {
     await stopPlaybackClearQueue(client, player, true);
   } else {
+    await setIdleVoiceStatus(client, player).catch(() => null);
     player.destroy();
   }
 

@@ -19,7 +19,7 @@ import {
 import { syncPanelIdle } from '@/music/panel';
 import { isWorkerBot } from '@/config/botRole';
 import { syncFleetPlayerState } from '@/music/fleet/workerControl';
-import { setIdleVoiceStatus } from '@/music/voiceChannelStatus';
+import { clearVoiceChannelStatus, setIdleVoiceStatus } from '@/music/voiceChannelStatus';
 import { getPlayer } from '@/music/utils';
 import { logger } from '@/utils/logger';
 
@@ -212,7 +212,7 @@ export function registerMusicVoiceMonitor(client: any) {
       if (!player) return;
 
       const botId = client.user?.id;
-      // Bot kicked / left VC entirely
+      // Bot kicked / left VC entirely — clear song title (needs Manage Channels once disconnected).
       if (
         botId &&
         oldState?.id === botId &&
@@ -221,6 +221,8 @@ export function registerMusicVoiceMonitor(client: any) {
       ) {
         clearEmptyVcTimeout(guildId);
         clearPausedForEmptyVc(guildId);
+        const channelId = oldState.channelId ?? player._lastVoiceChannelId;
+        await clearVoiceChannelStatus(client, channelId).catch(() => null);
         try {
           if (getPlayer(client, guildId)) player.destroy();
         } catch {

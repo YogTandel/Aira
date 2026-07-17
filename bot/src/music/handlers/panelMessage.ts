@@ -90,17 +90,21 @@ export async function handleMusicPanelMessage(message: any, client: any) {
         );
       }
     } else if (hasMusicPanel(settings)) {
-      // Standard setup always plays on Main Aira — refresh now-playing card (not gray idle).
-      const refreshStandardPanel = () => {
+      // Standard setup — wait briefly for trackStart, then force the now-playing card.
+      const refreshStandardPanel = async () => {
         const player = getPlayer(client, message.guild.id);
         if (!player?.current) return false;
-        void syncPanelPlaying(player, client, player.current).catch(() => null);
-        return true;
+        return Boolean(await syncPanelPlaying(player, client, player.current).catch(() => false));
       };
 
-      if (!refreshStandardPanel()) {
-        setTimeout(() => refreshStandardPanel(), 400);
-        setTimeout(() => refreshStandardPanel(), 1_200);
+      let synced = await refreshStandardPanel();
+      for (const waitMs of [300, 800, 1_500, 3_000]) {
+        if (synced) break;
+        await new Promise((r) => setTimeout(r, waitMs));
+        synced = await refreshStandardPanel();
+      }
+      if (!synced) {
+        logger.warn(`[Music] panel card still idle after play in ${message.guild.id}`);
       }
     }
 

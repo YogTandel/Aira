@@ -1,5 +1,6 @@
 import { preparePlayerForPlay } from '@/music/playerControls';
 import { getOrCreateMusicPlayer, getPlayer } from '@/music/utils';
+import { setIdleVoiceStatus } from '@/music/voiceChannelStatus';
 import { logger } from '@/utils/logger';
 
 export function isPlayerConnected(player: any) {
@@ -19,11 +20,12 @@ export async function waitForPlayerConnection(player: any, timeoutMs = 4000) {
   return false;
 }
 
-export function destroyGuildPlayer(client: any, guildId: string) {
+export async function destroyGuildPlayer(client: any, guildId: string) {
   const player = getPlayer(client, guildId);
   if (!player) return;
 
   try {
+    await setIdleVoiceStatus(client, player).catch(() => null);
     player.destroy();
   } catch {
     // ignore teardown errors
@@ -62,7 +64,7 @@ export async function startPlayerPlayback(
       logger.warn(`[Music] play() before voice ready (attempt ${attempt + 1}): ${message}`);
 
       if (attempt === 0) {
-        destroyGuildPlayer(client, guildId);
+        await destroyGuildPlayer(client, guildId);
         active = getOrCreateMusicPlayer(client, guildId, voiceChannelId, textChannelId);
         if (!active) break;
         await waitForPlayerConnection(active, 2500);
@@ -70,6 +72,6 @@ export async function startPlayerPlayback(
     }
   }
 
-  destroyGuildPlayer(client, guildId);
+  await destroyGuildPlayer(client, guildId);
   return { ok: false as const };
 }

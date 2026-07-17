@@ -35,13 +35,13 @@ export async function waitForMusicBoot(client: any, timeoutMs = 90_000) {
   return isMusicSystemReady(client);
 }
 
-export function destroyAllMusicPlayers(client: any) {
+export async function destroyAllMusicPlayers(client: any) {
   const riffy = client.riffy;
   if (!riffy?.players?.size) return 0;
 
   let count = 0;
   for (const [guildId] of riffy.players) {
-    destroyGuildPlayer(client, guildId);
+    await destroyGuildPlayer(client, guildId);
     count++;
   }
 
@@ -92,7 +92,7 @@ async function resetAllMusicPanels(client: Client<true>) {
 export async function recoverMusicAfterBoot(client: Client<true>) {
   musicBootComplete = false;
 
-  const destroyed = destroyAllMusicPlayers(client);
+  const destroyed = await destroyAllMusicPlayers(client);
   const disconnected = await disconnectBotFromAllVoiceChannels(client);
 
   if (destroyed || disconnected) {
@@ -125,7 +125,7 @@ export function ensureMusicRecovery(client: Client<true>) {
 }
 
 export async function shutdownAllMusicSessions(client: any) {
-  destroyAllMusicPlayers(client);
+  await destroyAllMusicPlayers(client);
 
   if (client.isReady?.()) {
     await disconnectBotFromAllVoiceChannels(client as Client<true>).catch(() => undefined);

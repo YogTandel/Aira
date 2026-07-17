@@ -90,7 +90,7 @@ export async function tryFleetPlayVoice(member: any, guild: any) {
   }
 
   const { assignWorker } = await import('@/music/fleet/assign');
-  const assigned = await assignWorker(guild.id, channel.id, guild);
+  const assigned = await assignWorker(guild.id, channel.id, guild, guild?.client ?? member?.client);
   if (!assigned.ok) {
     return {
       ok: false as const,

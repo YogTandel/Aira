@@ -172,6 +172,7 @@ export async function syncFleetPlayReplyCard(
       await ref.message.edit({
         content: null,
         files: payload.files,
+        attachments: [],
         components: payload.components,
       });
       if (payload.files?.[0]?.attachment) {

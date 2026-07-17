@@ -18,7 +18,7 @@ import {
   startNowPlayingUpdater,
   stopNowPlayingUpdater,
 } from '@/music/nowPlayingCard';
-import { syncPanelIdle, syncPanelPlaying, fetchPanelMessage } from '@/music/panel';
+import { syncPanelIdle, syncPanelPlaying, fetchPanelMessage, ensureStandardPanelPlaying } from '@/music/panel';
 import { enrichTrackFromSpotify, getEnrichedTrackInfo } from '@/music/spotifyApi';
 import { isWorkerBot, getWorkerId, isManagerBot, isFleetMode } from '@/config/botRole';
 import { syncFleetPlayerState } from '@/music/fleet/workerControl';
@@ -41,6 +41,7 @@ import { publishFleetEvent } from '@/music/fleet/publish';
 import { prefetchLyricsForSlot } from '@/music/lyrics/fetchLyricsForTrack';
 import { refreshLiveLyricsForGuild } from '@/music/lyrics/liveLyrics';
 import {
+  clearVoiceChannelStatus,
   setIdleVoiceStatus,
   setPlayingVoiceStatus,
 } from '@/music/voiceChannelStatus';
@@ -68,6 +69,7 @@ async function destroyIfStillIdle(client: any, guildId: string) {
   if ((current.queue?.length ?? 0) > 0) return;
 
   try {
+    await setIdleVoiceStatus(client, current).catch(() => null);
     current.destroy();
   } catch {
     // ignore
@@ -96,6 +98,9 @@ export function registerMusicEvents(client: any) {
       return;
     }
 
+    // Safety net: if trackStart missed the setup card, flip it on the next Lavalink tick.
+    void ensureStandardPanelPlaying(client, player).catch(() => null);
+
     if (isManagerBot() && isFleetMode()) {
       void syncFleetPlayingUi(client, player.guildId, { player }).catch(() => null);
       void syncFleetPlayReplyCard(client, player.guildId, '0', { player }).catch(() => null);
@@ -107,6 +112,7 @@ export function registerMusicEvents(client: any) {
       stopNowPlayingUpdater(player);
       player.queueEndedByUser = undefined;
       player._fleetIdlePanelSynced = false;
+      player._standardPanelTrackKey = undefined;
       markFleetVcCardActive(player);
       markFleetPlayReplyActive(player.guildId, '0');
       clearPlayerLeaveTimeouts(player);
@@ -251,22 +257,41 @@ export function registerMusicEvents(client: any) {
   });
 
   riffy.on('queueEnd', async (player: any) => {
+    // Capture before any destroy — Discord keeps the old title until we PUT null,
+    // and clearing after leave needs Manage Channels.
+    const voiceChannelId = player?.voiceChannel ?? player?._lastVoiceChannelId ?? null;
+    if (voiceChannelId) player._lastVoiceChannelId = voiceChannelId;
+
+    let skipVcClear = false;
+
+    const clearVcStatus = async () => {
+      await setIdleVoiceStatus(client, player).catch(() => null);
+      if (voiceChannelId) {
+        await clearVoiceChannelStatus(client, voiceChannelId).catch(() => null);
+      }
+    };
+
     try {
       stopNowPlayingUpdater(player);
       stopFleetStateUpdater(player);
+      player._standardPanelTrackKey = undefined;
 
       const endedByStop = player.queueEndedByUser === 'stop';
       const stay247 = await isStay247Enabled(player.guildId);
 
-      // Leave voice immediately on Stop — don't wait on Discord card/panel edits.
+      // Leave voice immediately on Stop — clear VC status first so the title doesn't stick.
       if (endedByStop && !stay247 && getPlayer(client, player.guildId)) {
         clearQueueEndLeaveTimeout(player.guildId);
-        void setIdleVoiceStatus(client, player).catch(() => null);
+        await clearVcStatus();
+        skipVcClear = true;
         player.destroy();
       }
 
       if (isWorkerBot()) {
-        if (await tryAutoplay(client, player)) return;
+        if (await tryAutoplay(client, player)) {
+          skipVcClear = true;
+          return;
+        }
 
         markFleetVcCardFinalized(player);
         const workerId = getWorkerId();
@@ -281,11 +306,8 @@ export function registerMusicEvents(client: any) {
             slot: idleSlot,
           });
         }
-        if (!endedByStop) {
-          await setIdleVoiceStatus(client, player);
-          if (!stay247 && getPlayer(client, player.guildId)) {
-            scheduleQueueEndLeave(player.guildId, () => destroyIfStillIdle(client, player.guildId));
-          }
+        if (!endedByStop && !stay247 && getPlayer(client, player.guildId)) {
+          scheduleQueueEndLeave(player.guildId, () => destroyIfStillIdle(client, player.guildId));
         }
         return;
       }
@@ -324,13 +346,13 @@ export function registerMusicEvents(client: any) {
           }).catch(() => null);
         }
 
-        if (await tryAutoplay(client, player)) return;
+        if (await tryAutoplay(client, player)) {
+          skipVcClear = true;
+          return;
+        }
 
-        if (!endedByStop) {
-          await setIdleVoiceStatus(client, player);
-          if (!stay247 && getPlayer(client, player.guildId)) {
-            scheduleQueueEndLeave(player.guildId, () => destroyIfStillIdle(client, player.guildId));
-          }
+        if (!endedByStop && !stay247 && getPlayer(client, player.guildId)) {
+          scheduleQueueEndLeave(player.guildId, () => destroyIfStillIdle(client, player.guildId));
         }
 
         if (channel?.isTextBased?.() && !stay247 && !endedByStop) {
@@ -341,16 +363,24 @@ export function registerMusicEvents(client: any) {
         return;
       }
 
-      if (await tryAutoplay(client, player)) return;
+      if (await tryAutoplay(client, player)) {
+        skipVcClear = true;
+        return;
+      }
 
-      if (!endedByStop) {
-        await setIdleVoiceStatus(client, player);
-        if (!stay247 && getPlayer(client, player.guildId)) {
-          scheduleQueueEndLeave(player.guildId, () => destroyIfStillIdle(client, player.guildId));
-        }
+      if (!endedByStop && !stay247 && getPlayer(client, player.guildId)) {
+        scheduleQueueEndLeave(player.guildId, () => destroyIfStillIdle(client, player.guildId));
       }
     } catch (err) {
       logger.error('[Music] queueEnd error:', err);
+    } finally {
+      // Always clear the song title unless autoplay started the next track (or we already cleared).
+      if (!skipVcClear) {
+        const stillPlaying = Boolean(player?.current && (player.playing || player.paused));
+        if (!stillPlaying) {
+          await clearVcStatus();
+        }
+      }
     }
   });
 

@@ -39,6 +39,8 @@ export function buildFleetPanelPayload(options: {
     content: null,
     embeds,
     files: toAttachments(cards),
+    // Replace prior card images on edit (omit = Discord keeps old attachments).
+    attachments: [],
     components: buildPanelComponents({ controllable, controlState }),
     allowedMentions: { parse: [] as const },
   };

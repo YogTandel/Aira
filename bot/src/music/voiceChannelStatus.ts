@@ -1,7 +1,8 @@
 import { logger } from '@/utils/logger';
 import { getEnrichedTrackInfo } from '@/music/spotifyApi';
 
-export const IDLE_VOICE_STATUS = 'Use /play to play music';
+/** Cleared VC topic — Discord keeps the last status until we PUT null. */
+export const IDLE_VOICE_STATUS = null as string | null;
 
 export function formatVoiceStatus(title: string, artist?: string) {
   const base = artist?.trim() ? `${title} — ${artist}` : title;
@@ -27,12 +28,23 @@ export async function setVoiceChannelStatus(
 }
 
 export async function setPlayingVoiceStatus(client: any, player: any, track: any) {
+  const channelId = player?.voiceChannel ?? player?._lastVoiceChannelId;
+  if (channelId) player._lastVoiceChannelId = channelId;
+
   const info = getEnrichedTrackInfo(track);
   const title = info?.title ?? track?.info?.title ?? 'Unknown Track';
   const artist = info?.author ?? track?.info?.author;
-  await setVoiceChannelStatus(client, player?.voiceChannel, formatVoiceStatus(title, artist));
+  await setVoiceChannelStatus(client, channelId, formatVoiceStatus(title, artist));
 }
 
+/** Clear the song title from the voice channel (must run before player.destroy / leave). */
 export async function setIdleVoiceStatus(client: any, player: any) {
-  await setVoiceChannelStatus(client, player?.voiceChannel, IDLE_VOICE_STATUS);
+  const channelId = player?.voiceChannel ?? player?._lastVoiceChannelId;
+  if (channelId) player._lastVoiceChannelId = channelId;
+  await setVoiceChannelStatus(client, channelId, null);
+}
+
+/** Clear status by channel id when the player is already gone. */
+export async function clearVoiceChannelStatus(client: any, channelId: string | null | undefined) {
+  await setVoiceChannelStatus(client, channelId, null);
 }

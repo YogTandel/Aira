@@ -5,8 +5,9 @@ import {
   tryClaimWorker,
 } from '@/music/fleet/state';
 import type { FleetPlayResult, WorkerId } from '@/music/fleet/types';
-import { getGuildPresentPlayers } from '@/music/fleet/guildWorkers';
+import { getGuildPresentPlayers, playerBotId } from '@/music/fleet/guildWorkers';
 import { getPlayer } from '@/music/utils';
+import { buildIdleFleetSlot } from '@/music/fleet/workerState';
 
 export type AssignResult =
   | { ok: true; workerId: WorkerId; alreadyAssigned: boolean }
@@ -23,32 +24,37 @@ function isAssignableFleetSlot(slot: {
   voiceChannelId: string | null;
 }) {
   if (slot.status === 'idle') return true;
+  // Connecting/stale with no track and no VC — treat as free.
   return !slot.trackTitle && !slot.voiceChannelId;
 }
 
-/** Prefer workers (1+) over manager (0) so one server doesn't monopolize Main Aira. */
+function isLocalMainBusy(client: any, guildId: string) {
+  if (!client || !isManagerBot()) return false;
+  const player = getPlayer(client, guildId);
+  return Boolean(player?.current && (player.playing || player.paused));
+}
+
+/** Prefer Main Aira (0) first, then Player 1 → 2 → 3 when Main is busy. */
 function sortCandidates<T extends { workerId: WorkerId }>(slots: T[]) {
-  return [...slots].sort((a, b) => {
-    if (a.workerId === '0' && b.workerId !== '0') return 1;
-    if (b.workerId === '0' && a.workerId !== '0') return -1;
-    return Number(a.workerId) - Number(b.workerId);
-  });
+  return [...slots].sort((a, b) => Number(a.workerId) - Number(b.workerId));
 }
 
 export async function assignWorker(
   guildId: string,
   voiceChannelId: string,
   guild?: any,
+  client?: any,
 ): Promise<AssignResult> {
   const state = await getFleetState(guildId);
   const presentWorkers = await resolvePresentWorkers(guildId, guild);
   const present = new Set(presentWorkers);
 
+  // Stick to the player already in this voice channel (don't hop mid-session).
   const existing = state.slots.find(
     (s) =>
       present.has(s.workerId) &&
       s.voiceChannelId === voiceChannelId &&
-      s.status !== 'idle',
+      (s.status === 'playing' || s.status === 'paused' || Boolean(s.trackTitle)),
   );
   if (existing) {
     const claimed = await tryClaimWorker(existing.workerId, guildId, voiceChannelId);
@@ -57,10 +63,28 @@ export async function assignWorker(
     }
   }
 
+  // Ensure every present bot has a slot entry (Main can be missing from Redis after idle).
+  const slotsById = new Map(state.slots.map((s) => [s.workerId, s]));
+  for (const workerId of presentWorkers) {
+    if (!slotsById.has(workerId)) {
+      slotsById.set(workerId, buildIdleFleetSlot(workerId, playerBotId(workerId)));
+    }
+  }
+
+  const mainBusyLocally = isLocalMainBusy(client ?? guild?.client, guildId);
+
   const candidates = sortCandidates(
-    state.slots.filter(
-      (s) => isAssignableFleetSlot(s) && s.botUserId && present.has(s.workerId),
-    ),
+    [...slotsById.values()].filter((s) => {
+      if (!present.has(s.workerId) || !s.botUserId) return false;
+
+      // Main: trust live player over stale Redis "playing" leftovers.
+      if (s.workerId === '0') {
+        if (mainBusyLocally) return false;
+        return true;
+      }
+
+      return isAssignableFleetSlot(s);
+    }),
   );
 
   for (const slot of candidates) {

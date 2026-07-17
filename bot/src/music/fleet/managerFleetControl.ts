@@ -61,6 +61,7 @@ export function startWorkerFleetStateUpdater(player: any, client: any) {
     }
 
     if (!active && (player.queue?.length ?? 0) === 0) {
+      void setIdleVoiceStatus(client, player).catch(() => null);
       void import('@/music/fleet/workerControl').then(({ syncFleetPlayerState }) =>
         syncFleetPlayerState(client, player.guildId).catch(() => null),
       );
@@ -88,8 +89,9 @@ export function startManagerFleetStateUpdater(player: any, client: any) {
       void setPlayingVoiceStatus(client, player, player.current);
     }
 
-    // Song finished but queueEnd missed / race — force idle panel instead of stale art.
+    // Song finished but queueEnd missed / race — force idle panel + clear VC title.
     if (!active && (player.queue?.length ?? 0) === 0) {
+      void setIdleVoiceStatus(client, player).catch(() => null);
       void publishManagerFleetState(client, player.guildId);
       if (!player._fleetIdlePanelSynced) {
         player._fleetIdlePanelSynced = true;
@@ -265,7 +267,7 @@ export async function disconnectManagerFleetPlayer(client: any, guildId: string)
   const player = getPlayer(client, guildId);
   if (player) {
     await setIdleVoiceStatus(client, player);
-    destroyGuildPlayer(client, guildId);
+    await destroyGuildPlayer(client, guildId);
   }
 
   const stay247 = await isStay247Enabled(guildId);

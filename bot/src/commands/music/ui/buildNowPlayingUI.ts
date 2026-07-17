@@ -61,6 +61,11 @@ export function buildNowPlayingPayload(
   };
 }
 
+/**
+ * Edit payload that *replaces* the musicard image.
+ * Discord.js keeps existing attachments if `attachments` is omitted — that left the
+ * gray idle "Drop a song here" art stuck on the setup panel while a new file was added.
+ */
 export function buildNowPlayingEditPayload(
   musicard: Buffer,
   playerOrPaused: any | boolean = false,
@@ -83,6 +88,8 @@ export function buildNowPlayingEditPayload(
 
   return {
     files: [{ attachment: musicard, name: 'nowplaying.png' }],
+    // Drop previous attachments so the new nowplaying.png is what Discord shows.
+    attachments: [],
     components: rows,
   };
 }

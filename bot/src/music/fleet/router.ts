@@ -21,28 +21,40 @@ export async function fleetPlay(options: {
   query: string;
   requesterId: string;
   guild?: any;
+  client?: any;
+  /** When already chosen by tryFleetPlayVoice / assignWorker — skip a second claim. */
+  workerId?: WorkerId;
 }): Promise<FleetPlayResult> {
   if (!isFleetMode()) {
     return { ok: false, reason: 'no_workers' };
   }
 
-  const assigned = await assignWorker(options.guildId, options.voiceChannelId, options.guild);
-  if (!assigned.ok) {
-    return {
-      ok: false,
-      reason: assigned.reason === 'all_busy' ? 'all_busy' : 'no_workers',
-    };
+  let workerId = options.workerId;
+  if (!workerId) {
+    const assigned = await assignWorker(
+      options.guildId,
+      options.voiceChannelId,
+      options.guild,
+      options.client,
+    );
+    if (!assigned.ok) {
+      return {
+        ok: false,
+        reason: assigned.reason === 'all_busy' ? 'all_busy' : 'no_workers',
+      };
+    }
+    workerId = assigned.workerId;
   }
 
-  if (assigned.workerId === '0') {
-    await clearWorkerBusy('0', options.guildId);
+  // Main Aira must play locally on the manager — never via Redis PLAY.
+  if (workerId === '0') {
     return { ok: false, reason: 'error' };
   }
 
   const requestId = createRequestId();
 
   try {
-    await publishFleetCommand(assigned.workerId, {
+    await publishFleetCommand(workerId, {
       type: 'PLAY',
       guildId: options.guildId,
       voiceChannelId: options.voiceChannelId,
@@ -55,12 +67,12 @@ export async function fleetPlay(options: {
     const result = await waitForFleetResult(requestId, 25_000);
 
     if (result.type !== 'COMMAND_RESULT') {
-      await clearWorkerBusy(assigned.workerId, options.guildId);
+      await clearWorkerBusy(workerId, options.guildId);
       return { ok: false, reason: 'timeout' };
     }
 
     if (!result.ok) {
-      await clearWorkerBusy(assigned.workerId, options.guildId);
+      await clearWorkerBusy(workerId, options.guildId);
       const reason = (result.reason ?? result.error ?? 'error') as FleetPlayResult extends {
         ok: false;
       }
@@ -105,6 +117,7 @@ export async function fleetPlay(options: {
       queuePosition: result.queuePosition,
     };
   } catch {
+    await clearWorkerBusy(workerId, options.guildId);
     return { ok: false, reason: 'timeout' };
   }
 }
@@ -177,7 +190,7 @@ export async function assertFleetPlayVoice(member: any, guild: any) {
     return { ok: true as const, channel };
   }
 
-  const assigned = await assignWorker(guild.id, channel.id, guild);
+  const assigned = await assignWorker(guild.id, channel.id, guild, guild?.client);
   if (!assigned.ok) {
     return {
       ok: false as const,
