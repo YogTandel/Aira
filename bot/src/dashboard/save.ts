@@ -5,6 +5,7 @@ import { antinuke, guildPrefixes } from '@/db/schema';
 import { setAntinukeState } from '@/commands/security/antinuke/services/antinukeService';
 import { setLoggerSettings } from '@/logger/db/loggerDb';
 import type { LoggerChannelKey } from '@/logger/types';
+import { saveGreetingDashboardSettings, type GreetingDashboardSaveBody } from '@/greeting/dashboardSave';
 import { invalidateGuildPrefixCache } from '@/utils/getGuildPrefix';
 
 type SaveBody = {
@@ -18,6 +19,7 @@ type SaveBody = {
     categoryId?: string | null;
     channels?: Partial<Record<LoggerChannelKey, string | null>>;
   };
+  greeting?: GreetingDashboardSaveBody;
 };
 
 export async function saveGuildDashboardSettings(guildId: string, body: SaveBody) {
@@ -78,5 +80,9 @@ export async function saveGuildDashboardSettings(guildId: string, body: SaveBody
     if (Object.keys(updates).length) {
       await setLoggerSettings(guildId, updates as any);
     }
+  }
+
+  if (body.greeting) {
+    await saveGreetingDashboardSettings(guildId, body.greeting);
   }
 }

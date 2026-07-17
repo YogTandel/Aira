@@ -6,6 +6,7 @@ import { antinuke, guildPrefixes } from '@/db/schema';
 import { getAutomodLogChannel, getAutomodRules } from '@/commands/automod/db/automodDb';
 import { getLoggerSettings } from '@/logger/db/loggerDb';
 import { LOGGER_CHANNEL_META } from '@/logger/types';
+import { getGreetingSettings } from '@/greeting/db/greetingDb';
 import { env } from '@/config/env';
 import { getGuildPrefix } from '@/utils/getGuildPrefix';
 
@@ -47,6 +48,7 @@ export async function buildGuildDashboardPayload(client: Client, guildId: string
   const automodRules = await getAutomodRules(guildId);
   const automodLogChannel = await getAutomodLogChannel(guildId);
   const logger = await getLoggerSettings(guildId);
+  const greeting = await getGreetingSettings(guildId);
   const prefix = await getGuildPrefix(guildId);
 
   return {
@@ -75,6 +77,10 @@ export async function buildGuildDashboardPayload(client: Client, guildId: string
         channels: Object.fromEntries(
           LOGGER_CHANNEL_META.map((meta) => [meta.key, logger[meta.key]]),
         ),
+      },
+      greeting: {
+        welcome: greeting.welcome,
+        farewell: greeting.farewell,
       },
     },
     channels: mapDashboardChannels(guild),

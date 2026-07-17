@@ -1,5 +1,5 @@
 import { NavLink, Outlet } from 'react-router-dom';
-import { Hash, LayoutDashboard, Loader2, Settings2 } from 'lucide-react';
+import { Hash, HandHeart, LayoutDashboard, Loader2, Settings2 } from 'lucide-react';
 
 import { DashboardTopBar } from '@/components/dashboard/DashboardTopBar';
 import { GuildRail } from '@/components/dashboard/GuildRail';
@@ -9,6 +9,7 @@ import { cn } from '@/lib/utils';
 const NAV = [
   { to: '', label: 'Overview', end: true, icon: LayoutDashboard },
   { to: 'channels', label: 'Channels', end: false, icon: Hash },
+  { to: 'welcome', label: 'Welcome', end: false, icon: HandHeart },
   { to: 'settings', label: 'Settings', end: false, icon: Settings2 },
 ] as const;
 

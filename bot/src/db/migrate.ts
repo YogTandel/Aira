@@ -156,6 +156,32 @@ const TABLE_MIGRATIONS: string[] = [
     scope TEXT,
     updated_at TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP)
   )`,
+  `CREATE TABLE IF NOT EXISTS greeting_settings (
+    guild_id TEXT PRIMARY KEY NOT NULL,
+    welcome_enabled INTEGER NOT NULL DEFAULT 0,
+    welcome_channel_id TEXT,
+    welcome_type TEXT NOT NULL DEFAULT 'simple',
+    welcome_content TEXT,
+    welcome_auto_delete INTEGER NOT NULL DEFAULT 0,
+    welcome_title TEXT,
+    welcome_description TEXT,
+    welcome_color TEXT,
+    welcome_thumbnail TEXT,
+    welcome_image TEXT,
+    welcome_footer TEXT,
+    farewell_enabled INTEGER NOT NULL DEFAULT 0,
+    farewell_channel_id TEXT,
+    farewell_type TEXT NOT NULL DEFAULT 'simple',
+    farewell_content TEXT,
+    farewell_auto_delete INTEGER NOT NULL DEFAULT 0,
+    farewell_title TEXT,
+    farewell_description TEXT,
+    farewell_color TEXT,
+    farewell_thumbnail TEXT,
+    farewell_image TEXT,
+    farewell_footer TEXT,
+    updated_at TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP)
+  )`,
 ];
 
 const COLUMN_MIGRATIONS: ColumnMigration[] = [

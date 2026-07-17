@@ -40,6 +40,22 @@ export type LoggerChannelKey =
   | 'leaveChannelId'
   | 'serverChannelId';
 
+export type GreetingMessageType = 'simple' | 'container' | 'embed';
+
+export type GreetingMessageConfig = {
+  enabled: boolean;
+  channelId: string | null;
+  type: GreetingMessageType;
+  content: string | null;
+  autoDelete: number;
+  title: string | null;
+  description: string | null;
+  color: string | null;
+  thumbnail: string | null;
+  image: string | null;
+  footer: string | null;
+};
+
 export type GuildSettingsPayload = {
   guild: {
     id: string;
@@ -64,6 +80,10 @@ export type GuildSettingsPayload = {
       enabled: boolean;
       categoryId: string | null;
       channels: Partial<Record<LoggerChannelKey, string | null>>;
+    };
+    greeting: {
+      welcome: GreetingMessageConfig;
+      farewell: GreetingMessageConfig;
     };
   };
   channels: Array<{
@@ -91,6 +111,10 @@ export type GuildSettingsSaveBody = {
     enabled?: boolean;
     categoryId?: string | null;
     channels?: Partial<Record<LoggerChannelKey, string | null>>;
+  };
+  greeting?: {
+    welcome?: Partial<GreetingMessageConfig>;
+    farewell?: Partial<GreetingMessageConfig>;
   };
 };
 

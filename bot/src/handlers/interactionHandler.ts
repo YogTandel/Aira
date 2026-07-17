@@ -42,6 +42,11 @@ import {
 import { handleTicketModal } from '@/commands/ticket/handlers/modals';
 import { handleTicketControlButton } from '@/ticket/handlers/ticketControls';
 import {
+  handleGreetingButton,
+  handleGreetingChannelSelect,
+  handleGreetingModal,
+} from '@/greeting/handlers/interactions';
+import {
   handleLoggerButton,
   handleLoggerChannelSelect,
   handleLoggerStringSelect,
@@ -143,6 +148,8 @@ async function handleButtonInteraction(interaction: any) {
   if (await handleGameButton(interaction)) return true;
 
   if (await handleRoleplayButton(interaction)) return true;
+
+  if (await handleGreetingButton(interaction)) return true;
 
   // ── Help buttons ────────────────────────────────────────────────────────
   if (id === 'help_close') {
@@ -420,6 +427,8 @@ async function handleModalSubmit(interaction: any) {
 
   if (await handleGameModal(interaction)) return true;
 
+  if (await handleGreetingModal(interaction)) return true;
+
   if (!id.startsWith('antinuke_limit_modal_')) return false;
   if (!interaction.guild) return true;
 
@@ -589,6 +598,10 @@ export function createInteractionHandler(commands: any, client: Client) {
       }
 
       if (interaction.isChannelSelectMenu() && (await handleLoggerChannelSelect(interaction))) {
+        return;
+      }
+
+      if (interaction.isChannelSelectMenu() && (await handleGreetingChannelSelect(interaction))) {
         return;
       }
 

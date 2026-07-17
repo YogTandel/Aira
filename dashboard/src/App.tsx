@@ -14,6 +14,7 @@ import { DashboardHomePage } from '@/pages/dashboard/DashboardHomePage';
 import { GuildChannelsPage } from '@/pages/dashboard/GuildChannelsPage';
 import { GuildOverviewPage } from '@/pages/dashboard/GuildOverviewPage';
 import { GuildSettingsPage } from '@/pages/dashboard/GuildSettingsPage';
+import { GuildWelcomePage } from '@/pages/dashboard/GuildWelcomePage';
 
 function App() {
   return (
@@ -26,6 +27,7 @@ function App() {
             <Route index element={<DashboardHomePage />} />
             <Route path=':guildId' element={<GuildOverviewPage />} />
             <Route path=':guildId/channels' element={<GuildChannelsPage />} />
+            <Route path=':guildId/welcome' element={<GuildWelcomePage />} />
             <Route path=':guildId/settings' element={<GuildSettingsPage />} />
           </Route>
           <Route element={<SiteLayout />}>

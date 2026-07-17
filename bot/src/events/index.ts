@@ -34,6 +34,7 @@ import automodActionHandler from '@/events/guild/automodAction';
 import messageDeleteHandler from '@/events/guild/messageDeleteHandler';
 import messageDeleteBulkHandler from '@/events/guild/messageDeleteBulkHandler';
 import { registerLoggerEvents } from '@/logger/register';
+import { registerGreetingEvents } from '@/greeting/register';
 
 export function registerEvents(client: any) {
   // CHANNEL
@@ -104,6 +105,7 @@ export function registerEvents(client: any) {
   client.on('voiceStateUpdate', handleTempVoiceLifecycle);
 
   registerLoggerEvents(client);
+  registerGreetingEvents(client);
 
   logger.info('✅ Antinuke events registered');
 }

@@ -143,7 +143,7 @@ export function GuildOverviewPage() {
         <h2 className='text-base font-semibold'>Next steps</h2>
         <p className='mt-2 max-w-2xl text-sm text-muted-foreground'>
           {guild.botPresent
-            ? 'Browse Channels in the sidebar, or open Settings to configure prefix, logging, and antinuke.'
+            ? 'Browse Channels in the sidebar, configure Welcome messages, or open Settings for prefix, logging, and antinuke.'
             : 'Invite Aira to this server first. After that, channels and configuration unlock automatically.'}
         </p>
         {guild.botPresent && (
@@ -154,6 +154,9 @@ export function GuildOverviewPage() {
               render={<Link to={`/dashboard/${guild.id}/channels`} />}
             >
               Open channels
+            </Button>
+            <Button className='rounded-full' render={<Link to={`/dashboard/${guild.id}/welcome`} />}>
+              Welcome setup
             </Button>
             <Button className='rounded-full' render={<Link to={`/dashboard/${guild.id}/settings`} />}>
               Open settings

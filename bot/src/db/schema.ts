@@ -891,3 +891,32 @@ export const socialNotifySubscriptions = sqliteTable(
     guildIdx: index('social_notify_guild_idx').on(table.guildId),
   }),
 );
+
+export const greetingSettings = sqliteTable('greeting_settings', {
+  guildId: text('guild_id').primaryKey(),
+  welcomeEnabled: integer('welcome_enabled', { mode: 'boolean' }).default(false).notNull(),
+  welcomeChannelId: text('welcome_channel_id'),
+  welcomeType: text('welcome_type').default('simple').notNull(),
+  welcomeContent: text('welcome_content'),
+  welcomeAutoDelete: integer('welcome_auto_delete').default(0).notNull(),
+  welcomeTitle: text('welcome_title'),
+  welcomeDescription: text('welcome_description'),
+  welcomeColor: text('welcome_color'),
+  welcomeThumbnail: text('welcome_thumbnail'),
+  welcomeImage: text('welcome_image'),
+  welcomeFooter: text('welcome_footer'),
+  farewellEnabled: integer('farewell_enabled', { mode: 'boolean' }).default(false).notNull(),
+  farewellChannelId: text('farewell_channel_id'),
+  farewellType: text('farewell_type').default('simple').notNull(),
+  farewellContent: text('farewell_content'),
+  farewellAutoDelete: integer('farewell_auto_delete').default(0).notNull(),
+  farewellTitle: text('farewell_title'),
+  farewellDescription: text('farewell_description'),
+  farewellColor: text('farewell_color'),
+  farewellThumbnail: text('farewell_thumbnail'),
+  farewellImage: text('farewell_image'),
+  farewellFooter: text('farewell_footer'),
+  updatedAt: text('updated_at')
+    .default(sql`(CURRENT_TIMESTAMP)`)
+    .notNull(),
+});

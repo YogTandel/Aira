@@ -143,7 +143,7 @@ const CATEGORY_COMMANDS: Record<string, string[]> = {
   np: ['np', 'npstats'],
   voice: [],
   custom_roles: [],
-  greeting: [],
+  greeting: ['greet', 'farewell'],
   feedback: [],
   music: [
     'play',
