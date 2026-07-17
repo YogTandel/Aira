@@ -25,16 +25,6 @@ import {
   runWizz,
 } from '@/commands/fun/handlers';
 
-export const aliases = ['f', 'pickoup'];
-
-const SUB_ALIASES: Record<string, string> = {
-  pickoup: 'pickup',
-};
-
-function resolveSubcommand(sub: string) {
-  return SUB_ALIASES[sub] ?? sub;
-}
-
 const SUBCOMMANDS = [
   'meme',
   'hack',
@@ -56,12 +46,31 @@ const SUBCOMMANDS = [
   'help',
 ] as const;
 
+const SUB_ALIASES: Record<string, string> = {
+  pickoup: 'pickup',
+};
+
+const STANDALONE_PREFIX = SUBCOMMANDS.filter((s) => s !== 'help');
+
+/** Prefix: `hack`, `meme`, `pickoup`, etc. — not only `fun hack` */
+export const aliases = ['f', ...STANDALONE_PREFIX, ...Object.keys(SUB_ALIASES)];
+
+function resolveSubcommand(sub: string) {
+  return SUB_ALIASES[sub] ?? sub;
+}
+
+function isStandaloneFunCommand(name?: string) {
+  if (!name) return false;
+  const resolved = resolveSubcommand(name);
+  return STANDALONE_PREFIX.includes(resolved as (typeof STANDALONE_PREFIX)[number]);
+}
+
 function buildFunHelp() {
   const lines = SUBCOMMANDS.filter((s) => s !== 'help').map((s) => `- \`${s}\``);
   return funV2Reply(
     simpleFunContainer(
       `${icons.fun} Fun Commands`,
-      [`Use \`/fun <subcommand>\` or prefix \`fun <subcommand>\`.`, '', ...lines].join('\n'),
+      [`Use \`/fun <command>\`, \`<command>\`, or \`fun <command>\` with prefix.`, '', ...lines].join('\n'),
     ),
   );
 }
@@ -303,7 +312,7 @@ async function dispatch(sub: string, source: any, isSlash: boolean, args: string
       const message = args.slice(1).join(' ');
       if (!message.trim()) {
         return source.reply(
-          buildSimpleReply(`${icons.cross} Usage: \`fun fakemessage @user message here\`.`, false),
+          buildSimpleReply(`${icons.cross} Usage: \`fakemessage @user message here\`.`, false),
         );
       }
       return runFakeMessage(source, { user, message }, false);
@@ -319,8 +328,9 @@ export async function execute(interaction: any) {
 }
 
 export async function executePrefix(message: any, args: string[], invokedAs?: string) {
-  if (invokedAs === 'pickoup') {
-    return runPickup(message);
+  if (isStandaloneFunCommand(invokedAs)) {
+    const sub = resolveSubcommand(invokedAs!);
+    return dispatch(sub, message, false, args);
   }
 
   const sub = resolveSubcommand(args[0]?.toLowerCase() ?? 'help');
