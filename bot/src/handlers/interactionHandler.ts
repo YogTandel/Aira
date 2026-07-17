@@ -69,6 +69,7 @@ import {
   handleGameModal,
   handleGameSelect,
 } from '@/commands/game/handlers/interactions';
+import { handleRoleplayButton } from '@/commands/roleplay/handlers/buttons';
 import { Client, ContainerBuilder, MessageFlags, TextDisplayBuilder } from 'discord.js';
 import { buildSimpleReply } from '@/ui/SimpleUI';
 import { handleAntinukeCategory } from '@/commands/security/antinuke/utils/handleAntinukeCategory';
@@ -140,6 +141,8 @@ async function handleButtonInteraction(interaction: any) {
   if (await handleCreateInviteButton(interaction)) return true;
 
   if (await handleGameButton(interaction)) return true;
+
+  if (await handleRoleplayButton(interaction)) return true;
 
   // ── Help buttons ────────────────────────────────────────────────────────
   if (id === 'help_close') {

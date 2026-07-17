@@ -171,7 +171,7 @@ const CATEGORY_COMMANDS: Record<string, string[]> = {
   ticket: ['ticket'],
   logger: ['logsetup'],
   others: [],
-  fun: ['fun'],
+  fun: ['fun', 'roleplay'],
   games: ['game'],
   youtube: ['youtube', 'socialembed'],
   twitch: ['twitch', 'socialembed'],

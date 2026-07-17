@@ -245,10 +245,6 @@ export async function runBully(source: any, actor: User, target: User) {
   return source.reply(await roleplayGifAction(actor, target, 'anime bully', 'Bully Action'));
 }
 
-export async function runSlap(source: any, actor: User, target: User) {
-  return source.reply(await roleplayGifAction(actor, target, 'anime slap', 'Slap Action'));
-}
-
 export async function runBackshots(source: any, actor: User, target: User) {
   return source.reply(await roleplayGifAction(actor, target, 'anime fight', 'Backshots Action'));
 }
