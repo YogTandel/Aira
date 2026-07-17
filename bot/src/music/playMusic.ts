@@ -93,9 +93,9 @@ export async function playMusicFromQuery(options: {
   textChannelId: string;
   query: string;
   requester: any;
-  usePanelMessage?: boolean;
+  useTextMessage?: boolean;
 }): Promise<PlayMusicResult> {
-  const { client, guildId, voiceChannelId, textChannelId, query, requester, usePanelMessage } =
+  const { client, guildId, voiceChannelId, textChannelId, query, requester, useTextMessage } =
     options;
 
   const riffy = client.riffy;
@@ -116,7 +116,7 @@ export async function playMusicFromQuery(options: {
       ? resolveAllMusicQueries(riffy, query, requester)
       : resolveMusicQuery(riffy, query, requester).then((result) => [result]);
 
-  const panelTask = usePanelMessage ? fetchPanelMessage(client, guildId) : Promise.resolve(null);
+  const panelTask = useTextMessage ? fetchPanelMessage(client, guildId) : Promise.resolve(null);
 
   const [resolutions, panelMessage] = await Promise.all([resolveTask, panelTask]);
 
@@ -205,9 +205,45 @@ export async function playMusicFromMember(
   member: any,
   channelId: string,
   query: string,
-  usePanelMessage = false,
+  useTextMessage = false,
 ): Promise<PlayMusicResult> {
   if (isManagerBot() && isFleetMode()) {
+    const settings = await getMusicSettings(member.guild.id);
+
+    // Standard /music setup (non-fleet panel): always play on Main Aira locally.
+    // Routing to workers skips manager trackStart → setup card stays gray / idle art.
+    if (!isFleetMusicPanel(settings)) {
+      const voice = assertPlayVoice(member, member.guild, client);
+      if (!voice.ok) return { ok: false, reason: voice.reason };
+
+      const { tryClaimWorker, clearWorkerBusy } = await import('@/music/fleet/state');
+      const claimed = await tryClaimWorker('0', member.guild.id, voice.channel.id);
+      if (!claimed) {
+        return { ok: false, reason: 'all_busy' };
+      }
+
+      const panel = hasMusicPanel(settings) ? await getMusicPanel(member.guild.id) : null;
+      const textChannelId = panel?.channelId ?? channelId;
+
+      const local = await playMusicFromQuery({
+        client,
+        guildId: member.guild.id,
+        voiceChannelId: voice.channel.id,
+        textChannelId,
+        query,
+        requester: member.user ?? member,
+        useTextMessage: Boolean(panel) || useTextMessage,
+      });
+
+      if (!local.ok) {
+        await clearWorkerBusy('0', member.guild.id);
+        return local;
+      }
+
+      void publishManagerFleetState(client, member.guild.id);
+      return { ...local, workerId: '0' as const };
+    }
+
     const voice = await tryFleetPlayVoice(member, member.guild);
     if (!voice?.ok) {
       const reason =
@@ -220,7 +256,6 @@ export async function playMusicFromMember(
     }
 
     if (voice.workerId === '0') {
-      const settings = await getMusicSettings(member.guild.id);
       const panel = hasMusicPanel(settings) ? await getMusicPanel(member.guild.id) : null;
       const textChannelId = panel?.channelId ?? channelId;
 
@@ -231,7 +266,7 @@ export async function playMusicFromMember(
         textChannelId,
         query,
         requester: member.user ?? member,
-        usePanelMessage: isFleetMusicPanel(settings) || Boolean(panel),
+        useTextMessage: isFleetMusicPanel(settings) || Boolean(panel),
       });
       if (!local.ok) {
         const { clearWorkerBusy } = await import('@/music/fleet/state');
@@ -276,7 +311,7 @@ export async function playMusicFromMember(
     textChannelId: channelId,
     query,
     requester: member.user ?? member,
-    usePanelMessage,
+    useTextMessage,
   });
 }
 

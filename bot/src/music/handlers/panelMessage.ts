@@ -9,7 +9,7 @@ import { playErrorText, playMusicFromMember } from '@/music/playMusic';
 import { buildQueuedPlayReply } from '@/music/buildQueuedPlayReply';
 import { getWorkerForMember } from '@/music/fleet/assign';
 import { renderUnifiedFleetPanel } from '@/music/fleet/masterPanel';
-import { syncPanelPlaying, syncStandardPanelFromSlot } from '@/music/panel';
+import { syncPanelPlaying } from '@/music/panel';
 import { getPlayer } from '@/music/utils';
 import { buildSimpleReply } from '@/ui/SimpleUI';
 import { icons } from '@/utils/icons';
@@ -90,25 +90,17 @@ export async function handleMusicPanelMessage(message: any, client: any) {
         );
       }
     } else if (hasMusicPanel(settings)) {
-      // Standard setup: eagerly refresh panel (fleet workers won't fire manager trackStart).
-      if (!result.workerId || result.workerId === '0') {
+      // Standard setup always plays on Main Aira — refresh now-playing card (not gray idle).
+      const refreshStandardPanel = () => {
         const player = getPlayer(client, message.guild.id);
-        if (player?.current) {
-          void syncPanelPlaying(player, client, player.current).catch(() => null);
-        }
-      } else if (result.title) {
-        void syncStandardPanelFromSlot(client, message.guild.id, {
-          workerId: result.workerId,
-          status: 'playing',
-          trackTitle: result.title,
-          trackAuthor: null,
-          trackArtUrl: result.artworkUrl ?? null,
-          positionMs: 0,
-          durationMs: result.durationMs ?? 0,
-          paused: false,
-          loop: 'none',
-          volume: 100,
-        }).catch(() => null);
+        if (!player?.current) return false;
+        void syncPanelPlaying(player, client, player.current).catch(() => null);
+        return true;
+      };
+
+      if (!refreshStandardPanel()) {
+        setTimeout(() => refreshStandardPanel(), 400);
+        setTimeout(() => refreshStandardPanel(), 1_200);
       }
     }
 

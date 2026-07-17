@@ -28,8 +28,13 @@ async function handleFleetEvent(client: any, event: FleetEvent) {
     const settings = await getMusicSettings(event.guildId);
     const isIdle = event.slot.status === 'idle' || !event.slot.trackTitle;
 
-    // Standard /music setup panel under fleet mode — workers play, manager must refresh the panel.
+    // Standard /music setup: play stays on Main Aira. Don't let worker idle events gray the card
+    // while the manager player is still active.
     if (hasMusicPanel(settings) && !isFleetMusicPanel(settings)) {
+      if (isIdle) {
+        const localPlayer = getPlayer(client, event.guildId);
+        if (localPlayer?.current) return;
+      }
       await syncStandardPanelFromSlot(client, event.guildId, event.slot).catch((err: unknown) =>
         logger.error('[Fleet] standard panel refresh error:', err),
       );
