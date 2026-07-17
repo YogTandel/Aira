@@ -2,23 +2,44 @@ import { lavalinkNodes } from '@/config/lavalink';
 import { logger } from '@/utils/logger';
 import type { LrcLine } from '@/music/lyrics/parseLrc';
 
-type LavalinkLyricsLine = {
+type NodeLinkLyricsLine = {
   timestamp?: number;
+  time?: number;
+  startTime?: number;
+  duration?: number;
   line?: string;
+  text?: string;
 };
 
-type LavalinkLyricsResponse = {
+type NodeLinkLyricsResponse = {
   sourceName?: string;
+  source?: string;
   provider?: string;
+  type?: string;
   text?: string | null;
-  lines?: LavalinkLyricsLine[];
+  lyrics?: string | null;
+  lines?: NodeLinkLyricsLine[];
 };
 
 function nodeBaseUrl(node: { host: string; port: number; secure: boolean }) {
   return `${node.secure ? 'https' : 'http'}://${node.host}:${node.port}`;
 }
 
-/** Soundy-style: GET /v4/lyrics for encoded track (needs lavalyrics plugin). */
+function lineTimeMs(line: NodeLinkLyricsLine) {
+  if (typeof line.timestamp === 'number') return line.timestamp;
+  if (typeof line.time === 'number') return line.time;
+  if (typeof line.startTime === 'number') return line.startTime;
+  return 0;
+}
+
+function lineText(line: NodeLinkLyricsLine) {
+  return String(line.line ?? line.text ?? '').trim();
+}
+
+/**
+ * NodeLink built-in lyrics: GET /v4/loadlyrics?encodedTrack=...
+ * (Lavalink LavaLyrics used /v4/lyrics — incompatible.)
+ */
 export async function fetchLyricsFromLavalink(encodedTrack: string): Promise<{
   plainLyrics: string | null;
   syncedLines: LrcLine[];
@@ -31,7 +52,7 @@ export async function fetchLyricsFromLavalink(encodedTrack: string): Promise<{
   if (!node) return null;
 
   try {
-    const url = `${nodeBaseUrl(node)}/v4/lyrics?track=${encodeURIComponent(encoded)}&skipTrackSource=true`;
+    const url = `${nodeBaseUrl(node)}/v4/loadlyrics?encodedTrack=${encodeURIComponent(encoded)}`;
     const res = await fetch(url, {
       headers: { Authorization: node.password },
       signal: AbortSignal.timeout(4_000),
@@ -39,32 +60,32 @@ export async function fetchLyricsFromLavalink(encodedTrack: string): Promise<{
 
     if (!res.ok) {
       if (res.status !== 404) {
-        logger.warn(`[Lyrics] Lavalink lyrics HTTP ${res.status}`);
+        logger.warn(`[Lyrics] NodeLink lyrics HTTP ${res.status}`);
       }
       return null;
     }
 
-    const data = (await res.json()) as LavalinkLyricsResponse;
+    const data = (await res.json()) as NodeLinkLyricsResponse;
     const syncedLines: LrcLine[] = Array.isArray(data.lines)
       ? data.lines
           .map((line) => ({
-            timeMs: typeof line.timestamp === 'number' ? line.timestamp : 0,
-            text: String(line.line ?? '').trim() || '...',
+            timeMs: lineTimeMs(line),
+            text: lineText(line) || '...',
           }))
           .filter((l) => l.text)
           .sort((a, b) => a.timeMs - b.timeMs)
       : [];
 
-    const plainLyrics = data.text?.trim() || null;
+    const plainLyrics = (data.text ?? data.lyrics)?.trim() || null;
     if (!syncedLines.length && !plainLyrics) return null;
 
-    const provider = String(data.provider ?? data.sourceName ?? 'Lavalink')
+    const provider = String(data.provider ?? data.source ?? data.sourceName ?? 'NodeLink')
       .replace(/^Source:\s*/i, '')
       .trim();
 
-    return { plainLyrics, syncedLines, provider: provider || 'Lavalink' };
+    return { plainLyrics, syncedLines, provider: provider || 'NodeLink' };
   } catch (err: any) {
-    logger.warn(`[Lyrics] Lavalink lyrics failed: ${err?.message ?? err}`);
+    logger.warn(`[Lyrics] NodeLink lyrics failed: ${err?.message ?? err}`);
     return null;
   }
 }

@@ -69,7 +69,7 @@ export async function handleReady(client: Client<true>) {
 
   if (isWorkerBot()) {
     logger.info(
-      `🎵 Lavalink nodes configured: ${getLavalinkNodeSummary().join(', ')}`,
+      `🎵 Audio nodes configured: ${getLavalinkNodeSummary().join(', ')}`,
     );
     void connectRiffyWhenReady(client);
     ensureMusicRecovery(client);
@@ -78,7 +78,7 @@ export async function handleReady(client: Client<true>) {
   }
 
   logger.info(
-    `🎵 Lavalink nodes configured: ${getLavalinkNodeSummary().join(', ')}`,
+    `🎵 Audio nodes configured: ${getLavalinkNodeSummary().join(', ')}`,
   );
 
   void connectRiffyWhenReady(client);

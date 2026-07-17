@@ -1,12 +1,12 @@
 // RENAME/copy entries into nodes.ts and update for your fleet.
-// Soundy-style: add as many Lavalink nodes as you want for failover.
+// Soundy-style: add as many NodeLink (or Lavalink v4) nodes as you want for failover.
 
 import type { LavalinkNodeConfig } from '@/config/nodes';
 
 export const exampleNodes: LavalinkNodeConfig[] = [
   {
     name: 'Main-Node',
-    host: 'lavalink',
+    host: 'nodelink',
     port: 2333,
     password: 'youshallnotpass',
     secure: false,

@@ -345,7 +345,7 @@ export function playErrorText(
   }
 
   if (reason === 'no_lavalink' && isManagerBot() && isFleetMode()) {
-    return `${icons.cross} Lavalink is not connected. Check that aira-lavalink and the manager bot are running.`;
+    return `${icons.cross} Audio node is not connected. Check that aira-nodelink and the manager bot are running.`;
   }
 
   switch (reason) {
@@ -354,7 +354,7 @@ export function playErrorText(
     case 'wrong_voice':
       return `${icons.cross} I'm already playing in another voice channel. Join that channel to add songs.`;
     case 'no_lavalink':
-      return `${icons.cross} Lavalink is not connected.`;
+      return `${icons.cross} Audio node is not connected.`;
     case 'music_booting':
       return `${icons.cross} Music is still starting after a restart. Try again in a few seconds.`;
     case 'spotify_api':

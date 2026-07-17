@@ -44,12 +44,15 @@ function parseNodesJson(raw: string): LavalinkNodeConfig[] | null {
 }
 
 /**
- * Lavalink nodes — supports multiple nodes for failover.
+ * Audio nodes (NodeLink / Lavalink v4) — supports multiple nodes for failover.
  *
  * Priority:
  * 1. `src/config/nodes.ts` (edit this to add nodes — Soundy-style)
  * 2. `LAVALINK_NODES` JSON env
  * 3. Single node from `LAVALINK_*` env
+ *
+ * Connection env names stay `LAVALINK_*` for Riffy compatibility; the server
+ * behind each host is NodeLink in the Docker stack.
  */
 function loadLavalinkNodes(): LavalinkNodeConfig[] {
   const fromFile = configuredNodes

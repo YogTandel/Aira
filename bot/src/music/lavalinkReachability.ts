@@ -25,7 +25,7 @@ export async function waitForLavalinkReady(timeoutMs = 120_000) {
     for (const node of lavalinkNodes) {
       try {
         if (await pingLavalinkNode(node)) {
-          logger.info(`🎵 Lavalink ready at ${node.host}:${node.port}`);
+          logger.info(`🎵 Audio node ready at ${node.host}:${node.port}`);
           return true;
         }
       } catch {
@@ -40,15 +40,15 @@ export async function waitForLavalinkReady(timeoutMs = 120_000) {
 }
 
 /**
- * Lavalink takes 30–90s to boot (JVM + plugins). Docker only waits for container start,
- * so Riffy must not init until the HTTP port responds.
+ * Wait until NodeLink (or another Lavalink-v4 node) accepts HTTP before Riffy init.
+ * Docker healthchecks cover most of this; this is a safety net for local/dev.
  */
 export async function connectRiffyWhenReady(client: any) {
-  logger.info('🎵 Waiting for Lavalink to accept connections…');
+  logger.info('🎵 Waiting for audio node to accept connections…');
 
   const ready = await waitForLavalinkReady(120_000);
   if (!ready) {
-    logger.error('🎵 Lavalink not reachable after 120s — will keep retrying in background');
+    logger.error('🎵 Audio node not reachable after 120s — will keep retrying in background');
     scheduleRiffyReconnect(client);
     return;
   }
@@ -57,11 +57,11 @@ export async function connectRiffyWhenReady(client: any) {
   await sleep(2_000);
 
   if (getConnectedLavalinkNodes(client).length > 0) {
-    logger.success('🎵 Connected to Lavalink');
+    logger.success('🎵 Connected to audio node');
     return;
   }
 
-  logger.warn('🎵 Lavalink is up but WebSocket not connected — retrying…');
+  logger.warn('🎵 Audio node HTTP is up but WebSocket not connected — retrying…');
   scheduleRiffyReconnect(client);
 }
 
@@ -71,14 +71,14 @@ export function scheduleRiffyReconnect(client: any) {
 
   const timer = setInterval(async () => {
     if (getConnectedLavalinkNodes(client).length > 0) {
-      logger.success('🎵 Lavalink connected (delayed)');
+      logger.success('🎵 Audio node connected (delayed)');
       clearInterval(timer);
       return;
     }
 
     attempts++;
     if (attempts > maxAttempts) {
-      logger.error('🎵 Gave up connecting to Lavalink — check aira-lavalink logs in Dozzle');
+      logger.error('🎵 Gave up connecting to NodeLink — check aira-nodelink logs');
       clearInterval(timer);
       return;
     }
@@ -86,7 +86,7 @@ export function scheduleRiffyReconnect(client: any) {
     const ready = await waitForLavalinkReady(8_000);
     if (!ready) return;
 
-    logger.info(`🎵 Lavalink reconnect attempt ${attempts}/${maxAttempts}`);
+    logger.info(`🎵 Audio node reconnect attempt ${attempts}/${maxAttempts}`);
     initRiffy(client);
   }, 15_000);
 }

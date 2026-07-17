@@ -21,9 +21,9 @@ import { icons } from '@/utils/icons';
 
 export const data = new SlashCommandBuilder()
   .setName('node')
-  .setDescription('Developer: Lavalink node status');
+  .setDescription('Developer: audio node status (NodeLink)');
 
-export const aliases = ['nodes', 'lavalink'];
+export const aliases = ['nodes', 'lavalink', 'nodelink'];
 
 function pct(value: number): string {
   if (!Number.isFinite(value)) return '0%';
@@ -47,7 +47,7 @@ function nodeBlock(node: LavalinkNodeStatus): string {
     `> Players: \`${node.playingPlayers}\` playing / \`${node.players}\` total`,
     `> Uptime: \`${formatDuration(node.uptimeMs)}\``,
     `> Memory: \`${node.memoryUsedMb}MB\` / \`${node.memoryAllocatedMb}MB\``,
-    `> CPU: \`${pct(node.lavalinkLoad)}\` lavalink · \`${pct(node.systemLoad)}\` system` +
+    `> CPU: \`${pct(node.lavalinkLoad)}\` node · \`${pct(node.systemLoad)}\` system` +
       (node.cpuCores ? ` · \`${node.cpuCores}\` cores` : ''),
   ].join('\n');
 }
@@ -55,13 +55,13 @@ function nodeBlock(node: LavalinkNodeStatus): string {
 function buildNodeUI(client: any, nodes: LavalinkNodeStatus[], profile?: any) {
   const connected = nodes.filter((n) => n.connected).length;
   const header = [
-    `${icons.music} **Lavalink nodes**`,
+    `${icons.music} **Audio nodes** (NodeLink)`,
     `> \`${connected}/${nodes.length}\` connected · WS ping \`${client.ws.ping}ms\``,
   ].join('\n');
 
   const body = nodes.length
     ? nodes.map(nodeBlock).join('\n\n')
-    : `> ${icons.cross} No Lavalink nodes configured.`;
+    : `> ${icons.cross} No audio nodes configured.`;
 
   return new ContainerBuilder()
     .addSectionComponents(

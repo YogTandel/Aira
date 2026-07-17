@@ -271,7 +271,7 @@ export async function handleFleetPlay(client: any, command: Extract<FleetCommand
       textChannelId,
       query,
       requester,
-      usePanelMessage: false,
+      useTextMessage: false,
     });
 
     const player = getPlayer(client, guildId);

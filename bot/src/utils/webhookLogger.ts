@@ -105,7 +105,7 @@ export async function sendStartupLog(client: any) {
               `**Tag:** ${client.user.tag}`,
               `**Servers:** ${client.guilds.cache.size}`,
               `**Version:** ${env.VERSION}`,
-              `**Lavalink:** ${lavalinkNodes.length} node(s) configured`,
+              `**Audio nodes:** ${lavalinkNodes.length} node(s) configured`,
             ].join('\n'),
           ),
         )
@@ -156,7 +156,7 @@ export async function sendLavalinkStatusLog(data: LavalinkStatusLogData) {
   const eventMeta = {
     connect: {
       color: 0x57f287,
-      title: `${icons.music} Lavalink Online`,
+      title: `${icons.music} Audio Node Online`,
       lines: [
         `**Node:** \`${data.node.name}\``,
         `**Endpoint:** \`${endpoint}\``,
@@ -166,7 +166,7 @@ export async function sendLavalinkStatusLog(data: LavalinkStatusLogData) {
     },
     reconnect: {
       color: 0x57f287,
-      title: `${icons.tick} Lavalink Reconnected`,
+      title: `${icons.tick} Audio Node Reconnected`,
       lines: [
         `**Node:** \`${data.node.name}\``,
         `**Endpoint:** \`${endpoint}\``,
@@ -175,7 +175,7 @@ export async function sendLavalinkStatusLog(data: LavalinkStatusLogData) {
     },
     disconnect: {
       color: 0xfee75c,
-      title: `${icons.warn} Lavalink Disconnected`,
+      title: `${icons.warn} Audio Node Disconnected`,
       lines: [
         `**Node:** \`${data.node.name}\``,
         `**Endpoint:** \`${endpoint}\``,
@@ -185,7 +185,7 @@ export async function sendLavalinkStatusLog(data: LavalinkStatusLogData) {
     },
     error: {
       color: 0xed4245,
-      title: `${icons.cross} Lavalink Error`,
+      title: `${icons.cross} Audio Node Error`,
       lines: [
         `**Node:** \`${data.node.name}\``,
         `**Endpoint:** \`${endpoint}\``,

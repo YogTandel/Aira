@@ -13,14 +13,14 @@ export function setupRiffy(client: any) {
     regions: node.regions,
   }));
 
-  logger.info(`🎵 Configuring ${nodes.length} Lavalink node(s): ${nodes.map((n) => n.name).join(', ')}`);
+  logger.info(`🎵 Configuring ${nodes.length} audio node(s) (NodeLink/Lavalink v4): ${nodes.map((n) => n.name).join(', ')}`);
   logger.info(
     `🎵 Search: ${LAVALINK_DEFAULT_SEARCH} (/play + prefix + autocomplete: Spotify first, SC stream rematch)`,
   );
 
   if (!process.env.YOUTUBE_OAUTH_REFRESH_TOKEN?.trim()) {
     logger.warn(
-      '🎵 YOUTUBE_OAUTH_REFRESH_TOKEN is not set — YouTube playback will fail for most tracks. Run: bun run youtube:oauth',
+      '🎵 YOUTUBE_OAUTH_REFRESH_TOKEN is not set — YouTube playback may fail for many tracks. Run: bun run youtube:oauth',
     );
   }
 
@@ -58,7 +58,7 @@ export function setupRiffy(client: any) {
   });
 
   riffy.on('nodeConnect', (node: any) => {
-    logger.info(`🎵 Lavalink node "${node.name}" connected (${node.host}:${node.port})`);
+    logger.info(`🎵 Audio node "${node.name}" connected (${node.host}:${node.port})`);
     const ctx = lavalinkLogContext(node);
     sendLavalinkStatusLog({
       event: 'connect',
@@ -68,7 +68,7 @@ export function setupRiffy(client: any) {
   });
 
   riffy.on('nodeReconnect', (node: any) => {
-    logger.info(`🎵 Lavalink node "${node.name}" reconnected`);
+    logger.info(`🎵 Audio node "${node.name}" reconnected`);
     const ctx = lavalinkLogContext(node);
     sendLavalinkStatusLog({
       event: 'reconnect',
@@ -77,8 +77,14 @@ export function setupRiffy(client: any) {
     }).catch(() => {});
   });
 
-  riffy.on('nodeDisconnect', (node: any, reason: string) => {
-    logger.warn(`🎵 Lavalink node "${node.name}" disconnected: ${reason}`);
+  riffy.on('nodeDisconnect', (node: any, payload: { code?: number; reason?: string } | string) => {
+    const reason =
+      typeof payload === 'string'
+        ? payload
+        : [payload?.code != null ? `code=${payload.code}` : null, payload?.reason]
+            .filter(Boolean)
+            .join(' ') || 'unknown';
+    logger.warn(`🎵 Audio node "${node.name}" disconnected: ${reason}`);
     const ctx = lavalinkLogContext(node);
     sendLavalinkStatusLog({
       event: 'disconnect',
@@ -89,7 +95,7 @@ export function setupRiffy(client: any) {
   });
 
   riffy.on('nodeError', (node: any, error: Error) => {
-    logger.error(`🎵 Lavalink node "${node.name}" error: ${error.message}`);
+    logger.error(`🎵 Audio node "${node.name}" error: ${error.message}`);
     const ctx = lavalinkLogContext(node);
     sendLavalinkStatusLog({
       event: 'error',

@@ -75,7 +75,8 @@ export async function collectLavalinkNodeStatuses(client: any): Promise<Lavalink
       memoryAllocatedMb: formatBytesToMb(Number(stats?.memory?.allocated ?? 0)),
       cpuCores: Number(stats?.cpu?.cores ?? 0),
       systemLoad: Number(stats?.cpu?.systemLoad ?? 0),
-      lavalinkLoad: Number(stats?.cpu?.lavalinkLoad ?? 0),
+      // NodeLink reports processLoad; Lavalink reports lavalinkLoad.
+      lavalinkLoad: Number(stats?.cpu?.processLoad ?? stats?.cpu?.lavalinkLoad ?? 0),
       version: http.version,
     });
   }

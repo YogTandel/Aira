@@ -187,7 +187,7 @@ async function playQuery(
     const lavalinkHint =
       isManagerBot() && isFleetMode()
         ? 'Player bots may still be starting — try again in a few seconds.'
-        : 'Check that at least one Lavalink node is online.';
+        : 'Check that at least one audio node (NodeLink) is online.';
     const reply = buildSimpleReply(`${icons.cross} Failed to play. ${lavalinkHint}`, false);
     return isSlash ? source.editReply(reply) : source.reply(reply);
   }

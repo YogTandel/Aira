@@ -1,9 +1,9 @@
-# Aira full stack — manager + 3 workers + Lavalink + Redis + Arcane
+# Aira full stack — manager + workers + NodeLink + Redis + Arcane
 #
 #   docker compose up -d --build
 #   docker compose logs -f aira-manager
 #
-# Create 3 Discord bot apps (Aira Player 1–3), set WORKER_* tokens in .env
+# Create Discord bot apps (Aira Player 1–3), set WORKER_* tokens in .env
 
 name: aira
 
@@ -19,10 +19,10 @@ services:
       - aira
     mem_limit: 192m
 
-  # Optional: Cloudflare WARP for Lavalink YouTube (same VPS, free, ARM64).
+  # Optional: Cloudflare WARP for YouTube (same VPS, free, ARM64).
   # Oracle often blocks WARP UDP 2408 — use endpoint :4500 (IPsec NAT-T).
-  # Enable: set LAVALINK_HTTP_PROXY_* in .env, then:
-  #   docker compose --profile warp up -d --force-recreate warp-socks warp-proxy lavalink
+  # Enable: set LAVALINK_HTTP_PROXY_* / NODELINK youtube proxies in .env, then:
+  #   docker compose --profile warp up -d --force-recreate warp-socks warp-proxy nodelink
   # Verify: docker compose exec aira-manager wget -qO- -e use_proxy=yes -e http_proxy=http://warp-proxy:9091 https://www.cloudflare.com/cdn-cgi/trace
   warp-socks:
     profiles: ['warp']
@@ -46,7 +46,7 @@ services:
       - aira
     mem_limit: 64m
 
-  # Lavalink httpConfig needs an HTTP proxy; warp-svc only speaks SOCKS5
+  # NodeLink / social HTTP need an HTTP proxy; warp-svc only speaks SOCKS5
   warp-proxy:
     profiles: ['warp']
     image: gogost/gost:latest
@@ -63,48 +63,62 @@ services:
       - aira
     mem_limit: 32m
 
-  lavalink:
-    image: ghcr.io/lavalink-devs/lavalink:4.2.2
-    container_name: aira-lavalink
+  nodelink:
+    image: performanc/nodelink:latest
+    container_name: aira-nodelink
     restart: unless-stopped
     env_file:
       - .env
     environment:
-      SENTRY_DSN: ''
-      SENTRY_ENVIRONMENT: ''
-      # G1 with a pause target keeps NAS buffer from underrunning (lag → speed catch-up)
-      _JAVA_OPTIONS: '-Xms512m -Xmx1024m -XX:+UseG1GC -XX:MaxGCPauseMillis=80'
-      LAVALINK_PORT: '2333'
-      LAVALINK_PASSWORD: '${LAVALINK_PASSWORD:-youshallnotpass}'
-      SPOTIFY_CLIENT_ID: '${SPOTIFY_CLIENT_ID:-}'
-      SPOTIFY_CLIENT_SECRET: '${SPOTIFY_CLIENT_SECRET:-}'
-      SPOTIFY_COUNTRY_CODE: '${SPOTIFY_COUNTRY_CODE:-US}'
-      YOUTUBE_OAUTH_REFRESH_TOKEN: '${YOUTUBE_OAUTH_REFRESH_TOKEN:-}'
-      YOUTUBE_PO_TOKEN: '${YOUTUBE_PO_TOKEN:-}'
-      YOUTUBE_VISITOR_DATA: '${YOUTUBE_VISITOR_DATA:-}'
-      # Empty = no proxy. With profile warp: set to warp-proxy / 9091 in .env
-      LAVALINK_HTTP_PROXY_HOST: '${LAVALINK_HTTP_PROXY_HOST:-}'
-      LAVALINK_HTTP_PROXY_PORT: '${LAVALINK_HTTP_PROXY_PORT:-0}'
-      LAVALINK_HTTP_PROXY_USER: '${LAVALINK_HTTP_PROXY_USER:-}'
-      LAVALINK_HTTP_PROXY_PASSWORD: '${LAVALINK_HTTP_PROXY_PASSWORD:-}'
-    # Host access for debug/admin only (not public)
+      NODELINK_SERVER_HOST: '0.0.0.0'
+      NODELINK_SERVER_PORT: '2333'
+      NODELINK_SERVER_PASSWORD: '${LAVALINK_PASSWORD:-youshallnotpass}'
+      NODELINK_LOGGING_LEVEL: 'info'
+      NODELINK_LOGGING_DEBUG_ALL: 'false'
+      NODELINK_PLAYERUPDATEINTERVAL: '5000'
+      NODELINK_TRACKSTUCKTHRESHOLDMS: '10000'
+      NODELINK_CLUSTER_ENABLED: 'true'
+      NODELINK_CLUSTER_WORKERS: '1'
+      NODELINK_AUDIO_QUALITY: 'high'
+      NODELINK_AUDIO_RESAMPLINGQUALITY: 'medium'
+      # Sources Aira uses
+      NODELINK_SOURCES_YOUTUBE_ENABLED: 'true'
+      NODELINK_SOURCES_SOUNDCLOUD_ENABLED: 'true'
+      NODELINK_SOURCES_SPOTIFY_ENABLED: 'true'
+      NODELINK_SOURCES_HTTP_ENABLED: 'true'
+      NODELINK_SOURCES_BANDCAMP_ENABLED: 'true'
+      NODELINK_SOURCES_SPOTIFY_CLIENTID: '${SPOTIFY_CLIENT_ID:-}'
+      NODELINK_SOURCES_SPOTIFY_CLIENTSECRET: '${SPOTIFY_CLIENT_SECRET:-}'
+      NODELINK_SOURCES_SPOTIFY_MARKET: '${SPOTIFY_COUNTRY_CODE:-US}'
+      # YouTube TV OAuth — same token Aira already stores as YOUTUBE_OAUTH_REFRESH_TOKEN
+      NODELINK_SOURCES_YOUTUBE_CLIENTS_SETTINGS_TV_REFRESHTOKEN: '["${YOUTUBE_OAUTH_REFRESH_TOKEN:-}"]'
+      NODELINK_SOURCES_YOUTUBE_CIPHER_URL: 'https://cipher.kikkia.dev/api'
+      # Optional WARP/HTTP proxy for YouTube (JSON array). Example:
+      # NODELINK_SOURCES_YOUTUBE_PROXIES=[{"url":"http://warp-proxy:9091"}]
+      NODELINK_SOURCES_YOUTUBE_PROXIES: '${NODELINK_SOURCES_YOUTUBE_PROXIES:-[]}'
+      NODELINK_FILTERS_ENABLED_TIMESCALE: 'true'
+      NODELINK_FILTERS_ENABLED_EQUALIZER: 'true'
+      NODELINK_FILTERS_ENABLED_ROTATION: 'true'
+      NODELINK_FILTERS_ENABLED_KARAOKE: 'true'
+      NODELINK_LYRICS_LRCLIB_ENABLED: 'true'
+      NODELINK_LYRICS_MUSIXMATCH_ENABLED: 'true'
+      NODELINK_LYRICS_GENIUS_ENABLED: 'true'
+      NODELINK_LYRICS_YOUTUBE_ENABLED: 'true'
     ports:
       - '127.0.0.1:${LAVALINK_PORT:-2333}:2333'
-    volumes:
-      - ./lavalink/application.yml:/opt/Lavalink/application.yml:ro
     networks:
       - aira
     healthcheck:
       test:
         [
           'CMD-SHELL',
-          'bash -c "exec 3<>/dev/tcp/127.0.0.1/2333"',
+          'node -e "fetch(\"http://127.0.0.1:2333/version\").then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"',
         ]
       interval: 10s
       timeout: 5s
       retries: 18
-      start_period: 120s
-    mem_limit: 1536m
+      start_period: 60s
+    mem_limit: 768m
 
   aira-manager:
     build:
@@ -115,7 +129,7 @@ services:
     depends_on:
       redis:
         condition: service_started
-      lavalink:
+      nodelink:
         condition: service_healthy
     env_file:
       - .env
@@ -125,7 +139,8 @@ services:
       NODE_OPTIONS: '--max-old-space-size=896'
       BOT_ROLE: manager
       REDIS_URL: redis://redis:6379
-      LAVALINK_HOST: lavalink
+      # Bot still uses LAVALINK_* connection aliases (Riffy v4 nodes API)
+      LAVALINK_HOST: nodelink
       LAVALINK_PORT: '2333'
       LAVALINK_SECURE: 'false'
       LAVALINK_PASSWORD: '${LAVALINK_PASSWORD:-youshallnotpass}'
@@ -187,7 +202,7 @@ services:
     depends_on:
       redis:
         condition: service_started
-      lavalink:
+      nodelink:
         condition: service_started
     env_file:
       - .env
@@ -199,7 +214,7 @@ services:
       TOKEN: ${WORKER_1_TOKEN}
       CLIENT_ID: ${WORKER_1_CLIENT_ID}
       REDIS_URL: redis://redis:6379
-      LAVALINK_HOST: lavalink
+      LAVALINK_HOST: nodelink
       LAVALINK_PORT: '2333'
       LAVALINK_SECURE: 'false'
       LAVALINK_PASSWORD: '${LAVALINK_PASSWORD:-youshallnotpass}'
@@ -217,7 +232,7 @@ services:
     depends_on:
       redis:
         condition: service_started
-      lavalink:
+      nodelink:
         condition: service_started
     env_file:
       - .env
@@ -229,7 +244,7 @@ services:
       TOKEN: ${WORKER_2_TOKEN}
       CLIENT_ID: ${WORKER_2_CLIENT_ID}
       REDIS_URL: redis://redis:6379
-      LAVALINK_HOST: lavalink
+      LAVALINK_HOST: nodelink
       LAVALINK_PORT: '2333'
       LAVALINK_SECURE: 'false'
       LAVALINK_PASSWORD: '${LAVALINK_PASSWORD:-youshallnotpass}'
@@ -248,7 +263,7 @@ services:
     depends_on:
       redis:
         condition: service_started
-      lavalink:
+      nodelink:
         condition: service_started
     env_file:
       - .env
@@ -260,7 +275,7 @@ services:
       TOKEN: ${WORKER_3_TOKEN}
       CLIENT_ID: ${WORKER_3_CLIENT_ID}
       REDIS_URL: redis://redis:6379
-      LAVALINK_HOST: lavalink
+      LAVALINK_HOST: nodelink
       LAVALINK_PORT: '2333'
       LAVALINK_SECURE: 'false'
       LAVALINK_PASSWORD: '${LAVALINK_PASSWORD:-youshallnotpass}'
