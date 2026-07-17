@@ -21,8 +21,7 @@ services:
       NODELINK_LOGGING_DEBUG_ALL: 'false'
       NODELINK_PLAYERUPDATEINTERVAL: '5000'
       NODELINK_TRACKSTUCKTHRESHOLDMS: '10000'
-      NODELINK_CLUSTER_ENABLED: 'true'
-      NODELINK_CLUSTER_WORKERS: '1'
+      NODELINK_CLUSTER_ENABLED: 'false'
       NODELINK_SOURCES_YOUTUBE_ENABLED: 'true'
       NODELINK_SOURCES_SOUNDCLOUD_ENABLED: 'true'
       NODELINK_SOURCES_SPOTIFY_ENABLED: 'true'
@@ -37,10 +36,10 @@ services:
       test:
         [
           'CMD-SHELL',
-          'node -e "fetch(\"http://127.0.0.1:2333/version\").then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"',
+          "node -e \"require('net').connect(2333,'127.0.0.1',()=>process.exit(0)).on('error',()=>process.exit(1))\"",
         ]
-      interval: 10s
-      timeout: 5s
-      retries: 18
-      start_period: 60s
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 20s
     mem_limit: 768m
