@@ -18,7 +18,6 @@ import { publishFleetEvent } from '@/music/fleet/publish';
 import { getPlayer } from '@/music/utils';
 
 let subscriber: Redis | null = null;
-let positionInterval: ReturnType<typeof setInterval> | null = null;
 
 export async function startWorkerFleetListener(client: any) {
   if (!isWorkerBot()) return;
@@ -72,23 +71,11 @@ export async function startWorkerFleetListener(client: any) {
     }
   }
 
-  if (positionInterval) clearInterval(positionInterval);
-  positionInterval = setInterval(() => {
-    for (const guild of client.guilds.cache.values()) {
-      const player = getPlayer(client, guild.id);
-      if (player?.playing || player?.paused) {
-        void syncFleetPlayerState(client, guild.id);
-      }
-    }
-  }, 3000);
+  // Active players publish through startWorkerFleetStateUpdater. A second
+  // process-wide three-second loop duplicated every Redis state update.
 }
 
 export async function stopWorkerFleetListener() {
-  if (positionInterval) {
-    clearInterval(positionInterval);
-    positionInterval = null;
-  }
-
   if (subscriber) {
     await subscriber.quit().catch(() => subscriber?.disconnect());
     subscriber = null;

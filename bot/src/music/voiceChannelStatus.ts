@@ -3,6 +3,7 @@ import { getEnrichedTrackInfo } from '@/music/spotifyApi';
 
 /** Cleared VC topic — Discord keeps the last status until we PUT null. */
 export const IDLE_VOICE_STATUS = null as string | null;
+const lastStatusByChannel = new Map<string, string | null>();
 
 export function formatVoiceStatus(title: string, artist?: string) {
   const base = artist?.trim() ? `${title} — ${artist}` : title;
@@ -16,10 +17,19 @@ export async function setVoiceChannelStatus(
 ) {
   if (!channelId || !client?.rest) return;
 
+  const normalized = status ? status.slice(0, 500) : null;
+  if (
+    lastStatusByChannel.has(channelId) &&
+    lastStatusByChannel.get(channelId) === normalized
+  ) {
+    return;
+  }
+
   try {
     await client.rest.put(`/channels/${channelId}/voice-status`, {
-      body: { status: status ? status.slice(0, 500) : null },
+      body: { status: normalized },
     });
+    lastStatusByChannel.set(channelId, normalized);
   } catch (err: any) {
     logger.warn(
       `[Music] Could not set voice channel status (${channelId}): ${err?.message ?? err}`,

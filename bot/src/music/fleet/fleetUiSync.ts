@@ -1,7 +1,6 @@
 import type { FleetSlot, WorkerId } from '@/music/fleet/types';
 import { getSlotPositionMs } from '@/music/playerPosition';
 
-const PROGRESS_IMAGE_MS = 4_000;
 const PROGRESS_BUCKET_MS = 4_000;
 
 type FleetUiSnapshot = {
@@ -64,8 +63,11 @@ export function shouldRefreshFleetImage(
   const bucket = positionBucket(slot);
 
   if (!snapshot || snapshot.trackKey !== trackKey) return true;
-  if (snapshot.positionBucket !== bucket) return true;
-  return Date.now() - snapshot.lastImageAt >= PROGRESS_IMAGE_MS;
+  // Keep the PNG static between meaningful events. Re-rendering progress every
+  // few seconds creates native image/Discord-upload bursts that can contend
+  // with Lavalink and cause audible stutter on a shared host.
+  void bucket;
+  return false;
 }
 
 export function shouldRefreshFleetControls(

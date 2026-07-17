@@ -6,7 +6,6 @@ import { isManagerBot } from '@/config/botRole';
 import { getPlayer } from '@/music/utils';
 import { logger } from '@/utils/logger';
 
-const IMAGE_UPDATE_MS = 5_000;
 const POSITION_BUCKET_MS = 5_000;
 
 type FleetPlayReplyRef = {
@@ -99,11 +98,7 @@ function shouldRefreshImage(ref: FleetPlayReplyRef, slot: FleetSlot, force = fal
   if (force) return true;
 
   const trackKey = buildTrackKey(slot);
-  const bucket = positionBucket(slot.positionMs ?? 0);
-
-  if (ref.trackKey !== trackKey) return true;
-  if (ref.positionBucket !== bucket) return true;
-  return Date.now() - ref.lastImageAt >= IMAGE_UPDATE_MS;
+  return ref.trackKey !== trackKey;
 }
 
 function shouldRefreshControls(ref: FleetPlayReplyRef, slot: FleetSlot) {
