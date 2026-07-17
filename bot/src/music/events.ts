@@ -186,7 +186,21 @@ export function registerMusicEvents(client: any) {
         return;
       }
 
-      const channel = client.channels.cache.get(player.textChannel);
+      // Standard setup panel: always sync before channel-cache gates (textChannel may be uncached).
+      if (guildHasPanel && !fleetPanel) {
+        if (settings.panelChannelId) {
+          player.textChannel = settings.panelChannelId;
+        }
+        const panelMessage = await fetchPanelMessage(client, player.guildId);
+        if (panelMessage) player.message = panelMessage;
+        await syncPanelPlaying(player, client, track);
+        startNowPlayingUpdater(player, client);
+        return;
+      }
+
+      const channel =
+        client.channels.cache.get(player.textChannel) ??
+        (await client.channels.fetch(player.textChannel).catch(() => null));
       if (!channel?.isTextBased?.()) return;
 
       if (isManagerBot() && isFleetMode()) {

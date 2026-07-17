@@ -1,9 +1,16 @@
 import { buildMusicQueryFromMessage } from '@/music/resolve';
-import { getMusicSettings, isFleetMusicPanel, isMusicPanelChannel } from '@/music/db/musicDb';
+import {
+  getMusicSettings,
+  hasMusicPanel,
+  isFleetMusicPanel,
+  isMusicPanelChannel,
+} from '@/music/db/musicDb';
 import { playErrorText, playMusicFromMember } from '@/music/playMusic';
 import { buildQueuedPlayReply } from '@/music/buildQueuedPlayReply';
 import { getWorkerForMember } from '@/music/fleet/assign';
 import { renderUnifiedFleetPanel } from '@/music/fleet/masterPanel';
+import { syncPanelPlaying, syncStandardPanelFromSlot } from '@/music/panel';
+import { getPlayer } from '@/music/utils';
 import { buildSimpleReply } from '@/ui/SimpleUI';
 import { icons } from '@/utils/icons';
 import { logger } from '@/utils/logger';
@@ -81,6 +88,26 @@ export async function handleMusicPanelMessage(message: any, client: any) {
           message.channel,
           `${icons.music} Assigned to **${label}** in **${channelName}**.`,
         );
+      }
+    } else if (hasMusicPanel(settings)) {
+      // Standard setup: eagerly refresh panel (fleet workers won't fire manager trackStart).
+      if (!result.workerId || result.workerId === '0') {
+        const player = getPlayer(client, message.guild.id);
+        if (player?.current) {
+          void syncPanelPlaying(player, client, player.current).catch(() => null);
+        }
+      } else if (result.title) {
+        void syncStandardPanelFromSlot(client, message.guild.id, {
+          status: 'playing',
+          trackTitle: result.title,
+          trackAuthor: null,
+          trackArtUrl: result.artworkUrl ?? null,
+          positionMs: 0,
+          durationMs: result.durationMs ?? 0,
+          paused: false,
+          loop: 'none',
+          volume: 100,
+        }).catch(() => null);
       }
     }
 

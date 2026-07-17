@@ -121,6 +121,73 @@ export async function syncPanelPlaying(player: any, client: any, track?: any) {
   return syncNowPlayingMessage(message, player, { rerender: true });
 }
 
+/**
+ * Update a standard (non-fleet) setup panel from a fleet worker slot.
+ * Needed when fleet mode routes playback to workers — manager never gets trackStart.
+ */
+export async function syncStandardPanelFromSlot(client: any, guildId: string, slot: {
+  status: string;
+  trackTitle: string | null;
+  trackAuthor: string | null;
+  trackArtUrl: string | null;
+  positionMs: number;
+  durationMs: number;
+  paused: boolean;
+  loop: string;
+  volume: number;
+}) {
+  const settings = await getMusicSettings(guildId);
+  if (!hasMusicPanel(settings) || isFleetMusicPanel(settings)) return false;
+
+  const isIdle = slot.status === 'idle' || !slot.trackTitle;
+  if (isIdle) {
+    return syncPanelIdle(client, guildId);
+  }
+
+  const message = await fetchPanelMessage(client, guildId);
+  if (!message) return false;
+
+  const { theme, mode } = settings;
+  const lengthMs = slot.durationMs || 0;
+  const position = Math.max(0, slot.positionMs || 0);
+  const progressPercent = lengthMs
+    ? Math.min(100, Math.round((position / lengthMs) * 100))
+    : 0;
+
+  const { formatTrackTime } = await import('@/music/utils');
+  const { normalizeAlbumArt } = await import('@/music/albumArt');
+  const { normalizeLoopMode } = await import('@/music/playerControls');
+
+  const musicard = await renderMusicCard(
+    theme,
+    {
+      trackName: String(slot.trackTitle ?? 'Unknown Track'),
+      artistName: String(slot.trackAuthor ?? 'Unknown Artist'),
+      albumArt: normalizeAlbumArt(slot.trackArtUrl),
+      timeStart: formatTrackTime(position),
+      timeEnd: formatTrackTime(lengthMs),
+      progressBar: progressPercent,
+      volumeBar: slot.volume ?? 100,
+    },
+    mode,
+  );
+
+  await message.edit(
+    buildNowPlayingEditPayload(musicard, slot.paused, {
+      kind: 'active',
+      state: {
+        paused: Boolean(slot.paused),
+        volume: slot.volume ?? 100,
+        loop: normalizeLoopMode(slot.loop),
+        isAutoplay: false,
+        activeFilter: null,
+      },
+    }),
+  );
+  cacheMusicard(message.id, musicard);
+  return true;
+}
+
 /** Keep panel and /play channel card in sync when either is updated. */
 export async function mirrorPlayingViews(client: any, player: any, sourceMessage: any) {
   const settings = await getMusicSettings(player.guildId);

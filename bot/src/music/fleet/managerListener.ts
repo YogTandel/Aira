@@ -3,7 +3,7 @@ import Redis from 'ioredis';
 import { isFleetMode, isManagerBot } from '@/config/botRole';
 import { connectRedis, getRedis } from '@/lib/redis';
 import { logger } from '@/utils/logger';
-import { getMusicSettings, isFleetMusicPanel } from '@/music/db/musicDb';
+import { getMusicSettings, hasMusicPanel, isFleetMusicPanel } from '@/music/db/musicDb';
 import type { FleetEvent } from '@/music/fleet/protocol';
 import { fleetEvtPattern, fleetEvtChannel } from '@/music/fleet/protocol';
 import { resolveFleetResult } from '@/music/fleet/publish';
@@ -17,6 +17,7 @@ import { getPlayer } from '@/music/utils';
 import { endLiveLyricsForWorker } from '@/music/lyrics/liveLyrics';
 import { playerLabel } from '@/music/fleet/guildWorkers';
 import { sendFleetBotGuildLog } from '@/utils/webhookLogger';
+import { syncStandardPanelFromSlot } from '@/music/panel';
 
 let subscriber: Redis | null = null;
 
@@ -25,9 +26,18 @@ async function handleFleetEvent(client: any, event: FleetEvent) {
     await updateFleetSlot(event.guildId, event.slot);
 
     const settings = await getMusicSettings(event.guildId);
+    const isIdle = event.slot.status === 'idle' || !event.slot.trackTitle;
+
+    // Standard /music setup panel under fleet mode — workers play, manager must refresh the panel.
+    if (hasMusicPanel(settings) && !isFleetMusicPanel(settings)) {
+      await syncStandardPanelFromSlot(client, event.guildId, event.slot).catch((err: unknown) =>
+        logger.error('[Fleet] standard panel refresh error:', err),
+      );
+      return;
+    }
+
     if (!isFleetMusicPanel(settings)) return;
 
-    const isIdle = event.slot.status === 'idle' || !event.slot.trackTitle;
     if (isIdle) {
       resetFleetSlotPanelUi(event.guildId, event.slot.workerId);
       clearFleetCardCache(event.guildId, event.slot.workerId);
