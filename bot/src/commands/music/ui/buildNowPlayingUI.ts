@@ -1,3 +1,5 @@
+import { AttachmentBuilder, EmbedBuilder } from 'discord.js';
+
 import {
   buildActiveMusicControlRows,
   buildDisabledMusicControlRows,
@@ -11,6 +13,8 @@ import {
 export type NowPlayingControls =
   | { kind: 'active'; state?: MusicPlayerControlState }
   | { kind: 'disabled'; label: DisabledControlLabel };
+
+const CARD_FILENAME = 'nowplaying.png';
 
 function resolveActiveState(controls: NowPlayingControls, paused = false) {
   if (controls.kind === 'active' && controls.state) {
@@ -38,7 +42,22 @@ function buildControlRows(
   return buildActiveMusicControlRows(resolveActiveState(controls, paused), idPrefix);
 }
 
-/** riffy-music-bot style: image attachment + control rows (no Components V2 container). */
+function musicardAttachment(musicard: Buffer) {
+  return new AttachmentBuilder(musicard, { name: CARD_FILENAME });
+}
+
+/** Same pattern as fleet: image-only embed + attachment (reliable Discord image replace). */
+function musicardEmbedPayload(musicard: Buffer) {
+  return {
+    content: null,
+    embeds: [new EmbedBuilder().setImage(`attachment://${CARD_FILENAME}`)],
+    files: [musicardAttachment(musicard)],
+    // Drop previous attachments so Discord doesn't keep the idle "Drop a song here" art.
+    attachments: [] as [],
+  };
+}
+
+/** riffy-music-bot style: musicard embed + control rows. */
 export function buildNowPlayingPayload(
   musicard: Buffer,
   playerOrPaused: any | boolean = false,
@@ -56,15 +75,14 @@ export function buildNowPlayingPayload(
       : getPlayerControlState(playerOrPaused);
 
   return {
-    files: [{ attachment: musicard, name: 'nowplaying.png' }],
+    ...musicardEmbedPayload(musicard),
     components: buildActiveMusicControlRows(state, idPrefix),
   };
 }
 
 /**
  * Edit payload that *replaces* the musicard image.
- * Discord.js keeps existing attachments if `attachments` is omitted — that left the
- * gray idle "Drop a song here" art stuck on the setup panel while a new file was added.
+ * Uses an embed image (like fleet) so Discord reliably swaps the card art.
  */
 export function buildNowPlayingEditPayload(
   musicard: Buffer,
@@ -87,9 +105,7 @@ export function buildNowPlayingEditPayload(
       );
 
   return {
-    files: [{ attachment: musicard, name: 'nowplaying.png' }],
-    // Drop previous attachments so the new nowplaying.png is what Discord shows.
-    attachments: [],
+    ...musicardEmbedPayload(musicard),
     components: rows,
   };
 }
@@ -102,7 +118,7 @@ export function buildNowPlayingStatePayload(
   return buildNowPlayingEditPayload(musicard, paused, controls);
 }
 
-/** Swap controls only — keep the existing attachment. */
+/** Swap controls only — keep the existing attachment/embed. */
 export function buildNowPlayingControlsOnly(
   controls: NowPlayingControls,
   player?: any,

@@ -5,7 +5,11 @@ import {
 
 import { icons } from '@/utils/icons';
 import { buildSimpleReply } from '@/ui/SimpleUI';
-import { deployFreshPanel, MUSIC_PANEL_CHANNEL_NAME } from '@/music/panel';
+import {
+  deployFreshPanel,
+  MUSIC_PANEL_CHANNEL_NAME,
+  rebindPlayerToPanel,
+} from '@/music/panel';
 import {
   ackMusicSlash,
   isMusicSlash,
@@ -130,7 +134,9 @@ async function runSetup(source: any, category?: any) {
 
   // Always deploy the standard single-card panel here.
   // Multi-bot fleet UI is only via `/music fleet setup`.
+  // Purges old cards in the channel (and any stale panel msg in another channel).
   await deployFreshPanel(source.client, guild.id, panelChannel);
+  await rebindPlayerToPanel(source.client, guild.id).catch(() => null);
 
   const categoryNote =
     category?.type === ChannelType.GuildCategory

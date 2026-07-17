@@ -285,8 +285,12 @@ export async function renderMasterPanel(
 }
 
 export async function deployMasterPanel(client: any, guildId: string, channel: any) {
-  const { purgePanelChannel } = await import('@/music/panel');
+  const { purgePanelChannel, deleteStalePanelMessages } = await import('@/music/panel');
 
+  // Wipe previous standard/fleet cards so a redesign never leaves orphans.
+  if (typeof deleteStalePanelMessages === 'function') {
+    await deleteStalePanelMessages(client, guildId, channel.id).catch(() => null);
+  }
   await purgePanelChannel(channel);
   clearFleetPanelSelection(guildId);
   clearFleetCardCache(guildId);
