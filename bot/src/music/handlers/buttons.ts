@@ -237,6 +237,11 @@ export async function handleMusicButton(interaction: any) {
       });
     }
 
+    // Clear live state first — syncPanelIdle refuses to idle while current is playing.
+    player.playing = false;
+    player.paused = false;
+    player.current = null;
+
     if (hasMusicPanel(settings)) {
       await syncPanelIdle(interaction.client, interaction.guild.id);
     }

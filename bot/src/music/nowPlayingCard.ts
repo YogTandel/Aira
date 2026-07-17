@@ -6,13 +6,17 @@ import {
 } from '@/commands/music/ui/buildNowPlayingUI';
 import { normalizeAlbumArt } from '@/music/albumArt';
 import { getEnrichedTrackInfo } from '@/music/spotifyApi';
-import { getMusicSettings } from '@/music/db/musicDb';
+import { getMusicSettings, isFleetMusicPanel } from '@/music/db/musicDb';
 import { getPlayerControlState } from '@/music/playerControls';
 import { isWorkerBot } from '@/config/botRole';
 import { renderMusicCard } from '@/music/musicardRender';
 import { formatTrackTime } from '@/music/utils';
 import { getPlayerVolumePercent } from '@/music/volume';
 import { getPlayerPositionMs } from '@/music/playerPosition';
+import { logger } from '@/utils/logger';
+
+/** Keep progress moving without the old 5s render storm that caused underruns. */
+const UPDATE_INTERVAL_MS = 12_000;
 
 const messageCardCache = new Map<string, Buffer>();
 
@@ -133,14 +137,36 @@ export function stopNowPlayingUpdater(player: any) {
   }
 }
 
-export function startNowPlayingUpdater(player: any, _client: any) {
+export function startNowPlayingUpdater(player: any, client: any) {
   if (isWorkerBot()) return;
 
   stopNowPlayingUpdater(player);
 
-  // Deliberately do not rebuild/upload the PNG on a timer. Rendering the card
-  // every five seconds (especially Melt's blur pass) competed with Lavalink on
-  // the same host and caused periodic audio underruns. Track-start and control
-  // handlers still update the card immediately; only the decorative progress
-  // animation is static between those events.
+  player._npUpdateTimer = setInterval(async () => {
+    try {
+      if (!player.current || player.paused || !player.playing) return;
+
+      const settings = await getMusicSettings(player.guildId);
+      if (isFleetMusicPanel(settings)) return;
+
+      const musicard = await renderNowPlayingCard(player, player.current);
+      const payload = buildNowPlayingEditPayload(musicard, player, activeControls(player));
+
+      if (player.message) {
+        await player.message.edit(payload);
+        cacheMusicard(player.message.id, musicard);
+      }
+
+      if (settings.panelMessageId && player.message?.id !== settings.panelMessageId) {
+        const { fetchPanelMessage } = await import('@/music/panel');
+        const panelMessage = await fetchPanelMessage(client, player.guildId);
+        if (panelMessage) {
+          await panelMessage.edit(payload);
+          cacheMusicard(panelMessage.id, musicard);
+        }
+      }
+    } catch (err) {
+      logger.error('[Music] now playing update error:', err);
+    }
+  }, UPDATE_INTERVAL_MS);
 }

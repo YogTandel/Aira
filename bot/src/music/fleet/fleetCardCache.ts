@@ -1,8 +1,8 @@
 import type { FleetSlot, WorkerId } from '@/music/fleet/types';
 import { getSlotPositionMs } from '@/music/playerPosition';
 
-const PROGRESS_BUCKET_MS = 4_000;
-const PROGRESS_IMAGE_MS = 4_000;
+const PROGRESS_BUCKET_MS = 12_000;
+const PROGRESS_IMAGE_MS = 12_000;
 
 type CachedCard = {
   trackKey: string;

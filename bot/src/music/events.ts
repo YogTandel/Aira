@@ -73,7 +73,7 @@ export function registerMusicEvents(client: any) {
   riffy.on('playerUpdate', (player: any) => {
     if (player?._vcCardFinalized) return;
 
-    // Missed TrackEnd/queueEnd: was playing before, now idle → leave after grace.
+    // Missed TrackEnd/queueEnd: was playing before, now idle → leave + idle panel.
     if (
       player?.connected &&
       player._hadPlayback &&
@@ -82,6 +82,12 @@ export function registerMusicEvents(client: any) {
       (player.queue?.length ?? 0) === 0
     ) {
       ensureQueueEndLeave(player.guildId, () => destroyIfStillIdle(client, player.guildId));
+      if (!player._standardIdleSynced && !isWorkerBot()) {
+        player._standardIdleSynced = true;
+        player.current = null;
+        stopNowPlayingUpdater(player);
+        void syncPanelIdle(client, player.guildId).catch(() => null);
+      }
       return;
     }
 
@@ -111,6 +117,7 @@ export function registerMusicEvents(client: any) {
       player.queueEndedByUser = undefined;
       player._fleetIdlePanelSynced = false;
       player._standardPanelTrackKey = undefined;
+      player._standardIdleSynced = false;
       player._hadPlayback = true;
       markFleetVcCardActive(player);
       markFleetPlayReplyActive(player.guildId, '0');
@@ -320,7 +327,7 @@ export function registerMusicEvents(client: any) {
       const panelMode = isMusicPanelChannel(settings, player.textChannel);
       const guildHasPanel = hasMusicPanel(settings);
 
-      if (isManagerBot() && isFleetMode()) {
+      if (isManagerBot() && isFleetMode() && isFleetMusicPanel(settings)) {
         markFleetVcCardFinalized(player);
         const idleSlot = buildIdleFleetSlot('0', client.user?.id ?? '');
         await updateFleetSlot(player.guildId, idleSlot);
@@ -336,6 +343,7 @@ export function registerMusicEvents(client: any) {
       }
 
       if (guildHasPanel && !isFleetMusicPanel(settings)) {
+        player._standardIdleSynced = true;
         await syncPanelIdle(client, player.guildId);
       }
 

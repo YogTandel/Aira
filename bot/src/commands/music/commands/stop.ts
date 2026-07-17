@@ -49,6 +49,11 @@ export async function run(source: any) {
     }).catch(() => null);
   }
 
+  // Clear live state first — syncPanelIdle refuses to idle while current is playing.
+  player.playing = false;
+  player.paused = false;
+  player.current = null;
+
   const settings = await getMusicSettings(guildId);
   if (hasMusicPanel(settings)) {
     await syncPanelIdle(client, guildId);
