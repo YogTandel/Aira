@@ -56,25 +56,10 @@ import { clearNaturalEndWatch, maybeForceNaturalQueueEnd } from '@/music/forceNa
 import {
   clearPlayerLeaveTimeouts,
   clearQueueEndLeaveTimeout,
+  destroyIfStillIdle,
+  ensureQueueEndLeave,
   scheduleQueueEndLeave,
 } from '@/music/leaveTimeouts';
-
-async function destroyIfStillIdle(client: any, guildId: string) {
-  const stay247 = await isStay247Enabled(guildId);
-  if (stay247) return;
-
-  const current = getPlayer(client, guildId);
-  if (!current) return;
-  if (current.playing || current.paused || current.current) return;
-  if ((current.queue?.length ?? 0) > 0) return;
-
-  try {
-    await setIdleVoiceStatus(client, current).catch(() => null);
-    current.destroy();
-  } catch {
-    // ignore
-  }
-}
 
 async function tryAutoplay(client: any, player: any) {
   if (player.isAutoplay !== true) return false;
@@ -87,6 +72,19 @@ export function registerMusicEvents(client: any) {
 
   riffy.on('playerUpdate', (player: any) => {
     if (player?._vcCardFinalized) return;
+
+    // Missed TrackEnd/queueEnd: was playing before, now idle → leave after grace.
+    if (
+      player?.connected &&
+      player._hadPlayback &&
+      !player.playing &&
+      !player.paused &&
+      (player.queue?.length ?? 0) === 0
+    ) {
+      ensureQueueEndLeave(player.guildId, () => destroyIfStillIdle(client, player.guildId));
+      return;
+    }
+
     if (!player?.current || (!player.playing && !player.paused)) return;
 
     maybeForceNaturalQueueEnd(player);
@@ -113,6 +111,7 @@ export function registerMusicEvents(client: any) {
       player.queueEndedByUser = undefined;
       player._fleetIdlePanelSynced = false;
       player._standardPanelTrackKey = undefined;
+      player._hadPlayback = true;
       markFleetVcCardActive(player);
       markFleetPlayReplyActive(player.guildId, '0');
       clearPlayerLeaveTimeouts(player);
@@ -278,6 +277,11 @@ export function registerMusicEvents(client: any) {
 
       const endedByStop = player.queueEndedByUser === 'stop';
       const stay247 = await isStay247Enabled(player.guildId);
+
+      // Riffy keeps `current` after TrackEnd; clear so idle leave / UI see a finished queue.
+      if (!player.playing && !player.paused && (player.queue?.length ?? 0) === 0) {
+        player.current = null;
+      }
 
       // Leave voice immediately on Stop — clear VC status first so the title doesn't stick.
       if (endedByStop && !stay247 && getPlayer(client, player.guildId)) {

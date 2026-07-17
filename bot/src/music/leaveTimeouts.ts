@@ -2,6 +2,10 @@
  * Soundy-style leave timers: empty-VC pause grace + delayed destroy after queue end.
  */
 
+import { isStay247Enabled } from '@/music/db/musicDb';
+import { setIdleVoiceStatus } from '@/music/voiceChannelStatus';
+import { getPlayer } from '@/music/utils';
+
 const EMPTY_VC_GRACE_MS = 30_000;
 const QUEUE_END_LEAVE_MS = 60_000;
 
@@ -19,6 +23,10 @@ export function clearQueueEndLeaveTimeout(guildId: string) {
   const t = queueEndTimeouts.get(guildId);
   if (t) clearTimeout(t);
   queueEndTimeouts.delete(guildId);
+}
+
+export function hasQueueEndLeaveTimeout(guildId: string) {
+  return queueEndTimeouts.has(guildId);
 }
 
 /** Call on trackStart — cancels any pending natural leave. */
@@ -64,6 +72,38 @@ export function scheduleQueueEndLeave(
     void Promise.resolve(onFire()).catch(() => null);
   }, ms);
   queueEndTimeouts.set(guildId, timeoutId);
+}
+
+/** Schedule leave only if one isn't already pending (safe for idle pollers). */
+export function ensureQueueEndLeave(
+  guildId: string,
+  onFire: () => void | Promise<void>,
+  ms = QUEUE_END_LEAVE_MS,
+) {
+  if (queueEndTimeouts.has(guildId)) return;
+  scheduleQueueEndLeave(guildId, onFire, ms);
+}
+
+/**
+ * Leave VC after queue end. Riffy keeps `player.current` set after TrackEnd/queueEnd,
+ * so only playing/paused/queue must block destroy — not a stale current track.
+ */
+export async function destroyIfStillIdle(client: any, guildId: string) {
+  const stay247 = await isStay247Enabled(guildId);
+  if (stay247) return;
+
+  const current = getPlayer(client, guildId);
+  if (!current) return;
+  if (current.playing || current.paused) return;
+  if ((current.queue?.length ?? 0) > 0) return;
+
+  try {
+    await setIdleVoiceStatus(client, current).catch(() => null);
+    current.current = null;
+    current.destroy();
+  } catch {
+    // ignore
+  }
 }
 
 export { EMPTY_VC_GRACE_MS, QUEUE_END_LEAVE_MS };

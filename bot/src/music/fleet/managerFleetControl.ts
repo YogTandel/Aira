@@ -21,6 +21,7 @@ import { destroyGuildPlayer } from '@/music/playerConnection';
 import { syncFleetPlayingUi, resetFleetPlayingUi, syncFleetPanelIdle } from '@/music/fleet/syncFleetPlayingUi';
 import { syncFleetPlayReplyCard } from '@/music/fleet/fleetPlayReply';
 import { maybeForceNaturalQueueEnd } from '@/music/forceNaturalEnd';
+import { destroyIfStillIdle, ensureQueueEndLeave } from '@/music/leaveTimeouts';
 import { logger } from '@/utils/logger';
 
 const SEEK_STEP_MS = 10_000;
@@ -65,6 +66,10 @@ export function startWorkerFleetStateUpdater(player: any, client: any) {
       void import('@/music/fleet/workerControl').then(({ syncFleetPlayerState }) =>
         syncFleetPlayerState(client, player.guildId).catch(() => null),
       );
+      // queueEnd missed / race — still leave VC after the normal grace period.
+      if (player._hadPlayback) {
+        ensureQueueEndLeave(player.guildId, () => destroyIfStillIdle(client, player.guildId));
+      }
       return;
     }
 
@@ -96,6 +101,9 @@ export function startManagerFleetStateUpdater(player: any, client: any) {
       if (!player._fleetIdlePanelSynced) {
         player._fleetIdlePanelSynced = true;
         void syncFleetPanelIdle(client, player.guildId, '0').catch(() => null);
+      }
+      if (player._hadPlayback) {
+        ensureQueueEndLeave(player.guildId, () => destroyIfStillIdle(client, player.guildId));
       }
       return;
     }
