@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import type { Elysia } from 'elysia';
 
 import type { WebhookEnv } from './env';
+import { readWebhookEnv } from './env';
 import {
   avatarUrl,
   bearerToken,
@@ -54,8 +55,9 @@ function decodeState(state: string | null): { o: string } | null {
   }
 }
 
-export function registerDiscordDashboardRoutes(app: Elysia<any>, _webhookEnv: WebhookEnv) {
+export function registerDiscordDashboardRoutes(app: Elysia<any>, webhookEnv: WebhookEnv) {
   const env = readDiscordEnv();
+  const botInternal = readWebhookEnv().AIRA_BOT_INTERNAL_URL;
   console.log('[aira-webhooks] Discord OAuth config:', JSON.stringify(discordEnvSummary(env)));
 
   const preflight = ({ request }: { request: Request }) =>
@@ -66,7 +68,9 @@ export function registerDiscordDashboardRoutes(app: Elysia<any>, _webhookEnv: We
     .options('/auth/callback', preflight)
     .options('/api/me', preflight)
     .options('/api/guilds', preflight)
+    .options('/api/guilds/:guildId', preflight)
     .options('/api/guilds/:guildId/channels', preflight)
+    .options('/api/guilds/:guildId/settings', preflight)
     .options('/api/logout', preflight)
     .options('/api/logout', preflight)
     .options('/api/auth/status', preflight)
@@ -239,6 +243,74 @@ export function registerDiscordDashboardRoutes(app: Elysia<any>, _webhookEnv: We
       } catch (e) {
         const status = (e as { status?: number }).status || 502;
         return json(env, request, { error: (e as Error).message }, status);
+      }
+    })
+    .get('/api/guilds/:guildId', async ({ request, params }) => {
+      const session = verifySession(env, bearerToken(request));
+      if (!session) return json(env, request, { error: 'Unauthorized' }, 401);
+
+      const guildId = params.guildId;
+      if (!/^\d{17,20}$/.test(guildId)) {
+        return json(env, request, { error: 'Invalid guild id' }, 400);
+      }
+
+      if (!botInternal) {
+        return json(env, request, { error: 'Bot dashboard API not configured' }, 503);
+      }
+
+      try {
+        const res = await fetch(`${botInternal}/dashboard/api/guilds/${guildId}`, {
+          headers: {
+            Authorization: `Bearer ${bearerToken(request)}`,
+            Accept: 'application/json',
+          },
+        });
+        const text = await res.text();
+        let body: unknown = {};
+        try {
+          body = text ? JSON.parse(text) : {};
+        } catch {
+          body = { error: text };
+        }
+        return json(env, request, body, res.status);
+      } catch (e) {
+        return json(env, request, { error: (e as Error).message }, 502);
+      }
+    })
+    .put('/api/guilds/:guildId/settings', async ({ request, params }) => {
+      const session = verifySession(env, bearerToken(request));
+      if (!session) return json(env, request, { error: 'Unauthorized' }, 401);
+
+      const guildId = params.guildId;
+      if (!/^\d{17,20}$/.test(guildId)) {
+        return json(env, request, { error: 'Invalid guild id' }, 400);
+      }
+
+      if (!botInternal) {
+        return json(env, request, { error: 'Bot dashboard API not configured' }, 503);
+      }
+
+      try {
+        const raw = await request.text();
+        const res = await fetch(`${botInternal}/dashboard/api/guilds/${guildId}/settings`, {
+          method: 'PUT',
+          headers: {
+            Authorization: `Bearer ${bearerToken(request)}`,
+            Accept: 'application/json',
+            'Content-Type': 'application/json',
+          },
+          body: raw,
+        });
+        const text = await res.text();
+        let body: unknown = {};
+        try {
+          body = text ? JSON.parse(text) : {};
+        } catch {
+          body = { error: text };
+        }
+        return json(env, request, body, res.status);
+      } catch (e) {
+        return json(env, request, { error: (e as Error).message }, 502);
       }
     });
 }

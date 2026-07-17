@@ -57,9 +57,10 @@ export function GuildOverviewPage() {
     },
     {
       label: 'Modules',
-      value: 'Coming soon',
+      value: guild.botPresent ? 'Configure' : 'Locked',
       icon: Settings2,
       tone: 'text-violet-300',
+      link: guild.botPresent ? `/dashboard/${guild.id}/settings` : undefined,
     },
   ];
 
@@ -111,7 +112,7 @@ export function GuildOverviewPage() {
               initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.05 + i * 0.04 }}
-              className='rounded-3xl border border-white/8 bg-white/[0.03] p-4'
+              className='rounded-3xl border border-white/8 bg-white/3 p-4'
             >
               <div className='flex items-center gap-3'>
                 <div
@@ -124,7 +125,13 @@ export function GuildOverviewPage() {
                 </div>
                 <div>
                   <p className='text-xs text-muted-foreground'>{stat.label}</p>
-                  <p className='text-lg font-semibold'>{stat.value}</p>
+                  {stat.link ? (
+                    <Link to={stat.link} className='text-lg font-semibold hover:text-primary'>
+                      {stat.value}
+                    </Link>
+                  ) : (
+                    <p className='text-lg font-semibold'>{stat.value}</p>
+                  )}
                 </div>
               </div>
             </motion.div>
@@ -132,21 +139,26 @@ export function GuildOverviewPage() {
         })}
       </div>
 
-      <div className='rounded-3xl border border-white/8 bg-white/[0.03] p-6'>
+      <div className='rounded-3xl border border-white/8 bg-white/3 p-6'>
         <h2 className='text-base font-semibold'>Next steps</h2>
         <p className='mt-2 max-w-2xl text-sm text-muted-foreground'>
           {guild.botPresent
-            ? 'Browse Channels in the sidebar to inspect text, voice, and categories. Module settings will land here next.'
+            ? 'Browse Channels in the sidebar, or open Settings to configure prefix, logging, and antinuke.'
             : 'Invite Aira to this server first. After that, channels and configuration unlock automatically.'}
         </p>
         {guild.botPresent && (
-          <Button
-            className='mt-4 rounded-full'
-            variant='outline'
-            render={<Link to={`/dashboard/${guild.id}/channels`} />}
-          >
-            Open channels
-          </Button>
+          <div className='mt-4 flex flex-wrap gap-2'>
+            <Button
+              className='rounded-full'
+              variant='outline'
+              render={<Link to={`/dashboard/${guild.id}/channels`} />}
+            >
+              Open channels
+            </Button>
+            <Button className='rounded-full' render={<Link to={`/dashboard/${guild.id}/settings`} />}>
+              Open settings
+            </Button>
+          </div>
         )}
       </div>
     </div>

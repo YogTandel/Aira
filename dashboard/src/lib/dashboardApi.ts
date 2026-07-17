@@ -30,6 +30,70 @@ export type DashboardChannel = {
   isCategory?: boolean;
 };
 
+export type LoggerChannelKey =
+  | 'moderationChannelId'
+  | 'messageDeleteChannelId'
+  | 'messageEditChannelId'
+  | 'voiceChannelId'
+  | 'memberChannelId'
+  | 'joinChannelId'
+  | 'leaveChannelId'
+  | 'serverChannelId';
+
+export type GuildSettingsPayload = {
+  guild: {
+    id: string;
+    name: string;
+    iconUrl: string | null;
+    memberCount: number;
+  };
+  settings: {
+    prefix: string;
+    defaultPrefix: string;
+    prefixConfigured: boolean;
+    antinuke: {
+      enabled: boolean;
+      logChannelId: string | null;
+    };
+    automod: {
+      ruleCount: number;
+      enabledRules: number;
+      logChannelId: string | null;
+    };
+    logger: {
+      enabled: boolean;
+      categoryId: string | null;
+      channels: Partial<Record<LoggerChannelKey, string | null>>;
+    };
+  };
+  channels: Array<{
+    id: string;
+    name: string;
+    type: number;
+    parentId: string | null;
+  }>;
+  meta: {
+    loggerLabels: Array<{
+      key: LoggerChannelKey;
+      label: string;
+      channelName: string;
+    }>;
+  };
+};
+
+export type GuildSettingsSaveBody = {
+  prefix?: string;
+  antinuke?: {
+    enabled?: boolean;
+    logChannelId?: string | null;
+  };
+  logger?: {
+    enabled?: boolean;
+    categoryId?: string | null;
+    channels?: Partial<Record<LoggerChannelKey, string | null>>;
+  };
+};
+
 export function getApiBase() {
   return SITE.apiBaseUrl;
 }
@@ -101,4 +165,16 @@ export async function apiFetch<T>(
 export function channelTypeLabel(channel: Pick<DashboardChannel, 'type' | 'typeLabel'>) {
   if (channel.typeLabel) return channel.typeLabel;
   return `Type ${channel.type}`;
+}
+
+export async function fetchGuildSettings(guildId: string) {
+  return apiFetch<GuildSettingsPayload>(`/api/guilds/${guildId}`);
+}
+
+export async function saveGuildSettings(guildId: string, body: GuildSettingsSaveBody) {
+  return apiFetch<GuildSettingsPayload & { ok?: boolean }>(`/api/guilds/${guildId}/settings`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
 }

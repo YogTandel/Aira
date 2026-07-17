@@ -1,6 +1,8 @@
 import type { Client } from 'discord.js';
 import { Elysia } from 'elysia';
 
+import { isManagerBot } from '@/config/botRole';
+import { registerDashboardRoutes } from '@/dashboard/routes';
 import { handleSpotifyOAuthCallback } from '@/music/spotify/callback';
 import { getTranscriptDir, readTranscriptHtml } from '@/ticket/transcriptStore';
 import { logger } from '@/utils/logger';
@@ -43,8 +45,13 @@ export function startBotWebhookServer(client: Client) {
     .post('/social/stream-events', async ({ body }) => {
       logger.info(`[StreamWebhook] Event received: ${JSON.stringify(body).slice(0, 500)}`);
       return { ok: true, processed: false };
-    })
-    .listen({
+    });
+
+  if (isManagerBot()) {
+    registerDashboardRoutes(app as Elysia<any, any, any, any, any>, client);
+  }
+
+  app.listen({
       port,
       hostname: '0.0.0.0',
     });
@@ -58,6 +65,9 @@ export function startBotWebhookServer(client: Client) {
   logger.info(
     `[Ticket] Local transcripts dir=${getTranscriptDir()} GET /transcripts/:id`,
   );
+  if (isManagerBot()) {
+    logger.info('[Dashboard] API at GET/PUT /dashboard/api/guilds/:guildId');
+  }
 }
 
 export function stopBotWebhookServer() {
