@@ -166,8 +166,9 @@ export async function syncFleetPlayReplyCard(
     if (refreshImage) {
       await ref.message.edit({
         content: null,
+        embeds: payload.embeds,
         files: payload.files,
-        attachments: [],
+        attachments: payload.attachments,
         components: payload.components,
       });
       if (payload.files?.[0]?.attachment) {

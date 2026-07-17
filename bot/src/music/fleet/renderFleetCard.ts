@@ -11,6 +11,7 @@ import { formatTrackTime } from '@/music/utils';
 import { getSlotPositionMs } from '@/music/playerPosition';
 import { getBotAvatar, getBotProfile } from '@/utils/getBotProfile';
 import { playerBotId, playerLabel } from '@/music/fleet/guildWorkers';
+import { AttachmentBuilder, EmbedBuilder } from 'discord.js';
 
 export function fleetSlotToControlState(slot: FleetSlot): MusicPlayerControlState {
   return {
@@ -105,7 +106,9 @@ export async function buildFleetVcCardPayload(
   const controlState = fleetSlotToControlState(slot);
 
   return {
-    files: [{ attachment: musicard, name: 'nowplaying.png' }],
+    embeds: [new EmbedBuilder().setImage('attachment://nowplaying.png')],
+    files: [new AttachmentBuilder(musicard, { name: 'nowplaying.png' })],
+    attachments: [] as [],
     components: buildFleetControlRows(workerId, controlState, false),
   };
 }

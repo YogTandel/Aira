@@ -84,8 +84,9 @@ export async function syncFleetVoiceChannelCard(
       }
 
       await player.vcMessage.edit({
+        embeds: payload.embeds,
         files: payload.files,
-        attachments: [],
+        attachments: payload.attachments,
         components: payload.components,
       });
       if (payload.files?.[0]?.attachment) {
