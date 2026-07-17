@@ -12,6 +12,7 @@ import {
   runHowdumb,
   runHowgay,
   runKill,
+  runBully,
   runLick,
   runMeme,
   runNitro,
@@ -32,6 +33,7 @@ const SUBCOMMANDS = [
   'howdumb',
   'simprate',
   'kill',
+  'bully',
   'lick',
   'dare',
   'truth',
@@ -115,6 +117,12 @@ export const data = new SlashCommandBuilder()
       .setName('kill')
       .setDescription('Kill someone (just for fun)')
       .addUserOption((opt) => opt.setName('user').setDescription('User to kill').setRequired(true)),
+  )
+  .addSubcommand((sub) =>
+    sub
+      .setName('bully')
+      .setDescription('Bully someone (just for fun)')
+      .addUserOption((opt) => opt.setName('user').setDescription('User to bully').setRequired(true)),
   )
   .addSubcommand((sub) =>
     sub
@@ -245,6 +253,14 @@ async function dispatch(sub: string, source: any, isSlash: boolean, args: string
         : resolveUserFromPrefix(source, args);
       if (!user) return missingUserReply(source);
       return runKill(source, actor, user);
+    }
+    case 'bully': {
+      const actor = isSlash ? source.user : source.author;
+      const user = isSlash
+        ? source.options.getUser('user', true)
+        : resolveUserFromPrefix(source, args);
+      if (!user) return missingUserReply(source);
+      return runBully(source, actor, user);
     }
     case 'lick': {
       const actor = isSlash ? source.user : source.author;

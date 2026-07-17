@@ -241,6 +241,10 @@ export async function runKill(source: any, actor: User, target: User) {
   return source.reply(await roleplayGifAction(actor, target, 'anime kill', 'Kill Action'));
 }
 
+export async function runBully(source: any, actor: User, target: User) {
+  return source.reply(await roleplayGifAction(actor, target, 'anime bully', 'Bully Action'));
+}
+
 export async function runLick(source: any, actor: User, target: User) {
   return source.reply(await roleplayGifAction(actor, target, 'anime lick', 'Lick Action'));
 }
