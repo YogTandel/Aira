@@ -23,6 +23,8 @@ import {
   type GreetingMessageType,
   type GuildSettingsPayload,
 } from '@/lib/dashboardApi';
+import { GreetingPreview } from '@/components/dashboard/GreetingPreview';
+import type { GreetingPreviewContext } from '@/lib/greetingPreview';
 import { botInviteUrl } from '@/lib/site';
 import { cn } from '@/lib/utils';
 
@@ -72,9 +74,9 @@ function TypeSelect({
       value={value}
       onChange={(e) => onChange(e.target.value as GreetingMessageType)}
     >
+      <option value='embed'>Classic embed (recommended)</option>
       <option value='simple'>Simple text</option>
       <option value='container'>Container (Components V2)</option>
-      <option value='embed'>Classic embed</option>
     </select>
   );
 }
@@ -83,15 +85,18 @@ function GreetingEditor({
   label,
   config,
   channels,
+  previewCtx,
   onChange,
 }: {
   label: string;
   config: GreetingMessageConfig;
   channels: GuildSettingsPayload['channels'];
+  previewCtx: GreetingPreviewContext;
   onChange: (patch: Partial<GreetingMessageConfig>) => void;
 }) {
   return (
-    <section className='overflow-hidden rounded-3xl border border-white/8 bg-white/3'>
+    <div className='grid gap-6 xl:grid-cols-[minmax(0,1fr)_320px] xl:items-start'>
+      <section className='overflow-hidden rounded-3xl border border-white/8 bg-white/3'>
       <div className='flex flex-wrap items-center justify-between gap-3 border-b border-white/5 px-5 py-4 sm:px-6'>
         <div>
           <h2 className='text-base font-semibold'>{label}</h2>
@@ -193,6 +198,9 @@ function GreetingEditor({
         )}
       </div>
     </section>
+
+      <GreetingPreview config={config} ctx={previewCtx} className='xl:sticky xl:top-6' />
+    </div>
   );
 }
 
@@ -275,6 +283,15 @@ export function GuildWelcomePage() {
     setFarewell({ ...result.data.settings.greeting.farewell });
     setNotice('Greeting settings saved.');
   }
+
+  const previewCtx: GreetingPreviewContext = useMemo(
+    () => ({
+      serverName: payload?.guild.name ?? guild?.name ?? 'Your Server',
+      serverIconUrl: payload?.guild.iconUrl ?? guild?.iconUrl ?? null,
+      memberCount: payload?.guild.memberCount ?? 0,
+    }),
+    [payload, guild?.name, guild?.iconUrl],
+  );
 
   if (!guild) {
     return <div className='p-8 text-sm text-muted-foreground'>Server not found.</div>;
@@ -375,6 +392,7 @@ export function GuildWelcomePage() {
                 label='Welcome message'
                 config={welcome}
                 channels={payload.channels}
+                previewCtx={previewCtx}
                 onChange={(patch) => setWelcome((w) => (w ? { ...w, ...patch } : w))}
               />
             ) : (
@@ -382,6 +400,7 @@ export function GuildWelcomePage() {
                 label='Farewell message'
                 config={farewell}
                 channels={payload.channels}
+                previewCtx={previewCtx}
                 onChange={(patch) => setFarewell((f) => (f ? { ...f, ...patch } : f))}
               />
             )}

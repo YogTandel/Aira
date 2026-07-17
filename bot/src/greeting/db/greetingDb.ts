@@ -20,7 +20,7 @@ function defaultMessageConfig(): GreetingMessageConfig {
   return {
     enabled: false,
     channelId: null,
-    type: 'simple',
+    type: 'embed',
     content: null,
     autoDelete: 0,
     title: null,
