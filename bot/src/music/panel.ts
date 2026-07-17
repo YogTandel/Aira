@@ -125,22 +125,39 @@ export async function syncPanelPlaying(player: any, client: any, track?: any) {
  * Update a standard (non-fleet) setup panel from a fleet worker slot.
  * Needed when fleet mode routes playback to workers — manager never gets trackStart.
  */
-export async function syncStandardPanelFromSlot(client: any, guildId: string, slot: {
-  status: string;
-  trackTitle: string | null;
-  trackAuthor: string | null;
-  trackArtUrl: string | null;
-  positionMs: number;
-  durationMs: number;
-  paused: boolean;
-  loop: string;
-  volume: number;
-}) {
+export async function syncStandardPanelFromSlot(
+  client: any,
+  guildId: string,
+  slot: {
+    workerId?: string;
+    status: string;
+    trackTitle: string | null;
+    trackAuthor: string | null;
+    trackArtUrl: string | null;
+    positionMs: number;
+    durationMs: number;
+    paused: boolean;
+    loop: string;
+    volume: number;
+  },
+) {
   const settings = await getMusicSettings(guildId);
   if (!hasMusicPanel(settings) || isFleetMusicPanel(settings)) return false;
 
   const isIdle = slot.status === 'idle' || !slot.trackTitle;
   if (isIdle) {
+    // Another worker may still be playing — don't wipe the whole panel.
+    const { getFleetState } = await import('@/music/fleet/state');
+    const state = await getFleetState(guildId);
+    const otherActive = state.slots.find(
+      (s) =>
+        s.workerId !== slot.workerId &&
+        s.trackTitle &&
+        (s.status === 'playing' || s.status === 'paused'),
+    );
+    if (otherActive) {
+      return syncStandardPanelFromSlot(client, guildId, otherActive);
+    }
     return syncPanelIdle(client, guildId);
   }
 
@@ -172,17 +189,26 @@ export async function syncStandardPanelFromSlot(client: any, guildId: string, sl
     mode,
   );
 
+  // Route controls to the worker that owns playback (`music:1:pause`, etc.).
+  const workerId = slot.workerId && ['0', '1', '2', '3'].includes(slot.workerId) ? slot.workerId : '0';
+  const idPrefix = `music:${workerId}`;
+
   await message.edit(
-    buildNowPlayingEditPayload(musicard, slot.paused, {
-      kind: 'active',
-      state: {
-        paused: Boolean(slot.paused),
-        volume: slot.volume ?? 100,
-        loop: normalizeLoopMode(slot.loop),
-        isAutoplay: false,
-        activeFilter: null,
+    buildNowPlayingEditPayload(
+      musicard,
+      slot.paused,
+      {
+        kind: 'active',
+        state: {
+          paused: Boolean(slot.paused),
+          volume: slot.volume ?? 100,
+          loop: normalizeLoopMode(slot.loop),
+          isAutoplay: false,
+          activeFilter: null,
+        },
       },
-    }),
+      idPrefix,
+    ),
   );
   cacheMusicard(message.id, musicard);
   return true;

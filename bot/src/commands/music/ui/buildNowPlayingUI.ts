@@ -26,18 +26,23 @@ function resolveActiveState(controls: NowPlayingControls, paused = false) {
   };
 }
 
-function buildControlRows(controls: NowPlayingControls, paused = false) {
+function buildControlRows(
+  controls: NowPlayingControls,
+  paused = false,
+  idPrefix = 'music',
+) {
   if (controls.kind === 'disabled') {
     return buildDisabledMusicControlRows(controls.label);
   }
 
-  return buildActiveMusicControlRows(resolveActiveState(controls, paused));
+  return buildActiveMusicControlRows(resolveActiveState(controls, paused), idPrefix);
 }
 
 /** riffy-music-bot style: image attachment + control rows (no Components V2 container). */
 export function buildNowPlayingPayload(
   musicard: Buffer,
   playerOrPaused: any | boolean = false,
+  idPrefix = 'music',
 ) {
   const state =
     typeof playerOrPaused === 'boolean'
@@ -52,7 +57,7 @@ export function buildNowPlayingPayload(
 
   return {
     files: [{ attachment: musicard, name: 'nowplaying.png' }],
-    components: buildActiveMusicControlRows(state),
+    components: buildActiveMusicControlRows(state, idPrefix),
   };
 }
 
@@ -60,6 +65,7 @@ export function buildNowPlayingEditPayload(
   musicard: Buffer,
   playerOrPaused: any | boolean = false,
   controls?: NowPlayingControls,
+  idPrefix = 'music',
 ) {
   const paused =
     typeof playerOrPaused === 'boolean'
@@ -67,11 +73,12 @@ export function buildNowPlayingEditPayload(
       : Boolean(playerOrPaused?.paused);
 
   const rows = controls
-    ? buildControlRows(controls, paused)
+    ? buildControlRows(controls, paused, idPrefix)
     : buildActiveMusicControlRows(
         typeof playerOrPaused === 'boolean'
           ? resolveActiveState({ kind: 'active' }, playerOrPaused)
           : getPlayerControlState(playerOrPaused),
+        idPrefix,
       );
 
   return {

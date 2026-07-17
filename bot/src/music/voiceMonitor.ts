@@ -24,20 +24,33 @@ import { getPlayer } from '@/music/utils';
 import { logger } from '@/utils/logger';
 
 /** Prefer voiceStates cache (worker intents); fall back to channel.members. */
-export function countHumansInVoiceChannel(guild: any, voiceChannelId: string, voiceChannel?: any) {
+export function countHumansInVoiceChannel(
+  guild: any,
+  voiceChannelId: string,
+  voiceChannel?: any,
+  botUserId?: string,
+) {
   try {
     const states = guild?.voiceStates?.cache;
     if (states?.filter) {
-      return states.filter(
-        (vs: any) => vs.channelId === voiceChannelId && vs.member && !vs.member.user?.bot,
-      ).size;
+      return states.filter((vs: any) => {
+        if (vs.channelId !== voiceChannelId) return false;
+        const uid = vs.id;
+        if (botUserId && uid === botUserId) return false;
+        // Workers often lack GuildMembers — vs.member can be null for humans.
+        if (vs.member) return !vs.member.user?.bot;
+        return Boolean(uid);
+      }).size;
     }
   } catch {
     // fall through
   }
 
   if (!voiceChannel?.members) return 0;
-  return voiceChannel.members.filter((member: any) => !member.user?.bot).size;
+  return voiceChannel.members.filter((member: any) => {
+    if (botUserId && member.id === botUserId) return false;
+    return !member.user?.bot;
+  }).size;
 }
 
 export async function stopPlaybackClearQueue(client: any, player: any, destroy = false) {
@@ -117,7 +130,12 @@ export async function handleVoiceChannelOccupancy(client: any, guildId: string) 
   );
   if (!guild || !voiceChannel) return;
 
-  const humans = countHumansInVoiceChannel(guild, player.voiceChannel, voiceChannel);
+  const humans = countHumansInVoiceChannel(
+    guild,
+    player.voiceChannel,
+    voiceChannel,
+    client.user?.id,
+  );
   const stay247 = await isStay247Enabled(guildId);
 
   if (humans > 0) {
@@ -168,7 +186,8 @@ export async function handleVoiceChannelOccupancy(client: any, guildId: string) 
     );
     if (!g || !vc) return;
 
-    const stillEmpty = countHumansInVoiceChannel(g, current.voiceChannel, vc) === 0;
+    const stillEmpty =
+      countHumansInVoiceChannel(g, current.voiceChannel, vc, client.user?.id) === 0;
     if (!stillEmpty) {
       clearPausedForEmptyVc(guildId);
       return;

@@ -98,6 +98,7 @@ export async function handleMusicPanelMessage(message: any, client: any) {
         }
       } else if (result.title) {
         void syncStandardPanelFromSlot(client, message.guild.id, {
+          workerId: result.workerId,
           status: 'playing',
           trackTitle: result.title,
           trackAuthor: null,

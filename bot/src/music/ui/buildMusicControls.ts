@@ -20,22 +20,22 @@ function emojiBtn(
     .setDisabled(disabled);
 }
 
-function playbackRow(state: MusicPlayerControlState, disabled = false) {
+function playbackRow(state: MusicPlayerControlState, disabled = false, idPrefix = 'music') {
   return new ActionRowBuilder<ButtonBuilder>().addComponents(
-    emojiBtn('music:previous', musicIcons.previous, 'Previous', disabled),
+    emojiBtn(`${idPrefix}:previous`, musicIcons.previous, 'Previous', disabled),
     emojiBtn(
-      state.paused ? 'music:resume' : 'music:pause',
+      state.paused ? `${idPrefix}:resume` : `${idPrefix}:pause`,
       musicIcons.pause,
       state.paused ? 'Resume' : 'Pause',
       disabled,
     ),
-    emojiBtn('music:forward', musicIcons.skip, 'Forward', disabled),
-    emojiBtn('music:skip', musicIcons.next, 'Skip', disabled),
-    emojiBtn('music:replay', musicIcons.replay, 'Replay', disabled),
+    emojiBtn(`${idPrefix}:forward`, musicIcons.skip, 'Forward', disabled),
+    emojiBtn(`${idPrefix}:skip`, musicIcons.next, 'Skip', disabled),
+    emojiBtn(`${idPrefix}:replay`, musicIcons.replay, 'Replay', disabled),
   );
 }
 
-function utilityRow(state: MusicPlayerControlState, disabled = false) {
+function utilityRow(state: MusicPlayerControlState, disabled = false, idPrefix = 'music') {
   const loopStyle =
     state.loop === 'none'
       ? ButtonStyle.Secondary
@@ -44,19 +44,19 @@ function utilityRow(state: MusicPlayerControlState, disabled = false) {
         : ButtonStyle.Success;
 
   return new ActionRowBuilder<ButtonBuilder>().addComponents(
-    emojiBtn('music:voldown', musicIcons.volDown, 'Vol −', disabled),
-    emojiBtn('music:loop', musicIcons.loop, getLoopLabel(state.loop), disabled, loopStyle),
-    emojiBtn('music:stop', musicIcons.stop, 'Stop', disabled),
-    emojiBtn('music:shuffle', musicIcons.shuffle, 'Shuffle', disabled),
-    emojiBtn('music:volup', musicIcons.volUp, 'Vol +', disabled),
+    emojiBtn(`${idPrefix}:voldown`, musicIcons.volDown, 'Vol −', disabled),
+    emojiBtn(`${idPrefix}:loop`, musicIcons.loop, getLoopLabel(state.loop), disabled, loopStyle),
+    emojiBtn(`${idPrefix}:stop`, musicIcons.stop, 'Stop', disabled),
+    emojiBtn(`${idPrefix}:shuffle`, musicIcons.shuffle, 'Shuffle', disabled),
+    emojiBtn(`${idPrefix}:volup`, musicIcons.volUp, 'Vol +', disabled),
   );
 }
 
-function extraRow(disabled = false) {
+function extraRow(disabled = false, idPrefix = 'music') {
   return new ActionRowBuilder<ButtonBuilder>().addComponents(
-    emojiBtn('music:queue', musicIcons.queue, 'Queue', disabled),
-    emojiBtn('music:favorite', musicIcons.favorite, 'Favorite', disabled),
-    emojiBtn('music:playlist', musicIcons.playlist, 'Playlist', disabled),
+    emojiBtn(`${idPrefix}:queue`, musicIcons.queue, 'Queue', disabled),
+    emojiBtn(`${idPrefix}:favorite`, musicIcons.favorite, 'Favorite', disabled),
+    emojiBtn(`${idPrefix}:playlist`, musicIcons.playlist, 'Playlist', disabled),
   );
 }
 
@@ -77,8 +77,15 @@ function statusRow(label: DisabledControlLabel) {
   );
 }
 
-export function buildActiveMusicControlRows(state: MusicPlayerControlState) {
-  return [playbackRow(state), utilityRow(state), extraRow()];
+export function buildActiveMusicControlRows(
+  state: MusicPlayerControlState,
+  idPrefix = 'music',
+) {
+  return [
+    playbackRow(state, false, idPrefix),
+    utilityRow(state, false, idPrefix),
+    extraRow(false, idPrefix),
+  ];
 }
 
 export function buildDisabledMusicControlRows(label: DisabledControlLabel) {

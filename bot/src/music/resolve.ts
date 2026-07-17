@@ -261,9 +261,19 @@ export function buildMusicQueryFromMessage(message: any): string {
   for (const embed of message.embeds ?? []) {
     if (embed.url) parts.push(embed.url);
     if (embed.video?.url) parts.push(embed.video.url);
+    if (embed.thumbnail?.url && /spotify\.com|youtu|soundcloud/i.test(embed.thumbnail.url)) {
+      parts.push(embed.thumbnail.url);
+    }
+    if (embed.description) parts.push(embed.description);
+    if (embed.author?.url) parts.push(embed.author.url);
   }
 
-  return sanitizeRawMusicQuery(parts.join('\n'));
+  // Discord sometimes wraps bare Spotify links; also scan raw content for URLs.
+  const blob = parts.join('\n');
+  const urls = extractMusicUrls(blob);
+  if (urls.length) return urls.join('\n');
+
+  return sanitizeRawMusicQuery(blob);
 }
 
 const HTTP_MUSIC_URL =

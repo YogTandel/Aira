@@ -24,8 +24,10 @@ export function buildFleetSlotFromPlayer(
   if (player?.connected) {
     if (player.paused && track) status = 'paused';
     else if (player.playing && track) status = 'playing';
-    else if (!track && player.connected) status = 'connecting';
-    else status = 'idle';
+    // Track loaded but playback flag not flipped yet — still treat as active so
+    // standard panels don't get wiped by a null-title idle publish.
+    else if (track) status = player.paused ? 'paused' : 'playing';
+    else if (player.connected) status = 'connecting';
   }
 
   const members = voiceChannel?.members?.filter((m: any) => !m.user?.bot)?.size ?? 0;

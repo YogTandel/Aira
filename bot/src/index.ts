@@ -23,6 +23,8 @@ import { setupRiffy } from '@/music/riffyClient';
 import { registerMusicEvents } from '@/music/events';
 import { registerMusicVoiceMonitor } from '@/music/voiceMonitor';
 import { initMusicard } from '@/music/musicardRender';
+import { getMusicSettings, isMusicPanelChannel } from '@/music/db/musicDb';
+import { buildMusicQueryFromMessage } from '@/music/resolve';
 import { stopWorkerFleetListener } from '@/music/fleet/workerListener';
 import { stopManagerFleetListener } from '@/music/fleet/managerListener';
 import { rejectAllFleetResults } from '@/music/fleet/publish';
@@ -131,6 +133,24 @@ if (isManagerBot()) {
           })),
         });
       }
+    }
+  });
+
+  // Spotify/YouTube embeds often arrive after messageCreate with empty embeds —
+  // retry panel consume when the embed appears (Soundy-style paste-to-play).
+  client.on('messageUpdate', async (oldMessage: any, newMessage: any) => {
+    try {
+      if (!newMessage?.guild || newMessage.author?.bot) return;
+      const settings = await getMusicSettings(newMessage.guild.id);
+      if (!isMusicPanelChannel(settings, newMessage.channel?.id)) return;
+
+      const hadQuery = Boolean(buildMusicQueryFromMessage(oldMessage));
+      const hasQuery = Boolean(buildMusicQueryFromMessage(newMessage));
+      if (!hasQuery || hadQuery) return;
+
+      await handleMusicPanelMessage(newMessage, client);
+    } catch {
+      // ignore
     }
   });
 
