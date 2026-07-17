@@ -17,7 +17,6 @@ import { getPlayer } from '@/music/utils';
 import { endLiveLyricsForWorker } from '@/music/lyrics/liveLyrics';
 import { playerLabel } from '@/music/fleet/guildWorkers';
 import { sendFleetBotGuildLog } from '@/utils/webhookLogger';
-import { syncStandardPanelFromSlot } from '@/music/panel';
 
 let subscriber: Redis | null = null;
 
@@ -26,22 +25,17 @@ async function handleFleetEvent(client: any, event: FleetEvent) {
     await updateFleetSlot(event.guildId, event.slot);
 
     const settings = await getMusicSettings(event.guildId);
-    const isIdle = event.slot.status === 'idle' || !event.slot.trackTitle;
 
-    // Standard /music setup: play stays on Main Aira. Don't let worker idle events gray the card
-    // while the manager player is still active.
+    // Standard `/music setup` panel is owned by Main Aira's local player
+    // (trackStart + nowPlayingUpdater). Fleet Redis idle/connecting publishes
+    // race and reset the card to gray "Drop a song here" while audio plays.
     if (hasMusicPanel(settings) && !isFleetMusicPanel(settings)) {
-      if (isIdle) {
-        const localPlayer = getPlayer(client, event.guildId);
-        if (localPlayer?.current) return;
-      }
-      await syncStandardPanelFromSlot(client, event.guildId, event.slot).catch((err: unknown) =>
-        logger.error('[Fleet] standard panel refresh error:', err),
-      );
       return;
     }
 
     if (!isFleetMusicPanel(settings)) return;
+
+    const isIdle = event.slot.status === 'idle' || !event.slot.trackTitle;
 
     if (isIdle) {
       resetFleetSlotPanelUi(event.guildId, event.slot.workerId);

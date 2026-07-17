@@ -17,8 +17,9 @@ import { safeDiscordMediaUrl } from '@/music/albumArt';
 import {
   assertPlayVoice,
   getOrCreateMusicPlayer,
+  getPlayer,
 } from '@/music/utils';
-import { fetchPanelMessage } from '@/music/panel';
+import { fetchPanelMessage, syncPanelPlaying } from '@/music/panel';
 import {
   getMusicPanel,
   getMusicSettings,
@@ -240,7 +241,26 @@ export async function playMusicFromMember(
         return local;
       }
 
-      void publishManagerFleetState(client, member.guild.id);
+      // Ensure the setup card flips off idle art even if trackStart races fleet publishes.
+      const refreshStandardPanel = () => {
+        const player = getPlayer(client, member.guild.id);
+        if (!player?.current) return false;
+        void syncPanelPlaying(player, client, player.current).catch(() => null);
+        return true;
+      };
+      if (!refreshStandardPanel()) {
+        setTimeout(() => refreshStandardPanel(), 400);
+        setTimeout(() => refreshStandardPanel(), 1_200);
+        setTimeout(() => refreshStandardPanel(), 2_500);
+      }
+
+      // Delay Redis publish until track is loaded so idle/null-title slots don't race.
+      if (getPlayer(client, member.guild.id)?.current) {
+        void publishManagerFleetState(client, member.guild.id);
+      } else {
+        setTimeout(() => void publishManagerFleetState(client, member.guild.id), 800);
+      }
+
       return { ...local, workerId: '0' as const };
     }
 

@@ -193,7 +193,10 @@ export function registerMusicEvents(client: any) {
         }
         const panelMessage = await fetchPanelMessage(client, player.guildId);
         if (panelMessage) player.message = panelMessage;
-        await syncPanelPlaying(player, client, track);
+        const synced = await syncPanelPlaying(player, client, track);
+        if (!synced) {
+          logger.warn(`[Music] standard panel sync missed for guild ${player.guildId}`);
+        }
         startNowPlayingUpdater(player, client);
         return;
       }

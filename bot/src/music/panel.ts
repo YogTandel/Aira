@@ -146,6 +146,12 @@ export async function syncStandardPanelFromSlot(
 
   const isIdle = slot.status === 'idle' || !slot.trackTitle;
   if (isIdle) {
+    // Never gray the panel while Main Aira is still playing locally.
+    const localPlayer = getPlayer(client, guildId);
+    if (localPlayer?.current || localPlayer?.playing || localPlayer?.paused) {
+      return syncPanelPlaying(localPlayer, client, localPlayer.current);
+    }
+
     // Another worker may still be playing — don't wipe the whole panel.
     const { getFleetState } = await import('@/music/fleet/state');
     const state = await getFleetState(guildId);
