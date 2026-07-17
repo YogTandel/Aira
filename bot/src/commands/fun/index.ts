@@ -13,6 +13,8 @@ import {
   runHowgay,
   runKill,
   runBully,
+  runSlap,
+  runBackshots,
   runLick,
   runMeme,
   runNitro,
@@ -34,6 +36,8 @@ const SUBCOMMANDS = [
   'simprate',
   'kill',
   'bully',
+  'slap',
+  'backshots',
   'lick',
   'dare',
   'truth',
@@ -123,6 +127,20 @@ export const data = new SlashCommandBuilder()
       .setName('bully')
       .setDescription('Bully someone (just for fun)')
       .addUserOption((opt) => opt.setName('user').setDescription('User to bully').setRequired(true)),
+  )
+  .addSubcommand((sub) =>
+    sub
+      .setName('slap')
+      .setDescription('Slap someone (just for fun)')
+      .addUserOption((opt) => opt.setName('user').setDescription('User to slap').setRequired(true)),
+  )
+  .addSubcommand((sub) =>
+    sub
+      .setName('backshots')
+      .setDescription('Backshots someone (just for fun)')
+      .addUserOption((opt) =>
+        opt.setName('user').setDescription('User to target').setRequired(true),
+      ),
   )
   .addSubcommand((sub) =>
     sub
@@ -261,6 +279,22 @@ async function dispatch(sub: string, source: any, isSlash: boolean, args: string
         : resolveUserFromPrefix(source, args);
       if (!user) return missingUserReply(source);
       return runBully(source, actor, user);
+    }
+    case 'slap': {
+      const actor = isSlash ? source.user : source.author;
+      const user = isSlash
+        ? source.options.getUser('user', true)
+        : resolveUserFromPrefix(source, args);
+      if (!user) return missingUserReply(source);
+      return runSlap(source, actor, user);
+    }
+    case 'backshots': {
+      const actor = isSlash ? source.user : source.author;
+      const user = isSlash
+        ? source.options.getUser('user', true)
+        : resolveUserFromPrefix(source, args);
+      if (!user) return missingUserReply(source);
+      return runBackshots(source, actor, user);
     }
     case 'lick': {
       const actor = isSlash ? source.user : source.author;
