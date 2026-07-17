@@ -233,7 +233,11 @@ export async function playMusicFromMember(
         requester: member.user ?? member,
         usePanelMessage: isFleetMusicPanel(settings) || Boolean(panel),
       });
-      if (!local.ok) return local;
+      if (!local.ok) {
+        const { clearWorkerBusy } = await import('@/music/fleet/state');
+        await clearWorkerBusy('0', member.guild.id);
+        return local;
+      }
       void publishManagerFleetState(client, member.guild.id);
       return { ...local, workerId: '0' as const };
     }

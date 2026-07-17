@@ -75,6 +75,11 @@ export function fleetStateKey(guildId: string) {
   return `aira:fleet:state:${guildId}`;
 }
 
+/** Cross-guild lock — one worker/manager can only play in one guild at a time. */
+export function fleetBusyKey(workerId: WorkerId) {
+  return `aira:fleet:busy:${workerId}`;
+}
+
 export function fleetCmdChannel(workerId: WorkerId) {
   return `aira:fleet:cmd:${workerId}`;
 }

@@ -235,6 +235,31 @@ export async function handleFleetPlay(client: any, command: Extract<FleetCommand
   const { guildId, voiceChannelId, textChannelId, query, requesterId, requestId } = command;
 
   try {
+    // Defense: never start in guild B while this worker already plays in guild A.
+    const riffy = (client as any).riffy;
+    const players: Map<string, any> | undefined = riffy?.players;
+    if (players?.forEach) {
+      let busyElsewhere = false;
+      players.forEach((otherPlayer: any, otherGuildId: string) => {
+        if (otherGuildId === guildId) return;
+        if (
+          otherPlayer?.connected &&
+          otherPlayer.current &&
+          (otherPlayer.playing || otherPlayer.paused)
+        ) {
+          busyElsewhere = true;
+        }
+      });
+      if (busyElsewhere) {
+        await publishResult(guildId, requestId, {
+          ok: false,
+          reason: 'all_busy',
+          error: 'This player is already busy in another server.',
+        });
+        return;
+      }
+    }
+
     const guild = client.guilds.cache.get(guildId);
     const member = guild?.members.cache.get(requesterId);
     const requester = member?.user ?? { id: requesterId };

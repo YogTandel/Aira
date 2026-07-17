@@ -12,7 +12,7 @@ import {
 } from '@/music/fleet/publish';
 import type { FleetPlayResult, WorkerId } from '@/music/fleet/types';
 import { getWorkerForMember } from '@/music/fleet/assign';
-import { getFleetState, getFleetSlot } from '@/music/fleet/state';
+import { clearWorkerBusy, getFleetState, getFleetSlot } from '@/music/fleet/state';
 
 export async function fleetPlay(options: {
   guildId: string;
@@ -35,6 +35,7 @@ export async function fleetPlay(options: {
   }
 
   if (assigned.workerId === '0') {
+    await clearWorkerBusy('0', options.guildId);
     return { ok: false, reason: 'error' };
   }
 
@@ -54,17 +55,24 @@ export async function fleetPlay(options: {
     const result = await waitForFleetResult(requestId, 25_000);
 
     if (result.type !== 'COMMAND_RESULT') {
+      await clearWorkerBusy(assigned.workerId, options.guildId);
       return { ok: false, reason: 'timeout' };
     }
 
     if (!result.ok) {
+      await clearWorkerBusy(assigned.workerId, options.guildId);
       const reason = (result.reason ?? result.error ?? 'error') as FleetPlayResult extends {
         ok: false;
       }
         ? FleetPlayResult['reason']
         : never;
 
-      if (reason === 'empty' || reason === 'spotify_api' || reason === 'play_failed') {
+      if (
+        reason === 'empty' ||
+        reason === 'spotify_api' ||
+        reason === 'play_failed' ||
+        reason === 'all_busy'
+      ) {
         return { ok: false, reason };
       }
       return { ok: false, reason: 'error' };
