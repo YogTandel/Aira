@@ -70,6 +70,20 @@ const TABLE_MIGRATIONS: string[] = [
     created_at TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP)
   )`,
   `CREATE INDEX IF NOT EXISTS ticket_panels_guild_idx ON ticket_panels (guild_id)`,
+  `CREATE TABLE IF NOT EXISTS logger_settings (
+    guild_id TEXT PRIMARY KEY NOT NULL,
+    enabled INTEGER NOT NULL DEFAULT 0,
+    category_id TEXT,
+    moderation_channel_id TEXT,
+    message_delete_channel_id TEXT,
+    message_edit_channel_id TEXT,
+    voice_channel_id TEXT,
+    member_channel_id TEXT,
+    join_channel_id TEXT,
+    leave_channel_id TEXT,
+    server_channel_id TEXT,
+    updated_at TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP)
+  )`,
   `CREATE TABLE IF NOT EXISTS ticket_panel_items (
     id TEXT PRIMARY KEY,
     panel_id TEXT NOT NULL,

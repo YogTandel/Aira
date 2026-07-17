@@ -1,14 +1,25 @@
 type LogUser = {
   id: string;
-  tag?: string;
-  username?: string;
+  tag?: string | null;
+  username?: string | null;
   globalName?: string | null;
   bot?: boolean;
 };
 
+function normalizeLogUser(user: LogUser) {
+  return {
+    id: user.id,
+    tag: user.tag ?? undefined,
+    username: user.username ?? undefined,
+    globalName: user.globalName,
+    bot: user.bot,
+  };
+}
+
 export function fmtUser(user: LogUser) {
-  const tag = user.tag ?? user.username ?? user.id;
-  const display = user.globalName ?? user.username ?? tag;
+  const normalized = normalizeLogUser(user);
+  const tag = normalized.tag ?? normalized.username ?? normalized.id;
+  const display = normalized.globalName ?? normalized.username ?? tag;
   return `\`${display}\` (\`${tag}\`)`;
 }
 

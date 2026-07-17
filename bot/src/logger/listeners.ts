@@ -2,11 +2,13 @@ import { AuditLogEvent, ChannelType, type GuildAuditLogsEntry } from 'discord.js
 
 import { sendGuildLog } from '@/logger/dispatch';
 import { fmtChannel, fmtExecutor, fmtRole, fmtSubject, sanitizeLogContent } from '@/logger/format';
+import { fetchAuditLogEntry } from '@/logger/utils/auditLog';
 import { wasModerationLogged, tryClaimModerationLog } from '@/logger/moderation';
 
 export async function handleLoggerMessageDelete(message: any) {
   try {
     if (!message.guild) return;
+    if (message.author?.bot) return;
 
     let msg = message;
     if (msg.partial) {
@@ -41,6 +43,7 @@ export async function handleLoggerMessageDelete(message: any) {
 export async function handleLoggerMessageUpdate(oldMessage: any, newMessage: any) {
   try {
     if (!newMessage.guild || !newMessage.author) return;
+    if (newMessage.author.bot) return;
     const before = oldMessage.content ?? '';
     const after = newMessage.content ?? '';
     if (!before || before === after) return;
@@ -110,6 +113,13 @@ export async function handleLoggerMemberRemove(member: any) {
     if (!member.guild) return;
     if (wasModerationLogged(member.guild.id, 'kick', member.id)) return;
 
+    const { executor } = await fetchAuditLogEntry(
+      member.guild,
+      AuditLogEvent.MemberKick,
+      member.id,
+    );
+    if (executor) return;
+
     await sendGuildLog(member.guild, 'leave', member.user.bot ? 'Bot Left' : 'Member Left', [
       `**User:** ${fmtSubject(member.user)}`,
       `**Member count:** ${member.guild.memberCount}`,
@@ -170,20 +180,46 @@ export async function handleLoggerMemberUpdate(oldMember: any, newMember: any) {
 
     const oldNick = oldMember.nickname ?? oldMember.user.username;
     const newNick = newMember.nickname ?? newMember.user.username;
-    if (oldNick !== newNick) {
+    const nicknameChanged = oldNick !== newNick;
+
+    const added = newMember.roles.cache.filter(
+      (r: any) => !oldMember.roles.cache.has(r.id) && r.id !== newMember.guild.id,
+    );
+    const removed = oldMember.roles.cache.filter(
+      (r: any) => !newMember.roles.cache.has(r.id) && r.id !== newMember.guild.id,
+    );
+    const rolesChanged = added.size > 0 || removed.size > 0;
+
+    let executorLine = '';
+    if (nicknameChanged) {
+      const { executor } = await fetchAuditLogEntry(
+        newMember.guild,
+        AuditLogEvent.MemberUpdate,
+        newMember.id,
+      );
+      if (executor) executorLine = `**Changed by:** ${fmtExecutor(executor)}`;
+    } else if (rolesChanged) {
+      const { executor } = await fetchAuditLogEntry(
+        newMember.guild,
+        AuditLogEvent.MemberRoleUpdate,
+        newMember.id,
+      );
+      if (executor) executorLine = `**Changed by:** ${fmtExecutor(executor)}`;
+    }
+
+    if (nicknameChanged) {
       await sendGuildLog(newMember.guild, 'member', 'Nickname Changed', [
         `**User:** ${fmtSubject(newMember.user)}`,
+        ...(executorLine ? [executorLine] : []),
         `**Before:** ${oldNick}`,
         `**After:** ${newNick}`,
       ]);
     }
 
-    const added = newMember.roles.cache.filter((r: any) => !oldMember.roles.cache.has(r.id));
-    const removed = oldMember.roles.cache.filter((r: any) => !newMember.roles.cache.has(r.id));
-
     if (added.size > 0) {
       await sendGuildLog(newMember.guild, 'member', 'Roles Added', [
         `**User:** ${fmtSubject(newMember.user)}`,
+        ...(executorLine ? [executorLine] : []),
         `**Roles:** ${added.map((r: any) => fmtRole(r)).join(', ')}`,
       ]);
     }
@@ -191,9 +227,50 @@ export async function handleLoggerMemberUpdate(oldMember: any, newMember: any) {
     if (removed.size > 0) {
       await sendGuildLog(newMember.guild, 'member', 'Roles Removed', [
         `**User:** ${fmtSubject(newMember.user)}`,
+        ...(executorLine ? [executorLine] : []),
         `**Roles:** ${removed.map((r: any) => fmtRole(r)).join(', ')}`,
       ]);
     }
+  } catch {
+    // ignore
+  }
+}
+
+export async function handleLoggerMessageDeleteBulk(messages: any, channel: any) {
+  try {
+    if (!channel?.guild) return;
+
+    const messageArray = [...messages.values()].sort(
+      (a: any, b: any) => a.createdTimestamp - b.createdTimestamp,
+    );
+    if (!messageArray.length) return;
+
+    const { executor } = await fetchAuditLogEntry(
+      channel.guild,
+      AuditLogEvent.MessageBulkDelete,
+      undefined,
+      5_000,
+    );
+
+    const lines = [
+      `**Channel:** ${fmtChannel(channel.guild, channel)}`,
+      `**Messages deleted:** ${messageArray.length}`,
+    ];
+
+    if (executor) lines.push(`**Deleted by:** ${fmtExecutor(executor)}`);
+
+    const preview = messageArray
+      .slice(0, 5)
+      .map((msg: any) => {
+        const author = msg.author?.username ?? 'Unknown';
+        const content = msg.content ? sanitizeLogContent(msg.content).slice(0, 120) : '[No text]';
+        return `**${author}:** ${content}`;
+      })
+      .join('\n');
+
+    if (preview) lines.push(`**Preview:**\n${preview}`);
+
+    await sendGuildLog(channel.guild, 'message_delete', 'Bulk Messages Deleted', lines);
   } catch {
     // ignore
   }

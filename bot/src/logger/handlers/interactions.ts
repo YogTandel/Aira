@@ -217,7 +217,7 @@ export async function handleLoggerChannelSelect(interaction: any): Promise<boole
     return true;
   }
 
-  await setLoggerSettings(interaction.guild.id, { [key]: channelId });
+  await setLoggerSettings(interaction.guild.id, { [key]: channelId, enabled: true });
   await interaction.update(
     buildSimpleReply(`${icons.tick} **${meta.label}** set to <#${channelId}>.`, true),
   );

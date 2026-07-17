@@ -9,6 +9,7 @@ import {
   handleLoggerMemberRemove,
   handleLoggerMemberUpdate,
   handleLoggerMessageDelete,
+  handleLoggerMessageDeleteBulk,
   handleLoggerMessageUpdate,
   handleLoggerRoleCreate,
   handleLoggerRoleDelete,
@@ -19,6 +20,7 @@ import { handleLoggerAuditLogEntry } from '@/logger/moderation';
 
 export function registerLoggerEvents(client: any) {
   client.on('messageDelete', handleLoggerMessageDelete);
+  client.on('messageDeleteBulk', handleLoggerMessageDeleteBulk);
   client.on('messageUpdate', handleLoggerMessageUpdate);
   client.on('voiceStateUpdate', handleLoggerVoiceState);
   client.on('guildMemberAdd', handleLoggerMemberAdd);

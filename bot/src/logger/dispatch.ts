@@ -7,9 +7,10 @@ import {
 } from 'discord.js';
 
 import { icons } from '@/utils/icons';
-import { channelIdForEvent, getLoggerSettings, setLoggerSettings } from '@/logger/db/loggerDb';
+import { resolveLogChannel } from '@/logger/utils/logChannel';
 import type { LoggerEventType } from '@/logger/types';
 import { LOGGER_CHANNEL_META } from '@/logger/types';
+import { getLoggerSettings, setLoggerSettings } from '@/logger/db/loggerDb';
 
 export function buildLogCard(title: string, lines: string[]) {
   return new ContainerBuilder().addTextDisplayComponents(
@@ -25,17 +26,8 @@ export async function sendGuildLog(
   title: string,
   lines: string[],
 ) {
-  const settings = await getLoggerSettings(guild.id);
-  if (!settings.enabled) return;
-
-  const channelId = channelIdForEvent(settings, event);
-  if (!channelId) return;
-
-  const channel = guild.channels.cache.get(channelId);
-  if (!channel?.isTextBased()) return;
-
-  const me = guild.members.me;
-  if (!me?.permissionsIn(channel).has(PermissionFlagsBits.SendMessages)) return;
+  const channel = await resolveLogChannel(guild, event);
+  if (!channel) return;
 
   await channel
     .send({
