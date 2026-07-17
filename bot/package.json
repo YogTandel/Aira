@@ -34,7 +34,7 @@
     "ioredis": "^5.11.1",
     "musicard": "^3.0.1",
     "pino": "^10.3.1",
-    "riffy": "^1.0.12",
+    "riffy": "github:riffy-team/riffy#7851bc64d4909a2ff15cef41ea2a0f3b343f2bde",
     "sharp": "^0.34.5",
     "streamifier": "^0.1.1",
     "systeminformation": "^5.31.11",

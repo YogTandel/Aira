@@ -5,8 +5,6 @@ import {
 
 import { icons } from '@/utils/icons';
 import { buildSimpleReply } from '@/ui/SimpleUI';
-import { isFleetMode, isManagerBot } from '@/config/botRole';
-import { setMusicPanelChannel } from '@/music/db/musicDb';
 import { deployFreshPanel, MUSIC_PANEL_CHANNEL_NAME } from '@/music/panel';
 import {
   ackMusicSlash,
@@ -130,57 +128,8 @@ async function runSetup(source: any, category?: any) {
     })
     .catch(() => null);
 
-  if (isManagerBot() && isFleetMode()) {
-    await setMusicPanelChannel(guild.id, panelChannel.id);
-
-    const categoryNote =
-      category?.type === ChannelType.GuildCategory
-        ? ` under **${category.name}**`
-        : panelChannel.parent
-          ? ` under **${panelChannel.parent.name}**`
-          : '';
-
-    const { getGuildPresentPlayers, hasFleetWorkerInGuild } = await import('@/music/fleet/guildWorkers');
-    const { deployMasterPanel } = await import('@/music/fleet/masterPanel');
-    const { buildFleetWorkerInviteRows } = await import('@/music/fleet/inviteLinks');
-    const { buildFleetSetupCompletePayload, buildFleetSetupMissingWorkersPayload } = await import(
-      '@/commands/music/ui/buildFleetSetupUI'
-    );
-
-    const present = await getGuildPresentPlayers(guild);
-
-    if (!hasFleetWorkerInGuild(present)) {
-      const missingWorkers = buildFleetWorkerInviteRows(present).filter((row) => !row.inGuild);
-      return respondMusic(
-        source,
-        buildFleetSetupMissingWorkersPayload({ inviteRows: missingWorkers, ephemeral: isSlash }),
-      );
-    }
-
-    try {
-      await deployMasterPanel(source.client, guild.id, panelChannel);
-    } catch {
-      return respondMusic(
-        source,
-        buildSimpleReply(
-          `${icons.cross} Could not create the fleet panel. Check my channel permissions and try again.`,
-          true,
-        ),
-      );
-    }
-
-    const inviteRows = buildFleetWorkerInviteRows(present);
-    return respondMusic(
-      source,
-      buildFleetSetupCompletePayload({
-        panelChannelMention: `${panelChannel}`,
-        categoryNote,
-        inviteRows,
-        ephemeral: isSlash,
-      }),
-    );
-  }
-
+  // Always deploy the standard single-card panel here.
+  // Multi-bot fleet UI is only via `/music fleet setup`.
   await deployFreshPanel(source.client, guild.id, panelChannel);
 
   const categoryNote =
