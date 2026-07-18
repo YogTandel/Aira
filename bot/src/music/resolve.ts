@@ -1,5 +1,10 @@
 import { LAVALINK_DEFAULT_SEARCH } from '@/config/lavalink';
-import { extractSpotifyTrackId, fetchSpotifyTrackMeta } from '@/music/spotifyApi';
+import {
+  extractSpotifyTrackId,
+  fetchSongLinkPlaybackUrls,
+  fetchSpotifyTrackMeta,
+  type SpotifyTrackMeta,
+} from '@/music/spotifyApi';
 import { formatDurationLabel } from '@/music/utils';
 import { logger } from '@/utils/logger';
 
@@ -45,7 +50,7 @@ export function isSoundCloudTrack(track: any) {
   return source === 'soundcloud' || /soundcloud\.com/i.test(trackUri(track));
 }
 
-/** Keep SoundCloud/HTTP stream; attach Spotify display meta without mutating Riffy's readonly info. */
+/** Keep playable stream; attach Spotify catalog display (title/art/length) without mutating readonly info. */
 function adoptDisplayMeta(from: any, onto: any) {
   if (!from?.info || !onto) return onto;
 
@@ -66,9 +71,45 @@ function adoptDisplayMeta(from: any, onto: any) {
       : from.spotifyMeta?.length
         ? { length: from.spotifyMeta.length }
         : {}),
+    ...(from.spotifyMeta?.spotifyUrl ? { spotifyUrl: from.spotifyMeta.spotifyUrl } : {}),
+    ...(from.spotifyMeta?.id ? { id: from.spotifyMeta.id } : {}),
   };
 
   return onto;
+}
+
+function attachSpotifyCatalog(track: any, meta: SpotifyTrackMeta) {
+  const spotifyUrl = meta.url ?? `https://open.spotify.com/track/${meta.id}`;
+  adoptDisplayMeta(
+    {
+      info: {
+        title: meta.title,
+        author: meta.artist,
+        artworkUrl: meta.thumbnail,
+        thumbnail: meta.thumbnail,
+        length: meta.durationMs,
+      },
+      spotifyMeta: { spotifyUrl, id: meta.id },
+    },
+    track,
+  );
+  // Queue "Now Playing" link should open the Spotify track the user pasted.
+  if (track?.info && spotifyUrl) {
+    try {
+      track.info.uri = spotifyUrl;
+    } catch {
+      // some clients freeze info — spotifyMeta.spotifyUrl still works for UI
+    }
+  }
+  return track;
+}
+
+/** True when the playable stream length is close to the Spotify catalog length. */
+function streamMatchesCatalog(track: any, expectedMs: number, maxDiffMs = 12_000) {
+  if (expectedMs <= 0) return true;
+  const stream = trackLengthMs(track);
+  if (stream <= 0) return true;
+  return Math.abs(stream - expectedMs) <= maxDiffMs;
 }
 
 export function isSpotifyUrl(query: string) {
@@ -383,6 +424,7 @@ function scoreRematchCandidate(track: any, hints: RematchHints = {}) {
   else if (isSoundCloudTrack(track)) score -= 10;
 
   if (/\b(official audio|official music video|lyrics|topic)\b/i.test(title)) score += 18;
+  if (/\btopic\b/i.test(author) || /\bvevo\b/i.test(author)) score += 25;
   if (COVERISH_TITLE.test(title)) {
     score -= 70;
     if (expectedArtist && !authorNorm.includes(expectedArtist) && !titleNorm.includes(expectedArtist)) {
@@ -518,8 +560,11 @@ async function rematchSearchQueries(
 }
 
 /**
- * Spotify URL on NodeLink: prefer native Spotify resolve (mirrors to YouTube).
- * Fallback: Web API meta → ytmsearch / ytsearch (SoundCloud only as last resort).
+ * Spotify URL → exact recording:
+ * 1) song.link YouTube Music / YouTube (ISRC-matched)
+ * 2) NodeLink Spotify URL only if stream duration matches catalog
+ * 3) ytmsearch / ytsearch with duration + artist scoring
+ * 4) SoundCloud last
  */
 async function resolveSpotifyViaYoutubeSearch(riffy: any, query: string, requester: any) {
   const trackId = extractSpotifyTrackId(query);
@@ -529,105 +574,99 @@ async function resolveSpotifyViaYoutubeSearch(riffy: any, query: string, request
   }
 
   const spotifyUrl = `https://open.spotify.com/track/${trackId}`;
-
-  // NodeLink built-in Spotify: load track URL → mirrors official audio via YouTube.
-  try {
-    const native = (await riffy.resolve({
-      query: spotifyUrl,
-      requester,
-    })) as any;
-    if (isResolvableLoadType(native.loadType) && native.tracks?.length) {
-      const track = native.tracks[0];
-      // Keep Spotify catalog display even when the stream URI is YouTube.
-      const meta = await fetchSpotifyTrackMeta(trackId);
-      if (meta) {
-        adoptDisplayMeta(
-          {
-            info: {
-              title: meta.title,
-              author: meta.artist,
-              artworkUrl: meta.thumbnail,
-              thumbnail: meta.thumbnail,
-              length: meta.durationMs,
-            },
-          },
-          track,
-        );
-      }
-      logger.info(
-        `[Music] Spotify URL via NodeLink: ${track.info?.title ?? meta?.title ?? trackId}`,
-      );
-      return native;
-    }
-  } catch (err: any) {
-    logger.warn(`[Music] NodeLink Spotify URL failed: ${err?.message ?? err}`);
-  }
-
-  // Explicit Spotify search (also mirrors to YouTube on NodeLink).
-  try {
-    const meta = await fetchSpotifyTrackMeta(trackId);
-    if (meta) {
-      const sp = await resolveViaSearchPlatform(
-        riffy,
-        `${meta.artist} - ${meta.title}`,
-        requester,
-        'spsearch',
-        {
-          info: {
-            title: meta.title,
-            author: meta.artist,
-            artworkUrl: meta.thumbnail,
-            thumbnail: meta.thumbnail,
-            length: meta.durationMs,
-          },
-        },
-        { allowYouTube: true, minScore: 0 },
-      );
-      if (sp) {
-        logger.info(`[Music] Spotify → spsearch (NodeLink mirror): ${meta.artist} - ${meta.title}`);
-        return sp;
-      }
-    }
-  } catch (err: any) {
-    logger.warn(`[Music] spsearch rematch failed: ${err?.message ?? err}`);
-  }
-
   const meta = await fetchSpotifyTrackMeta(trackId);
   if (!meta) {
     logger.warn(
       `[Music] Spotify meta failed for ${trackId} (Web API + song.link + oEmbed)`,
     );
-    return null;
   }
 
-  const metaTrack = {
-    info: {
-      title: meta.title,
-      author: meta.artist,
-      artworkUrl: meta.thumbnail,
-      thumbnail: meta.thumbnail,
-      length: meta.durationMs,
-    },
+  const metaTrack = meta
+    ? {
+        info: {
+          title: meta.title,
+          author: meta.artist,
+          artworkUrl: meta.thumbnail,
+          thumbnail: meta.thumbnail,
+          length: meta.durationMs,
+        },
+        spotifyMeta: {
+          id: meta.id,
+          spotifyUrl: meta.url ?? spotifyUrl,
+          length: meta.durationMs,
+        },
+      }
+    : null;
+
+  const acceptResolved = (resolved: any, label: string) => {
+    if (!isResolvableLoadType(resolved?.loadType) || !resolved.tracks?.length) return null;
+    const track = resolved.tracks[0];
+    if (meta && !streamMatchesCatalog(track, meta.durationMs)) {
+      logger.warn(
+        `[Music] Reject ${label}: stream ${formatDurationLabel(trackLengthMs(track))} ≠ Spotify ${formatDurationLabel(meta.durationMs)}`,
+      );
+      return null;
+    }
+    if (meta) attachSpotifyCatalog(track, meta);
+    logger.info(
+      `[Music] Spotify → ${label}: ${meta?.artist ?? ''} - ${meta?.title ?? track.info?.title ?? trackId}`,
+    );
+    return resolved;
   };
 
-  const searchQueries = [
-    `${meta.artist} - ${meta.title}`,
-    `${meta.artist} ${meta.title}`,
-    meta.title,
-  ].filter((q, i, arr) => q && arr.indexOf(q) === i);
+  // 1) song.link ISRC match → load the exact YouTube Music / YouTube URL
+  const songLink = await fetchSongLinkPlaybackUrls(trackId);
+  for (const url of [songLink?.youtubeMusicUrl, songLink?.youtubeUrl]) {
+    if (!url) continue;
+    try {
+      const resolved = (await riffy.resolve({ query: url, requester })) as any;
+      const ok = acceptResolved(resolved, `song.link ${url.includes('music.youtube') ? 'ytm' : 'yt'}`);
+      if (ok) return ok;
+    } catch (err: any) {
+      logger.warn(`[Music] song.link URL resolve failed: ${err?.message ?? err}`);
+    }
+  }
 
-  const rematched = await rematchSearchQueries(
-    riffy,
-    requester,
-    metaTrack,
-    searchQueries,
-    'meta',
-  );
-  if (rematched) return rematched;
+  // 2) NodeLink native Spotify URL (mirrors to YouTube) — only if duration matches
+  try {
+    const native = (await riffy.resolve({
+      query: spotifyUrl,
+      requester,
+    })) as any;
+    const ok = acceptResolved(native, 'NodeLink Spotify');
+    if (ok) return ok;
+  } catch (err: any) {
+    logger.warn(`[Music] NodeLink Spotify URL failed: ${err?.message ?? err}`);
+  }
 
-  logger.warn(
-    `[Music] Spotify track "${meta.artist} - ${meta.title}" had no YouTube stream (check NodeLink YouTube / OAuth)`,
-  );
+  // 3) Search rematch (YouTube Music first)
+  if (metaTrack && meta) {
+    const searchQueries = [
+      `${meta.artist} - ${meta.title}`,
+      `${meta.artist} ${meta.title} official audio`,
+      `${meta.artist} ${meta.title}`,
+      meta.title,
+    ].filter((q, i, arr) => q && arr.indexOf(q) === i);
+
+    const rematched = await rematchSearchQueries(
+      riffy,
+      requester,
+      metaTrack,
+      searchQueries,
+      'meta',
+    );
+    if (rematched?.tracks?.[0]) {
+      if (streamMatchesCatalog(rematched.tracks[0], meta.durationMs)) {
+        attachSpotifyCatalog(rematched.tracks[0], meta);
+        return rematched;
+      }
+      logger.warn(
+        `[Music] Rematch duration mismatch for ${meta.artist} - ${meta.title}; trying next`,
+      );
+    }
+  }
+
+  logger.warn(`[Music] Spotify track ${trackId} had no duration-matched stream`);
   return null;
 }
 

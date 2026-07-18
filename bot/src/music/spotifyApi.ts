@@ -17,6 +17,14 @@ export type SpotifyTrackMeta = {
   durationMs: number;
   thumbnail: string;
   explicit: boolean;
+  /** Canonical open.spotify.com URL for this track. */
+  url?: string;
+  isrc?: string;
+};
+
+export type SongLinkPlaybackUrls = {
+  youtubeMusicUrl: string | null;
+  youtubeUrl: string | null;
 };
 
 export type EnrichedTrackMeta = {
@@ -26,6 +34,8 @@ export type EnrichedTrackMeta = {
   album?: string;
   length?: number;
   isExplicit?: boolean;
+  spotifyUrl?: string;
+  id?: string;
 };
 
 function positiveMs(value: unknown) {
@@ -73,6 +83,8 @@ export function getEnrichedTrackInfo(track: any) {
       enriched?.thumbnail ?? info.thumbnail ?? info.artworkUrl ?? info.imageUrl,
     length: getDisplayLengthMs(track),
     isExplicit: enriched?.isExplicit ?? info.isExplicit ?? info.explicit,
+    /** Prefer Spotify catalog URL when we resolved from a Spotify link. */
+    uri: enriched?.spotifyUrl ?? info.uri ?? '',
   };
 }
 
@@ -165,6 +177,8 @@ async function fetchSpotifyTrackMetaApi(trackId: string): Promise<SpotifyTrackMe
       name?: string;
       explicit?: boolean;
       duration_ms?: number;
+      external_ids?: { isrc?: string };
+      external_urls?: { spotify?: string };
       artists?: Array<{ name?: string }>;
       album?: { name?: string; images?: Array<{ url?: string }> };
       error?: { message?: string; status?: number };
@@ -178,7 +192,8 @@ async function fetchSpotifyTrackMetaApi(trackId: string): Promise<SpotifyTrackMe
     }
 
     const images = data.album?.images ?? [];
-    const thumbnail = images[0]?.url ?? images[1]?.url ?? '';
+    // Prefer mid-size art (~300px) — closest to Discord Spotify embeds; [0] is often huge.
+    const thumbnail = images[1]?.url ?? images[0]?.url ?? images[2]?.url ?? '';
 
     return {
       id: data.id,
@@ -188,6 +203,8 @@ async function fetchSpotifyTrackMetaApi(trackId: string): Promise<SpotifyTrackMe
       durationMs: data.duration_ms ?? 0,
       thumbnail,
       explicit: Boolean(data.explicit),
+      url: data.external_urls?.spotify ?? `https://open.spotify.com/track/${data.id}`,
+      isrc: data.external_ids?.isrc,
     };
   } catch (err: any) {
     logger.warn(`[Spotify] Web API threw for ${trackId}: ${err?.message ?? err}`);
@@ -245,8 +262,48 @@ async function fetchSpotifyTrackMetaOEmbed(trackId: string): Promise<SpotifyTrac
 }
 
 /**
+ * Odesli / song.link — cross-platform links for the same recording (ISRC-matched).
+ * Prefer youtubeMusic / youtube URLs so we play the exact track, not a SoundCloud cover.
+ */
+export async function fetchSongLinkPlaybackUrls(
+  trackId: string,
+): Promise<SongLinkPlaybackUrls | null> {
+  const spotifyUrl = `https://open.spotify.com/track/${trackId}`;
+  try {
+    const res = await fetch(
+      `https://api.song.link/v1-alpha.1/links?url=${encodeURIComponent(spotifyUrl)}&userCountry=US`,
+      {
+        headers: {
+          Accept: 'application/json',
+          'User-Agent': BROWSER_UA,
+        },
+      },
+    );
+    if (!res.ok) {
+      logger.warn(`[Spotify] song.link playback ${res.status} for ${trackId}`);
+      return null;
+    }
+
+    const data = (await res.json()) as {
+      linksByPlatform?: {
+        youtubeMusic?: { url?: string };
+        youtube?: { url?: string };
+      };
+    };
+
+    const youtubeMusicUrl = String(data.linksByPlatform?.youtubeMusic?.url ?? '').trim() || null;
+    const youtubeUrl = String(data.linksByPlatform?.youtube?.url ?? '').trim() || null;
+    if (!youtubeMusicUrl && !youtubeUrl) return null;
+
+    return { youtubeMusicUrl, youtubeUrl };
+  } catch (err: any) {
+    logger.warn(`[Spotify] song.link playback failed for ${trackId}: ${err?.message ?? err}`);
+    return null;
+  }
+}
+
+/**
  * Odesli / song.link — often reachable when Spotify.com is blocked on VPS IPs.
- * Same approach Melody needs when LavaSrc is behind a bad proxy: get title elsewhere, then SC/YT.
  */
 async function fetchSpotifyTrackMetaSongLink(trackId: string): Promise<SpotifyTrackMeta | null> {
   const spotifyUrl = `https://open.spotify.com/track/${trackId}`;
@@ -335,6 +392,8 @@ export async function enrichTrackFromSpotify(track: any) {
     album: meta.album || undefined,
     length: meta.durationMs > 0 ? meta.durationMs : undefined,
     isExplicit: meta.explicit,
+    spotifyUrl: meta.url ?? `https://open.spotify.com/track/${meta.id}`,
+    id: meta.id,
   } satisfies EnrichedTrackMeta;
 
   return track;

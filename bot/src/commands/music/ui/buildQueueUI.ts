@@ -38,7 +38,7 @@ export function buildQueueUI(
   const lines = [
     `${icons.music} **Queue**`,
     '',
-    `> **Now Playing:** [${currentInfo.title}](${current.info.uri}) — \`${formatDuration(getDisplayLengthMs(current))}\``,
+    `> **Now Playing:** [${currentInfo.title}](${currentInfo.uri || current.info.uri}) — \`${formatDuration(getDisplayLengthMs(current))}\``,
   ];
 
   if (queue.length > 0) {
@@ -48,7 +48,7 @@ export function buildQueueUI(
       const track = queue[i];
       const info = getEnrichedTrackInfo(track);
       lines.push(
-        `> \`${startIndex + i + 1}.\` [${info.title}](${track.info.uri}) — \`${formatDuration(getDisplayLengthMs(track))}\``,
+        `> \`${startIndex + i + 1}.\` [${info.title}](${info.uri || track.info.uri}) — \`${formatDuration(getDisplayLengthMs(track))}\``,
       );
     }
   } else {
