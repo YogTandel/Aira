@@ -129,7 +129,10 @@ export function buildFleetSetupCompletePayload(options: {
     for (const row of missing) {
       lines.push(formatWorkerInviteLine(row));
     }
-    lines.push('', '> Workers need **View Channels**, **Connect**, **Speak**, and **Set Voice Channel Status**.');
+    lines.push(
+      '',
+      '> Workers need **View Channels**, **Connect**, **Speak**, and **Set Voice Channel Status**.',
+    );
   } else if (inviteRows.length) {
     lines.push('', `${icons.tick} All configured players are in this server.`);
   }
