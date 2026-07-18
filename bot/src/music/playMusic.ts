@@ -56,6 +56,7 @@ export type PlayMusicResult =
         | 'no_player'
         | 'empty'
         | 'spotify_api'
+        | 'spotify_playlist'
         | 'error'
         | 'play_failed'
         | 'music_booting'
@@ -66,6 +67,7 @@ export type PlayMusicResult =
 
 function mapResolveReason(reason: string): PlayMusicResult {
   if (reason === 'spotify_api') return { ok: false, reason: 'spotify_api' };
+  if (reason === 'spotify_playlist') return { ok: false, reason: 'spotify_playlist' };
   if (reason === 'error') return { ok: false, reason: 'error' };
   return { ok: false, reason: 'empty' };
 }
@@ -359,6 +361,8 @@ export function playErrorText(
       return `${icons.cross} Music is still starting after a restart. Try again in a few seconds.`;
     case 'spotify_api':
       return `${icons.cross} Could not load that Spotify track. Try the **song name**, or check WARP/YouTube (\`docker compose --profile warp ps\`).`;
+    case 'spotify_playlist':
+      return `${icons.cross} Could not load that Spotify playlist/album. Check Spotify credentials on NodeLink, or try again.`;
     case 'play_failed':
       return `${icons.cross} Failed to connect to voice. Try \`/leave\` then play again.`;
     case 'empty':

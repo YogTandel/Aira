@@ -137,6 +137,13 @@ export function isSpotifyUrl(query: string) {
   return SPOTIFY_URL.test(query) || SPOTIFY_SHORT.test(query) || SPOTIFY_URI.test(query);
 }
 
+/** Spotify playlist or album URL (not a single track). */
+export function isSpotifyCollectionUrl(query: string) {
+  if (!isSpotifyUrl(query)) return false;
+  if (extractSpotifyTrackId(query)) return false;
+  return /\/(album|playlist)\//i.test(query) || /^spotify:(album|playlist):/i.test(query);
+}
+
 export function isYouTubeUrl(query: string) {
   return YOUTUBE_URL.test(query);
 }
@@ -315,6 +322,16 @@ export function canonicalMusicUrl(url: string): string {
   if (isSpotifyUrl(clean)) {
     const trackId = extractSpotifyTrackId(clean);
     if (trackId) return `https://open.spotify.com/track/${trackId}`;
+
+    try {
+      const parsed = new URL(clean.startsWith('http') ? clean : `https://${clean}`);
+      const match = parsed.pathname.match(/\/(album|playlist)\/([A-Za-z0-9]{22})/i);
+      if (match) {
+        return `https://open.spotify.com/${match[1].toLowerCase()}/${match[2]}`;
+      }
+    } catch {
+      // keep clean
+    }
   }
 
   return clean;
@@ -818,6 +835,29 @@ async function resolveQuery(riffy: any, query: string, requester: any) {
 
   // Spotify links → NodeLink Spotify (YouTube mirror), then ytmsearch — not SoundCloud covers.
   if (isSpotifyUrl(identifier) || isSpotifyUrl(query)) {
+    // Playlists/albums: load via NodeLink directly (track rematch is single-track only).
+    if (isSpotifyCollectionUrl(identifier) || isSpotifyCollectionUrl(query)) {
+      try {
+        const collection = (await riffy.resolve({
+          query: identifier,
+          requester,
+        })) as any;
+        if (isResolvableLoadType(collection?.loadType) && collection?.tracks?.length) {
+          const kind = isPlaylistLoadType(collection.loadType) ? 'playlist' : 'collection';
+          logger.info(
+            `[Music] Spotify ${kind} via NodeLink: ${collection.playlistInfo?.name ?? identifier} (${collection.tracks.length} tracks)`,
+          );
+          return collection;
+        }
+        logger.warn(
+          `[Music] Spotify collection empty for ${identifier} (loadType=${collection?.loadType ?? 'null'})`,
+        );
+      } catch (err: any) {
+        logger.warn(`[Music] Spotify collection resolve failed: ${err?.message ?? err}`);
+      }
+      return { loadType: 'empty', tracks: [], playlistInfo: null, pluginInfo: {}, exception: null };
+    }
+
     const metaFirst = await resolveSpotifyViaYoutubeSearch(riffy, identifier, requester);
     if (metaFirst) return metaFirst;
 
@@ -857,15 +897,19 @@ async function resolveQuery(riffy: any, query: string, requester: any) {
 type EnqueueResult =
   | { ok: true; type: 'playlist'; count: number; name: string }
   | { ok: true; type: 'track'; title: string }
-  | { ok: false; reason: 'empty' | 'spotify_api' | 'error' };
+  | { ok: false; reason: 'empty' | 'spotify_api' | 'spotify_playlist' | 'error' };
 
 export type ResolveMusicResult =
   | { ok: true; resolve: any; query: string }
-  | { ok: false; reason: 'empty' | 'spotify_api' | 'error' };
+  | { ok: false; reason: 'empty' | 'spotify_api' | 'spotify_playlist' | 'error' };
 
 function classifyResolveFailure(query: string, loadType: string | null | undefined) {
   if (isYouTubeUrl(query)) {
     return 'empty' as const;
+  }
+
+  if (isSpotifyCollectionUrl(query)) {
+    return 'spotify_playlist' as const;
   }
 
   if (isSpotifyUrl(query) || loadType === 'error' || loadType === 'LOAD_FAILED') {
