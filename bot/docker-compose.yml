@@ -76,7 +76,7 @@ services:
       NODELINK_LOGGING_LEVEL: 'info'
       NODELINK_LOGGING_DEBUG_ALL: 'false'
       NODELINK_PLAYERUPDATEINTERVAL: '5000'
-      NODELINK_TRACKSTUCKTHRESHOLDMS: '10000'
+      NODELINK_TRACKSTUCKTHRESHOLDMS: '25000'
       # Single-process — cluster mode adds long boot + more RAM on small VPS
       NODELINK_CLUSTER_ENABLED: 'false'
       NODELINK_AUDIO_QUALITY: 'high'

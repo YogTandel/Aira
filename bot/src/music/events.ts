@@ -61,6 +61,22 @@ import {
   scheduleQueueEndLeave,
 } from '@/music/leaveTimeouts';
 
+const skipNoticeAt = new Map<string, number>();
+
+async function sendSkipNotice(client: any, guildId: string, channelId: string | null | undefined, notice: string) {
+  if (!channelId) return;
+  const now = Date.now();
+  const last = skipNoticeAt.get(guildId) ?? 0;
+  // Large playlists can fail several tracks in a row — don't flood the channel.
+  if (now - last < 8_000) return;
+  skipNoticeAt.set(guildId, now);
+
+  const channel = client.channels.cache.get(channelId);
+  if (channel?.isTextBased?.()) {
+    await channel.send(buildSimpleReply(notice, false)).catch(() => null);
+  }
+}
+
 async function tryAutoplay(client: any, player: any) {
   if (player.isAutoplay !== true) return false;
   return runSoundyAutoplay(player, client.riffy);
@@ -406,10 +422,7 @@ export function registerMusicEvents(client: any) {
     const notice = formatTrackPlaybackError(title, message);
 
     const channelId = player.textChannel ?? settings.panelChannelId;
-    const channel = channelId ? client.channels.cache.get(channelId) : null;
-    if (channel?.isTextBased?.()) {
-      await channel.send(buildSimpleReply(notice, false)).catch(() => null);
-    }
+    await sendSkipNotice(client, player.guildId, channelId, notice);
 
     if (hasMusicPanel(settings) && !hasQueue) {
       if (isWorkerBot()) {
@@ -463,10 +476,7 @@ export function registerMusicEvents(client: any) {
     const notice = formatTrackPlaybackError(title, 'Playback timed out');
 
     const channelId = player.textChannel ?? settings.panelChannelId;
-    const channel = channelId ? client.channels.cache.get(channelId) : null;
-    if (channel?.isTextBased?.()) {
-      await channel.send(buildSimpleReply(notice, false)).catch(() => null);
-    }
+    await sendSkipNotice(client, player.guildId, channelId, notice);
 
     if (hasQueue) {
       try {

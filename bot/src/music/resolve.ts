@@ -825,6 +825,117 @@ async function resolvePlainTextQuery(riffy: any, query: string, requester: any) 
   return youtubeFallback ?? last;
 }
 
+async function mapPool<T, R>(
+  items: T[],
+  concurrency: number,
+  fn: (item: T, index: number) => Promise<R>,
+): Promise<R[]> {
+  const out = new Array<R>(items.length);
+  let next = 0;
+
+  const workers = Array.from({ length: Math.min(concurrency, items.length) }, async () => {
+    while (next < items.length) {
+      const index = next++;
+      out[index] = await fn(items[index]!, index);
+    }
+  });
+
+  await Promise.all(workers);
+  return out;
+}
+
+function spotifyTrackUrlFromLoadedTrack(track: any): string | null {
+  const uri = String(track?.info?.uri ?? '');
+  const identifier = String(track?.info?.identifier ?? '');
+  const source = trackSourceName(track);
+
+  const id =
+    extractSpotifyTrackId(uri) ||
+    extractSpotifyTrackId(identifier) ||
+    (source === 'spotify' && /^[A-Za-z0-9]{22}$/.test(identifier) ? identifier : null);
+
+  if (id) return `https://open.spotify.com/track/${id}`;
+  if (isSpotifyUrl(uri)) return uri;
+  return null;
+}
+
+function isLikelyPlayableNonSpotify(track: any) {
+  if (!track) return false;
+  if (isYouTubeBackedTrack(track) || isSoundCloudTrack(track)) return true;
+  const source = trackSourceName(track);
+  return source === 'deezer' || source === 'http' || source === 'local' || source === 'bandcamp';
+}
+
+/**
+ * Load a Spotify playlist/album, then rematch each track to a real stream
+ * (Deezer / song.link / YouTube) — same path as single Spotify track /play.
+ * NodeLink's catalog-only playlist tracks often time out when YouTube mirror is slow.
+ */
+async function resolveSpotifyCollection(riffy: any, identifier: string, requester: any) {
+  const collection = (await riffy.resolve({
+    query: identifier,
+    requester,
+  })) as any;
+
+  if (!isResolvableLoadType(collection?.loadType) || !collection?.tracks?.length) {
+    logger.warn(
+      `[Music] Spotify collection empty for ${identifier} (loadType=${collection?.loadType ?? 'null'})`,
+    );
+    return null;
+  }
+
+  const sourceTracks = collection.tracks as any[];
+  const name = collection.playlistInfo?.name ?? 'Playlist';
+  logger.info(
+    `[Music] Spotify playlist "${name}" — rematching ${sourceTracks.length} tracks for playback…`,
+  );
+
+  const rematched = await mapPool(sourceTracks, 4, async (track, index) => {
+    if (isLikelyPlayableNonSpotify(track) && !spotifyTrackUrlFromLoadedTrack(track)) {
+      return track;
+    }
+
+    const url = spotifyTrackUrlFromLoadedTrack(track);
+    if (!url) {
+      return isLikelyPlayableNonSpotify(track) ? track : null;
+    }
+
+    try {
+      const resolved = await resolveSpotifyViaYoutubeSearch(riffy, url, requester);
+      const pick = resolved?.tracks?.[0];
+      if (pick) {
+        if ((index + 1) % 10 === 0 || index === 0) {
+          logger.info(
+            `[Music] Playlist rematch ${index + 1}/${sourceTracks.length}: ${pick.info?.title ?? url}`,
+          );
+        }
+        return pick;
+      }
+    } catch (err: any) {
+      logger.warn(
+        `[Music] Playlist track rematch failed (${index + 1}/${sourceTracks.length}): ${err?.message ?? err}`,
+      );
+    }
+
+    // Last resort: keep NodeLink's track (may still time out on play).
+    return track;
+  });
+
+  const tracks = rematched.filter(Boolean);
+  if (!tracks.length) return null;
+
+  logger.info(
+    `[Music] Spotify playlist "${name}" ready — ${tracks.length}/${sourceTracks.length} playable tracks`,
+  );
+
+  return {
+    ...collection,
+    loadType: 'playlist',
+    tracks,
+    playlistInfo: collection.playlistInfo ?? { name },
+  };
+}
+
 async function resolveQuery(riffy: any, query: string, requester: any) {
   if (isPlainTextQuery(query) && !isYouTubeUrl(query) && !isSpotifyUrl(query)) {
     const textResolve = await resolvePlainTextQuery(riffy, query, requester);
@@ -835,23 +946,10 @@ async function resolveQuery(riffy: any, query: string, requester: any) {
 
   // Spotify links → NodeLink Spotify (YouTube mirror), then ytmsearch — not SoundCloud covers.
   if (isSpotifyUrl(identifier) || isSpotifyUrl(query)) {
-    // Playlists/albums: load via NodeLink directly (track rematch is single-track only).
     if (isSpotifyCollectionUrl(identifier) || isSpotifyCollectionUrl(query)) {
       try {
-        const collection = (await riffy.resolve({
-          query: identifier,
-          requester,
-        })) as any;
-        if (isResolvableLoadType(collection?.loadType) && collection?.tracks?.length) {
-          const kind = isPlaylistLoadType(collection.loadType) ? 'playlist' : 'collection';
-          logger.info(
-            `[Music] Spotify ${kind} via NodeLink: ${collection.playlistInfo?.name ?? identifier} (${collection.tracks.length} tracks)`,
-          );
-          return collection;
-        }
-        logger.warn(
-          `[Music] Spotify collection empty for ${identifier} (loadType=${collection?.loadType ?? 'null'})`,
-        );
+        const collection = await resolveSpotifyCollection(riffy, identifier, requester);
+        if (collection) return collection;
       } catch (err: any) {
         logger.warn(`[Music] Spotify collection resolve failed: ${err?.message ?? err}`);
       }
