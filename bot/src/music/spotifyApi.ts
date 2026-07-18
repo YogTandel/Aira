@@ -23,8 +23,10 @@ export type SpotifyTrackMeta = {
 };
 
 export type SongLinkPlaybackUrls = {
+  deezerUrl: string | null;
   youtubeMusicUrl: string | null;
   youtubeUrl: string | null;
+  appleMusicUrl: string | null;
 };
 
 export type EnrichedTrackMeta = {
@@ -262,8 +264,8 @@ async function fetchSpotifyTrackMetaOEmbed(trackId: string): Promise<SpotifyTrac
 }
 
 /**
- * Odesli / song.link — cross-platform links for the same recording (ISRC-matched).
- * Prefer youtubeMusic / youtube URLs so we play the exact track, not a SoundCloud cover.
+ * Odesli / song.link — cross-platform links for THIS Spotify track id (same recording).
+ * Prefer Deezer (direct audio) over YouTube mirrors that often pick another version.
  */
 export async function fetchSongLinkPlaybackUrls(
   trackId: string,
@@ -286,18 +288,48 @@ export async function fetchSongLinkPlaybackUrls(
 
     const data = (await res.json()) as {
       linksByPlatform?: {
+        deezer?: { url?: string };
         youtubeMusic?: { url?: string };
         youtube?: { url?: string };
+        appleMusic?: { url?: string };
       };
     };
 
+    const deezerUrl = String(data.linksByPlatform?.deezer?.url ?? '').trim() || null;
     const youtubeMusicUrl = String(data.linksByPlatform?.youtubeMusic?.url ?? '').trim() || null;
     const youtubeUrl = String(data.linksByPlatform?.youtube?.url ?? '').trim() || null;
-    if (!youtubeMusicUrl && !youtubeUrl) return null;
+    const appleMusicUrl = String(data.linksByPlatform?.appleMusic?.url ?? '').trim() || null;
+    if (!deezerUrl && !youtubeMusicUrl && !youtubeUrl && !appleMusicUrl) return null;
 
-    return { youtubeMusicUrl, youtubeUrl };
+    return { deezerUrl, youtubeMusicUrl, youtubeUrl, appleMusicUrl };
   } catch (err: any) {
     logger.warn(`[Spotify] song.link playback failed for ${trackId}: ${err?.message ?? err}`);
+    return null;
+  }
+}
+
+/** Resolve the exact Deezer track for a Spotify ISRC (same recording). */
+export async function fetchDeezerTrackUrlByIsrc(isrc: string): Promise<string | null> {
+  const clean = isrc.replace(/[^A-Za-z0-9]/g, '').trim();
+  if (!clean) return null;
+
+  try {
+    const res = await fetch(`https://api.deezer.com/track/isrc:${encodeURIComponent(clean)}`, {
+      headers: { Accept: 'application/json', 'User-Agent': BROWSER_UA },
+    });
+    if (!res.ok) return null;
+
+    const data = (await res.json()) as {
+      id?: number | string;
+      link?: string;
+      duration?: number;
+      error?: unknown;
+    };
+    if (data.error || !data.id) return null;
+
+    return data.link?.trim() || `https://www.deezer.com/track/${data.id}`;
+  } catch (err: any) {
+    logger.warn(`[Spotify] Deezer ISRC lookup failed for ${isrc}: ${err?.message ?? err}`);
     return null;
   }
 }

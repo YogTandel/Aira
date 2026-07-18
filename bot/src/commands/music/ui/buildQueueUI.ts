@@ -62,7 +62,7 @@ export function buildQueueUI(
 
   lines.push(
     '',
-    `-# ${pageInfo}Tracks queued: \`${totalQueued}\` · Total duration: \`${formatDuration(totalDurationMs)}\``,
+    `-# ${pageInfo}Tracks queued: \`${totalQueued}\` · Queue length: \`${totalDurationMs > 0 ? formatDuration(totalDurationMs) : '0:00'}\``,
   );
 
   const container = new ContainerBuilder()

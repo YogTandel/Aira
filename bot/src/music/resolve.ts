@@ -1,6 +1,7 @@
 import { LAVALINK_DEFAULT_SEARCH } from '@/config/lavalink';
 import {
   extractSpotifyTrackId,
+  fetchDeezerTrackUrlByIsrc,
   fetchSongLinkPlaybackUrls,
   fetchSpotifyTrackMeta,
   type SpotifyTrackMeta,
@@ -89,27 +90,47 @@ function attachSpotifyCatalog(track: any, meta: SpotifyTrackMeta) {
         thumbnail: meta.thumbnail,
         length: meta.durationMs,
       },
-      spotifyMeta: { spotifyUrl, id: meta.id },
+      spotifyMeta: {
+        spotifyUrl,
+        id: meta.id,
+        album: meta.album,
+        length: meta.durationMs,
+      },
     },
     track,
   );
-  // Queue "Now Playing" link should open the Spotify track the user pasted.
   if (track?.info && spotifyUrl) {
     try {
       track.info.uri = spotifyUrl;
     } catch {
-      // some clients freeze info — spotifyMeta.spotifyUrl still works for UI
+      // ignore frozen info
     }
   }
   return track;
 }
 
 /** True when the playable stream length is close to the Spotify catalog length. */
-function streamMatchesCatalog(track: any, expectedMs: number, maxDiffMs = 12_000) {
+function streamMatchesCatalog(track: any, expectedMs: number, maxDiffMs = 5_000) {
   if (expectedMs <= 0) return true;
+  // Live / unknown-length streams cannot prove they are this Spotify recording.
+  if (track?.info?.isStream) return false;
   const stream = trackLengthMs(track);
-  if (stream <= 0) return true;
+  if (stream <= 0) return false;
   return Math.abs(stream - expectedMs) <= maxDiffMs;
+}
+
+function versionMismatchPenalty(trackTitle: string, expectedTitle: string) {
+  const title = trackTitle.toLowerCase();
+  const expected = expectedTitle.toLowerCase();
+  const tags = ['live', 'acoustic', 'remix', 'radio edit', 'demo', 'karaoke', 'instrumental', 'cover'];
+  let penalty = 0;
+  for (const tag of tags) {
+    const inTrack = title.includes(tag);
+    const inExpected = expected.includes(tag);
+    if (inTrack && !inExpected) penalty += 80;
+    if (!inTrack && inExpected) penalty += 40;
+  }
+  return penalty;
 }
 
 export function isSpotifyUrl(query: string) {
@@ -374,6 +395,7 @@ type RematchHints = {
   expectedMs?: number;
   expectedArtist?: string;
   expectedTitle?: string;
+  expectedAlbum?: string;
 };
 
 function normalizeMatchText(value: string) {
@@ -399,12 +421,14 @@ function scoreRematchCandidate(track: any, hints: RematchHints = {}) {
   if (expectedMs > 0 && length > 0) {
     const diff = Math.abs(length - expectedMs);
     const ratio = length / expectedMs;
-    if (diff <= 3_000) score += 120;
-    else if (diff <= 8_000) score += 90;
-    else if (diff <= 15_000) score += 55;
-    else if (diff <= 30_000) score += 20;
-    else if (ratio >= 1.5 || length - expectedMs >= 90_000) score -= 80;
-    else score -= 25;
+    if (diff <= 2_000) score += 140;
+    else if (diff <= 5_000) score += 100;
+    else if (diff <= 8_000) score += 50;
+    else if (diff <= 15_000) score += 10;
+    else if (ratio >= 1.5 || length - expectedMs >= 90_000) score -= 100;
+    else score -= 40;
+  } else if (expectedMs > 0 && length <= 0) {
+    score -= 60;
   }
 
   if (expectedTitle && titleNorm.includes(expectedTitle)) score += 35;
@@ -412,6 +436,13 @@ function scoreRematchCandidate(track: any, hints: RematchHints = {}) {
     const titleWords = expectedTitle.split(' ').filter((w) => w.length > 2);
     const hit = titleWords.filter((w) => titleNorm.includes(w)).length;
     if (titleWords.length && hit / titleWords.length >= 0.7) score += 20;
+  }
+
+  score -= versionMismatchPenalty(title, hints.expectedTitle ?? '');
+
+  const expectedAlbum = normalizeMatchText(hints.expectedAlbum ?? '');
+  if (expectedAlbum && (titleNorm.includes(expectedAlbum) || authorNorm.includes(expectedAlbum))) {
+    score += 25;
   }
 
   if (expectedArtist) {
@@ -467,6 +498,7 @@ function rematchHintsFromDisplay(displayFrom?: any): RematchHints {
     expectedMs: expectedLengthFromDisplay(displayFrom),
     expectedArtist: String(displayFrom?.info?.author ?? displayFrom?.spotifyMeta?.author ?? '').trim(),
     expectedTitle: String(displayFrom?.info?.title ?? displayFrom?.spotifyMeta?.title ?? '').trim(),
+    expectedAlbum: String(displayFrom?.info?.album ?? displayFrom?.spotifyMeta?.album ?? '').trim(),
   };
 }
 
@@ -560,11 +592,8 @@ async function rematchSearchQueries(
 }
 
 /**
- * Spotify URL → exact recording:
- * 1) song.link YouTube Music / YouTube (ISRC-matched)
- * 2) NodeLink Spotify URL only if stream duration matches catalog
- * 3) ytmsearch / ytsearch with duration + artist scoring
- * 4) SoundCloud last
+ * Spotify URL → THIS recording only (different Spotify links = different versions).
+ * Prefer Deezer (ISRC / song.link) over YouTube title search, which often picks another cut.
  */
 async function resolveSpotifyViaYoutubeSearch(riffy: any, query: string, requester: any) {
   const trackId = extractSpotifyTrackId(query);
@@ -586,6 +615,7 @@ async function resolveSpotifyViaYoutubeSearch(riffy: any, query: string, request
         info: {
           title: meta.title,
           author: meta.artist,
+          album: meta.album,
           artworkUrl: meta.thumbnail,
           thumbnail: meta.thumbnail,
           length: meta.durationMs,
@@ -594,14 +624,22 @@ async function resolveSpotifyViaYoutubeSearch(riffy: any, query: string, request
           id: meta.id,
           spotifyUrl: meta.url ?? spotifyUrl,
           length: meta.durationMs,
+          album: meta.album,
         },
       }
     : null;
 
-  const acceptResolved = (resolved: any, label: string) => {
+  const acceptResolved = (resolved: any, label: string, maxDiffMs = 5_000) => {
     if (!isResolvableLoadType(resolved?.loadType) || !resolved.tracks?.length) return null;
     const track = resolved.tracks[0];
-    if (meta && !streamMatchesCatalog(track, meta.durationMs)) {
+    if (meta?.title) {
+      const penalty = versionMismatchPenalty(String(track.info?.title ?? ''), meta.title);
+      if (penalty >= 80) {
+        logger.warn(`[Music] Reject ${label}: version tags differ from Spotify title`);
+        return null;
+      }
+    }
+    if (meta && !streamMatchesCatalog(track, meta.durationMs, maxDiffMs)) {
       logger.warn(
         `[Music] Reject ${label}: stream ${formatDurationLabel(trackLengthMs(track))} ≠ Spotify ${formatDurationLabel(meta.durationMs)}`,
       );
@@ -614,38 +652,67 @@ async function resolveSpotifyViaYoutubeSearch(riffy: any, query: string, request
     return resolved;
   };
 
-  // 1) song.link ISRC match → load the exact YouTube Music / YouTube URL
-  const songLink = await fetchSongLinkPlaybackUrls(trackId);
-  for (const url of [songLink?.youtubeMusicUrl, songLink?.youtubeUrl]) {
-    if (!url) continue;
+  const tryUrl = async (url: string | null | undefined, label: string, maxDiffMs?: number) => {
+    if (!url) return null;
     try {
       const resolved = (await riffy.resolve({ query: url, requester })) as any;
-      const ok = acceptResolved(resolved, `song.link ${url.includes('music.youtube') ? 'ytm' : 'yt'}`);
+      return acceptResolved(resolved, label, maxDiffMs);
+    } catch (err: any) {
+      logger.warn(`[Music] ${label} resolve failed: ${err?.message ?? err}`);
+      return null;
+    }
+  };
+
+  // 1) Exact recording via Deezer (ISRC / song.link) — not a YouTube “same title” guess
+  const songLink = await fetchSongLinkPlaybackUrls(trackId);
+  const deezerFromIsrc = meta?.isrc ? await fetchDeezerTrackUrlByIsrc(meta.isrc) : null;
+
+  for (const [url, label] of [
+    [songLink?.deezerUrl, 'song.link Deezer'],
+    [deezerFromIsrc, 'Deezer ISRC'],
+  ] as const) {
+    const ok = await tryUrl(url, label, 8_000);
+    if (ok) return ok;
+  }
+
+  // Explicit Deezer search by ISRC when NodeLink supports dzsearch
+  if (meta?.isrc) {
+    try {
+      const dz = (await riffy.resolve({
+        query: `isrc:${meta.isrc.replace(/[^A-Za-z0-9]/g, '')}`,
+        source: 'dzsearch',
+        requester,
+      })) as any;
+      const ok = acceptResolved(dz, 'dzsearch ISRC', 8_000);
       if (ok) return ok;
     } catch (err: any) {
-      logger.warn(`[Music] song.link URL resolve failed: ${err?.message ?? err}`);
+      logger.warn(`[Music] dzsearch ISRC failed: ${err?.message ?? err}`);
     }
   }
 
-  // 2) NodeLink native Spotify URL (mirrors to YouTube) — only if duration matches
-  try {
-    const native = (await riffy.resolve({
-      query: spotifyUrl,
-      requester,
-    })) as any;
-    const ok = acceptResolved(native, 'NodeLink Spotify');
+  // 2) song.link YouTube Music / YouTube for THIS Spotify id
+  for (const [url, label] of [
+    [songLink?.youtubeMusicUrl, 'song.link ytm'],
+    [songLink?.youtubeUrl, 'song.link yt'],
+    [songLink?.appleMusicUrl, 'song.link Apple Music'],
+  ] as const) {
+    const ok = await tryUrl(url, label, 5_000);
     if (ok) return ok;
-  } catch (err: any) {
-    logger.warn(`[Music] NodeLink Spotify URL failed: ${err?.message ?? err}`);
   }
 
-  // 3) Search rematch (YouTube Music first)
+  // 3) NodeLink Spotify URL — only if duration matches THIS track id
+  {
+    const ok = await tryUrl(spotifyUrl, 'NodeLink Spotify', 5_000);
+    if (ok) return ok;
+  }
+
+  // 4) Search rematch — include album so album vs single versions stay distinct
   if (metaTrack && meta) {
     const searchQueries = [
+      meta.album ? `${meta.artist} - ${meta.title} ${meta.album}` : '',
       `${meta.artist} - ${meta.title}`,
       `${meta.artist} ${meta.title} official audio`,
       `${meta.artist} ${meta.title}`,
-      meta.title,
     ].filter((q, i, arr) => q && arr.indexOf(q) === i);
 
     const rematched = await rematchSearchQueries(
@@ -656,17 +723,12 @@ async function resolveSpotifyViaYoutubeSearch(riffy: any, query: string, request
       'meta',
     );
     if (rematched?.tracks?.[0]) {
-      if (streamMatchesCatalog(rematched.tracks[0], meta.durationMs)) {
-        attachSpotifyCatalog(rematched.tracks[0], meta);
-        return rematched;
-      }
-      logger.warn(
-        `[Music] Rematch duration mismatch for ${meta.artist} - ${meta.title}; trying next`,
-      );
+      const ok = acceptResolved(rematched, 'ytm/yt rematch', 5_000);
+      if (ok) return ok;
     }
   }
 
-  logger.warn(`[Music] Spotify track ${trackId} had no duration-matched stream`);
+  logger.warn(`[Music] Spotify track ${trackId} had no version-matched stream`);
   return null;
 }
 
