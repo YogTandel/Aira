@@ -27,7 +27,8 @@ export function respondMusic(source: any, payload: any) {
 }
 
 export function isUnknownInteractionError(err: unknown) {
-  return (err as { code?: number })?.code === 10062;
+  const code = (err as { code?: number })?.code;
+  return code === 10062 || code === 40060;
 }
 
 export async function safeDeferUpdate(interaction: any) {
