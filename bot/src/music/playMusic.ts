@@ -8,9 +8,14 @@ import { getConnectedLavalinkNodes } from '@/music/riffyClient';
 import {
   enqueueResolvedMusic,
   extractMusicUrls,
+  isSpotifyCollectionUrl,
+  normalizeMusicQuery,
+  canonicalMusicUrl,
   resolveAllMusicQueries,
   resolveMusicQuery,
 } from '@/music/resolve';
+import { playSpotifyPlaylistProgressive } from '@/music/playlistProgressive';
+import type { PlaylistLoadProgress } from '@/music/playlistProgressive';
 import { setIdleVoiceStatus, setPlayingVoiceStatus } from '@/music/voiceChannelStatus';
 import { getDisplayLengthMs, getEnrichedTrackInfo } from '@/music/spotifyApi';
 import { safeDiscordMediaUrl } from '@/music/albumArt';
@@ -97,9 +102,18 @@ export async function playMusicFromQuery(options: {
   query: string;
   requester: any;
   useTextMessage?: boolean;
+  onPlaylistProgress?: (progress: PlaylistLoadProgress) => void | Promise<void>;
 }): Promise<PlayMusicResult> {
-  const { client, guildId, voiceChannelId, textChannelId, query, requester, useTextMessage } =
-    options;
+  const {
+    client,
+    guildId,
+    voiceChannelId,
+    textChannelId,
+    query,
+    requester,
+    useTextMessage,
+    onPlaylistProgress,
+  } = options;
 
   const riffy = client.riffy;
   if (!riffy) return { ok: false, reason: 'no_riffy' };
@@ -113,15 +127,62 @@ export async function playMusicFromQuery(options: {
   let activePlayer = getOrCreateMusicPlayer(client, guildId, voiceChannelId, textChannelId);
   if (!activePlayer) return { ok: false, reason: 'no_player' };
 
+  const panelTask = useTextMessage ? fetchPanelMessage(client, guildId) : Promise.resolve(null);
+  const panelMessage = await panelTask;
+  if (panelMessage) activePlayer.message = panelMessage;
+
+  const normalizedQuery = canonicalMusicUrl(normalizeMusicQuery(query));
   const multiUrls = extractMusicUrls(query);
+  const isAlreadyPlaying =
+    activePlayer.playing || activePlayer.paused || Boolean(activePlayer.current);
+
+  // Spotify playlists/albums: progressive rematch with spacing + loader updates.
+  if (multiUrls.length <= 1 && isSpotifyCollectionUrl(normalizedQuery)) {
+    if (isAlreadyPlaying && activePlayer.current) {
+      void setPlayingVoiceStatus(client, activePlayer, activePlayer.current);
+    } else if (!isAlreadyPlaying) {
+      void setIdleVoiceStatus(client, activePlayer);
+    }
+
+    const progressive = await playSpotifyPlaylistProgressive({
+      client,
+      player: activePlayer,
+      guildId,
+      voiceChannelId,
+      textChannelId,
+      query: normalizedQuery,
+      requester,
+      alreadyPlaying: isAlreadyPlaying,
+      onProgress: onPlaylistProgress,
+    });
+
+    if (!progressive.ok) {
+      if (!isAlreadyPlaying) {
+        void setIdleVoiceStatus(client, activePlayer);
+        try {
+          activePlayer.destroy();
+        } catch {
+          // ignore
+        }
+      }
+      return { ok: false, reason: progressive.reason };
+    }
+
+    return {
+      ok: true,
+      type: 'playlist',
+      count: progressive.count,
+      title: progressive.name,
+      queued: isAlreadyPlaying,
+    };
+  }
+
   const resolveTask =
     multiUrls.length > 1
       ? resolveAllMusicQueries(riffy, query, requester)
       : resolveMusicQuery(riffy, query, requester).then((result) => [result]);
 
-  const panelTask = useTextMessage ? fetchPanelMessage(client, guildId) : Promise.resolve(null);
-
-  const [resolutions, panelMessage] = await Promise.all([resolveTask, panelTask]);
+  const resolutions = await resolveTask;
 
   const successes = resolutions.filter((r) => r.ok);
 
@@ -130,11 +191,8 @@ export async function playMusicFromQuery(options: {
     return mapResolveReason(failed?.reason ?? 'empty');
   }
 
-  if (panelMessage) activePlayer.message = panelMessage;
-
   // Do not reset autoplay — Soundy persists enabledAutoplay across /play.
 
-  const isAlreadyPlaying = activePlayer.playing || activePlayer.paused || Boolean(activePlayer.current);
   if (isAlreadyPlaying && activePlayer.current) {
     void setPlayingVoiceStatus(client, activePlayer, activePlayer.current);
   } else if (!isAlreadyPlaying) {
@@ -209,6 +267,7 @@ export async function playMusicFromMember(
   channelId: string,
   query: string,
   useTextMessage = false,
+  onPlaylistProgress?: (progress: PlaylistLoadProgress) => void | Promise<void>,
 ): Promise<PlayMusicResult> {
   if (isManagerBot() && isFleetMode()) {
     const settings = await getMusicSettings(member.guild.id);
@@ -236,6 +295,7 @@ export async function playMusicFromMember(
         query,
         requester: member.user ?? member,
         useTextMessage: Boolean(panel) || useTextMessage,
+        onPlaylistProgress,
       });
 
       if (!local.ok) {
@@ -289,6 +349,7 @@ export async function playMusicFromMember(
         query,
         requester: member.user ?? member,
         useTextMessage: isFleetMusicPanel(settings) || Boolean(panel),
+        onPlaylistProgress,
       });
       if (!local.ok) {
         const { clearWorkerBusy } = await import('@/music/fleet/state');
@@ -336,6 +397,7 @@ export async function playMusicFromMember(
     query,
     requester: member.user ?? member,
     useTextMessage,
+    onPlaylistProgress,
   });
 }
 

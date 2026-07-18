@@ -79,7 +79,7 @@ services:
       NODELINK_TRACKSTUCKTHRESHOLDMS: '25000'
       # Single-process — cluster mode adds long boot + more RAM on small VPS
       NODELINK_CLUSTER_ENABLED: 'false'
-      NODELINK_AUDIO_QUALITY: 'high'
+      NODELINK_AUDIO_QUALITY: 'medium'
       NODELINK_AUDIO_RESAMPLINGQUALITY: 'medium'
       # Sources Aira uses
       NODELINK_SOURCES_YOUTUBE_ENABLED: 'true'

@@ -825,25 +825,6 @@ async function resolvePlainTextQuery(riffy: any, query: string, requester: any) 
   return youtubeFallback ?? last;
 }
 
-async function mapPool<T, R>(
-  items: T[],
-  concurrency: number,
-  fn: (item: T, index: number) => Promise<R>,
-): Promise<R[]> {
-  const out = new Array<R>(items.length);
-  let next = 0;
-
-  const workers = Array.from({ length: Math.min(concurrency, items.length) }, async () => {
-    while (next < items.length) {
-      const index = next++;
-      out[index] = await fn(items[index]!, index);
-    }
-  });
-
-  await Promise.all(workers);
-  return out;
-}
-
 function spotifyTrackUrlFromLoadedTrack(track: any): string | null {
   const uri = String(track?.info?.uri ?? '');
   const identifier = String(track?.info?.identifier ?? '');
@@ -866,14 +847,14 @@ function isLikelyPlayableNonSpotify(track: any) {
   return source === 'deezer' || source === 'http' || source === 'local' || source === 'bandcamp';
 }
 
-/**
- * Load a Spotify playlist/album, then rematch each track to a real stream
- * (Deezer / song.link / YouTube) — same path as single Spotify track /play.
- * NodeLink's catalog-only playlist tracks often time out when YouTube mirror is slow.
- */
-async function resolveSpotifyCollection(riffy: any, identifier: string, requester: any) {
+/** Fast catalog load only — rematch streams via rematchSpotifyLoadedTrack / progressive loader. */
+export async function resolveSpotifyPlaylistCatalog(
+  riffy: any,
+  identifier: string,
+  requester: any,
+) {
   const collection = (await riffy.resolve({
-    query: identifier,
+    query: canonicalMusicUrl(identifier),
     requester,
   })) as any;
 
@@ -884,56 +865,75 @@ async function resolveSpotifyCollection(riffy: any, identifier: string, requeste
     return null;
   }
 
-  const sourceTracks = collection.tracks as any[];
   const name = collection.playlistInfo?.name ?? 'Playlist';
   logger.info(
-    `[Music] Spotify playlist "${name}" — rematching ${sourceTracks.length} tracks for playback…`,
-  );
-
-  const rematched = await mapPool(sourceTracks, 4, async (track, index) => {
-    if (isLikelyPlayableNonSpotify(track) && !spotifyTrackUrlFromLoadedTrack(track)) {
-      return track;
-    }
-
-    const url = spotifyTrackUrlFromLoadedTrack(track);
-    if (!url) {
-      return isLikelyPlayableNonSpotify(track) ? track : null;
-    }
-
-    try {
-      const resolved = await resolveSpotifyViaYoutubeSearch(riffy, url, requester);
-      const pick = resolved?.tracks?.[0];
-      if (pick) {
-        if ((index + 1) % 10 === 0 || index === 0) {
-          logger.info(
-            `[Music] Playlist rematch ${index + 1}/${sourceTracks.length}: ${pick.info?.title ?? url}`,
-          );
-        }
-        return pick;
-      }
-    } catch (err: any) {
-      logger.warn(
-        `[Music] Playlist track rematch failed (${index + 1}/${sourceTracks.length}): ${err?.message ?? err}`,
-      );
-    }
-
-    // Last resort: keep NodeLink's track (may still time out on play).
-    return track;
-  });
-
-  const tracks = rematched.filter(Boolean);
-  if (!tracks.length) return null;
-
-  logger.info(
-    `[Music] Spotify playlist "${name}" ready — ${tracks.length}/${sourceTracks.length} playable tracks`,
+    `[Music] Spotify playlist catalog "${name}" (${collection.tracks.length} tracks)`,
   );
 
   return {
     ...collection,
-    loadType: 'playlist',
-    tracks,
+    loadType: 'playlist' as const,
     playlistInfo: collection.playlistInfo ?? { name },
   };
+}
+
+/** Rematch one playlist track to a playable stream (Deezer / song.link / YT). */
+export async function rematchSpotifyLoadedTrack(
+  riffy: any,
+  track: any,
+  requester: any,
+  index = 0,
+) {
+  if (isLikelyPlayableNonSpotify(track) && !spotifyTrackUrlFromLoadedTrack(track)) {
+    return track;
+  }
+
+  const url = spotifyTrackUrlFromLoadedTrack(track);
+  if (!url) {
+    return isLikelyPlayableNonSpotify(track) ? track : null;
+  }
+
+  try {
+    const resolved = await resolveSpotifyViaYoutubeSearch(riffy, url, requester);
+    const pick = resolved?.tracks?.[0];
+    if (pick) return pick;
+  } catch (err: any) {
+    logger.warn(`[Music] Playlist track rematch failed (#${index + 1}): ${err?.message ?? err}`);
+  }
+
+  // Do not fall back to catalog-only Spotify/YouTube-MP4 stubs — they stick and skip.
+  return null;
+}
+
+/** Rematch a stuck/failed playing track once (used by trackStuck recovery). */
+export async function rematchStuckTrack(riffy: any, track: any, requester: any) {
+  if (!track || track._rematchAttempted) return null;
+  track._rematchAttempted = true;
+
+  const url =
+    spotifyTrackUrlFromLoadedTrack(track) ||
+    (isSpotifyUrl(String(track?.info?.uri ?? '')) ? String(track.info.uri) : null);
+
+  if (url) {
+    const resolved = await resolveSpotifyViaYoutubeSearch(riffy, url, requester);
+    if (resolved?.tracks?.[0]) return resolved.tracks[0];
+  }
+
+  // Title search fallback when Spotify id is missing (YouTube MP4 stuck).
+  const title = String(track?.info?.title ?? '').trim();
+  const author = String(track?.info?.author ?? '').trim();
+  if (!title) return null;
+
+  const query = author ? `${author} - ${title}` : title;
+  for (const platform of ['ytmsearch', 'scsearch', 'ytsearch'] as SearchPlatform[]) {
+    const resolved = await resolveViaSearchPlatform(riffy, query, requester, platform, track, {
+      allowYouTube: platform !== 'scsearch',
+      minScore: platform === 'scsearch' ? 40 : 10,
+    });
+    if (resolved?.tracks?.[0]) return resolved.tracks[0];
+  }
+
+  return null;
 }
 
 async function resolveQuery(riffy: any, query: string, requester: any) {
@@ -948,7 +948,8 @@ async function resolveQuery(riffy: any, query: string, requester: any) {
   if (isSpotifyUrl(identifier) || isSpotifyUrl(query)) {
     if (isSpotifyCollectionUrl(identifier) || isSpotifyCollectionUrl(query)) {
       try {
-        const collection = await resolveSpotifyCollection(riffy, identifier, requester);
+        // Catalog only — playMusic uses progressive rematch with spacing.
+        const collection = await resolveSpotifyPlaylistCatalog(riffy, identifier, requester);
         if (collection) return collection;
       } catch (err: any) {
         logger.warn(`[Music] Spotify collection resolve failed: ${err?.message ?? err}`);

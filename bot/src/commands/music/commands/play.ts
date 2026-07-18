@@ -3,11 +3,12 @@ import { buildSimpleReply } from '@/ui/SimpleUI';
 import { buildPlaySuccessPayload } from '@/music/ui/buildPlaylistUI';
 import { buildQueuedPlayReply } from '@/music/buildQueuedPlayReply';
 import { isFleetMode, isManagerBot } from '@/config/botRole';
-import { isMusicUrl, searchMusicSuggestions } from '@/music/resolve';
+import { isMusicUrl, isSpotifyCollectionUrl, searchMusicSuggestions } from '@/music/resolve';
 import { playErrorText, playMusicFromMember } from '@/music/playMusic';
 import { getConnectedLavalinkNodes } from '@/music/riffyClient';
 import { waitForMusicBoot } from '@/music/recovery';
 import { isUnknownInteractionError } from '@/music/slashRespond';
+import { beginSpotifyLoading } from '@/commands/spotify/ui';
 import { buildFleetPlayReplyPayload, buildFleetVcCardPayload } from '@/music/fleet/renderFleetCard';
 import type { WorkerId } from '@/music/fleet/types';
 import { registerFleetPlayReply, syncFleetPlayReplyCard } from '@/music/fleet/fleetPlayReply';
@@ -75,16 +76,30 @@ async function playQuery(
   }
 
   try {
+    const loading = isSpotifyCollectionUrl(query)
+      ? await beginSpotifyLoading(source, 'Playlist')
+      : null;
+
     const result = await playMusicFromMember(
       source.client,
       source.member,
       source.channel.id,
       query,
       false,
+      loading
+        ? async (progress) => {
+            loading.setLabel(progress.name || 'Playlist');
+            await loading.update(progress.phase, {
+              current: progress.current,
+              total: progress.total,
+            });
+          }
+        : undefined,
     );
 
     if (!result.ok) {
       const err = buildSimpleReply(playErrorText(result.reason), false);
+      if (loading) return loading.finish(err);
       return isSlash ? source.editReply(err) : source.reply(err);
     }
 

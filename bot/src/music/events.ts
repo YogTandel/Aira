@@ -48,6 +48,7 @@ import {
 import { logger } from '@/utils/logger';
 import { buildSimpleReply } from '@/ui/SimpleUI';
 import { formatTrackPlaybackError } from '@/music/trackErrors';
+import { rematchStuckTrack } from '@/music/resolve';
 import { rememberCurrentTrack } from '@/music/trackHistory';
 import { getPlayer } from '@/music/utils';
 import { syncPlayerVolumeOnly, ensureNativePlaybackRate } from '@/music/playerControls';
@@ -470,6 +471,41 @@ export function registerMusicEvents(client: any) {
   riffy.on('trackStuck', async (player: any, track: any) => {
     const title = track?.info?.title ?? 'Unknown';
     logger.warn(`[Music] track stuck in ${player.guildId}: ${title}`);
+
+    // Give NodeLink a moment; racing stop() during its recovery causes destroy() errors.
+    await new Promise((resolve) => setTimeout(resolve, 1200));
+
+    // Prefer rematch over skip — MP4 YouTube streams often stick on NodeLink.
+    if (!player._stuckRematching) {
+      player._stuckRematching = true;
+      try {
+        const rematched = await rematchStuckTrack(
+          client.riffy,
+          track,
+          track?.info?.requester ?? player.current?.info?.requester,
+        );
+        if (rematched && getPlayer(client, player.guildId)) {
+          rematched.info = rematched.info ?? {};
+          rematched.info.requester = track?.info?.requester ?? rematched.info.requester;
+          try {
+            player.queue.add(rematched, 0);
+          } catch {
+            player.queue.add(rematched);
+          }
+          logger.info(`[Music] Rematched stuck track → ${rematched.info?.title ?? title}`);
+          try {
+            player.stop();
+          } catch {
+            // ignore
+          }
+          return;
+        }
+      } catch (err: any) {
+        logger.warn(`[Music] stuck rematch failed: ${err?.message ?? err}`);
+      } finally {
+        player._stuckRematching = false;
+      }
+    }
 
     const settings = await getMusicSettings(player.guildId);
     const hasQueue = (player.queue?.length ?? 0) > 0;

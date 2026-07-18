@@ -1,4 +1,4 @@
-import { buildMusicQueryFromMessage } from '@/music/resolve';
+import { buildMusicQueryFromMessage, isSpotifyCollectionUrl } from '@/music/resolve';
 import {
   getMusicSettings,
   hasMusicPanel,
@@ -11,12 +11,14 @@ import { getWorkerForMember } from '@/music/fleet/assign';
 import { renderUnifiedFleetPanel } from '@/music/fleet/masterPanel';
 import { syncPanelPlaying } from '@/music/panel';
 import { getPlayer } from '@/music/utils';
+import { buildSpotifyLoadingReply } from '@/commands/spotify/ui';
 import { buildSimpleReply } from '@/ui/SimpleUI';
 import { icons } from '@/utils/icons';
 import { logger } from '@/utils/logger';
 
 const ERROR_TTL_MS = 6_000;
 const SUCCESS_TTL_MS = 8_000;
+const LOADER_TTL_MS = 12_000;
 
 async function sendTempNotice(channel: any, payload: any, ttlMs: number) {
   const msg = await channel
@@ -25,9 +27,10 @@ async function sendTempNotice(channel: any, payload: any, ttlMs: number) {
       allowedMentions: { parse: [] },
     })
     .catch(() => null);
-  if (!msg) return;
+  if (!msg) return null;
 
   setTimeout(() => msg.delete().catch(() => null), ttlMs);
+  return msg;
 }
 
 async function sendTempError(channel: any, text: string) {
@@ -50,13 +53,37 @@ export async function handleMusicPanelMessage(message: any, client: any) {
 
     await message.delete().catch(() => null);
 
+    let loaderMsg: any = null;
+    let lastLoaderEdit = 0;
+    if (isSpotifyCollectionUrl(query)) {
+      loaderMsg = await sendTempNotice(
+        message.channel,
+        buildSpotifyLoadingReply('Playlist', 'fetching'),
+        LOADER_TTL_MS * 8,
+      );
+    }
+
     const result = await playMusicFromMember(
       client,
       message.member,
       message.channel.id,
       query,
       true,
+      loaderMsg
+        ? async (progress) => {
+            const now = Date.now();
+            if (now - lastLoaderEdit < 1500 && progress.current < progress.total) return;
+            lastLoaderEdit = now;
+            await loaderMsg
+              .edit(buildSpotifyLoadingReply(progress.name || 'Playlist', progress.phase, progress))
+              .catch(() => null);
+          }
+        : undefined,
     );
+
+    if (loaderMsg) {
+      await loaderMsg.delete().catch(() => null);
+    }
 
     if (!result.ok) {
       await sendTempError(message.channel, playErrorText(result.reason));
