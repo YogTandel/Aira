@@ -611,14 +611,21 @@ async function rematchSearchQueries(
 /**
  * Spotify URL → THIS recording only (different Spotify links = different versions).
  * Prefer Deezer (ISRC / song.link) over YouTube title search, which often picks another cut.
+ * @param options.preferStableStream Prefer Deezer/SoundCloud and avoid YouTube MP4 (playlists).
  */
-async function resolveSpotifyViaYoutubeSearch(riffy: any, query: string, requester: any) {
+async function resolveSpotifyViaYoutubeSearch(
+  riffy: any,
+  query: string,
+  requester: any,
+  options?: { preferStableStream?: boolean },
+) {
   const trackId = extractSpotifyTrackId(query);
   if (!trackId) {
     logger.warn(`[Music] No Spotify track id in: ${query}`);
     return null;
   }
 
+  const preferStable = Boolean(options?.preferStableStream);
   const spotifyUrl = `https://open.spotify.com/track/${trackId}`;
   const meta = await fetchSpotifyTrackMeta(trackId);
   if (!meta) {
@@ -707,40 +714,94 @@ async function resolveSpotifyViaYoutubeSearch(riffy: any, query: string, request
     }
   }
 
-  // 2) song.link YouTube Music / YouTube for THIS Spotify id
-  for (const [url, label] of [
-    [songLink?.youtubeMusicUrl, 'song.link ytm'],
-    [songLink?.youtubeUrl, 'song.link yt'],
-    [songLink?.appleMusicUrl, 'song.link Apple Music'],
-  ] as const) {
-    const ok = await tryUrl(url, label, 5_000);
-    if (ok) return ok;
+  const searchQueries = meta
+    ? [
+        meta.album ? `${meta.artist} - ${meta.title} ${meta.album}` : '',
+        `${meta.artist} - ${meta.title}`,
+        `${meta.artist} ${meta.title} official audio`,
+        `${meta.artist} ${meta.title}`,
+      ].filter((q, i, arr) => q && arr.indexOf(q) === i)
+    : [];
+
+  // Playlist mode: SoundCloud before YouTube — YouTube MP4 streams stick on NodeLink.
+  if (preferStable && metaTrack && searchQueries.length) {
+    for (const searchQuery of searchQueries) {
+      const sc = await resolveViaSearchPlatform(
+        riffy,
+        searchQuery,
+        requester,
+        'scsearch',
+        metaTrack,
+        { allowYouTube: false, minScore: 40 },
+      );
+      if (sc) {
+        const ok = acceptResolved(sc, 'scsearch (stable)', 8_000);
+        if (ok) return ok;
+      }
+    }
   }
 
-  // 3) NodeLink Spotify URL — only if duration matches THIS track id
-  {
-    const ok = await tryUrl(spotifyUrl, 'NodeLink Spotify', 5_000);
-    if (ok) return ok;
+  if (!preferStable) {
+    // 2) song.link YouTube Music / YouTube for THIS Spotify id
+    for (const [url, label] of [
+      [songLink?.youtubeMusicUrl, 'song.link ytm'],
+      [songLink?.youtubeUrl, 'song.link yt'],
+      [songLink?.appleMusicUrl, 'song.link Apple Music'],
+    ] as const) {
+      const ok = await tryUrl(url, label, 5_000);
+      if (ok) return ok;
+    }
+
+    // 3) NodeLink Spotify URL — only if duration matches THIS track id
+    {
+      const ok = await tryUrl(spotifyUrl, 'NodeLink Spotify', 5_000);
+      if (ok) return ok;
+    }
   }
 
-  // 4) Search rematch — include album so album vs single versions stay distinct
-  if (metaTrack && meta) {
-    const searchQueries = [
-      meta.album ? `${meta.artist} - ${meta.title} ${meta.album}` : '',
-      `${meta.artist} - ${meta.title}`,
-      `${meta.artist} ${meta.title} official audio`,
-      `${meta.artist} ${meta.title}`,
-    ].filter((q, i, arr) => q && arr.indexOf(q) === i);
+  // 4) Search rematch
+  if (metaTrack && searchQueries.length) {
+    if (preferStable) {
+      // ytm last — still better than raw NodeLink Spotify MP4 mirror
+      for (const searchQuery of searchQueries) {
+        for (const platform of ['ytmsearch', 'ytsearch'] as SearchPlatform[]) {
+          const yt = await resolveViaSearchPlatform(
+            riffy,
+            searchQuery,
+            requester,
+            platform,
+            metaTrack,
+            { allowYouTube: true, minScore: 15 },
+          );
+          if (yt) {
+            const ok = acceptResolved(yt, `${platform} (playlist)`, 5_000);
+            if (ok) return ok;
+          }
+        }
+      }
+    } else {
+      const rematched = await rematchSearchQueries(
+        riffy,
+        requester,
+        metaTrack,
+        searchQueries,
+        'meta',
+      );
+      if (rematched?.tracks?.[0]) {
+        const ok = acceptResolved(rematched, 'ytm/yt rematch', 5_000);
+        if (ok) return ok;
+      }
+    }
+  }
 
-    const rematched = await rematchSearchQueries(
-      riffy,
-      requester,
-      metaTrack,
-      searchQueries,
-      'meta',
-    );
-    if (rematched?.tracks?.[0]) {
-      const ok = acceptResolved(rematched, 'ytm/yt rematch', 5_000);
+  // Last resort for playlists: NodeLink Spotify / song.link YT
+  if (preferStable) {
+    for (const [url, label] of [
+      [songLink?.youtubeMusicUrl, 'song.link ytm'],
+      [songLink?.appleMusicUrl, 'song.link Apple Music'],
+      [spotifyUrl, 'NodeLink Spotify'],
+    ] as const) {
+      const ok = await tryUrl(url, label, 5_000);
       if (ok) return ok;
     }
   }
@@ -877,32 +938,41 @@ export async function resolveSpotifyPlaylistCatalog(
   };
 }
 
-/** Rematch one playlist track to a playable stream (Deezer / song.link / YT). */
+/** Rematch one playlist track to a playable stream (Deezer / SC first — avoid YT MP4). */
 export async function rematchSpotifyLoadedTrack(
   riffy: any,
   track: any,
   requester: any,
   index = 0,
 ) {
-  if (isLikelyPlayableNonSpotify(track) && !spotifyTrackUrlFromLoadedTrack(track)) {
-    return track;
-  }
-
   const url = spotifyTrackUrlFromLoadedTrack(track);
   if (!url) {
+    // Already a non-Spotify stream with no Spotify id — keep if playable.
     return isLikelyPlayableNonSpotify(track) ? track : null;
   }
 
   try {
-    const resolved = await resolveSpotifyViaYoutubeSearch(riffy, url, requester);
+    const resolved = await resolveSpotifyViaYoutubeSearch(riffy, url, requester, {
+      preferStableStream: true,
+    });
     const pick = resolved?.tracks?.[0];
     if (pick) return pick;
   } catch (err: any) {
     logger.warn(`[Music] Playlist track rematch failed (#${index + 1}): ${err?.message ?? err}`);
   }
 
-  // Do not fall back to catalog-only Spotify/YouTube-MP4 stubs — they stick and skip.
   return null;
+}
+
+/** Resolve a Spotify track URL for playlist loading (stable stream preference). */
+export async function resolveSpotifyTrackForPlaylist(
+  riffy: any,
+  trackUrl: string,
+  requester: any,
+) {
+  return resolveSpotifyViaYoutubeSearch(riffy, trackUrl, requester, {
+    preferStableStream: true,
+  });
 }
 
 /** Rematch a stuck/failed playing track once (used by trackStuck recovery). */
@@ -915,7 +985,9 @@ export async function rematchStuckTrack(riffy: any, track: any, requester: any) 
     (isSpotifyUrl(String(track?.info?.uri ?? '')) ? String(track.info.uri) : null);
 
   if (url) {
-    const resolved = await resolveSpotifyViaYoutubeSearch(riffy, url, requester);
+    const resolved = await resolveSpotifyViaYoutubeSearch(riffy, url, requester, {
+      preferStableStream: true,
+    });
     if (resolved?.tracks?.[0]) return resolved.tracks[0];
   }
 

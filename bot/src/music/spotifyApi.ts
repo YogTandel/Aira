@@ -110,6 +110,137 @@ export function extractSpotifyTrackId(value: string) {
   return null;
 }
 
+const SPOTIFY_PLAYLIST_IN_URL =
+  /(?:https?:\/\/)?(?:open\.)?spotify\.com\/(?:intl-[a-z]{2}\/)?playlist\/([A-Za-z0-9]{22})/i;
+const SPOTIFY_ALBUM_IN_URL =
+  /(?:https?:\/\/)?(?:open\.)?spotify\.com\/(?:intl-[a-z]{2}\/)?album\/([A-Za-z0-9]{22})/i;
+
+export function extractSpotifyPlaylistId(value: string) {
+  return value.match(SPOTIFY_PLAYLIST_IN_URL)?.[1] ?? null;
+}
+
+export function extractSpotifyAlbumId(value: string) {
+  return value.match(SPOTIFY_ALBUM_IN_URL)?.[1] ?? null;
+}
+
+export type SpotifyPlaylistTrackRef = {
+  id: string;
+  url: string;
+  title: string;
+  artist: string;
+};
+
+export type SpotifyPlaylistCatalog = {
+  id: string;
+  name: string;
+  kind: 'playlist' | 'album';
+  tracks: SpotifyPlaylistTrackRef[];
+};
+
+/** Public playlist/album track list via client-credentials Web API. */
+export async function fetchSpotifyCollectionCatalog(
+  urlOrId: string,
+  limit = 100,
+): Promise<SpotifyPlaylistCatalog | null> {
+  const token = await getAccessToken();
+  if (!token) return null;
+
+  const playlistId = extractSpotifyPlaylistId(urlOrId);
+  const albumId = extractSpotifyAlbumId(urlOrId);
+  if (!playlistId && !albumId) return null;
+
+  try {
+    if (playlistId) {
+      const metaRes = await fetch(`https://api.spotify.com/v1/playlists/${playlistId}?fields=id,name`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const meta = (await metaRes.json()) as { id?: string; name?: string };
+      if (!metaRes.ok || !meta.id) {
+        logger.warn(`[Spotify] playlist meta ${metaRes.status} for ${playlistId}`);
+        return null;
+      }
+
+      const tracks: SpotifyPlaylistTrackRef[] = [];
+      let offset = 0;
+      while (tracks.length < limit) {
+        const pageSize = Math.min(100, limit - tracks.length);
+        const res = await fetch(
+          `https://api.spotify.com/v1/playlists/${playlistId}/tracks?limit=${pageSize}&offset=${offset}&fields=items(track(id,name,artists(name),external_urls)),next`,
+          { headers: { Authorization: `Bearer ${token}` } },
+        );
+        const data = (await res.json()) as {
+          items?: Array<{
+            track?: {
+              id?: string;
+              name?: string;
+              artists?: Array<{ name?: string }>;
+              external_urls?: { spotify?: string };
+            } | null;
+          }>;
+          next?: string | null;
+        };
+        if (!res.ok) {
+          logger.warn(`[Spotify] playlist tracks ${res.status} for ${playlistId}`);
+          break;
+        }
+
+        for (const item of data.items ?? []) {
+          const track = item.track;
+          if (!track?.id || !track.name) continue;
+          tracks.push({
+            id: track.id,
+            url: track.external_urls?.spotify ?? `https://open.spotify.com/track/${track.id}`,
+            title: track.name,
+            artist: track.artists?.map((a) => a.name).filter(Boolean).join(', ') || 'Unknown',
+          });
+        }
+
+        if (!data.next || (data.items?.length ?? 0) === 0) break;
+        offset += pageSize;
+      }
+
+      if (!tracks.length) return null;
+      return { id: meta.id, name: meta.name ?? 'Playlist', kind: 'playlist', tracks };
+    }
+
+    const albumRes = await fetch(`https://api.spotify.com/v1/albums/${albumId}`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    const album = (await albumRes.json()) as {
+      id?: string;
+      name?: string;
+      tracks?: {
+        items?: Array<{
+          id?: string;
+          name?: string;
+          artists?: Array<{ name?: string }>;
+          external_urls?: { spotify?: string };
+        }>;
+      };
+    };
+    if (!albumRes.ok || !album.id) {
+      logger.warn(`[Spotify] album ${albumRes.status} for ${albumId}`);
+      return null;
+    }
+
+    const tracks = (album.tracks?.items ?? [])
+      .filter((t) => t.id && t.name)
+      .slice(0, limit)
+      .map((t) => ({
+        id: t.id!,
+        url: t.external_urls?.spotify ?? `https://open.spotify.com/track/${t.id}`,
+        title: t.name!,
+        artist: t.artists?.map((a) => a.name).filter(Boolean).join(', ') || 'Unknown',
+      }));
+
+    if (!tracks.length) return null;
+    return { id: album.id, name: album.name ?? 'Album', kind: 'album', tracks };
+  } catch (err: any) {
+    logger.warn(`[Spotify] collection catalog failed: ${err?.message ?? err}`);
+    return null;
+  }
+}
+
 async function getAccessToken() {
   const creds = getSpotifyCredentials();
   if (!creds) {
