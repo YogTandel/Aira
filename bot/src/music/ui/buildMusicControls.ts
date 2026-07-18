@@ -114,7 +114,6 @@ export function buildIdleMusicControlRows() {
     activeFilter: null,
   };
 
-  // Keep buttons clickable on the idle setup card so it doesn't look "stuck/grayed out".
-  // Handlers already reply "No active player" / "Nothing is playing" when idle.
-  return [playbackRow(emptyState, false), utilityRow(emptyState, false), extraRow(false)];
+  // Idle setup card — controls are disabled until a track is playing.
+  return [playbackRow(emptyState, true), utilityRow(emptyState, true), extraRow(true)];
 }
