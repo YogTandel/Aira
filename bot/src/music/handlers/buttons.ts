@@ -30,11 +30,41 @@ import {
   assertSameVoice,
   getPlayer,
 } from '@/music/utils';
+import {
+  buildNowPlayingCommandPayload,
+  NP_TRACK_SELECT_ID,
+} from '@/commands/music/ui/buildNowPlayingCommandUI';
 import { buildSimpleReply } from '@/ui/SimpleUI';
 import { icons } from '@/utils/icons';
 
 const VOLUME_STEP = 10;
 const SEEK_STEP_MS = 10_000;
+
+function isNowPlayingCommandMessage(message: any) {
+  try {
+    return JSON.stringify(message?.components ?? []).includes(NP_TRACK_SELECT_ID);
+  } catch {
+    return false;
+  }
+}
+
+async function refreshControlMessage(interaction: any, player: any, musicard: any) {
+  if (isNowPlayingCommandMessage(interaction.message)) {
+    const payload = buildNowPlayingCommandPayload(player);
+    if (payload) {
+      await interaction.message.edit(payload).catch(() => null);
+      return;
+    }
+  }
+
+  await editNowPlayingState(
+    interaction.message,
+    musicard,
+    { kind: 'active', state: getPlayerControlState(player) },
+    player,
+  );
+  await mirrorPlayingViews(interaction.client, player, interaction.message);
+}
 
 export async function handleMusicButton(interaction: any) {
   const id = interaction.customId;
@@ -158,25 +188,13 @@ export async function handleMusicButton(interaction: any) {
 
   if (action === 'pause') {
     player.pause(true);
-    await editNowPlayingState(
-      interaction.message,
-      musicard,
-      { kind: 'active', state: getPlayerControlState(player) },
-      player,
-    );
-    await mirrorPlayingViews(interaction.client, player, interaction.message);
+    await refreshControlMessage(interaction, player, musicard);
     return true;
   }
 
   if (action === 'resume') {
     player.pause(false);
-    await editNowPlayingState(
-      interaction.message,
-      musicard,
-      { kind: 'active', state: getPlayerControlState(player) },
-      player,
-    );
-    await mirrorPlayingViews(interaction.client, player, interaction.message);
+    await refreshControlMessage(interaction, player, musicard);
     return true;
   }
 
@@ -253,20 +271,19 @@ export async function handleMusicButton(interaction: any) {
 
   if (action === 'voldown' || action === 'volup') {
     adjustVolume(player, action === 'voldown' ? -VOLUME_STEP : VOLUME_STEP);
-    await syncNowPlayingMessage(interaction.message, player, { rerender: true });
-    await mirrorPlayingViews(interaction.client, player, interaction.message);
+    if (isNowPlayingCommandMessage(interaction.message)) {
+      const payload = buildNowPlayingCommandPayload(player);
+      if (payload) await interaction.message.edit(payload).catch(() => null);
+    } else {
+      await syncNowPlayingMessage(interaction.message, player, { rerender: true });
+      await mirrorPlayingViews(interaction.client, player, interaction.message);
+    }
     return true;
   }
 
   if (action === 'loop') {
     cycleLoop(player);
-    await editNowPlayingState(
-      interaction.message,
-      musicard,
-      { kind: 'active', state: getPlayerControlState(player) },
-      player,
-    );
-    await mirrorPlayingViews(interaction.client, player, interaction.message);
+    await refreshControlMessage(interaction, player, musicard);
     return true;
   }
 
