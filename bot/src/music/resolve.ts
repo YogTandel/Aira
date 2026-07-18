@@ -15,10 +15,16 @@ const URL_PREFIX = /^https?:\/\//i;
 const BARE_LINK =
   /^(www\.)?(youtube\.com|youtu\.be|music\.youtube\.com|open\.spotify\.com|spotify\.link|soundcloud\.com|on\.soundcloud\.com|deezer\.com|music\.apple\.com|twitch\.tv|vimeo\.com|bandcamp\.com)\//i;
 
-/** Prefer Spotify catalog for /play + prefix + autocomplete (clean title/art). */
-const TEXT_SEARCH_PLATFORMS: SearchPlatform[] = ['spsearch', 'scsearch', 'ytmsearch', 'ytsearch'];
+/**
+ * NodeLink: Spotify catalog first (mirrors to YouTube), then YouTube Music / YouTube.
+ * SoundCloud last — SC often returns covers instead of the official track.
+ */
+const TEXT_SEARCH_PLATFORMS: SearchPlatform[] = ['spsearch', 'ytmsearch', 'ytsearch', 'scsearch'];
 
 type SearchPlatform = 'spsearch' | 'ytmsearch' | 'ytsearch' | 'scsearch';
+
+const COVERISH_TITLE =
+  /\b(cover|covers|acoustic|karaoke|tribute|nightcore|sped ?up|slowed|reverb|8d audio|bootleg|mashup)\b/i;
 
 function trackSourceName(track: any) {
   return String(track?.info?.sourceName ?? '').toLowerCase();
@@ -323,11 +329,31 @@ function expectedLengthFromDisplay(displayFrom?: any) {
   );
 }
 
-/** Prefer official-length rematches; avoid hour-long mixes winning over a 5m Spotify track. */
-function scoreRematchCandidate(track: any, expectedMs: number) {
+type RematchHints = {
+  expectedMs?: number;
+  expectedArtist?: string;
+  expectedTitle?: string;
+};
+
+function normalizeMatchText(value: string) {
+  return value
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/** Prefer official-length + artist matches; reject covers of the wrong artist. */
+function scoreRematchCandidate(track: any, hints: RematchHints = {}) {
   let score = 0;
   const length = trackLengthMs(track);
-  const title = String(track?.info?.title ?? '').toLowerCase();
+  const title = String(track?.info?.title ?? '');
+  const author = String(track?.info?.author ?? '');
+  const titleNorm = normalizeMatchText(title);
+  const authorNorm = normalizeMatchText(author);
+  const expectedMs = hints.expectedMs ?? 0;
+  const expectedArtist = normalizeMatchText(hints.expectedArtist ?? '');
+  const expectedTitle = normalizeMatchText(hints.expectedTitle ?? '');
 
   if (expectedMs > 0 && length > 0) {
     const diff = Math.abs(length - expectedMs);
@@ -340,30 +366,66 @@ function scoreRematchCandidate(track: any, expectedMs: number) {
     else score -= 25;
   }
 
-  if (!isYouTubeBackedTrack(track)) score += 8;
-  if (/\b(official audio|official music video|lyrics|topic)\b/.test(title)) score += 12;
-  if (/\b(mix|mashup|playlist|compilation|medley|hours?|nightcore|sped ?up)\b/.test(title)) {
-    score -= 40;
+  if (expectedTitle && titleNorm.includes(expectedTitle)) score += 35;
+  else if (expectedTitle) {
+    const titleWords = expectedTitle.split(' ').filter((w) => w.length > 2);
+    const hit = titleWords.filter((w) => titleNorm.includes(w)).length;
+    if (titleWords.length && hit / titleWords.length >= 0.7) score += 20;
   }
+
+  if (expectedArtist) {
+    if (authorNorm.includes(expectedArtist) || titleNorm.includes(expectedArtist)) score += 70;
+    else score -= 55;
+  }
+
+  // YouTube Music / official uploads beat random SoundCloud covers.
+  if (isYouTubeBackedTrack(track)) score += 18;
+  else if (isSoundCloudTrack(track)) score -= 10;
+
+  if (/\b(official audio|official music video|lyrics|topic)\b/i.test(title)) score += 18;
+  if (COVERISH_TITLE.test(title)) {
+    score -= 70;
+    if (expectedArtist && !authorNorm.includes(expectedArtist) && !titleNorm.includes(expectedArtist)) {
+      score -= 90;
+    }
+  }
+  if (/\b(mix|playlist|compilation|medley|hours?)\b/i.test(title)) score -= 40;
 
   return score;
 }
 
-function pickBestRematchTrack(tracks: any[], expectedMs: number, options?: { allowYouTube?: boolean }) {
-  const pool = tracks.filter((t) => options?.allowYouTube || !isYouTubeBackedTrack(t));
+function pickBestRematchTrack(
+  tracks: any[],
+  hints: RematchHints = {},
+  options?: { allowYouTube?: boolean; minScore?: number },
+) {
+  const pool = options?.allowYouTube
+    ? tracks
+    : tracks.filter((t) => !isYouTubeBackedTrack(t));
   const candidates = pool.length ? pool : options?.allowYouTube ? tracks : [];
   if (!candidates.length) return null;
 
   let best = candidates[0];
   let bestScore = Number.NEGATIVE_INFINITY;
   for (const track of candidates.slice(0, 12)) {
-    const score = scoreRematchCandidate(track, expectedMs);
+    const score = scoreRematchCandidate(track, hints);
     if (score > bestScore) {
       bestScore = score;
       best = track;
     }
   }
+
+  const minScore = options?.minScore ?? (hints.expectedArtist ? 25 : -20);
+  if (bestScore < minScore) return null;
   return best;
+}
+
+function rematchHintsFromDisplay(displayFrom?: any): RematchHints {
+  return {
+    expectedMs: expectedLengthFromDisplay(displayFrom),
+    expectedArtist: String(displayFrom?.info?.author ?? displayFrom?.spotifyMeta?.author ?? '').trim(),
+    expectedTitle: String(displayFrom?.info?.title ?? displayFrom?.spotifyMeta?.title ?? '').trim(),
+  };
 }
 
 async function resolveViaSearchPlatform(
@@ -372,7 +434,7 @@ async function resolveViaSearchPlatform(
   requester: any,
   platform: SearchPlatform,
   displayFrom?: any,
-  options?: { allowYouTube?: boolean },
+  options?: { allowYouTube?: boolean; minScore?: number },
 ) {
   try {
     const resolved = (await riffy.resolve({
@@ -387,13 +449,19 @@ async function resolveViaSearchPlatform(
       return null;
     }
 
-    const expectedMs = expectedLengthFromDisplay(displayFrom);
-    let pick = pickBestRematchTrack(resolved.tracks, expectedMs, options);
-    if (!pick && platform === 'scsearch') {
-      pick = options?.allowYouTube ? resolved.tracks[0] : null;
-    }
+    const hints = rematchHintsFromDisplay(displayFrom);
+    // SoundCloud needs a strong artist/title match — covers win otherwise.
+    const minScore =
+      options?.minScore ??
+      (platform === 'scsearch' ? 40 : platform === 'ytmsearch' ? 15 : 10);
+    const pick = pickBestRematchTrack(resolved.tracks, hints, {
+      allowYouTube: options?.allowYouTube ?? platform !== 'scsearch',
+      minScore,
+    });
     if (!pick) return null;
-    if (!options?.allowYouTube && isYouTubeBackedTrack(pick)) return null;
+    if (!(options?.allowYouTube ?? platform !== 'scsearch') && isYouTubeBackedTrack(pick)) {
+      return null;
+    }
 
     if (displayFrom) adoptDisplayMeta(displayFrom, pick);
     logger.info(
@@ -406,24 +474,7 @@ async function resolveViaSearchPlatform(
   }
 }
 
-async function resolveViaSoundCloudSearch(
-  riffy: any,
-  query: string,
-  requester: any,
-  displayFrom?: any,
-  options?: { allowYouTube?: boolean },
-) {
-  return resolveViaSearchPlatform(riffy, query, requester, 'scsearch', displayFrom, options);
-}
-
-async function rematchTrackViaSoundCloud(riffy: any, track: any, requester: any) {
-  const title = String(track?.info?.title ?? '').trim();
-  if (!title) return null;
-  const author = String(track?.info?.author ?? '').trim();
-  const query = author ? `${author} - ${title}` : title;
-  return resolveViaSoundCloudSearch(riffy, query, requester, track, { allowYouTube: false });
-}
-
+/** Rematch Spotify metadata → YouTube Music / YouTube first, SoundCloud last. */
 async function rematchSearchQueries(
   riffy: any,
   requester: any,
@@ -431,13 +482,6 @@ async function rematchSearchQueries(
   searchQueries: string[],
   label: string,
 ) {
-  for (const searchQuery of searchQueries) {
-    const sc = await resolveViaSoundCloudSearch(riffy, searchQuery, requester, metaTrack, {
-      allowYouTube: false,
-    });
-    if (sc) return sc;
-  }
-
   for (const searchQuery of searchQueries) {
     for (const platform of ['ytmsearch', 'ytsearch'] as SearchPlatform[]) {
       const yt = await resolveViaSearchPlatform(
@@ -455,18 +499,97 @@ async function rematchSearchQueries(
     }
   }
 
+  for (const searchQuery of searchQueries) {
+    const sc = await resolveViaSearchPlatform(
+      riffy,
+      searchQuery,
+      requester,
+      'scsearch',
+      metaTrack,
+      { allowYouTube: false, minScore: 50 },
+    );
+    if (sc) {
+      logger.info(`[Music] Spotify → scsearch fallback (${label}): ${searchQuery}`);
+      return sc;
+    }
+  }
+
   return null;
 }
 
 /**
- * Spotify URL → bot-side meta → playable SC/YT stream.
- * Never send the Spotify URL to LavaSrc when WARP poisons api.spotify.com (502).
+ * Spotify URL on NodeLink: prefer native Spotify resolve (mirrors to YouTube).
+ * Fallback: Web API meta → ytmsearch / ytsearch (SoundCloud only as last resort).
  */
 async function resolveSpotifyViaYoutubeSearch(riffy: any, query: string, requester: any) {
   const trackId = extractSpotifyTrackId(query);
   if (!trackId) {
     logger.warn(`[Music] No Spotify track id in: ${query}`);
     return null;
+  }
+
+  const spotifyUrl = `https://open.spotify.com/track/${trackId}`;
+
+  // NodeLink built-in Spotify: load track URL → mirrors official audio via YouTube.
+  try {
+    const native = (await riffy.resolve({
+      query: spotifyUrl,
+      requester,
+    })) as any;
+    if (isResolvableLoadType(native.loadType) && native.tracks?.length) {
+      const track = native.tracks[0];
+      // Keep Spotify catalog display even when the stream URI is YouTube.
+      const meta = await fetchSpotifyTrackMeta(trackId);
+      if (meta) {
+        adoptDisplayMeta(
+          {
+            info: {
+              title: meta.title,
+              author: meta.artist,
+              artworkUrl: meta.thumbnail,
+              thumbnail: meta.thumbnail,
+              length: meta.durationMs,
+            },
+          },
+          track,
+        );
+      }
+      logger.info(
+        `[Music] Spotify URL via NodeLink: ${track.info?.title ?? meta?.title ?? trackId}`,
+      );
+      return native;
+    }
+  } catch (err: any) {
+    logger.warn(`[Music] NodeLink Spotify URL failed: ${err?.message ?? err}`);
+  }
+
+  // Explicit Spotify search (also mirrors to YouTube on NodeLink).
+  try {
+    const meta = await fetchSpotifyTrackMeta(trackId);
+    if (meta) {
+      const sp = await resolveViaSearchPlatform(
+        riffy,
+        `${meta.artist} - ${meta.title}`,
+        requester,
+        'spsearch',
+        {
+          info: {
+            title: meta.title,
+            author: meta.artist,
+            artworkUrl: meta.thumbnail,
+            thumbnail: meta.thumbnail,
+            length: meta.durationMs,
+          },
+        },
+        { allowYouTube: true, minScore: 0 },
+      );
+      if (sp) {
+        logger.info(`[Music] Spotify → spsearch (NodeLink mirror): ${meta.artist} - ${meta.title}`);
+        return sp;
+      }
+    }
+  } catch (err: any) {
+    logger.warn(`[Music] spsearch rematch failed: ${err?.message ?? err}`);
   }
 
   const meta = await fetchSpotifyTrackMeta(trackId);
@@ -487,9 +610,9 @@ async function resolveSpotifyViaYoutubeSearch(riffy: any, query: string, request
     },
   };
 
-  // Soundy-like: one rematch pass (SC first, then YT) with a short query list.
   const searchQueries = [
     `${meta.artist} - ${meta.title}`,
+    `${meta.artist} ${meta.title}`,
     meta.title,
   ].filter((q, i, arr) => q && arr.indexOf(q) === i);
 
@@ -503,7 +626,7 @@ async function resolveSpotifyViaYoutubeSearch(riffy: any, query: string, request
   if (rematched) return rematched;
 
   logger.warn(
-    `[Music] Spotify track "${meta.artist} - ${meta.title}" had no SC/YT stream (check WARP for YouTube)`,
+    `[Music] Spotify track "${meta.artist} - ${meta.title}" had no YouTube stream (check NodeLink YouTube / OAuth)`,
   );
   return null;
 }
@@ -527,13 +650,12 @@ function isPlainTextQuery(query: string) {
   return query.length > 0 && !URL_PREFIX.test(query) && !SPOTIFY_URI.test(query);
 }
 
-/** Spotify first (metadata), then SoundCloud/YouTube — same for /play, prefix, autocomplete. */
+/** Spotify first, then YouTube Music / YouTube, SoundCloud last. */
 function orderedTextSearchPlatforms(): SearchPlatform[] {
   if (LAVALINK_DEFAULT_SEARCH === 'spsearch') return TEXT_SEARCH_PLATFORMS;
   const rest = TEXT_SEARCH_PLATFORMS.filter((p) => p !== LAVALINK_DEFAULT_SEARCH);
-  // Always try Spotify early so /play autocomplete keeps catalog titles/art.
   if (LAVALINK_DEFAULT_SEARCH === 'scsearch') {
-    return ['spsearch', 'scsearch', ...rest.filter((p) => p !== 'spsearch' && p !== 'scsearch')];
+    return ['spsearch', 'ytmsearch', 'ytsearch', 'scsearch'];
   }
   return ['spsearch', LAVALINK_DEFAULT_SEARCH, ...rest.filter((p) => p !== 'spsearch')];
 }
@@ -541,7 +663,7 @@ function orderedTextSearchPlatforms(): SearchPlatform[] {
 async function resolvePlainTextQuery(riffy: any, query: string, requester: any) {
   let youtubeFallback: any = null;
   let last: any = null;
-  // Soundy-shaped: try Spotify catalog first, then SC, then YT — stop at first playable.
+  // NodeLink: Spotify catalog mirrors to YouTube — do not force SoundCloud rematch.
   const platforms = orderedTextSearchPlatforms();
 
   for (const platform of platforms) {
@@ -556,29 +678,24 @@ async function resolvePlainTextQuery(riffy: any, query: string, requester: any) 
       if (!isResolvableLoadType(resolved.loadType) || !resolved.tracks?.length) continue;
 
       if (platform === 'spsearch') {
-        const rematch = await rematchTrackViaSoundCloud(riffy, resolved.tracks[0], requester);
-        if (rematch) {
-          logger.info(`[Music] Text "${query}" via Spotify → SoundCloud stream`);
-          return rematch;
-        }
-        // Keep Spotify result so play can rematch via Track.resolve if needed.
-        logger.info(`[Music] Text "${query}" via Spotify`);
+        logger.info(`[Music] Text "${query}" via Spotify (NodeLink → YouTube mirror)`);
+        return resolved;
+      }
+
+      if (platform === 'ytmsearch' || platform === 'ytsearch') {
+        logger.info(`[Music] Text "${query}" via ${platform}`);
         return resolved;
       }
 
       if (platform === 'scsearch') {
-        const nonYoutube = resolved.tracks.filter((t: any) => !isYouTubeBackedTrack(t));
-        const pick = nonYoutube[0] ?? resolved.tracks[0];
+        const pick = pickBestRematchTrack(resolved.tracks, { expectedTitle: query }, {
+          allowYouTube: false,
+          minScore: 0,
+        });
         if (pick) {
           logger.info(`[Music] Text "${query}" via scsearch`);
           return { ...resolved, tracks: [pick, ...resolved.tracks.filter((t: any) => t !== pick)] };
         }
-      }
-
-      const nonYoutube = resolved.tracks.filter((t: any) => !isYouTubeBackedTrack(t));
-      if (nonYoutube.length) {
-        logger.info(`[Music] Text "${query}" via ${platform}`);
-        return { ...resolved, tracks: nonYoutube };
       }
 
       if (!youtubeFallback) youtubeFallback = resolved;
@@ -598,23 +715,18 @@ async function resolveQuery(riffy: any, query: string, requester: any) {
 
   const identifier = canonicalMusicUrl(query);
 
-  // Spotify links: never send the Spotify URL to LavaSrc when HTTP proxy is on —
-  // LavaSrc hits api.spotify.com via WARP and gets 502. Meta → SC/YT only.
+  // Spotify links → NodeLink Spotify (YouTube mirror), then ytmsearch — not SoundCloud covers.
   if (isSpotifyUrl(identifier) || isSpotifyUrl(query)) {
     const metaFirst = await resolveSpotifyViaYoutubeSearch(riffy, identifier, requester);
     if (metaFirst) return metaFirst;
 
-    logger.warn(`[Music] Spotify rematch failed for ${identifier} (no LavaSrc URL fallback)`);
+    logger.warn(`[Music] Spotify rematch failed for ${identifier}`);
     return { loadType: 'empty', tracks: [], playlistInfo: null, pluginInfo: {}, exception: null };
   }
 
   const primary = await riffy.resolve({ query: identifier, requester });
 
   if (isResolvableLoadType(primary.loadType) && primary.tracks?.length) {
-    if (primary.tracks.some((t: any) => isYouTubeBackedTrack(t))) {
-      const rematch = await rematchTrackViaSoundCloud(riffy, primary.tracks[0], requester);
-      if (rematch) return rematch;
-    }
     return primary;
   }
 

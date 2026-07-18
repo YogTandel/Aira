@@ -33,14 +33,22 @@ export async function runSoundyAutoplay(player: any, riffy: any): Promise<boolea
   try {
     let resolved = await riffy.resolve({
       query,
-      source: 'scsearch',
+      source: 'ytmsearch',
       requester,
     });
 
     if (!resolved?.tracks?.length) {
       resolved = await riffy.resolve({
         query,
-        source: 'ytmsearch',
+        source: 'ytsearch',
+        requester,
+      });
+    }
+
+    if (!resolved?.tracks?.length) {
+      resolved = await riffy.resolve({
+        query,
+        source: 'scsearch',
         requester,
       });
     }
