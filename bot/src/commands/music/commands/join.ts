@@ -12,7 +12,8 @@ import {
 } from '@/music/utils';
 
 export async function run(source: any) {
-  const member = source.member ?? source.guild?.members?.cache?.get(source.user?.id ?? source.author?.id);
+  const member =
+    source.member ?? source.guild?.members?.cache?.get(source.user?.id ?? source.author?.id);
   const guildId = source.guild.id;
   const client = source.client;
   const textChannelId = source.channel?.id;
@@ -56,9 +57,7 @@ export async function run(source: any) {
   await waitForPlayerConnection(player, 3000);
   void setIdleVoiceStatus(client, player);
 
-  return source.reply(
-    buildSimpleReply(`${icons.music} Joined **${voice.channel.name}**.`, false),
-  );
+  return source.reply(buildSimpleReply(`${icons.music} Joined **${voice.channel.name}**.`, false));
 }
 
 export const execute = (interaction: any) => run(interaction);

@@ -3,22 +3,14 @@ import { PermissionFlagsBits } from 'discord.js';
 import { icons } from '@/utils/icons';
 import { buildSimpleReply } from '@/ui/SimpleUI';
 import { getMusicSettings, hasMusicPanel } from '@/music/db/musicDb';
-import {
-  MUSIC_PANEL_CHANNEL_NAME,
-  redeployMusicPanel,
-  rebindPlayerToPanel,
-} from '@/music/panel';
-import {
-  ackMusicSlash,
-  isMusicSlash,
-  respondMusic,
-} from '@/music/slashRespond';
-import {
-  buildMusicSetupDeniedReply,
-  canManageMusicTheme,
-} from '@/music/themePermission';
+import { MUSIC_PANEL_CHANNEL_NAME, redeployMusicPanel, rebindPlayerToPanel } from '@/music/panel';
+import { ackMusicSlash, isMusicSlash, respondMusic } from '@/music/slashRespond';
+import { buildMusicSetupDeniedReply, canManageMusicTheme } from '@/music/themePermission';
 
-async function resolvePanelChannel(guild: any, settings: Awaited<ReturnType<typeof getMusicSettings>>) {
+async function resolvePanelChannel(
+  guild: any,
+  settings: Awaited<ReturnType<typeof getMusicSettings>>,
+) {
   if (settings.panelChannelId) {
     const channel = await guild.channels.fetch(settings.panelChannelId).catch(() => null);
     if (channel?.isTextBased?.()) return channel;
@@ -26,8 +18,7 @@ async function resolvePanelChannel(guild: any, settings: Awaited<ReturnType<type
 
   return (
     guild.channels.cache.find(
-      (c: any) =>
-        c.isTextBased?.() && c.name === MUSIC_PANEL_CHANNEL_NAME,
+      (c: any) => c.isTextBased?.() && c.name === MUSIC_PANEL_CHANNEL_NAME,
     ) ?? null
   );
 }
@@ -58,13 +49,13 @@ async function runReset(source: any) {
   }
 
   const settings = await getMusicSettings(guild.id);
-  if (!hasMusicPanel(settings) && !guild.channels.cache.some((c: any) => c.name === MUSIC_PANEL_CHANNEL_NAME)) {
+  if (
+    !hasMusicPanel(settings) &&
+    !guild.channels.cache.some((c: any) => c.name === MUSIC_PANEL_CHANNEL_NAME)
+  ) {
     return respondMusic(
       source,
-      buildSimpleReply(
-        `${icons.cross} No music panel found. Run \`/music setup\` first.`,
-        true,
-      ),
+      buildSimpleReply(`${icons.cross} No music panel found. Run \`/music setup\` first.`, true),
     );
   }
 
@@ -80,7 +71,13 @@ async function runReset(source: any) {
   }
 
   const perms = panelChannel.permissionsFor(me);
-  if (!perms?.has(PermissionFlagsBits.ViewChannel | PermissionFlagsBits.SendMessages | PermissionFlagsBits.ManageMessages)) {
+  if (
+    !perms?.has(
+      PermissionFlagsBits.ViewChannel |
+        PermissionFlagsBits.SendMessages |
+        PermissionFlagsBits.ManageMessages,
+    )
+  ) {
     return respondMusic(
       source,
       buildSimpleReply(
@@ -95,10 +92,7 @@ async function runReset(source: any) {
 
   return respondMusic(
     source,
-    buildSimpleReply(
-      `${icons.tick} Music panel reset in ${panelChannel}.`,
-      true,
-    ),
+    buildSimpleReply(`${icons.tick} Music panel reset in ${panelChannel}.`, true),
   );
 }
 

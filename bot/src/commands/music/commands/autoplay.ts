@@ -3,7 +3,8 @@ import { buildSimpleReply } from '@/ui/SimpleUI';
 import { assertPlayer, assertSameVoice, assertVoice } from '@/music/utils';
 
 export async function run(source: any) {
-  const member = source.member ?? source.guild?.members?.cache?.get(source.user?.id ?? source.author?.id);
+  const member =
+    source.member ?? source.guild?.members?.cache?.get(source.user?.id ?? source.author?.id);
   const guildId = source.guild.id;
 
   const voice = assertVoice(member);

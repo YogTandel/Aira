@@ -8,19 +8,12 @@ import {
 } from '@/music/playerControls';
 import { mirrorPlayingViews } from '@/music/panel';
 import { buildNowPlayingControlsOnly } from '@/commands/music/ui/buildNowPlayingUI';
-import {
-  ackMusicSlash,
-  isMusicSlash,
-  respondMusic,
-} from '@/music/slashRespond';
-import {
-  assertPlayer,
-  assertSameVoice,
-  assertVoice,
-} from '@/music/utils';
+import { ackMusicSlash, isMusicSlash, respondMusic } from '@/music/slashRespond';
+import { assertPlayer, assertSameVoice, assertVoice } from '@/music/utils';
 
 export async function run(source: any, filterId: MusicFilterId) {
-  const member = source.member ?? source.guild?.members?.cache?.get(source.user?.id ?? source.author?.id);
+  const member =
+    source.member ?? source.guild?.members?.cache?.get(source.user?.id ?? source.author?.id);
   const guildId = source.guild.id;
   const client = source.client;
   const isSlash = isMusicSlash(source);

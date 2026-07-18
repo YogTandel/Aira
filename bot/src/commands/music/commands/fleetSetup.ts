@@ -8,16 +8,9 @@ import {
   buildFleetSetupCompletePayload,
   buildFleetSetupMissingWorkersPayload,
 } from '@/commands/music/ui/buildFleetSetupUI';
-import {
-  ackMusicSlash,
-  isMusicSlash,
-  respondMusic,
-} from '@/music/slashRespond';
+import { ackMusicSlash, isMusicSlash, respondMusic } from '@/music/slashRespond';
 import { logger } from '@/utils/logger';
-import {
-  assertPanelPermissions,
-  resolvePanelChannel,
-} from '@/commands/music/commands/setup';
+import { assertPanelPermissions, resolvePanelChannel } from '@/commands/music/commands/setup';
 import { getMusicSettings } from '@/music/db/musicDb';
 
 async function resolveExistingPanelChannel(guild: any) {

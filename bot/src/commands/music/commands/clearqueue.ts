@@ -7,7 +7,8 @@ export async function run(source: any) {
   const fleet = await tryFleetMusicAction(source, 'clearqueue');
   if (fleet.handled) return fleet.reply;
 
-  const member = source.member ?? source.guild?.members?.cache?.get(source.user?.id ?? source.author?.id);
+  const member =
+    source.member ?? source.guild?.members?.cache?.get(source.user?.id ?? source.author?.id);
   const guildId = source.guild.id;
   const client = source.client;
 
@@ -24,9 +25,7 @@ export async function run(source: any) {
   const count = player.queue?.length ?? 0;
 
   if (count === 0) {
-    return source.reply(
-      buildSimpleReply(`${icons.info} The queue is already empty.`, false),
-    );
+    return source.reply(buildSimpleReply(`${icons.info} The queue is already empty.`, false));
   }
 
   if (typeof player.queue?.clear === 'function') {

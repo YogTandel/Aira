@@ -20,10 +20,7 @@ import {
   type MusicCardMode,
   type MusicTheme,
 } from '@/music/themes';
-import {
-  buildMusicThemeDeniedReply,
-  canManageMusicTheme,
-} from '@/music/themePermission';
+import { buildMusicThemeDeniedReply, canManageMusicTheme } from '@/music/themePermission';
 import { renderThemePreview } from '@/music/themePreview';
 
 export type ThemeCommandInput = {
@@ -49,19 +46,13 @@ function resolveTargetSettings(
   current: { theme: MusicTheme; mode: MusicCardMode },
   input: ThemeCommandInput,
 ) {
-  const theme =
-    input.theme && isValidMusicTheme(input.theme) ? input.theme : current.theme;
-  const mode =
-    input.mode && isValidMusicCardMode(input.mode) ? input.mode : current.mode;
+  const theme = input.theme && isValidMusicTheme(input.theme) ? input.theme : current.theme;
+  const mode = input.mode && isValidMusicCardMode(input.mode) ? input.mode : current.mode;
 
   return { theme, mode };
 }
 
-async function sendThemePreview(
-  source: any,
-  theme: MusicTheme,
-  mode: MusicCardMode,
-) {
+async function sendThemePreview(source: any, theme: MusicTheme, mode: MusicCardMode) {
   const buffer = await renderThemePreview(theme, mode);
 
   return respondMusic(source, {
@@ -113,10 +104,7 @@ export async function run(source: any, input: ThemeCommandInput = {}) {
 
   if (!canManageMusicTheme(source)) {
     const denied = buildMusicThemeDeniedReply();
-    return respondMusic(
-      source,
-      buildSimpleReply(`${icons.cross} ${denied.content}`, isSlash),
-    );
+    return respondMusic(source, buildSimpleReply(`${icons.cross} ${denied.content}`, isSlash));
   }
 
   const updates: { theme?: MusicTheme; mode?: MusicCardMode } = {};
@@ -167,10 +155,7 @@ export async function run(source: any, input: ThemeCommandInput = {}) {
 
   return respondMusic(
     source,
-    buildSimpleReply(
-      `${icons.tick} Music card ${changed} saved for this server.`,
-      isSlash,
-    ),
+    buildSimpleReply(`${icons.tick} Music card ${changed} saved for this server.`, isSlash),
   );
 }
 

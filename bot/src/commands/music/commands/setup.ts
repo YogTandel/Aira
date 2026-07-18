@@ -1,24 +1,10 @@
-import {
-  ChannelType,
-  PermissionFlagsBits,
-} from 'discord.js';
+import { ChannelType, PermissionFlagsBits } from 'discord.js';
 
 import { icons } from '@/utils/icons';
 import { buildSimpleReply } from '@/ui/SimpleUI';
-import {
-  deployFreshPanel,
-  MUSIC_PANEL_CHANNEL_NAME,
-  rebindPlayerToPanel,
-} from '@/music/panel';
-import {
-  ackMusicSlash,
-  isMusicSlash,
-  respondMusic,
-} from '@/music/slashRespond';
-import {
-  buildMusicSetupDeniedReply,
-  canManageMusicTheme,
-} from '@/music/themePermission';
+import { deployFreshPanel, MUSIC_PANEL_CHANNEL_NAME, rebindPlayerToPanel } from '@/music/panel';
+import { ackMusicSlash, isMusicSlash, respondMusic } from '@/music/slashRespond';
+import { buildMusicSetupDeniedReply, canManageMusicTheme } from '@/music/themePermission';
 
 export function resolveCategoryFromArgs(guild: any, raw: string) {
   const trimmed = raw.trim();
@@ -37,12 +23,10 @@ export function resolveCategoryFromArgs(guild: any, raw: string) {
 }
 
 export async function resolvePanelChannel(guild: any, category?: any) {
-  const categoryId =
-    category?.type === ChannelType.GuildCategory ? category.id : undefined;
+  const categoryId = category?.type === ChannelType.GuildCategory ? category.id : undefined;
 
   const existing = guild.channels.cache.find(
-    (c: any) =>
-      c.type === ChannelType.GuildText && c.name === MUSIC_PANEL_CHANNEL_NAME,
+    (c: any) => c.type === ChannelType.GuildText && c.name === MUSIC_PANEL_CHANNEL_NAME,
   );
 
   if (existing) {

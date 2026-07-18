@@ -85,9 +85,7 @@ export const data = new SlashCommandBuilder()
           .setDescription('Multi-bot fleet cards (needs Player 1–3 invited) — not the single card'),
       )
       .addSubcommand((sub) =>
-        sub
-          .setName('invite')
-          .setDescription('Get invite links for fleet worker bots (Player 1–2)'),
+        sub.setName('invite').setDescription('Get invite links for fleet worker bots (Player 1–2)'),
       ),
   );
 

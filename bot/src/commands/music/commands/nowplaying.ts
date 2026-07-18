@@ -8,7 +8,8 @@ import { renderNowPlayingCard } from '@/music/nowPlayingCard';
 import { assertPlayer, assertVoice } from '@/music/utils';
 
 export async function run(source: any) {
-  const member = source.member ?? source.guild?.members?.cache?.get(source.user?.id ?? source.author?.id);
+  const member =
+    source.member ?? source.guild?.members?.cache?.get(source.user?.id ?? source.author?.id);
 
   if (isManagerBot() && isFleetMode()) {
     const voice = assertVoice(member);
@@ -19,11 +20,7 @@ export async function run(source: any) {
       return source.reply(buildSimpleReply(`${icons.cross} No track is currently playing.`, false));
     }
 
-    const payload = await buildFleetPlayReplyPayload(
-      source.client,
-      source.guild.id,
-      slot.workerId,
-    );
+    const payload = await buildFleetPlayReplyPayload(source.client, source.guild.id, slot.workerId);
     if (!payload) {
       return source.reply(buildSimpleReply(`${icons.cross} No track is currently playing.`, false));
     }

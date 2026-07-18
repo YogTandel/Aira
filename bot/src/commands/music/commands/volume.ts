@@ -4,7 +4,8 @@ import { assertPlayer, assertSameVoice, assertVoice } from '@/music/utils';
 import { MAX_PLAYER_VOLUME, MIN_PLAYER_VOLUME, setPlayerVolume } from '@/music/volume';
 
 export async function run(source: any, amount: number) {
-  const member = source.member ?? source.guild?.members?.cache?.get(source.user?.id ?? source.author?.id);
+  const member =
+    source.member ?? source.guild?.members?.cache?.get(source.user?.id ?? source.author?.id);
   const guildId = source.guild.id;
 
   const voice = assertVoice(member);
@@ -18,9 +19,7 @@ export async function run(source: any, amount: number) {
 
   setPlayerVolume(playerResult.player, amount);
 
-  return source.reply(
-    buildSimpleReply(`${icons.music} Volume set to **${amount}%**.`, false),
-  );
+  return source.reply(buildSimpleReply(`${icons.music} Volume set to **${amount}%**.`, false));
 }
 
 export async function execute(interaction: any) {

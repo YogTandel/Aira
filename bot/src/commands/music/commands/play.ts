@@ -8,10 +8,7 @@ import { playErrorText, playMusicFromMember } from '@/music/playMusic';
 import { getConnectedLavalinkNodes } from '@/music/riffyClient';
 import { waitForMusicBoot } from '@/music/recovery';
 import { isUnknownInteractionError } from '@/music/slashRespond';
-import {
-  buildFleetPlayReplyPayload,
-  buildFleetVcCardPayload,
-} from '@/music/fleet/renderFleetCard';
+import { buildFleetPlayReplyPayload, buildFleetVcCardPayload } from '@/music/fleet/renderFleetCard';
 import type { WorkerId } from '@/music/fleet/types';
 import { registerFleetPlayReply, syncFleetPlayReplyCard } from '@/music/fleet/fleetPlayReply';
 import { markFleetVcCardActive, syncFleetVoiceChannelCard } from '@/music/fleet/fleetVcCard';
@@ -20,11 +17,7 @@ import { syncFleetPlayingUi } from '@/music/fleet/syncFleetPlayingUi';
 import { getPlayer } from '@/music/utils';
 import { logger } from '@/utils/logger';
 
-async function buildFleetPlayChannelReply(
-  client: any,
-  guildId: string,
-  workerId: WorkerId,
-) {
+async function buildFleetPlayChannelReply(client: any, guildId: string, workerId: WorkerId) {
   const player = workerId === '0' ? getPlayer(client, guildId) : undefined;
   if (player) {
     return buildFleetVcCardPayload(client, guildId, workerId, player);
@@ -114,13 +107,9 @@ async function playQuery(
           const player = getPlayer(source.client, source.guild.id);
           if (player) {
             markFleetVcCardActive(player);
-            void syncFleetVoiceChannelCard(
-              source.client,
-              source.guild.id,
-              player,
-              '0',
-              { refreshImage: true },
-            ).catch(() => null);
+            void syncFleetVoiceChannelCard(source.client, source.guild.id, player, '0', {
+              refreshImage: true,
+            }).catch(() => null);
             void syncFleetPlayingUi(source.client, source.guild.id, {
               player,
               workerId: '0',
@@ -150,7 +139,9 @@ async function playQuery(
           result.type === 'playlist'
             ? { content: fleetPlayAddedText(result), ...cardPayload }
             : cardPayload;
-        const sent = isSlash ? await source.editReply(replyPayload) : await source.reply(replyPayload);
+        const sent = isSlash
+          ? await source.editReply(replyPayload)
+          : await source.reply(replyPayload);
         if (sent?.id) {
           registerFleetPlayReply(source.guild.id, result.workerId, sent);
           void syncFleetPlayReplyCard(source.client, source.guild.id, result.workerId, {

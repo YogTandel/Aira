@@ -16,7 +16,8 @@ export async function run(source: any) {
   const fleet = await tryFleetMusicAction(source, 'stop');
   if (fleet.handled) return fleet.reply;
 
-  const member = source.member ?? source.guild?.members?.cache?.get(source.user?.id ?? source.author?.id);
+  const member =
+    source.member ?? source.guild?.members?.cache?.get(source.user?.id ?? source.author?.id);
   const guildId = source.guild.id;
   const client = source.client;
 
@@ -37,7 +38,9 @@ export async function run(source: any) {
 
   if (stay247) {
     await stopPlaybackClearQueue(client, player, false);
-    return source.reply(buildSimpleReply(`${icons.music} Stopped playback and cleared the queue.`, false));
+    return source.reply(
+      buildSimpleReply(`${icons.music} Stopped playback and cleared the queue.`, false),
+    );
   }
 
   stopNowPlayingUpdater(player);
@@ -62,7 +65,9 @@ export async function run(source: any) {
   await setIdleVoiceStatus(client, player);
   player.destroy();
 
-  return source.reply(buildSimpleReply(`${icons.music} Stopped playback and cleared the queue.`, false));
+  return source.reply(
+    buildSimpleReply(`${icons.music} Stopped playback and cleared the queue.`, false),
+  );
 }
 
 export const execute = (interaction: any) => run(interaction);

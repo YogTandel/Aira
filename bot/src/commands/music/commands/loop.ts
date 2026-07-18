@@ -3,7 +3,8 @@ import { buildSimpleReply } from '@/ui/SimpleUI';
 import { assertPlayer, assertSameVoice, assertVoice } from '@/music/utils';
 
 export async function run(source: any, mode: string) {
-  const member = source.member ?? source.guild?.members?.cache?.get(source.user?.id ?? source.author?.id);
+  const member =
+    source.member ?? source.guild?.members?.cache?.get(source.user?.id ?? source.author?.id);
   const guildId = source.guild.id;
 
   const voice = assertVoice(member);
@@ -17,9 +18,7 @@ export async function run(source: any, mode: string) {
 
   playerResult.player.setLoop(mode);
 
-  return source.reply(
-    buildSimpleReply(`${icons.music} Loop mode set to **${mode}**.`, false),
-  );
+  return source.reply(buildSimpleReply(`${icons.music} Loop mode set to **${mode}**.`, false));
 }
 
 export async function execute(interaction: any) {

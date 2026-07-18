@@ -5,7 +5,8 @@ import { assertVoice, getOrCreateMusicPlayer } from '@/music/utils';
 import { setIdleVoiceStatus } from '@/music/voiceChannelStatus';
 
 export async function run(source: any, enabled?: boolean | null) {
-  const member = source.member ?? source.guild?.members?.cache?.get(source.user?.id ?? source.author?.id);
+  const member =
+    source.member ?? source.guild?.members?.cache?.get(source.user?.id ?? source.author?.id);
   const guildId = source.guild.id;
   const client = source.client;
 
@@ -16,12 +17,7 @@ export async function run(source: any, enabled?: boolean | null) {
   if (next) {
     const voice = assertVoice(member);
     if (voice.ok) {
-      const player = getOrCreateMusicPlayer(
-        client,
-        guildId,
-        voice.channel.id,
-        source.channel?.id,
-      );
+      const player = getOrCreateMusicPlayer(client, guildId, voice.channel.id, source.channel?.id);
       if (player) {
         await setIdleVoiceStatus(client, player);
       }

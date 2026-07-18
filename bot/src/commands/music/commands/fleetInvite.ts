@@ -4,11 +4,7 @@ import { isFleetMode, isManagerBot } from '@/config/botRole';
 import { getGuildPresentPlayers } from '@/music/fleet/guildWorkers';
 import { buildFleetWorkerInviteRows } from '@/music/fleet/inviteLinks';
 import { buildFleetInvitePayload } from '@/commands/music/ui/buildFleetSetupUI';
-import {
-  ackMusicSlash,
-  isMusicSlash,
-  respondMusic,
-} from '@/music/slashRespond';
+import { ackMusicSlash, isMusicSlash, respondMusic } from '@/music/slashRespond';
 
 async function runFleetInvite(source: any) {
   const guild = source.guild;
@@ -17,7 +13,10 @@ async function runFleetInvite(source: any) {
   if (!isManagerBot()) {
     return respondMusic(
       source,
-      buildSimpleReply(`${icons.cross} Fleet invite links are only available on the main Aira bot.`, true),
+      buildSimpleReply(
+        `${icons.cross} Fleet invite links are only available on the main Aira bot.`,
+        true,
+      ),
     );
   }
 

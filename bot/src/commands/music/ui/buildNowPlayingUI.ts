@@ -5,10 +5,7 @@ import {
   buildDisabledMusicControlRows,
   type DisabledControlLabel,
 } from '@/music/ui/buildMusicControls';
-import {
-  getPlayerControlState,
-  type MusicPlayerControlState,
-} from '@/music/playerControls';
+import { getPlayerControlState, type MusicPlayerControlState } from '@/music/playerControls';
 
 export type NowPlayingControls =
   | { kind: 'active'; state?: MusicPlayerControlState }
@@ -30,11 +27,7 @@ function resolveActiveState(controls: NowPlayingControls, paused = false) {
   };
 }
 
-function buildControlRows(
-  controls: NowPlayingControls,
-  paused = false,
-  idPrefix = 'music',
-) {
+function buildControlRows(controls: NowPlayingControls, paused = false, idPrefix = 'music') {
   if (controls.kind === 'disabled') {
     return buildDisabledMusicControlRows(controls.label);
   }
@@ -91,9 +84,7 @@ export function buildNowPlayingEditPayload(
   idPrefix = 'music',
 ) {
   const paused =
-    typeof playerOrPaused === 'boolean'
-      ? playerOrPaused
-      : Boolean(playerOrPaused?.paused);
+    typeof playerOrPaused === 'boolean' ? playerOrPaused : Boolean(playerOrPaused?.paused);
 
   const rows = controls
     ? buildControlRows(controls, paused, idPrefix)
@@ -110,19 +101,13 @@ export function buildNowPlayingEditPayload(
   };
 }
 
-export function buildNowPlayingStatePayload(
-  musicard: Buffer,
-  controls: NowPlayingControls,
-) {
+export function buildNowPlayingStatePayload(musicard: Buffer, controls: NowPlayingControls) {
   const paused = controls.kind === 'active' ? (controls.state?.paused ?? false) : false;
   return buildNowPlayingEditPayload(musicard, paused, controls);
 }
 
 /** Swap controls only — keep the existing attachment/embed. */
-export function buildNowPlayingControlsOnly(
-  controls: NowPlayingControls,
-  player?: any,
-) {
+export function buildNowPlayingControlsOnly(controls: NowPlayingControls, player?: any) {
   const rows =
     controls.kind === 'disabled'
       ? buildControlRows(controls)
