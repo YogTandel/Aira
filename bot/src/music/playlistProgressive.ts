@@ -10,8 +10,8 @@ import { getPlayer } from '@/music/utils';
 import { setIdleVoiceStatus, setPlayingVoiceStatus } from '@/music/voiceChannelStatus';
 import { logger } from '@/utils/logger';
 
-/** Space between rematches so NodeLink/YouTube are not hammered. */
-const REMATCH_GAP_MS = 1_200;
+/** Space between rematches so NodeLink/YouTube are not hammered mid-playback. */
+const REMATCH_GAP_MS = 2_500;
 /** Fully resolve these before starting playback (prevents first-track MP4 stuck). */
 const PRELOAD_COUNT = 3;
 

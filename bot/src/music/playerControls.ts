@@ -174,6 +174,27 @@ async function flushPlayerFilters(player: any) {
 }
 
 /**
+ * Force NodeLink timescale back to 1.0 without clearFilters.
+ * Local Riffy state can look clean while the node still has a leftover rate > 1
+ * (sounds slightly too fast for the whole track).
+ */
+async function softPinNativeTimescale(player: any, force = false) {
+  const filters = player?.filters;
+  if (!filters) return;
+  if (!force && player._nativeRatePinned) return;
+
+  try {
+    filters.timescale = { speed: 1.0, pitch: 1.0, rate: 1.0 };
+    await flushPlayerFilters(player);
+    filters.timescale = null;
+    await flushPlayerFilters(player);
+    player._nativeRatePinned = true;
+  } catch {
+    // ignore filter transport races
+  }
+}
+
+/**
  * Pin speed/pitch to 1.0 on the node.
  * Prefer calling this BEFORE play() — clearFilters mid-stream causes start lag.
  * When already playing, only clear if a stuck timescale is detected.
@@ -193,11 +214,17 @@ export async function ensureNativePlaybackRate(
 
   const stuck = hasStuckSpeedFilter(filters);
   if (!options?.force && !stuck && player._syncedFilter === desired) {
+    // Still soft-pin once per track — node may retain a dirty timescale.
+    if (player.playing || player.paused) {
+      await softPinNativeTimescale(player);
+    }
     return;
   }
 
-  // Already playing + clean → never clearFilters (stutter at song start).
+  // Already playing + clean local → soft unity ping (avoid clearFilters stutter).
   if (!options?.force && (player.playing || player.paused) && !stuck) {
+    await softPinNativeTimescale(player);
+    player._syncedFilter = desired;
     return;
   }
 
@@ -208,6 +235,9 @@ export async function ensureNativePlaybackRate(
       if (desired) {
         applyFilterEffectLocal(filters, desired);
         await flushPlayerFilters(player);
+      } else {
+        // Explicit unity after clear so NodeLink cannot keep a ghost rate.
+        await softPinNativeTimescale(player, true);
       }
       player._syncedFilter = desired;
       return;

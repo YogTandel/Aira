@@ -142,7 +142,9 @@ export function registerMusicEvents(client: any) {
 
       rememberCurrentTrack(player, track);
       clearNaturalEndWatch(player);
-      // Never clearFilters while audio is already flowing — only volume + stuck recovery.
+      // Reset per-track pin so we re-assert native rate once after start.
+      player._nativeRatePinned = false;
+      // Never clearFilters while audio is already flowing — only volume + soft rate pin.
       syncPlayerVolumeOnly(player);
       await ensureNativePlaybackRate(player);
 
