@@ -7,7 +7,7 @@ import { isMusicUrl, isSpotifyCollectionUrl, searchMusicSuggestions } from '@/mu
 import { playErrorText, playMusicFromMember } from '@/music/playMusic';
 import { getConnectedLavalinkNodes } from '@/music/riffyClient';
 import { waitForMusicBoot } from '@/music/recovery';
-import { isUnknownInteractionError } from '@/music/slashRespond';
+import { safeDeferReply } from '@/music/slashRespond';
 import { beginSpotifyLoading } from '@/commands/spotify/ui';
 import { buildFleetPlayReplyPayload, buildFleetVcCardPayload } from '@/music/fleet/renderFleetCard';
 import type { WorkerId } from '@/music/fleet/types';
@@ -68,11 +68,8 @@ async function playQuery(
 
   const isSlash = Boolean(source.deferReply);
   if (isSlash && !options?.slashDeferred) {
-    try {
-      await source.deferReply();
-    } catch (err) {
-      if (!isUnknownInteractionError(err)) throw err;
-    }
+    const deferred = await safeDeferReply(source);
+    if (!deferred && !source.deferred && !source.replied) return;
   }
 
   try {
@@ -200,11 +197,8 @@ async function playQuery(
 }
 
 export async function execute(interaction: any) {
-  try {
-    await interaction.deferReply();
-  } catch (err) {
-    if (!isUnknownInteractionError(err)) throw err;
-  }
+  const deferred = await safeDeferReply(interaction);
+  if (!deferred) return;
 
   const query = interaction.options.getString('query', true);
   return playQuery(interaction, query, interaction.user, { slashDeferred: true });

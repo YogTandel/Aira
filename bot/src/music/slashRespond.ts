@@ -26,8 +26,10 @@ export function respondMusic(source: any, payload: any) {
   return source.reply(payload);
 }
 
+/** Unknown interaction (10062) or already acknowledged (40060) — benign race / double-ack. */
 export function isUnknownInteractionError(err: unknown) {
-  return (err as { code?: number })?.code === 10062;
+  const code = (err as { code?: number })?.code;
+  return code === 10062 || code === 40060;
 }
 
 export async function safeDeferUpdate(interaction: any) {
