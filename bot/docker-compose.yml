@@ -80,7 +80,7 @@ services:
       # Single-process — cluster mode adds long boot + more RAM on small VPS
       NODELINK_CLUSTER_ENABLED: 'false'
       NODELINK_AUDIO_QUALITY: 'high'
-      NODELINK_AUDIO_RESAMPLINGQUALITY: 'high'
+      NODELINK_AUDIO_RESAMPLINGQUALITY: 'best'
       # Sources Aira uses
       NODELINK_SOURCES_YOUTUBE_ENABLED: 'true'
       NODELINK_SOURCES_SOUNDCLOUD_ENABLED: 'true'
