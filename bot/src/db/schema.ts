@@ -920,3 +920,66 @@ export const greetingSettings = sqliteTable('greeting_settings', {
     .default(sql`(CURRENT_TIMESTAMP)`)
     .notNull(),
 });
+
+/**
+ * Scam image shield settings (per guild)
+ */
+export const scamShieldSettings = sqliteTable('scam_shield_settings', {
+  guildId: text('guild_id').primaryKey(),
+  logChannelId: text('log_channel_id'),
+  action: text('action').default('softban').notNull(), // softban | timeout
+  flagging: text('flagging').default('hash_ocr').notNull(), // hash_ocr | hash_only
+  timeoutMs: integer('timeout_ms').default(600_000).notNull(), // 10 minutes
+  hashDistance: integer('hash_distance').default(12).notNull(),
+  updatedAt: text('updated_at')
+    .default(sql`(CURRENT_TIMESTAMP)`)
+    .notNull(),
+});
+
+/**
+ * Known scam image perceptual hashes
+ */
+export const scamImageHashes = sqliteTable(
+  'scam_image_hashes',
+  {
+    id: text('id')
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    guildId: text('guild_id'), // null = global seed
+    phash: text('phash').notNull(),
+    label: text('label'),
+    source: text('source').default('seed').notNull(), // seed | ocr_auto
+    createdAt: text('created_at')
+      .default(sql`(CURRENT_TIMESTAMP)`)
+      .notNull(),
+  },
+  (table) => ({
+    guildIndex: index('scam_image_hashes_guild_idx').on(table.guildId),
+    phashIndex: index('scam_image_hashes_phash_idx').on(table.phash),
+  }),
+);
+
+/**
+ * Scam shield hit audit log
+ */
+export const scamShieldHits = sqliteTable(
+  'scam_shield_hits',
+  {
+    id: text('id')
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    guildId: text('guild_id').notNull(),
+    messageId: text('message_id'),
+    channelId: text('channel_id'),
+    userId: text('user_id').notNull(),
+    reason: text('reason').notNull(), // phash | ocr
+    detail: text('detail'),
+    actionTaken: text('action_taken').notNull(),
+    createdAt: text('created_at')
+      .default(sql`(CURRENT_TIMESTAMP)`)
+      .notNull(),
+  },
+  (table) => ({
+    guildIndex: index('scam_shield_hits_guild_idx').on(table.guildId),
+  }),
+);

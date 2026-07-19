@@ -53,6 +53,10 @@ import {
 } from '@/logger/handlers/interactions';
 import { buildCategoryCommandListUI } from '@/commands/help/utils/helpCategoryHandler';
 import { handleSocialNotifyButton } from '@/handlers/socialNotifyButtons';
+import {
+  handleScamChannelSelect,
+  handleScamStringSelect,
+} from '@/commands/security/scam/handlers/selects';
 import { handleSpotifySelect } from '@/handlers/spotifySelect';
 import { handleJailButton } from '@/commands/security/jail/handlers/buttons';
 import {
@@ -602,6 +606,14 @@ export function createInteractionHandler(commands: any, client: Client) {
       }
 
       if (interaction.isChannelSelectMenu() && (await handleGreetingChannelSelect(interaction))) {
+        return;
+      }
+
+      if (interaction.isChannelSelectMenu() && (await handleScamChannelSelect(interaction))) {
+        return;
+      }
+
+      if (interaction.isStringSelectMenu() && (await handleScamStringSelect(interaction))) {
         return;
       }
 

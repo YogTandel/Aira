@@ -11,6 +11,7 @@ import { sendErrorLog } from '@/utils/webhookLogger';
 import { handleReady } from '@/handlers/readyHandler';
 import { handlePrefix } from '@/handlers/prefixHandler';
 import { handleMusicPanelMessage } from '@/music/handlers/panelMessage';
+import { handleScamMessage } from '@/security/scamShield/handleMessage';
 import { loadCommands } from '@/handlers/commandHandler';
 import { createShutdownHandler } from '@/utils/shutdown';
 import { handleSocialEmbedMessage } from '@/social/embed/handler';
@@ -107,6 +108,7 @@ if (isManagerBot()) {
   client.on('interactionCreate', createInteractionHandler(commands, client));
 
   client.on('messageCreate', async (message) => {
+    if (await handleScamMessage(message)) return;
     if (await handleMusicPanelMessage(message, client)) return;
     if (await handleSocialEmbedMessage(message)) return;
     handlePrefix(message, commands!, client);

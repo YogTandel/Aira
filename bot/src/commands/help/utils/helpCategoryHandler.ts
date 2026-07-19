@@ -12,10 +12,7 @@ import {
 } from 'discord.js';
 import { icons } from '@/utils/icons';
 import { getBotAvatar } from '@/utils/getBotProfile';
-import {
-  SUPPORT_SERVER_URL,
-  WEBSITE_URL,
-} from '@/commands/utility/invite/utils/links';
+import { SUPPORT_SERVER_URL, WEBSITE_URL } from '@/commands/utility/invite/utils/links';
 import { buildHelpSelectMenuRows } from '@/commands/help/ui/helpCategories';
 
 /**
@@ -90,7 +87,7 @@ const CATEGORY_ICONS: Record<string, string> = {
  * These are matched against loaded command names (cmd.data.name).
  */
 const CATEGORY_COMMANDS: Record<string, string[]> = {
-  security: ['antinuke', 'extraowner', 'jail', 'whitelist'],
+  security: ['antinuke', 'extraowner', 'jail', 'whitelist', 'scam'],
   automod: ['automod'],
   moderation: [
     'ban',
@@ -251,23 +248,23 @@ export function buildCategoryCommandListUI(
   }
 
   container.addActionRowComponents(
-      new ActionRowBuilder<ButtonBuilder>().addComponents(
-        new ButtonBuilder()
-          .setCustomId('help_search_command')
-          .setLabel('Find Command')
-          .setEmoji({ id: '1494745209483956335', name: 'search' })
-          .setStyle(ButtonStyle.Secondary),
-        new ButtonBuilder()
-          .setCustomId('help_search_module')
-          .setLabel('Find Module')
-          .setEmoji({ id: '1494745209483956335', name: 'search' })
-          .setStyle(ButtonStyle.Secondary),
-        new ButtonBuilder()
-          .setCustomId('help_close')
-          .setStyle(ButtonStyle.Danger)
-          .setEmoji({ id: '1494743902220189706', name: 'delete' }),
-      ),
-    );
+    new ActionRowBuilder<ButtonBuilder>().addComponents(
+      new ButtonBuilder()
+        .setCustomId('help_search_command')
+        .setLabel('Find Command')
+        .setEmoji({ id: '1494745209483956335', name: 'search' })
+        .setStyle(ButtonStyle.Secondary),
+      new ButtonBuilder()
+        .setCustomId('help_search_module')
+        .setLabel('Find Module')
+        .setEmoji({ id: '1494745209483956335', name: 'search' })
+        .setStyle(ButtonStyle.Secondary),
+      new ButtonBuilder()
+        .setCustomId('help_close')
+        .setStyle(ButtonStyle.Danger)
+        .setEmoji({ id: '1494743902220189706', name: 'delete' }),
+    ),
+  );
 
   const outsideRow = new ActionRowBuilder<ButtonBuilder>().addComponents(
     new ButtonBuilder()

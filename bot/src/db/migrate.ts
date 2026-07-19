@@ -182,6 +182,37 @@ const TABLE_MIGRATIONS: string[] = [
     farewell_footer TEXT,
     updated_at TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP)
   )`,
+  `CREATE TABLE IF NOT EXISTS scam_shield_settings (
+    guild_id TEXT PRIMARY KEY NOT NULL,
+    log_channel_id TEXT,
+    action TEXT NOT NULL DEFAULT 'softban',
+    flagging TEXT NOT NULL DEFAULT 'hash_ocr',
+    timeout_ms INTEGER NOT NULL DEFAULT 600000,
+    hash_distance INTEGER NOT NULL DEFAULT 12,
+    updated_at TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP)
+  )`,
+  `CREATE TABLE IF NOT EXISTS scam_image_hashes (
+    id TEXT PRIMARY KEY NOT NULL,
+    guild_id TEXT,
+    phash TEXT NOT NULL,
+    label TEXT,
+    source TEXT NOT NULL DEFAULT 'seed',
+    created_at TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP)
+  )`,
+  `CREATE INDEX IF NOT EXISTS scam_image_hashes_guild_idx ON scam_image_hashes (guild_id)`,
+  `CREATE INDEX IF NOT EXISTS scam_image_hashes_phash_idx ON scam_image_hashes (phash)`,
+  `CREATE TABLE IF NOT EXISTS scam_shield_hits (
+    id TEXT PRIMARY KEY NOT NULL,
+    guild_id TEXT NOT NULL,
+    message_id TEXT,
+    channel_id TEXT,
+    user_id TEXT NOT NULL,
+    reason TEXT NOT NULL,
+    detail TEXT,
+    action_taken TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP)
+  )`,
+  `CREATE INDEX IF NOT EXISTS scam_shield_hits_guild_idx ON scam_shield_hits (guild_id)`,
 ];
 
 const COLUMN_MIGRATIONS: ColumnMigration[] = [
