@@ -16,7 +16,6 @@ import {
 } from '@/social/notify/fetchers/http';
 import { formatInstagramFetchError } from '@/social/notify/fetchers/instagramDiagnostics';
 import { unescapeJsonString } from '@/social/notify/format';
-import { logger } from '@/utils/logger';
 import type { InstagramProfileSnapshot } from '@/social/notify/fetchers/instagramTypes';
 
 export type { InstagramProfileSnapshot } from '@/social/notify/fetchers/instagramTypes';
@@ -284,7 +283,6 @@ export async function fetchInstagramProfile(
     }
   }
 
-  logger.warn(`[Instagram] profile fetch failed for @${target}: ${errors.join(' | ')}`);
   throw new Error(
     formatInstagramFetchError(`Could not load Instagram profile @${target}.`),
   );

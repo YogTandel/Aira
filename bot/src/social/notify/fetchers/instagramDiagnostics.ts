@@ -2,30 +2,6 @@ import { socialNotifyConfig } from '@/social/embed/config';
 import { getSocialHttpProxy } from '@/social/notify/fetchers/http';
 import { logger } from '@/utils/logger';
 
-const failCounts = new Map<string, number>();
-
-export function instagramSubKey(guildId: string, target: string): string {
-  return `${guildId}:${target.toLowerCase()}`;
-}
-
-export function recordInstagramFetchSuccess(guildId: string, target: string): void {
-  failCounts.delete(instagramSubKey(guildId, target));
-}
-
-export function recordInstagramFetchFailure(guildId: string, target: string, err: unknown): void {
-  const key = instagramSubKey(guildId, target);
-  const count = (failCounts.get(key) ?? 0) + 1;
-  failCounts.set(key, count);
-  const msg = (err as Error).message;
-  if (count >= 3 && count % 3 === 0) {
-    logger.warn(
-      `[SocialNotify] instagram/${target} in ${guildId}: ${count} consecutive failures — ${msg}`,
-    );
-  } else {
-    logger.debug(`[SocialNotify] instagram/${target}: ${msg}`);
-  }
-}
-
 export function logInstagramStartupStatus(): void {
   const warp = getSocialHttpProxy() ? 'yes' : 'no';
   const sidecar = socialNotifyConfig.instagramProxyUrl ? 'configured' : 'missing';

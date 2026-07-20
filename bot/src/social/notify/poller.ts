@@ -12,9 +12,11 @@ import { fetchPlatformContent } from '@/social/notify/fetchers';
 import {
   formatInstagramFetchError,
   logInstagramStartupStatus,
-  recordInstagramFetchFailure,
-  recordInstagramFetchSuccess,
 } from '@/social/notify/fetchers/instagramDiagnostics';
+import {
+  recordNotifyFetchFailure,
+  recordNotifyFetchSuccess,
+} from '@/social/notify/notifyFetchDiagnostics';
 import { processStreamSubscription } from '@/social/notify/stream/processStreamSubscription';
 import { processYoutubeSubscription } from '@/social/notify/youtube/processYoutubeSubscription';
 import { buildAlertPayload } from '@/social/notify/ui/buildAlertEmbed';
@@ -80,10 +82,6 @@ async function postAlert(client: Client, sub: NotifySubscription, content: Notif
 async function processContentSubscription(client: Client, sub: NotifySubscription) {
   const result = await fetchPlatformContent(sub.platform as NotifyPlatform, sub.target);
 
-  if (sub.platform === 'instagram') {
-    recordInstagramFetchSuccess(sub.guildId, sub.target);
-  }
-
   for (const content of result.contents) {
     if (!(await shouldAlert(sub, content, result.live))) continue;
     await postAlert(client, sub, content);
@@ -100,20 +98,18 @@ async function processSubscription(client: Client, sub: NotifySubscription) {
   try {
     if (sub.platform === 'youtube') {
       await processYoutubeSubscription(client, sub);
+      recordNotifyFetchSuccess(sub.platform, sub.guildId, sub.target);
       return;
     }
     if (isStreamPlatform(sub.platform as NotifyPlatform)) {
       await processStreamSubscription(client, sub);
+      recordNotifyFetchSuccess(sub.platform, sub.guildId, sub.target);
       return;
     }
     await processContentSubscription(client, sub);
+    recordNotifyFetchSuccess(sub.platform, sub.guildId, sub.target);
   } catch (err) {
-    const msg = (err as Error).message || String(err);
-    if (sub.platform === 'instagram') {
-      recordInstagramFetchFailure(sub.guildId, sub.target, err);
-    } else {
-      logger.warn(`[SocialNotify] ${sub.platform}/${sub.target} in ${sub.guildId}: ${msg}`);
-    }
+    recordNotifyFetchFailure(sub.platform, sub.guildId, sub.target, err);
   }
 }
 
