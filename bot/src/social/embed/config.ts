@@ -20,8 +20,12 @@ export const socialNotifyConfig = {
   twitchClientSecret: process.env.TWITCH_CLIENT_SECRET?.trim() || '',
   youtubeApiKey: process.env.YOUTUBE_API_KEY?.trim() || '',
   xBearerToken: readBearerToken(process.env.X_BEARER_TOKEN),
-  /** HTML profile proxy: GET {base}/{username} returns Instagram profile HTML. */
+  /** HTML/JSON profile proxy: GET {base}/{username}. */
   instagramProxyUrl: process.env.INSTAGRAM_PROXY_URL?.trim() || '',
+  /** Optional sessionid cookie from browser — improves Meta scrape reliability. */
+  instagramSessionId: process.env.INSTAGRAM_SESSION_ID?.trim() || '',
+  /** When true (default), /instagram subscribe fails if profile cannot be fetched. */
+  instagramRequireVerify: process.env.INSTAGRAM_REQUIRE_VERIFY !== 'false',
   /**
    * HTTP CONNECT proxy for Meta scrapes (e.g. http://warp-proxy:9091).
    * Falls back to LAVALINK_HTTP_PROXY_* when unset so WARP can be shared.

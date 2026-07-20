@@ -3,9 +3,14 @@ import { socialNotifyConfig } from '@/social/embed/config';
 const BOT_UA =
   'Mozilla/5.0 (compatible; AiraBot/1.0; +https://github.com/YogTandel/Aira)';
 
+const BROWSER_UA =
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+
 export type SocialFetchInit = RequestInit & {
   /** Route through SOCIAL_HTTP_PROXY / WARP HTTP bridge when configured. */
   useSocialProxy?: boolean;
+  /** Attach Instagram session cookie when configured. */
+  useInstagramSession?: boolean;
   /** Override default bot User-Agent. */
   userAgent?: string;
 };
@@ -32,16 +37,34 @@ export function getSocialHttpProxy(): string | undefined {
   return buildSocialProxyUrl();
 }
 
+export function buildInstagramFetchHeaders(extra?: Record<string, string>): Record<string, string> {
+  const headers: Record<string, string> = {
+    'User-Agent': BROWSER_UA,
+    'Accept-Language': 'en-US,en;q=0.9',
+    ...extra,
+  };
+  const session = socialNotifyConfig.instagramSessionId;
+  if (session) {
+    headers.Cookie = `sessionid=${session}; ig_nrcb=1`;
+  }
+  return headers;
+}
+
 export async function socialFetch(url: string, init: SocialFetchInit = {}): Promise<Response> {
-  const { useSocialProxy, userAgent, headers, ...rest } = init;
+  const { useSocialProxy, useInstagramSession, userAgent, headers, ...rest } = init;
   const proxy = useSocialProxy ? getSocialHttpProxy() : undefined;
+  const igHeaders =
+    useInstagramSession !== false && socialNotifyConfig.instagramSessionId
+      ? buildInstagramFetchHeaders()
+      : {};
 
   return fetch(url, {
     ...rest,
     ...(proxy ? { proxy } : {}),
     headers: {
-      'User-Agent': userAgent || BOT_UA,
+      'User-Agent': userAgent || (useInstagramSession !== false ? BROWSER_UA : BOT_UA),
       Accept: 'application/json, application/xml, text/xml, text/html, */*',
+      ...igHeaders,
       ...(headers ?? {}),
     },
     signal: rest.signal ?? AbortSignal.timeout(15_000),

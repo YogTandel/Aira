@@ -9,6 +9,12 @@ import {
   type NotifySubscription,
 } from '@/social/notify/db';
 import { fetchPlatformContent } from '@/social/notify/fetchers';
+import {
+  formatInstagramFetchError,
+  logInstagramStartupStatus,
+  recordInstagramFetchFailure,
+  recordInstagramFetchSuccess,
+} from '@/social/notify/fetchers/instagramDiagnostics';
 import { processStreamSubscription } from '@/social/notify/stream/processStreamSubscription';
 import { processYoutubeSubscription } from '@/social/notify/youtube/processYoutubeSubscription';
 import { buildAlertPayload } from '@/social/notify/ui/buildAlertEmbed';
@@ -68,6 +74,10 @@ async function postAlert(client: Client, sub: NotifySubscription, content: Notif
 async function processContentSubscription(client: Client, sub: NotifySubscription) {
   const result = await fetchPlatformContent(sub.platform as NotifyPlatform, sub.target);
 
+  if (sub.platform === 'instagram') {
+    recordInstagramFetchSuccess(sub.guildId, sub.target);
+  }
+
   for (const content of result.contents) {
     if (!(await shouldAlert(sub, content, result.live))) continue;
     await postAlert(client, sub, content);
@@ -93,9 +103,8 @@ async function processSubscription(client: Client, sub: NotifySubscription) {
     await processContentSubscription(client, sub);
   } catch (err) {
     const msg = (err as Error).message || String(err);
-    // Instagram Meta blocks/429s are expected without a working scrape path — don't spam warn.
     if (sub.platform === 'instagram') {
-      logger.debug(`[SocialNotify] ${sub.platform}/${sub.target}: ${msg}`);
+      recordInstagramFetchFailure(sub.guildId, sub.target, err);
     } else {
       logger.warn(`[SocialNotify] ${sub.platform}/${sub.target} in ${sub.guildId}: ${msg}`);
     }
@@ -123,6 +132,7 @@ export function startSocialNotifyPoller(client: Client) {
 
   if (pollerTimer) return;
 
+  logInstagramStartupStatus();
   logger.info(`[SocialNotify] Poller started (every ${socialNotifyConfig.pollMs}ms)`);
   void pollOnce(client);
   pollerTimer = setInterval(() => void pollOnce(client), socialNotifyConfig.pollMs);
@@ -153,9 +163,23 @@ export async function testSubscription(
     return testStreamSubscription(client, sub, messageType);
   }
 
-  const result = await fetchPlatformContent(sub.platform as NotifyPlatform, sub.target);
-  if (!result.contents.length) {
-    throw new Error('No content found for this subscription');
+  try {
+    const result = await fetchPlatformContent(sub.platform as NotifyPlatform, sub.target);
+    if (!result.contents.length) {
+      if (sub.platform === 'instagram') {
+        throw new Error(
+          formatInstagramFetchError(
+            'No posts found for this Instagram account (profile loaded but timeline empty).',
+          ),
+        );
+      }
+      throw new Error('No content found for this subscription');
+    }
+    await postAlert(client, sub, result.contents[0]);
+  } catch (err) {
+    if (sub.platform === 'instagram') {
+      throw new Error(formatInstagramFetchError((err as Error).message));
+    }
+    throw err;
   }
-  await postAlert(client, sub, result.contents[0]);
 }

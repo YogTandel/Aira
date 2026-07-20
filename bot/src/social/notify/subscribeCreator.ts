@@ -1,4 +1,5 @@
 import type { SocialStreamSettings } from '@/db/schema';
+import { socialNotifyConfig } from '@/social/embed/config';
 import {
   addSubscription,
   canAddMore,
@@ -12,6 +13,7 @@ import {
   normalizeTwitchTarget,
   normalizeXTarget,
 } from '@/social/notify/fetchers';
+import { formatInstagramFetchError } from '@/social/notify/fetchers/instagramDiagnostics';
 import { resolveSubscriptionMeta } from '@/social/notify/resolveSubscriptionMeta';
 
 async function normalizeSubscribeTarget(
@@ -47,7 +49,7 @@ export async function subscribeCreator(options: {
   }
 
   let verifiedTarget = options.target;
-  let softInstagram = false;
+  let initialLastSeenId: string | null | undefined;
 
   if (options.platform === 'youtube') {
     const { verifyYoutubeChannel } = await import('@/social/notify/youtube/fetchChannelState');
@@ -62,15 +64,24 @@ export async function subscribeCreator(options: {
   } else {
     try {
       verifiedTarget = await normalizeSubscribeTarget(options.platform, options.target);
-      await fetchPlatformContent(options.platform, verifiedTarget);
+      const content = await fetchPlatformContent(options.platform, verifiedTarget);
+      if (options.platform === 'instagram') {
+        initialLastSeenId = content.contents[0]?.contentId ?? null;
+      }
     } catch (err) {
-      // Meta blocks anonymous scrapes — still allow Instagram subscribe by exact username.
       if (options.platform === 'instagram') {
         verifiedTarget = await normalizeSubscribeTarget(options.platform, options.target);
         if (!/^[\w.]{2,30}$/.test(verifiedTarget)) {
           return { ok: false, message: 'Invalid Instagram username.' };
         }
-        softInstagram = true;
+        if (socialNotifyConfig.instagramRequireVerify) {
+          return {
+            ok: false,
+            message: formatInstagramFetchError(
+              `Could not verify Instagram profile @${verifiedTarget}. Run \`/instagram find\` first.`,
+            ),
+          };
+        }
       } else {
         return {
           ok: false,
@@ -91,13 +102,20 @@ export async function subscribeCreator(options: {
     meta = await resolveSubscriptionMeta(options.platform, verifiedTarget);
   } catch (err) {
     if (options.platform === 'instagram') {
+      if (socialNotifyConfig.instagramRequireVerify) {
+        return {
+          ok: false,
+          message: formatInstagramFetchError(
+            `Could not load Instagram profile @${verifiedTarget}: ${(err as Error).message}`,
+          ),
+        };
+      }
       const { instagramAvatarForDiscord } = await import('@/social/notify/instagramAvatar');
       meta = {
         target: verifiedTarget,
         displayName: `@${verifiedTarget}`,
         avatarUrl: instagramAvatarForDiscord(verifiedTarget),
       };
-      softInstagram = true;
     } else {
       return {
         ok: false,
@@ -122,13 +140,13 @@ export async function subscribeCreator(options: {
         : meta.avatarUrl,
     streamSettings: options.streamSettings,
     createdBy: options.createdBy,
+    lastSeenId: options.platform === 'instagram' ? (initialLastSeenId ?? null) : undefined,
   });
 
-  if (softInstagram) {
+  if (options.platform === 'instagram' && initialLastSeenId) {
     return {
       ok: true,
-      warning:
-        `Subscribed to **@${meta.target}**. Profile details may take a bit to load — alerts will work once Instagram access is available.`,
+      warning: `Subscribed to **@${meta.target}**. You'll be notified when they post something new.`,
     };
   }
 

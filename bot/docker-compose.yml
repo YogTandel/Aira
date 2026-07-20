@@ -21,8 +21,9 @@ services:
 
   # Optional: Cloudflare WARP for YouTube (same VPS, free, ARM64).
   # Oracle often blocks WARP UDP 2408 — use endpoint :4500 (IPsec NAT-T).
-  # Enable: set LAVALINK_HTTP_PROXY_* / NODELINK youtube proxies in .env, then:
-  #   docker compose --profile warp up -d --force-recreate warp-socks warp-proxy nodelink
+  # Enable: set LAVALINK_HTTP_PROXY_* / NODELINK youtube proxies + SOCIAL_HTTP_PROXY in .env, then:
+  #   docker compose --profile warp up -d --force-recreate warp-socks warp-proxy nodelink aira-manager
+  # Instagram alerts: also set INSTAGRAM_PROXY_URL and start instagram-proxy profile (see instagram-proxy/README.md)
   # Verify: docker compose exec aira-manager wget -qO- -e use_proxy=yes -e http_proxy=http://warp-proxy:9091 https://www.cloudflare.com/cdn-cgi/trace
   warp-socks:
     profiles: ['warp']
@@ -62,6 +63,23 @@ services:
     networks:
       - aira
     mem_limit: 32m
+
+  # Optional: headless Instagram profile scraper for /instagram subscribe alerts.
+  # Start: docker compose --profile warp --profile instagram-proxy up -d warp-socks warp-proxy instagram-proxy
+  # Bot .env: INSTAGRAM_PROXY_URL=http://instagram-proxy:3930
+  instagram-proxy:
+    profiles: ['instagram-proxy']
+    build:
+      context: ./instagram-proxy
+      dockerfile: Dockerfile
+    container_name: aira-instagram-proxy
+    restart: unless-stopped
+    environment:
+      PORT: '3930'
+      HTTP_PROXY: http://warp-proxy:9091
+    networks:
+      - aira
+    mem_limit: 512m
 
   nodelink:
     image: performanc/nodelink:latest

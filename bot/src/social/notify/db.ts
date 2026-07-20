@@ -71,6 +71,7 @@ export async function addSubscription(input: {
   events?: SocialNotifyEvents;
   streamSettings?: SocialStreamSettings;
   createdBy: string;
+  lastSeenId?: string | null;
 }) {
   const now = new Date().toISOString();
   const events = input.events ?? DEFAULT_EVENTS[input.platform];
@@ -87,6 +88,7 @@ export async function addSubscription(input: {
       avatarUrl: input.avatarUrl,
       events,
       streamSettings: input.streamSettings,
+      lastSeenId: input.lastSeenId ?? null,
       enabled: true,
       createdBy: input.createdBy,
       createdAt: now,
@@ -104,6 +106,7 @@ export async function addSubscription(input: {
         platformId: input.platformId,
         displayName: input.displayName,
         avatarUrl: input.avatarUrl,
+        ...(input.lastSeenId !== undefined ? { lastSeenId: input.lastSeenId } : {}),
         ...(input.streamSettings !== undefined ? { streamSettings: input.streamSettings } : {}),
         enabled: true,
         updatedAt: now,

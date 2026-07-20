@@ -1,13 +1,20 @@
 import { socialEmbedConfig, socialNotifyConfig } from '@/social/embed/config';
-import { fetchText, normalizeTarget, socialFetch } from '@/social/notify/fetchers/http';
+import {
+  buildInstagramFetchHeaders,
+  fetchJson,
+  fetchText,
+  normalizeTarget,
+  socialFetch,
+} from '@/social/notify/fetchers/http';
+import { formatInstagramFetchError } from '@/social/notify/fetchers/instagramDiagnostics';
 import { unescapeJsonString } from '@/social/notify/format';
 import { logger } from '@/utils/logger';
 
 /** Public Instagram web app id used by browser GraphQL / web_profile_info. */
 const IG_WEB_APP_ID = '936619743392459';
 
-const BROWSER_UA =
-  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+/** Legacy GraphQL query hash for profile + first post (may break; fallback only). */
+const IG_PROFILE_QUERY_HASH = '2b0673e0dc4580674a88d165febb2a74';
 
 export type InstagramProfileSnapshot = {
   username: string;
@@ -36,6 +43,32 @@ function profileProxyUrl(username: string): string | null {
   const base = socialNotifyConfig.instagramProxyUrl;
   if (!base) return null;
   return `${base.replace(/\/$/, '')}/${encodeURIComponent(username)}`;
+}
+
+function parseProfileFromJson(
+  username: string,
+  data: Record<string, unknown>,
+): InstagramProfileSnapshot | null {
+  const handle =
+    typeof data.username === 'string' ? data.username.toLowerCase() : username;
+  const shortcode =
+    typeof data.latestShortcode === 'string' ? data.latestShortcode : undefined;
+
+  if (!shortcode && !data.displayName && !data.avatarUrl) return null;
+
+  return {
+    username: handle,
+    displayName:
+      typeof data.displayName === 'string' && data.displayName.trim()
+        ? data.displayName
+        : `@${handle}`,
+    avatarUrl: typeof data.avatarUrl === 'string' ? data.avatarUrl : undefined,
+    bio: typeof data.bio === 'string' ? data.bio : undefined,
+    latestShortcode: shortcode,
+    latestIsReel: typeof data.latestIsReel === 'boolean' ? data.latestIsReel : undefined,
+    latestCaption: typeof data.latestCaption === 'string' ? data.latestCaption : undefined,
+    latestThumbUrl: typeof data.latestThumbUrl === 'string' ? data.latestThumbUrl : undefined,
+  };
 }
 
 function parseProfileFromHtml(username: string, html: string): InstagramProfileSnapshot | null {
@@ -110,17 +143,32 @@ function parseProfileFromWebApi(username: string, data: unknown): InstagramProfi
   };
 }
 
+function parseProfileFromGraphQl(username: string, data: unknown): InstagramProfileSnapshot | null {
+  const user = (data as { data?: { user?: Record<string, unknown> } })?.data?.user;
+  if (!user || typeof user !== 'object') return null;
+  return parseProfileFromWebApi(username, { data: { user } });
+}
+
 async function fetchViaConfiguredProxy(username: string): Promise<InstagramProfileSnapshot | null> {
   const url = profileProxyUrl(username);
   if (!url) return null;
 
-  const html = await fetchText(url, {
-    headers: {
-      Accept: 'text/html,application/xhtml+xml',
-      'Accept-Language': 'en-US,en;q=0.9',
-      'User-Agent': BROWSER_UA,
-    },
+  const res = await socialFetch(url, {
+    headers: buildInstagramFetchHeaders({ Accept: 'application/json, text/html' }),
+    signal: AbortSignal.timeout(45_000),
   });
+
+  if (!res.ok) {
+    throw new Error(`Instagram proxy HTTP ${res.status}`);
+  }
+
+  const contentType = res.headers.get('content-type') ?? '';
+  if (contentType.includes('json')) {
+    const json = (await res.json()) as Record<string, unknown>;
+    return parseProfileFromJson(username, json);
+  }
+
+  const html = await res.text();
   return parseProfileFromHtml(username, html);
 }
 
@@ -130,15 +178,14 @@ async function fetchViaWebProfileInfo(
   const url = `https://www.instagram.com/api/v1/users/web_profile_info/?username=${encodeURIComponent(username)}`;
   const res = await socialFetch(url, {
     headers: {
+      ...buildInstagramFetchHeaders(),
       Accept: '*/*',
-      'Accept-Language': 'en-US,en;q=0.9',
-      'User-Agent': BROWSER_UA,
       'X-IG-App-ID': IG_WEB_APP_ID,
       'X-Requested-With': 'XMLHttpRequest',
       Referer: `https://www.instagram.com/${encodeURIComponent(username)}/`,
     },
-    // Prefer SOCIAL/IG HTTP CONNECT proxy — Meta blocks datacenter bot egress.
     useSocialProxy: true,
+    useInstagramSession: true,
   });
 
   if (!res.ok) {
@@ -149,36 +196,48 @@ async function fetchViaWebProfileInfo(
   return parseProfileFromWebApi(username, json);
 }
 
+async function fetchViaGraphQl(username: string): Promise<InstagramProfileSnapshot | null> {
+  const variables = encodeURIComponent(JSON.stringify({ username, first: 1 }));
+  const url = `https://www.instagram.com/graphql/query/?query_hash=${IG_PROFILE_QUERY_HASH}&variables=${variables}`;
+  const data = await fetchJson<unknown>(url, {
+    headers: {
+      ...buildInstagramFetchHeaders(),
+      'X-IG-App-ID': IG_WEB_APP_ID,
+      Referer: `https://www.instagram.com/${encodeURIComponent(username)}/`,
+    },
+    useSocialProxy: true,
+    useInstagramSession: true,
+  });
+  return parseProfileFromGraphQl(username, data);
+}
+
 async function fetchViaDirectHtml(username: string): Promise<InstagramProfileSnapshot | null> {
   const url = `https://www.instagram.com/${encodeURIComponent(username)}/`;
   const html = await fetchText(url, {
-    headers: {
+    headers: buildInstagramFetchHeaders({
       Accept: 'text/html,application/xhtml+xml',
-      'Accept-Language': 'en-US,en;q=0.9',
-      'User-Agent': BROWSER_UA,
-    },
+    }),
     useSocialProxy: true,
+    useInstagramSession: true,
   });
   return parseProfileFromHtml(username, html);
 }
 
 async function fetchViaOgInstagram(username: string): Promise<InstagramProfileSnapshot | null> {
-  // Public embed hosts often still return OG tags when Meta login-walls datacenter IPs.
   const base = socialEmbedConfig.ogInstagramBaseUrl.replace(/\/$/, '');
   const url = `${base}/${encodeURIComponent(username)}`;
   const html = await fetchText(url, {
-    headers: {
+    headers: buildInstagramFetchHeaders({
       Accept: 'text/html,application/xhtml+xml',
-      'Accept-Language': 'en-US,en;q=0.9',
-      'User-Agent': BROWSER_UA,
-    },
+    }),
+    useSocialProxy: true,
   });
   return parseProfileFromHtml(username, html);
 }
 
 /**
  * Resolve a public Instagram profile + latest post snapshot.
- * Prefer INSTAGRAM_PROXY_URL → web_profile_info → direct HTML → OGInstagram.
+ * INSTAGRAM_PROXY_URL → web_profile_info → GraphQL → direct HTML → OGInstagram.
  */
 export async function fetchInstagramProfile(
   username: string,
@@ -194,9 +253,9 @@ export async function fetchInstagramProfile(
     try {
       const fromProxy = await fetchViaConfiguredProxy(target);
       if (fromProxy) return fromProxy;
-      errors.push('proxy returned login wall or empty profile');
+      errors.push('sidecar returned empty profile');
     } catch (err) {
-      errors.push(`proxy: ${(err as Error).message}`);
+      errors.push(`sidecar: ${(err as Error).message}`);
     }
   }
 
@@ -206,6 +265,14 @@ export async function fetchInstagramProfile(
     errors.push('web_profile_info empty');
   } catch (err) {
     errors.push(`web_profile_info: ${(err as Error).message}`);
+  }
+
+  try {
+    const fromGql = await fetchViaGraphQl(target);
+    if (fromGql) return fromGql;
+    errors.push('graphql empty');
+  } catch (err) {
+    errors.push(`graphql: ${(err as Error).message}`);
   }
 
   try {
@@ -225,5 +292,5 @@ export async function fetchInstagramProfile(
   }
 
   logger.warn(`[Instagram] profile fetch failed for @${target}: ${errors.join(' | ')}`);
-  throw new Error(`Could not load Instagram profile @${target}.`);
+  throw new Error(formatInstagramFetchError(`Could not load Instagram profile @${target}.`));
 }

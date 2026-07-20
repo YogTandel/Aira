@@ -3,6 +3,7 @@ import {
   fetchInstagramProfile,
   type InstagramProfileSnapshot,
 } from '@/social/notify/fetchers/instagramClient';
+import { formatInstagramFetchError } from '@/social/notify/fetchers/instagramDiagnostics';
 import { normalizeTarget } from '@/social/notify/fetchers/http';
 import type { FetchResult, NotifyContent } from '@/social/notify/types';
 import type { CreatorSuggestion } from '@/social/notify/search/types';
@@ -63,13 +64,12 @@ export async function searchInstagramCreators(query: string): Promise<CreatorSug
         iconUrl: profile.avatarUrl,
       },
     ];
-  } catch {
-    // Still offer the handle so subscribe can try verify again.
+  } catch (err) {
     return [
       {
         name: truncateChoice(`@${user}`),
         value: user.slice(0, 100),
-        subtitle: 'Could not verify via Meta — check username / proxy',
+        subtitle: formatInstagramFetchError((err as Error).message).slice(0, 100),
       },
     ];
   }
