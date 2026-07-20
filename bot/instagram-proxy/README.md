@@ -20,9 +20,18 @@ INSTAGRAM_PROXY_URL=http://instagram-proxy:3930
 
 ## Health
 
+From the VPS (after `ports: 127.0.0.1:3930:3930` in compose):
+
 ```bash
 curl http://127.0.0.1:3930/health
 curl http://127.0.0.1:3930/nike
+```
+
+Or from inside the Docker network (no host port needed):
+
+```bash
+docker compose exec aira-manager wget -qO- http://instagram-proxy:3930/health
+docker compose exec aira-manager wget -qO- http://instagram-proxy:3930/nike
 ```
 
 ## Response shape

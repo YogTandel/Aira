@@ -80,6 +80,8 @@ services:
       PORT: '3930'
       HTTP_PROXY: http://warp-proxy:9091
       INSTAGRAM_SESSION_ID: '${INSTAGRAM_SESSION_ID:-}'
+    ports:
+      - '127.0.0.1:3930:3930'
     networks:
       - aira
     mem_limit: 512m
