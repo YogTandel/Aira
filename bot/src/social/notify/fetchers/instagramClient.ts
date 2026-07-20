@@ -1,4 +1,5 @@
 import { socialEmbedConfig, socialNotifyConfig } from '@/social/embed/config';
+import { fetchViaImginnMirrors } from '@/social/notify/fetchers/instagramAltFrontends';
 import {
   buildInstagramFetchHeaders,
   fetchText,
@@ -139,9 +140,6 @@ function parseProfileFromWebApi(username: string, data: unknown): InstagramProfi
   };
 }
 
-/** When sidecar is configured, skip direct Meta hammering (avoids 429 cascades). */
-const SIDECAR_ONLY = Boolean(socialNotifyConfig.instagramProxyUrl);
-
 async function fetchViaConfiguredProxy(username: string): Promise<InstagramProfileSnapshot | null> {
   const url = profileProxyUrl(username);
   if (!url) return null;
@@ -202,21 +200,9 @@ async function fetchViaDirectHtml(username: string): Promise<InstagramProfileSna
   return parseProfileFromHtml(username, html);
 }
 
-async function fetchViaOgInstagram(username: string): Promise<InstagramProfileSnapshot | null> {
-  const base = socialEmbedConfig.ogInstagramBaseUrl.replace(/\/$/, '');
-  const url = `${base}/${encodeURIComponent(username)}`;
-  const html = await fetchText(url, {
-    headers: buildInstagramFetchHeaders({
-      Accept: 'text/html,application/xhtml+xml',
-    }),
-    useSocialProxy: true,
-  });
-  return parseProfileFromHtml(username, html);
-}
-
 /**
  * Resolve a public Instagram profile + latest post snapshot.
- * INSTAGRAM_PROXY_URL → web_profile_info → direct HTML → OGInstagram.
+ * sidecar/imginn (sessionless) → Meta API only when INSTAGRAM_SESSION_ID is set.
  */
 export async function fetchInstagramProfile(
   username: string,
@@ -236,47 +222,34 @@ export async function fetchInstagramProfile(
     } catch (err) {
       errors.push(`sidecar: ${(err as Error).message}`);
     }
+  }
 
-    // Sidecar configured — do not hammer Meta directly (429/login wall cascade).
-    if (SIDECAR_ONLY) {
-      logger.warn(`[Instagram] profile fetch failed for @${target}: ${errors.join(' | ')}`);
-      throw new Error(
-        formatInstagramFetchError(
-          `Could not load Instagram profile @${target}. Sidecar failed — check instagram-proxy logs and set INSTAGRAM_SESSION_ID if Meta shows a login wall.`,
-        ),
-      );
+  try {
+    return await fetchViaImginnMirrors(target);
+  } catch (err) {
+    errors.push(`imginn: ${(err as Error).message}`);
+  }
+
+  if (socialNotifyConfig.instagramSessionId) {
+    try {
+      const fromApi = await fetchViaWebProfileInfo(target);
+      if (fromApi) return fromApi;
+      errors.push('web_profile_info empty');
+    } catch (err) {
+      errors.push(`web_profile_info: ${(err as Error).message}`);
     }
-  }
 
-  try {
-    const fromApi = await fetchViaWebProfileInfo(target);
-    if (fromApi) return fromApi;
-    errors.push('web_profile_info empty');
-  } catch (err) {
-    const msg = (err as Error).message;
-    errors.push(`web_profile_info: ${msg}`);
-    if (msg.includes('429')) {
-      logger.warn(`[Instagram] rate limited for @${target}, skipping further Meta attempts`);
-      throw new Error(formatInstagramFetchError(`Could not load Instagram profile @${target} (rate limited).`));
+    try {
+      const fromHtml = await fetchViaDirectHtml(target);
+      if (fromHtml) return fromHtml;
+      errors.push('direct HTML login wall or empty');
+    } catch (err) {
+      errors.push(`direct HTML: ${(err as Error).message}`);
     }
-  }
-
-  try {
-    const fromHtml = await fetchViaDirectHtml(target);
-    if (fromHtml) return fromHtml;
-    errors.push('direct HTML login wall or empty');
-  } catch (err) {
-    errors.push(`direct HTML: ${(err as Error).message}`);
-  }
-
-  try {
-    const fromOg = await fetchViaOgInstagram(target);
-    if (fromOg) return fromOg;
-    errors.push('oginstagram empty');
-  } catch (err) {
-    errors.push(`oginstagram: ${(err as Error).message}`);
   }
 
   logger.warn(`[Instagram] profile fetch failed for @${target}: ${errors.join(' | ')}`);
-  throw new Error(formatInstagramFetchError(`Could not load Instagram profile @${target}.`));
+  throw new Error(
+    formatInstagramFetchError(`Could not load Instagram profile @${target}.`),
+  );
 }

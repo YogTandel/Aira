@@ -2,11 +2,10 @@ import { socialNotifyConfig } from '@/social/embed/config';
 import { getSocialHttpProxy } from '@/social/notify/fetchers/http';
 import { logger } from '@/utils/logger';
 
-const FAIL_WARN_THRESHOLD = 3;
 const failCounts = new Map<string, number>();
 
 export function instagramSubKey(guildId: string, target: string): string {
-  return `${guildId}:${target}`;
+  return `${guildId}:${target.toLowerCase()}`;
 }
 
 export function recordInstagramFetchSuccess(guildId: string, target: string): void {
@@ -17,9 +16,8 @@ export function recordInstagramFetchFailure(guildId: string, target: string, err
   const key = instagramSubKey(guildId, target);
   const count = (failCounts.get(key) ?? 0) + 1;
   failCounts.set(key, count);
-  const msg = (err as Error).message || String(err);
-
-  if (count >= FAIL_WARN_THRESHOLD) {
+  const msg = (err as Error).message;
+  if (count >= 3 && count % 3 === 0) {
     logger.warn(
       `[SocialNotify] instagram/${target} in ${guildId}: ${count} consecutive failures — ${msg}`,
     );
@@ -29,24 +27,24 @@ export function recordInstagramFetchFailure(guildId: string, target: string, err
 }
 
 export function logInstagramStartupStatus(): void {
-  const warp = getSocialHttpProxy() ? 'configured' : 'missing';
+  const warp = getSocialHttpProxy() ? 'yes' : 'no';
   const sidecar = socialNotifyConfig.instagramProxyUrl ? 'configured' : 'missing';
-  const session = socialNotifyConfig.instagramSessionId ? 'yes' : 'no';
+  const session = socialNotifyConfig.instagramSessionId ? 'yes (optional fallback)' : 'no';
   logger.info(
-    `[SocialNotify] Instagram: warp=${warp} sidecar=${sidecar} session=${session}`,
+    `[SocialNotify] Instagram: source=imginn warp=${warp} sidecar=${sidecar} session=${session}`,
   );
 }
 
 export function formatInstagramFetchError(raw: string): string {
   const lower = raw.toLowerCase();
-  if (lower.includes('429') || lower.includes('rate limit')) {
-    return `${raw}\n\nMeta rate-limited this server. Enable WARP: \`docker compose --profile warp up -d warp-socks warp-proxy\` and set \`SOCIAL_HTTP_PROXY=http://warp-proxy:9091\`.`;
+  if (lower.includes('imginn') && (lower.includes('403') || lower.includes('empty'))) {
+    return `${raw}\n\nPublic profile mirror (imginn) blocked or empty. Retry later or check the username is public.`;
   }
-  if (lower.includes('login') || lower.includes('401') || lower.includes('403')) {
-    return `${raw}\n\nMeta blocked the request (login wall). Add \`INSTAGRAM_SESSION_ID\` to .env (instagram.com → DevTools → Cookies → sessionid) and restart instagram-proxy + bot.`;
+  if (lower.includes('429') || lower.includes('rate limit')) {
+    return `${raw}\n\nRate limited — increase SOCIAL_NOTIFY_POLL_MS (e.g. 600000) and reduce subscriptions.`;
   }
   if (!getSocialHttpProxy() && !socialNotifyConfig.instagramProxyUrl) {
-    return `${raw}\n\nNo Instagram egress configured. Set \`SOCIAL_HTTP_PROXY=http://warp-proxy:9091\` (after starting WARP) or \`INSTAGRAM_PROXY_URL=http://instagram-proxy:3930\`.`;
+    return `${raw}\n\nNo egress configured. Set SOCIAL_HTTP_PROXY or INSTAGRAM_PROXY_URL, or rely on direct imginn fetch.`;
   }
   return raw;
 }
