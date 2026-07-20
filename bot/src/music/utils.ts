@@ -33,17 +33,25 @@ export function getOrCreateMusicPlayer(
 
   const existing = riffy.players.get(guildId);
   if (existing) {
-    if (existing.voiceChannel !== voiceChannelId || !existing.connected) {
-      try {
-        existing.destroy();
-      } catch {
-        // ignore
-      }
-    } else {
+    const sameChannel = existing.voiceChannel === voiceChannelId;
+
+    // Same VC — reuse even while still connecting (destroying races play()).
+    if (sameChannel) {
       if (existing.textChannel !== textChannelId) {
-        existing.setTextChannel(textChannelId);
+        try {
+          existing.setTextChannel(textChannelId);
+        } catch {
+          // ignore
+        }
       }
       return existing;
+    }
+
+    // Different VC — tear down and rejoin.
+    try {
+      existing.destroy();
+    } catch {
+      // ignore
     }
   }
 

@@ -7,13 +7,20 @@ export function isPlayerConnected(player: any) {
   return Boolean(player?.connected);
 }
 
-export async function waitForPlayerConnection(player: any, timeoutMs = 4000) {
+function isConnectionPending(player: any) {
+  if (!player) return false;
+  if (player.connected) return false;
+  // Riffy/NodeLink may expose establishing while Discord voice handshake is in flight.
+  return Boolean(player.connection?.establishing || player.voiceChannel);
+}
+
+export async function waitForPlayerConnection(player: any, timeoutMs = 8_000) {
   if (!player) return false;
   if (isPlayerConnected(player)) return true;
 
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    await new Promise((resolve) => setTimeout(resolve, 75));
     if (isPlayerConnected(player)) return true;
   }
 
@@ -32,9 +39,19 @@ export async function destroyGuildPlayer(client: any, guildId: string) {
   }
 }
 
+function isVoiceNotReadyError(message: string) {
+  const lower = message.toLowerCase();
+  return (
+    lower.includes('not initiated') ||
+    lower.includes('connection is not') ||
+    (lower.includes('voice') && lower.includes('ready')) ||
+    lower.includes('createconnection')
+  );
+}
+
 /**
- * Riffy play() already waits for voice credentials and node confirmation.
- * Only retry once if the first attempt races a fresh connection.
+ * Ensure Discord voice is up, then play.
+ * Avoid destroy/recreate races while the handshake is still in progress.
  */
 export async function startPlayerPlayback(
   client: any,
@@ -45,30 +62,51 @@ export async function startPlayerPlayback(
 ) {
   let active = player;
 
-  for (let attempt = 0; attempt < 2; attempt++) {
+  // Fresh createConnection() needs VoiceState/Server updates before play().
+  if (!isPlayerConnected(active)) {
+    const ready = await waitForPlayerConnection(active, 8_000);
+    if (!ready) {
+      logger.warn(
+        `[Music] voice not ready after wait in ${guildId} (channel ${voiceChannelId})`,
+      );
+    }
+  }
+
+  for (let attempt = 0; attempt < 3; attempt++) {
     try {
-      // Soft sync only — force clearFilters before play causes song-start lag.
+      if (!isPlayerConnected(active)) {
+        await waitForPlayerConnection(active, attempt === 0 ? 4_000 : 6_000);
+      }
+
       await preparePlayerForPlay(active);
       await active.play();
       return { ok: true as const, player: active };
     } catch (err: any) {
       const message = err?.message ?? String(err);
-      if (
-        !message.includes('not initiated') &&
-        !message.includes('connection') &&
-        !message.includes('Queue is empty')
-      ) {
+
+      if (message.includes('Queue is empty')) {
+        logger.warn(`[Music] play() with empty queue in ${guildId}`);
+        return { ok: false as const };
+      }
+
+      if (!isVoiceNotReadyError(message)) {
         throw err;
       }
 
-      logger.warn(`[Music] play() before voice ready (attempt ${attempt + 1}): ${message}`);
+      logger.warn(`[Music] play() before voice ready (attempt ${attempt + 1}/3): ${message}`);
 
-      if (attempt === 0) {
-        await destroyGuildPlayer(client, guildId);
-        active = getOrCreateMusicPlayer(client, guildId, voiceChannelId, textChannelId);
-        if (!active) break;
-        await waitForPlayerConnection(active, 2500);
+      if (attempt >= 2) break;
+
+      // Prefer waiting on the same join — destroy mid-handshake causes more races.
+      if (isConnectionPending(active)) {
+        await waitForPlayerConnection(active, 5_000);
+        continue;
       }
+
+      await destroyGuildPlayer(client, guildId);
+      active = getOrCreateMusicPlayer(client, guildId, voiceChannelId, textChannelId);
+      if (!active) break;
+      await waitForPlayerConnection(active, 8_000);
     }
   }
 

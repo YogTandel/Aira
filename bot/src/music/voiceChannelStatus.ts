@@ -31,9 +31,10 @@ export async function setVoiceChannelStatus(
     });
     lastStatusByChannel.set(channelId, normalized);
   } catch (err: any) {
-    logger.warn(
-      `[Music] Could not set voice channel status (${channelId}): ${err?.message ?? err}`,
-    );
+    const msg = String(err?.message ?? err);
+    // Missing Access / Manage Channels — common; don't spam music logs.
+    if (/missing access|missing permissions|50013|50001/i.test(msg)) return;
+    logger.warn(`[Music] Could not set voice channel status (${channelId}): ${msg}`);
   }
 }
 
