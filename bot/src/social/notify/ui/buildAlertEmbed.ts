@@ -8,6 +8,8 @@ import {
 import { platformColors } from '@/social/embed/config';
 import { rewriteUrl } from '@/social/embed/rewrite';
 import { isValidDiscordMediaUrl, safeDiscordMediaUrl } from '@/music/albumArt';
+import type { SocialStreamSettings } from '@/db/schema';
+import { buildInstagramAlertPayload } from '@/social/notify/ui/buildInstagramAlert';
 import type { NotifyContent } from '@/social/notify/types';
 function fixedUrlFor(originalUrl: string): string {
   return rewriteUrl(originalUrl)?.fixedUrl ?? originalUrl;
@@ -44,19 +46,18 @@ function authorUrl(content: NotifyContent): string {
   }
 }
 
-export function buildAlertPayload(content: NotifyContent) {
+export function buildAlertPayload(
+  content: NotifyContent,
+  settings?: SocialStreamSettings | null,
+) {
   const useOfficial =
     content.platform === 'youtube' || content.platform === 'twitch';
   const linkUrl = useOfficial
     ? content.originalUrl
     : fixedUrlFor(content.originalUrl);
 
-  // Instagram: bare OGInstagram URL — Discord unfurls the rich embed natively.
   if (content.platform === 'instagram') {
-    return {
-      content: linkUrl,
-      allowedMentions: { parse: [] },
-    };
+    return buildInstagramAlertPayload(content, settings);
   }
 
   const color = platformColors[content.platform === 'x' ? 'x' : content.platform];

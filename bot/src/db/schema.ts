@@ -819,6 +819,8 @@ export type SocialStreamSettings = {
   pingRoleId?: string;
   liveMessage?: string;
   offlineMessage?: string;
+  /** Instagram / content post alerts */
+  postMessage?: string;
   cleanup?: boolean;
 };
 

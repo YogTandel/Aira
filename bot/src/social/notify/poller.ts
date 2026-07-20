@@ -69,7 +69,7 @@ async function postAlert(client: Client, sub: NotifySubscription, content: Notif
   const channel = await client.channels.fetch(sub.channelId).catch(() => null);
   if (!channel || !('send' in channel) || typeof channel.send !== 'function') return;
 
-  const payload = buildAlertPayload(content);
+  const payload = buildAlertPayload(content, sub.streamSettings);
 
   if (content.platform === 'instagram' && typeof payload.content === 'string') {
     const { prefetchFixerUrlsAwait } = await import('@/social/embed/waitForEmbed');

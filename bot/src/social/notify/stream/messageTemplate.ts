@@ -90,6 +90,21 @@ export function applyStreamTemplate(template: string, vars: StreamTemplateVars):
     .replace(/\{\{duration\}\}/gi, vars.duration ?? '');
 }
 
+export type PostTemplateVars = {
+  name: string;
+  url: string;
+  title?: string;
+  caption?: string;
+};
+
+export function applyPostTemplate(template: string, vars: PostTemplateVars): string {
+  return template
+    .replace(/\{\{name\}\}/gi, vars.name)
+    .replace(/\{\{url\}\}/gi, vars.url)
+    .replace(/\{\{title\}\}/gi, vars.title ?? vars.name)
+    .replace(/\{\{caption\}\}/gi, vars.caption ?? '');
+}
+
 export function templateVarsFromSnapshot(
   platform: NotifyPlatform,
   target: string,

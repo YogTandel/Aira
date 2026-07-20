@@ -39,8 +39,10 @@ export type PlatformConfig = {
   targetDescription: string;
   normalize: (input: string) => string | Promise<string>;
   aliases?: string[];
-  /** Twitch/Kick: DinkDonk-style live embeds with offline updates */
+  /** Twitch/Kick/YouTube: DinkDonk-style live embeds with offline updates */
   streamAlerts?: boolean;
+  /** Instagram: custom post message + ping role */
+  alertSettings?: boolean;
 };
 
 export const PLATFORM_CONFIGS: PlatformConfig[] = [
@@ -90,6 +92,7 @@ export const PLATFORM_CONFIGS: PlatformConfig[] = [
     targetDescription: 'Instagram @username (use /instagram find to verify + avatars)',
     normalize: normalizeInstagramTarget,
     aliases: ['insta', 'ig'],
+    alertSettings: true,
   },
 ];
 
@@ -130,6 +133,16 @@ function buildPrefixHelp(config: PlatformConfig): string {
       ]
     : [];
 
+  const postExtra = config.alertSettings
+    ? [
+        '',
+        '**Post alert options** (subscribe / edit):',
+        '> `ping_role` · `post_message`',
+        '> Templates: `{{name}}` `{{url}}` `{{title}}` `{{caption}}`',
+        `> \`/${config.commandName} edit\` — change alert settings`,
+      ]
+    : [];
+
   return [
     `${platformIcon(config)} **${config.label} notifications**`,
     '',
@@ -139,9 +152,50 @@ function buildPrefixHelp(config: PlatformConfig): string {
     `> \`/${config.commandName} unsubscribe\` — remove one`,
     `> \`/${config.commandName} test\` — send a test alert`,
     ...streamExtra,
+    ...postExtra,
     '',
     `> Prefix: \`${config.commandName} list\` · \`${config.commandName} subscribe <target>\``,
   ].join('\n');
+}
+
+function addPostAlertSubscribeOptions(sub: any) {
+  return sub
+    .addRoleOption((opt: any) =>
+      opt.setName('ping_role').setDescription('Role to ping on new posts'),
+    )
+    .addStringOption((opt: any) =>
+      opt
+        .setName('post_message')
+        .setDescription('Custom post message ({{name}} {{url}} {{title}} {{caption}})'),
+    );
+}
+
+function postSettingsFromInteraction(interaction: any): SocialStreamSettings | undefined {
+  const pingRole = interaction.options.getRole('ping_role');
+  const postMessage = interaction.options.getString('post_message');
+
+  if (!pingRole && !postMessage) return undefined;
+
+  const settings: SocialStreamSettings = {};
+  if (pingRole) settings.pingRoleId = pingRole.id;
+  if (postMessage) settings.postMessage = postMessage;
+  return settings;
+}
+
+function postSettingsFromEditInteraction(
+  interaction: any,
+  existing?: SocialStreamSettings | null,
+): SocialStreamSettings {
+  const merged: SocialStreamSettings = { ...(existing ?? {}) };
+  const pingRole = interaction.options.getRole('ping_role');
+  const removePing = interaction.options.getBoolean('remove_ping_role');
+  const postMessage = interaction.options.getString('post_message');
+
+  if (removePing) delete merged.pingRoleId;
+  else if (pingRole) merged.pingRoleId = pingRole.id;
+  if (postMessage != null) merged.postMessage = postMessage || undefined;
+
+  return merged;
 }
 
 function addStreamSubscribeOptions(sub: any) {
@@ -227,6 +281,7 @@ export function buildPlatformCommand(config: PlatformConfig) {
           .setDescription('Alert channel (defaults to current channel)'),
       );
       if (config.streamAlerts) s = addStreamSubscribeOptions(s);
+      if (config.alertSettings) s = addPostAlertSubscribeOptions(s);
       return s;
     })
     .addSubcommand((sub) =>
@@ -295,6 +350,29 @@ export function buildPlatformCommand(config: PlatformConfig) {
         )
         .addBooleanOption((opt: any) =>
           opt.setName('cleanup').setDescription('Delete alert when stream ends'),
+        );
+      return s;
+    });
+  }
+
+  if (config.alertSettings) {
+    data.addSubcommand((sub) => {
+      let s = sub
+        .setName('edit')
+        .setDescription(`Edit ${config.label} post alert settings`);
+      s = addTargetOption(s, config);
+      s = s
+        .addChannelOption((opt: any) =>
+          opt.setName('alert_channel').setDescription('Alert channel (defaults to current)'),
+        )
+        .addRoleOption((opt: any) =>
+          opt.setName('ping_role').setDescription('Role to ping on new posts'),
+        )
+        .addBooleanOption((opt: any) =>
+          opt.setName('remove_ping_role').setDescription('Remove the ping role'),
+        )
+        .addStringOption((opt: any) =>
+          opt.setName('post_message').setDescription('Custom post message template'),
         );
       return s;
     });
@@ -386,7 +464,9 @@ export function buildPlatformCommand(config: PlatformConfig) {
         createdBy: interaction.user.id,
         streamSettings: config.streamAlerts
           ? streamSettingsFromInteraction(interaction)
-          : undefined,
+          : config.alertSettings
+            ? postSettingsFromInteraction(interaction)
+            : undefined,
       });
 
       if (!result.ok) {
@@ -429,7 +509,7 @@ export function buildPlatformCommand(config: PlatformConfig) {
       );
     }
 
-    if (sub === 'edit' && config.streamAlerts) {
+    if (sub === 'edit' && (config.streamAlerts || config.alertSettings)) {
       const alertChannel =
         interaction.options.getChannel('alert_channel') ?? interaction.channel;
 
@@ -457,7 +537,9 @@ export function buildPlatformCommand(config: PlatformConfig) {
         );
       }
 
-      const settings = streamSettingsFromEditInteraction(interaction, match.streamSettings);
+      const settings = config.streamAlerts
+        ? streamSettingsFromEditInteraction(interaction, match.streamSettings)
+        : postSettingsFromEditInteraction(interaction, match.streamSettings);
       await updateStreamSettings(
         interaction.guild.id,
         config.platform,
