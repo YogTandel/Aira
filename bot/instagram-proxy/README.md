@@ -14,6 +14,8 @@ Bot `.env`:
 ```env
 SOCIAL_HTTP_PROXY=http://warp-proxy:9091
 INSTAGRAM_PROXY_URL=http://instagram-proxy:3930
+# Optional — paste sessionid cookie when Meta shows a login wall:
+# INSTAGRAM_SESSION_ID=
 ```
 
 ## Health

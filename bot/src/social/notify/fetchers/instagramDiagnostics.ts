@@ -43,7 +43,7 @@ export function formatInstagramFetchError(raw: string): string {
     return `${raw}\n\nMeta rate-limited this server. Enable WARP: \`docker compose --profile warp up -d warp-socks warp-proxy\` and set \`SOCIAL_HTTP_PROXY=http://warp-proxy:9091\`.`;
   }
   if (lower.includes('login') || lower.includes('401') || lower.includes('403')) {
-    return `${raw}\n\nMeta blocked the request (login wall). Start WARP (\`SOCIAL_HTTP_PROXY\`), set \`INSTAGRAM_PROXY_URL\` to the sidecar, or add \`INSTAGRAM_SESSION_ID\` from a logged-in browser session.`;
+    return `${raw}\n\nMeta blocked the request (login wall). Add \`INSTAGRAM_SESSION_ID\` to .env (instagram.com → DevTools → Cookies → sessionid) and restart instagram-proxy + bot.`;
   }
   if (!getSocialHttpProxy() && !socialNotifyConfig.instagramProxyUrl) {
     return `${raw}\n\nNo Instagram egress configured. Set \`SOCIAL_HTTP_PROXY=http://warp-proxy:9091\` (after starting WARP) or \`INSTAGRAM_PROXY_URL=http://instagram-proxy:3930\`.`;

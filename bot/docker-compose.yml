@@ -74,9 +74,12 @@ services:
       dockerfile: Dockerfile
     container_name: aira-instagram-proxy
     restart: unless-stopped
+    depends_on:
+      - warp-proxy
     environment:
       PORT: '3930'
       HTTP_PROXY: http://warp-proxy:9091
+      INSTAGRAM_SESSION_ID: '${INSTAGRAM_SESSION_ID:-}'
     networks:
       - aira
     mem_limit: 512m

@@ -1,7 +1,6 @@
 import { socialEmbedConfig, socialNotifyConfig } from '@/social/embed/config';
 import {
   buildInstagramFetchHeaders,
-  fetchJson,
   fetchText,
   normalizeTarget,
   socialFetch,
@@ -10,11 +9,8 @@ import { formatInstagramFetchError } from '@/social/notify/fetchers/instagramDia
 import { unescapeJsonString } from '@/social/notify/format';
 import { logger } from '@/utils/logger';
 
-/** Public Instagram web app id used by browser GraphQL / web_profile_info. */
+/** Public Instagram web app id used by browser web_profile_info. */
 const IG_WEB_APP_ID = '936619743392459';
-
-/** Legacy GraphQL query hash for profile + first post (may break; fallback only). */
-const IG_PROFILE_QUERY_HASH = '2b0673e0dc4580674a88d165febb2a74';
 
 export type InstagramProfileSnapshot = {
   username: string;
@@ -143,33 +139,31 @@ function parseProfileFromWebApi(username: string, data: unknown): InstagramProfi
   };
 }
 
-function parseProfileFromGraphQl(username: string, data: unknown): InstagramProfileSnapshot | null {
-  const user = (data as { data?: { user?: Record<string, unknown> } })?.data?.user;
-  if (!user || typeof user !== 'object') return null;
-  return parseProfileFromWebApi(username, { data: { user } });
-}
+/** When sidecar is configured, skip direct Meta hammering (avoids 429 cascades). */
+const SIDECAR_ONLY = Boolean(socialNotifyConfig.instagramProxyUrl);
 
 async function fetchViaConfiguredProxy(username: string): Promise<InstagramProfileSnapshot | null> {
   const url = profileProxyUrl(username);
   if (!url) return null;
 
   const res = await socialFetch(url, {
-    headers: buildInstagramFetchHeaders({ Accept: 'application/json, text/html' }),
-    signal: AbortSignal.timeout(45_000),
+    headers: buildInstagramFetchHeaders({ Accept: 'application/json' }),
+    signal: AbortSignal.timeout(60_000),
   });
 
   if (!res.ok) {
-    throw new Error(`Instagram proxy HTTP ${res.status}`);
+    let detail = `HTTP ${res.status}`;
+    try {
+      const body = (await res.json()) as { error?: string };
+      if (body?.error) detail = body.error;
+    } catch {
+      /* ignore */
+    }
+    throw new Error(`Instagram sidecar ${detail}`);
   }
 
-  const contentType = res.headers.get('content-type') ?? '';
-  if (contentType.includes('json')) {
-    const json = (await res.json()) as Record<string, unknown>;
-    return parseProfileFromJson(username, json);
-  }
-
-  const html = await res.text();
-  return parseProfileFromHtml(username, html);
+  const json = (await res.json()) as Record<string, unknown>;
+  return parseProfileFromJson(username, json);
 }
 
 async function fetchViaWebProfileInfo(
@@ -194,21 +188,6 @@ async function fetchViaWebProfileInfo(
 
   const json = await res.json();
   return parseProfileFromWebApi(username, json);
-}
-
-async function fetchViaGraphQl(username: string): Promise<InstagramProfileSnapshot | null> {
-  const variables = encodeURIComponent(JSON.stringify({ username, first: 1 }));
-  const url = `https://www.instagram.com/graphql/query/?query_hash=${IG_PROFILE_QUERY_HASH}&variables=${variables}`;
-  const data = await fetchJson<unknown>(url, {
-    headers: {
-      ...buildInstagramFetchHeaders(),
-      'X-IG-App-ID': IG_WEB_APP_ID,
-      Referer: `https://www.instagram.com/${encodeURIComponent(username)}/`,
-    },
-    useSocialProxy: true,
-    useInstagramSession: true,
-  });
-  return parseProfileFromGraphQl(username, data);
 }
 
 async function fetchViaDirectHtml(username: string): Promise<InstagramProfileSnapshot | null> {
@@ -237,7 +216,7 @@ async function fetchViaOgInstagram(username: string): Promise<InstagramProfileSn
 
 /**
  * Resolve a public Instagram profile + latest post snapshot.
- * INSTAGRAM_PROXY_URL → web_profile_info → GraphQL → direct HTML → OGInstagram.
+ * INSTAGRAM_PROXY_URL → web_profile_info → direct HTML → OGInstagram.
  */
 export async function fetchInstagramProfile(
   username: string,
@@ -257,6 +236,16 @@ export async function fetchInstagramProfile(
     } catch (err) {
       errors.push(`sidecar: ${(err as Error).message}`);
     }
+
+    // Sidecar configured — do not hammer Meta directly (429/login wall cascade).
+    if (SIDECAR_ONLY) {
+      logger.warn(`[Instagram] profile fetch failed for @${target}: ${errors.join(' | ')}`);
+      throw new Error(
+        formatInstagramFetchError(
+          `Could not load Instagram profile @${target}. Sidecar failed — check instagram-proxy logs and set INSTAGRAM_SESSION_ID if Meta shows a login wall.`,
+        ),
+      );
+    }
   }
 
   try {
@@ -264,15 +253,12 @@ export async function fetchInstagramProfile(
     if (fromApi) return fromApi;
     errors.push('web_profile_info empty');
   } catch (err) {
-    errors.push(`web_profile_info: ${(err as Error).message}`);
-  }
-
-  try {
-    const fromGql = await fetchViaGraphQl(target);
-    if (fromGql) return fromGql;
-    errors.push('graphql empty');
-  } catch (err) {
-    errors.push(`graphql: ${(err as Error).message}`);
+    const msg = (err as Error).message;
+    errors.push(`web_profile_info: ${msg}`);
+    if (msg.includes('429')) {
+      logger.warn(`[Instagram] rate limited for @${target}, skipping further Meta attempts`);
+      throw new Error(formatInstagramFetchError(`Could not load Instagram profile @${target} (rate limited).`));
+    }
   }
 
   try {

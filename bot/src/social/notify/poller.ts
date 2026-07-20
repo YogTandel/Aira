@@ -118,6 +118,9 @@ async function pollOnce(client: Client) {
     const subs = await listEnabledSubscriptions();
     for (const sub of subs) {
       await processSubscription(client, sub);
+      if (sub.platform === 'instagram') {
+        await new Promise((r) => setTimeout(r, 2500));
+      }
     }
   } finally {
     polling = false;
