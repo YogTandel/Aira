@@ -1,6 +1,8 @@
+import { socialEmbedConfig } from '@/social/embed/config';
+import { applyNewestPostToProfile } from '@/social/notify/fetchers/instagramMirrorPosts';
 import { fetchText } from '@/social/notify/fetchers/http';
 import { unescapeJsonString } from '@/social/notify/format';
-import type { InstagramProfileSnapshot } from '@/social/notify/fetchers/instagramClient';
+import type { InstagramProfileSnapshot } from '@/social/notify/fetchers/instagramTypes';
 
 /** Sessionless mirrors that render public IG profiles as HTML (no Meta login). */
 export const IMGINN_MIRRORS = ['https://imginn.com', 'https://imgsed.com'] as const;
@@ -10,16 +12,16 @@ function decodeHtmlAttr(value: string | undefined): string | undefined {
   return unescapeJsonString(value.replace(/&amp;/g, '&').replace(/&quot;/g, '"'));
 }
 
-export function parseProfileFromImginnHtml(
+/** Shared HTML parse for imginn-style profile grids and OGInstagram pages. */
+export function parseProfileFromMirrorHtml(
   username: string,
   html: string,
 ): InstagramProfileSnapshot | null {
   if (!html || html.length < 400) return null;
-  if (/cf-challenge|just a moment/i.test(html) && !html.includes('/p/')) return null;
-
-  const shortcode =
-    html.match(/href="\/p\/([A-Za-z0-9_-]+)\/"/)?.[1] ??
-    html.match(/href="\/reel\/([A-Za-z0-9_-]+)\/"/)?.[1];
+  if (/cf-challenge|just a moment/i.test(html) && !html.includes('/p/') && !html.includes('/reel/')) {
+    return null;
+  }
+  if (lookLikeInstagramLoginWall(html)) return null;
 
   const ogTitle = html.match(/property="og:title" content="([^"]+)"/)?.[1];
   const ogDesc = html.match(/property="og:description" content="([^"]+)"/)?.[1];
@@ -27,8 +29,10 @@ export function parseProfileFromImginnHtml(
 
   let displayName = `@${username}`;
   if (ogTitle) {
-    const fromTitle = ogTitle.match(/^([^(]+)\(@/);
-    if (fromTitle?.[1]?.trim()) displayName = fromTitle[1].trim();
+    const fromTitle =
+      ogTitle.match(/^([^(]+)\(@/)?.[1]?.trim() ??
+      ogTitle.match(/^(.+?)\s+on Instagram/i)?.[1]?.trim();
+    if (fromTitle) displayName = fromTitle;
   }
 
   let bio: string | undefined;
@@ -37,30 +41,58 @@ export function parseProfileFromImginnHtml(
     bio = bioMatch?.[1]?.trim() || undefined;
   }
 
-  const caption =
-    html.match(/class="item"[\s\S]{0,800}?<img alt="([^"]+)"/)?.[1] ??
-    html.match(/<img alt="([^"]+)" src="[^"]*" data-src="/)?.[1];
-
-  const thumb =
-    html.match(/data-srcs="([^"]+)"/)?.[1]?.split(',')[0]?.trim() ??
-    html.match(/class="item"[\s\S]{0,800}?data-src="([^"]+)"/)?.[1];
-
-  const isReel = Boolean(
-    shortcode && html.match(/href="\/reel\/([A-Za-z0-9_-]+)\/"/)?.[1] === shortcode,
-  );
-
-  if (!shortcode && !ogImage && displayName === `@${username}`) return null;
-
-  return {
+  const withPost = applyNewestPostToProfile(username, html, {
     username,
     displayName,
     avatarUrl: decodeHtmlAttr(ogImage),
     bio,
-    latestShortcode: shortcode,
-    latestIsReel: shortcode ? isReel : undefined,
-    latestCaption: caption ? decodeHtmlAttr(caption) : undefined,
-    latestThumbUrl: decodeHtmlAttr(thumb),
-  };
+  });
+
+  if (withPost?.latestShortcode) return withPost;
+  if (ogImage || displayName !== `@${username}`) {
+    return {
+      username,
+      displayName,
+      avatarUrl: decodeHtmlAttr(ogImage),
+      bio,
+    };
+  }
+
+  return null;
+}
+
+function lookLikeInstagramLoginWall(html: string): boolean {
+  const lower = html.toLowerCase();
+  return (
+    lower.includes('login_and_signup_page') ||
+    lower.includes('"force_login"') ||
+    (lower.includes('/accounts/login') &&
+      !lower.includes('"shortcode"') &&
+      !lower.includes('/p/') &&
+      !lower.includes('/reel/'))
+  );
+}
+
+export function parseProfileFromImginnHtml(
+  username: string,
+  html: string,
+): InstagramProfileSnapshot | null {
+  return parseProfileFromMirrorHtml(username, html);
+}
+
+export async function fetchViaOgInstagramProfile(
+  username: string,
+): Promise<InstagramProfileSnapshot> {
+  const base = socialEmbedConfig.ogInstagramBaseUrl.replace(/\/$/, '');
+  const url = `${base}/${encodeURIComponent(username)}/`;
+  const html = await fetchText(url, {
+    headers: { Accept: 'text/html,application/xhtml+xml' },
+    useSocialProxy: false,
+    useInstagramSession: false,
+  });
+  const profile = parseProfileFromMirrorHtml(username, html);
+  if (profile?.latestShortcode || profile?.avatarUrl) return profile;
+  throw new Error('oginstagram empty or login wall');
 }
 
 export async function fetchViaImginnMirrors(

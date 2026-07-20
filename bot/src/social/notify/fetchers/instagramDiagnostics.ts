@@ -31,7 +31,7 @@ export function logInstagramStartupStatus(): void {
   const sidecar = socialNotifyConfig.instagramProxyUrl ? 'configured' : 'missing';
   const session = socialNotifyConfig.instagramSessionId ? 'yes (optional fallback)' : 'no';
   logger.info(
-    `[SocialNotify] Instagram: source=imginn warp=${warp} sidecar=${sidecar} session=${session}`,
+    `[SocialNotify] Instagram: source=oginstagram warp=${warp} sidecar=${sidecar} session=${session}`,
   );
 }
 

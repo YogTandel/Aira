@@ -17,19 +17,27 @@ async function deliverFixedEmbeds(
   perms: any,
 ): Promise<void> {
   const fixedUrls = links.map((link) => link.fixedUrl);
-  const labeled = renderFixedLinkContent(links);
   const bare = renderBareFixerUrls(links);
+  const labeled = renderFixedLinkContent(links);
+  const useBareFirst = links.some((link) => link.platform === 'instagram');
   const prefetchPromise = prefetchFixerUrlsAwait(fixedUrls);
   let reply: any;
 
   try {
-    reply = await message.reply({ content: labeled, allowedMentions: { parse: [] } });
+    reply = await message.reply({
+      content: useBareFirst ? bare : labeled,
+      allowedMentions: { parse: [] },
+    });
   } catch (err) {
-    logger.error('[SocialEmbed] Failed labeled reply:', err);
-    try {
-      reply = await message.reply({ content: bare, allowedMentions: { parse: [] } });
-    } catch (retryErr) {
-      logger.error('[SocialEmbed] Failed bare reply:', retryErr);
+    logger.error('[SocialEmbed] Failed reply:', err);
+    if (!useBareFirst) {
+      try {
+        reply = await message.reply({ content: bare, allowedMentions: { parse: [] } });
+      } catch (retryErr) {
+        logger.error('[SocialEmbed] Failed bare reply:', retryErr);
+        return;
+      }
+    } else {
       return;
     }
   }
@@ -37,7 +45,7 @@ async function deliverFixedEmbeds(
   void prefetchPromise;
   let hasEmbed = await waitForMessageEmbed(message.client, reply);
 
-  if (!hasEmbed && bare !== labeled) {
+  if (!hasEmbed && !useBareFirst && bare !== labeled) {
     try {
       await reply.edit({ content: bare, allowedMentions: { parse: [] } });
       hasEmbed = await waitForMessageEmbed(message.client, reply, 6_000);

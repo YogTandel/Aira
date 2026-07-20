@@ -50,6 +50,15 @@ export function buildAlertPayload(content: NotifyContent) {
   const linkUrl = useOfficial
     ? content.originalUrl
     : fixedUrlFor(content.originalUrl);
+
+  // Instagram: bare OGInstagram URL — Discord unfurls the rich embed natively.
+  if (content.platform === 'instagram') {
+    return {
+      content: linkUrl,
+      allowedMentions: { parse: [] },
+    };
+  }
+
   const color = platformColors[content.platform === 'x' ? 'x' : content.platform];
 
   const embed = new EmbedBuilder()

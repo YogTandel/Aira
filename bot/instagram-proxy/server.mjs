@@ -8,6 +8,10 @@ const CSRF_TOKEN = process.env.INSTAGRAM_CSRF_TOKEN || '';
 const TIMEOUT_MS = Number(process.env.SCRAPE_TIMEOUT_MS || 45_000);
 const CACHE_TTL_MS = Number(process.env.CACHE_TTL_MS || 300_000);
 const IG_WEB_APP_ID = '936619743392459';
+const OGINSTAGRAM_BASE = (process.env.OGINSTAGRAM_BASE_URL || 'https://oginstagram.com').replace(
+  /\/$/,
+  '',
+);
 
 /** Sessionless public-profile mirrors (no Meta login, suitable for public bots). */
 const IMGINN_MIRRORS = ['https://imginn.com', 'https://imgsed.com'];
@@ -52,13 +56,66 @@ function decodeHtmlAttr(value) {
   return value.replace(/&amp;/g, '&').replace(/&quot;/g, '"');
 }
 
+const SHORTCODE_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+const INSTAGRAM_EPOCH_MS = 1314220021721;
+
+function decodeShortcodeToTimestampMs(shortcode) {
+  if (!/^[A-Za-z0-9_-]{5,30}$/.test(shortcode)) return null;
+  let id = 0n;
+  for (const char of shortcode) {
+    const idx = SHORTCODE_ALPHABET.indexOf(char);
+    if (idx < 0) return null;
+    id = id * 64n + BigInt(idx);
+  }
+  const timestampMs = Number(id >> 23n) + INSTAGRAM_EPOCH_MS;
+  if (!Number.isFinite(timestampMs) || timestampMs < INSTAGRAM_EPOCH_MS) return null;
+  if (timestampMs > Date.now() + 86_400_000) return null;
+  return timestampMs;
+}
+
+function pickNewestMirrorPost(html) {
+  const byShortcode = new Map();
+
+  for (const block of html.matchAll(/class="item"([\s\S]*?)(?=class="item"|$)/g)) {
+    const chunk = block[1];
+    const pathMatch = chunk.match(/href="\/(p|reel)\/([A-Za-z0-9_-]+)\/"/);
+    if (!pathMatch) continue;
+    const shortcode = pathMatch[2];
+    const timestampMs = decodeShortcodeToTimestampMs(shortcode);
+    if (timestampMs == null) continue;
+    byShortcode.set(shortcode, {
+      shortcode,
+      isReel: pathMatch[1] === 'reel',
+      caption: chunk.match(/<img alt="([^"]+)"/)?.[1],
+      thumbUrl:
+        chunk.match(/data-srcs="([^"]+)"/)?.[1]?.split(',')[0]?.trim() ??
+        chunk.match(/data-src="([^"]+)"/)?.[1],
+      timestampMs,
+    });
+  }
+
+  if (byShortcode.size === 0) {
+    for (const match of html.matchAll(/href="\/(p|reel)\/([A-Za-z0-9_-]+)\/"/g)) {
+      const shortcode = match[2];
+      if (byShortcode.has(shortcode)) continue;
+      const timestampMs = decodeShortcodeToTimestampMs(shortcode);
+      if (timestampMs == null) continue;
+      byShortcode.set(shortcode, {
+        shortcode,
+        isReel: match[1] === 'reel',
+        timestampMs,
+      });
+    }
+  }
+
+  const posts = [...byShortcode.values()];
+  if (!posts.length) return null;
+  return posts.reduce((best, cur) => (cur.timestampMs > best.timestampMs ? cur : best));
+}
+
 function parseProfileFromImginnHtml(username, html) {
   if (!html || html.length < 400) return null;
   if (/cf-challenge|just a moment/i.test(html) && !html.includes('/p/')) return null;
-
-  const shortcode =
-    html.match(/href="\/p\/([A-Za-z0-9_-]+)\/"/)?.[1] ??
-    html.match(/href="\/reel\/([A-Za-z0-9_-]+)\/"/)?.[1];
 
   const ogTitle = html.match(/property="og:title" content="([^"]+)"/)?.[1];
   const ogDesc = html.match(/property="og:description" content="([^"]+)"/)?.[1];
@@ -76,29 +133,18 @@ function parseProfileFromImginnHtml(username, html) {
     bio = bioMatch?.[1]?.trim() || undefined;
   }
 
-  const caption =
-    html.match(/class="item"[\s\S]{0,800}?<img alt="([^"]+)"/)?.[1] ??
-    html.match(/<img alt="([^"]+)" src="[^"]*" data-src="/)?.[1];
-
-  const thumb =
-    html.match(/data-srcs="([^"]+)"/)?.[1]?.split(',')[0]?.trim() ??
-    html.match(/class="item"[\s\S]{0,800}?data-src="([^"]+)"/)?.[1];
-
-  const isReel = Boolean(
-    shortcode && html.match(/href="\/reel\/([A-Za-z0-9_-]+)\/"/)?.[1] === shortcode,
-  );
-
-  if (!shortcode && !ogImage && displayName === `@${username}`) return null;
+  const newest = pickNewestMirrorPost(html);
+  if (!newest && !ogImage && displayName === `@${username}`) return null;
 
   return {
     username,
     displayName,
     avatarUrl: decodeHtmlAttr(ogImage),
     bio,
-    latestShortcode: shortcode,
-    latestIsReel: shortcode ? isReel : undefined,
-    latestCaption: decodeHtmlAttr(caption),
-    latestThumbUrl: decodeHtmlAttr(thumb),
+    latestShortcode: newest?.shortcode,
+    latestIsReel: newest ? newest.isReel : undefined,
+    latestCaption: decodeHtmlAttr(newest?.caption),
+    latestThumbUrl: decodeHtmlAttr(newest?.thumbUrl),
   };
 }
 
@@ -115,12 +161,25 @@ function parseProfileFromMetaHtml(username, html) {
   const profilePic =
     html.match(/"profile_pic_url_hd":"([^"]+)"/)?.[1] ??
     html.match(/"profile_pic_url":"([^"]+)"/)?.[1];
-  const shortcode =
-    html.match(/"shortcode":"([A-Za-z0-9_-]+)"/)?.[1] ??
-    html.match(/instagram\.com\/(?:p|reel)\/([A-Za-z0-9_-]+)/)?.[1];
-  const isReel = /instagram\.com\/reel\//.test(html) || html.includes('"is_video":true');
-  const rawCaption = html.match(/"edge_media_to_caption"[^}]*"text":"([^"]*)"/)?.[1];
-  const thumb = html.match(/"display_url":"([^"]+)"/)?.[1]?.replace(/\\u0026/g, '&');
+
+  const newest = pickNewestMirrorPost(html);
+  let shortcode = newest?.shortcode;
+  let isReel = newest?.isReel;
+  let rawCaption = newest?.caption;
+  let thumb = newest?.thumbUrl;
+
+  if (!shortcode) {
+    const scored = [];
+    for (const match of html.matchAll(/"shortcode":"([A-Za-z0-9_-]+)"/g)) {
+      const ts = decodeShortcodeToTimestampMs(match[1]);
+      if (ts != null) scored.push({ shortcode: match[1], timestampMs: ts });
+    }
+    const best = scored.reduce((a, b) => (b.timestampMs > a.timestampMs ? b : a), scored[0]);
+    shortcode = best?.shortcode;
+    isReel = /instagram\.com\/reel\//.test(html) || html.includes('"is_video":true');
+    rawCaption = html.match(/"edge_media_to_caption"[^}]*"text":"([^"]*)"/)?.[1];
+    thumb = html.match(/"display_url":"([^"]+)"/)?.[1]?.replace(/\\u0026/g, '&');
+  }
 
   if (!fullNameRaw && !profilePic && !shortcode) return null;
 
@@ -140,7 +199,17 @@ function parseProfileFromWebApi(username, data) {
   if (!user) return null;
 
   const edges = user.edge_owner_to_timeline_media?.edges ?? [];
-  const node = edges[0]?.node;
+  let best = null;
+  for (const edge of edges) {
+    const node = edge?.node;
+    if (!node?.shortcode) continue;
+    const takenAt = typeof node.taken_at_timestamp === 'number' ? node.taken_at_timestamp * 1000 : null;
+    const fromCode = decodeShortcodeToTimestampMs(node.shortcode);
+    const timestampMs = takenAt ?? fromCode ?? 0;
+    if (!timestampMs) continue;
+    if (!best || timestampMs > best.timestampMs) best = { node, timestampMs };
+  }
+  const node = best?.node;
   const caption = node?.edge_media_to_caption?.edges?.[0]?.node?.text;
 
   return {
@@ -162,6 +231,19 @@ async function fetchWithProxy(url, init = {}) {
     ...(dispatcher ? { dispatcher } : {}),
     signal: AbortSignal.timeout(TIMEOUT_MS),
   });
+}
+
+async function fetchViaOgInstagramProfile(username) {
+  const url = `${OGINSTAGRAM_BASE}/${encodeURIComponent(username)}/`;
+  const res = await undiciFetch(url, {
+    headers: { 'User-Agent': BROWSER_UA, Accept: 'text/html,application/xhtml+xml' },
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+  });
+  if (!res.ok) throw new Error(`oginstagram HTTP ${res.status}`);
+  const html = await res.text();
+  const parsed = parseProfileFromImginnHtml(username, html);
+  if (parsed?.latestShortcode || parsed?.avatarUrl) return parsed;
+  throw new Error('oginstagram empty or login wall');
 }
 
 async function fetchViaImginnMirrors(username) {
@@ -259,7 +341,15 @@ async function scrapeWithPlaywright(username) {
 async function scrapeProfile(username) {
   const errors = [];
 
-  // Primary: sessionless imginn mirrors (no Meta login, safe for public bots).
+  // Primary: OGInstagram (same host Discord unfurls for rich embeds).
+  try {
+    const fromOg = await fetchViaOgInstagramProfile(username);
+    if (fromOg) return fromOg;
+  } catch (err) {
+    errors.push(`oginstagram: ${err.message}`);
+  }
+
+  // Fallback: imginn mirrors.
   try {
     const fromImginn = await fetchViaImginnMirrors(username);
     if (fromImginn) return fromImginn;
@@ -302,8 +392,8 @@ const server = createServer(async (req, res) => {
     res.end(
       JSON.stringify({
         ok: true,
-        source: 'imginn',
-        mirrors: IMGINN_MIRRORS,
+        source: 'oginstagram',
+        mirrors: [OGINSTAGRAM_BASE, ...IMGINN_MIRRORS],
         proxy: Boolean(PROXY),
         session: Boolean(SESSION_ID),
         metaFallback: Boolean(SESSION_ID),
@@ -341,7 +431,7 @@ const server = createServer(async (req, res) => {
 
 server.listen(PORT, '0.0.0.0', () => {
   console.log(
-    `[instagram-proxy] :${PORT} source=imginn warp=${PROXY ? 'yes' : 'no'} session=${SESSION_ID ? 'yes' : 'no'}`,
+    `[instagram-proxy] :${PORT} source=oginstagram warp=${PROXY ? 'yes' : 'no'} session=${SESSION_ID ? 'yes' : 'no'}`,
   );
 });
 

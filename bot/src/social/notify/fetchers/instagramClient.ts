@@ -1,5 +1,13 @@
-import { socialEmbedConfig, socialNotifyConfig } from '@/social/embed/config';
-import { fetchViaImginnMirrors } from '@/social/notify/fetchers/instagramAltFrontends';
+import { socialNotifyConfig } from '@/social/embed/config';
+import {
+  decodeShortcodeToTimestampMs,
+  pickNewestByShortcode,
+} from '@/social/notify/fetchers/instagramShortcode';
+import { pickNewestMirrorPost } from '@/social/notify/fetchers/instagramMirrorPosts';
+import {
+  fetchViaImginnMirrors,
+  fetchViaOgInstagramProfile,
+} from '@/social/notify/fetchers/instagramAltFrontends';
 import {
   buildInstagramFetchHeaders,
   fetchText,
@@ -9,20 +17,12 @@ import {
 import { formatInstagramFetchError } from '@/social/notify/fetchers/instagramDiagnostics';
 import { unescapeJsonString } from '@/social/notify/format';
 import { logger } from '@/utils/logger';
+import type { InstagramProfileSnapshot } from '@/social/notify/fetchers/instagramTypes';
+
+export type { InstagramProfileSnapshot } from '@/social/notify/fetchers/instagramTypes';
 
 /** Public Instagram web app id used by browser web_profile_info. */
 const IG_WEB_APP_ID = '936619743392459';
-
-export type InstagramProfileSnapshot = {
-  username: string;
-  displayName: string;
-  avatarUrl?: string;
-  bio?: string;
-  latestShortcode?: string;
-  latestIsReel?: boolean;
-  latestCaption?: string;
-  latestThumbUrl?: string;
-};
 
 function lookLikeLoginWall(html: string): boolean {
   const lower = html.toLowerCase();
@@ -77,19 +77,29 @@ function parseProfileFromHtml(username: string, html: string): InstagramProfileS
     html.match(/"profile_pic_url":"([^"]+)"/)?.[1] ??
     html.match(/property="og:image" content="([^"]+)"/)?.[1];
 
-  const shortcode =
-    html.match(/"shortcode":"([A-Za-z0-9_-]+)"/)?.[1] ??
-    html.match(/instagram\.com\/(?:p|reel)\/([A-Za-z0-9_-]+)/)?.[1];
+  const mirrorPost = pickNewestMirrorPost(html);
+  let shortcode = mirrorPost?.shortcode;
+  let isReel = mirrorPost?.isReel;
+  let rawCaption = mirrorPost?.caption;
+  let thumb = mirrorPost?.thumbUrl;
 
-  const isReel = /instagram\.com\/reel\//.test(html) || html.includes('"is_video":true');
-
-  const rawCaption =
-    html.match(/"edge_media_to_caption"[^}]*"text":"([^"]*)"/)?.[1] ??
-    html.match(/property="og:description" content="([^"]+)"/)?.[1];
-
-  const thumb =
-    html.match(/"display_url":"([^"]+)"/)?.[1]?.replace(/\\u0026/g, '&') ??
-    html.match(/property="og:image" content="([^"]+)"/)?.[1];
+  if (!shortcode) {
+    const fromJson: Array<{ shortcode: string; timestampMs: number }> = [];
+    for (const match of html.matchAll(/"shortcode":"([A-Za-z0-9_-]+)"/g)) {
+      const code = match[1];
+      const timestampMs = decodeShortcodeToTimestampMs(code);
+      if (timestampMs != null) fromJson.push({ shortcode: code, timestampMs });
+    }
+    const newest = pickNewestByShortcode(fromJson);
+    shortcode = newest?.shortcode;
+    isReel = /instagram\.com\/reel\//.test(html) || html.includes('"is_video":true');
+    rawCaption =
+      html.match(/"edge_media_to_caption"[^}]*"text":"([^"]*)"/)?.[1] ??
+      html.match(/property="og:description" content="([^"]+)"/)?.[1];
+    thumb =
+      html.match(/"display_url":"([^"]+)"/)?.[1]?.replace(/\\u0026/g, '&') ??
+      html.match(/property="og:image" content="([^"]+)"/)?.[1];
+  }
 
   const hasIdentity = Boolean(fullNameRaw || profilePic || shortcode);
   if (!hasIdentity) return null;
@@ -115,8 +125,28 @@ function parseProfileFromWebApi(username: string, data: unknown): InstagramProfi
   const edges =
     (user.edge_owner_to_timeline_media as { edges?: Array<{ node?: Record<string, unknown> }> })
       ?.edges ?? [];
-  const node = edges[0]?.node;
-  const shortcode = typeof node?.shortcode === 'string' ? node.shortcode : undefined;
+
+  type ScoredNode = {
+    node: Record<string, unknown>;
+    timestampMs: number;
+    shortcode: string;
+  };
+
+  const scored: ScoredNode[] = [];
+  for (const edge of edges) {
+    const node = edge.node;
+    if (!node || typeof node.shortcode !== 'string') continue;
+    const takenAt =
+      typeof node.taken_at_timestamp === 'number' ? node.taken_at_timestamp * 1000 : null;
+    const fromShortcode = decodeShortcodeToTimestampMs(node.shortcode);
+    const timestampMs = takenAt ?? fromShortcode ?? 0;
+    if (!timestampMs) continue;
+    scored.push({ node, timestampMs, shortcode: node.shortcode });
+  }
+
+  const newest = pickNewestByShortcode(scored);
+  const node = newest?.node;
+  const shortcode = newest?.shortcode;
   const captionEdge = node?.edge_media_to_caption as
     | { edges?: Array<{ node?: { text?: string } }> }
     | undefined;
@@ -222,6 +252,12 @@ export async function fetchInstagramProfile(
     } catch (err) {
       errors.push(`sidecar: ${(err as Error).message}`);
     }
+  }
+
+  try {
+    return await fetchViaOgInstagramProfile(target);
+  } catch (err) {
+    errors.push(`oginstagram: ${(err as Error).message}`);
   }
 
   try {
