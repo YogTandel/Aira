@@ -94,6 +94,7 @@ export const env = {
   ERROR_LOG_CHANNEL_ID: process.env.ERROR_LOG_CHANNEL_ID || '',
   STATUS_LOG_CHANNEL_ID: process.env.STATUS_LOG_CHANNEL_ID || '',
   GUILD_LOG_CHANNEL_ID: process.env.GUILD_LOG_CHANNEL_ID || '',
+  REPORT_LOG_CHANNEL_ID: process.env.REPORT_LOG_CHANNEL_ID || '',
 
   // Cloudinary (for image uploads)
   CLOUDINARY_CLOUD_NAME: required('CLOUDINARY_CLOUD_NAME', process.env.CLOUDINARY_CLOUD_NAME),

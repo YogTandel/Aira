@@ -147,7 +147,7 @@ const CATEGORY_COMMANDS: Record<string, string[]> = {
   voice: [],
   custom_roles: ['rolereaction', 'rolebutton', 'roleselect', 'autorole'],
   greeting: ['greet', 'farewell'],
-  feedback: ['suggest', 'setsuggest'],
+  feedback: ['suggest', 'setsuggest', 'report'],
   music: [
     'play',
     'pause',

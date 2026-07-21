@@ -21,6 +21,7 @@ const CHANNELS = {
   guild: env.GUILD_LOG_CHANNEL_ID,
   status: env.STATUS_LOG_CHANNEL_ID,
   command: env.COMMAND_LOG_CHANNEL_ID,
+  report: env.REPORT_LOG_CHANNEL_ID || env.ERROR_LOG_CHANNEL_ID,
 };
 
 /**
@@ -250,6 +251,51 @@ export async function sendErrorLog(error: any, context?: string, client?: any) {
     );
 
   await send(client, container, CHANNELS.error);
+}
+
+/**
+ * BUG REPORT LOG (/report)
+ */
+export async function sendReportLog(data: {
+  client: any;
+  user: any;
+  guild: any;
+  message: string;
+}) {
+  const timestamp = Math.floor(Date.now() / 1000);
+
+  const container = new ContainerBuilder()
+    .setAccentColor(0xed4245)
+    .addTextDisplayComponents(new TextDisplayBuilder().setContent(`# ${icons.warn} Bug Report`))
+    .addSeparatorComponents(
+      new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small),
+    )
+    .addSectionComponents(
+      new SectionBuilder()
+        .addTextDisplayComponents(
+          new TextDisplayBuilder().setContent(
+            [
+              `**Reporter:** ${data.user.globalName ?? data.user.username} (<@${data.user.id}>)`,
+              `**Server:** ${data.guild?.name ?? 'Unknown'} (${data.guild?.id ?? 'Unknown'})`,
+              '',
+              '~~----------------------------~~',
+              data.message,
+              '~~----------------------------~~',
+            ].join('\n'),
+          ),
+        )
+        .setThumbnailAccessory(
+          new ThumbnailBuilder().setURL(data.user.displayAvatarURL({ size: 256 })),
+        ),
+    )
+    .addSeparatorComponents(
+      new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small),
+    )
+    .addTextDisplayComponents(
+      new TextDisplayBuilder().setContent(`-# <t:${timestamp}:F> • <t:${timestamp}:R>`),
+    );
+
+  await send(data.client, container, CHANNELS.report);
 }
 
 /**
