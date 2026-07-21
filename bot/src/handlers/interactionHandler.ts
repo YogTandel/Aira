@@ -62,6 +62,8 @@ import {
   handleHoneypotStringSelect,
 } from '@/commands/security/honeypot/handlers/selects';
 import { handleHoneypotButton } from '@/commands/security/honeypot/handlers/buttons';
+import { handleCurfewButton } from '@/commands/security/curfew/handlers/buttons';
+import { handleCurfewTimeModal } from '@/commands/security/curfew/handlers/modals';
 import { handleSpotifySelect } from '@/handlers/spotifySelect';
 import { handleJailButton } from '@/commands/security/jail/handlers/buttons';
 import {
@@ -140,6 +142,8 @@ async function handleButtonInteraction(interaction: any) {
   if (await handleJailButton(interaction)) return true;
 
   if (await handleHoneypotButton(interaction)) return true;
+
+  if (await handleCurfewButton(interaction)) return true;
 
   if (await handleFleetMusicButton(interaction)) return true;
 
@@ -452,6 +456,8 @@ async function handleModalSubmit(interaction: any) {
   if (await handleGreetingModal(interaction)) return true;
 
   if (await handleProfileBirthdayModal(interaction)) return true;
+
+  if (await handleCurfewTimeModal(interaction)) return true;
 
   if (!id.startsWith('antinuke_limit_modal_')) return false;
   if (!interaction.guild) return true;

@@ -182,6 +182,20 @@ const TABLE_MIGRATIONS: string[] = [
     farewell_footer TEXT,
     updated_at TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP)
   )`,
+  `CREATE TABLE IF NOT EXISTS curfew_settings (
+    guild_id TEXT PRIMARY KEY NOT NULL,
+    enabled INTEGER NOT NULL DEFAULT 0,
+    notify_owner INTEGER NOT NULL DEFAULT 1,
+    derank_bots INTEGER NOT NULL DEFAULT 0,
+    start_hour INTEGER NOT NULL DEFAULT 21,
+    start_minute INTEGER NOT NULL DEFAULT 0,
+    end_hour INTEGER NOT NULL DEFAULT 9,
+    end_minute INTEGER NOT NULL DEFAULT 0,
+    last_state TEXT NOT NULL DEFAULT 'ended',
+    changed_role_ids TEXT NOT NULL DEFAULT '[]',
+    created_at TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP),
+    updated_at TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP)
+  )`,
   `CREATE TABLE IF NOT EXISTS honeypot_settings (
     guild_id TEXT PRIMARY KEY NOT NULL,
     enabled INTEGER NOT NULL DEFAULT 0,

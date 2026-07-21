@@ -4,6 +4,9 @@ import { hasScamAccess } from '@/commands/security/scam/utils/scamPermission';
 import * as help from './commands/help';
 import * as setup from './commands/setup';
 
+// Merged into `/security scam ...` — keep prefix access, skip its own slash slot.
+export const skipSlashDeploy = true;
+
 export const data = new SlashCommandBuilder()
   .setName('scam')
   .setDescription('Scam image shield — catch scam images with hashing and OCR')

@@ -5,6 +5,9 @@ import { hasHoneypotAccess } from '@/commands/security/honeypot/utils/honeypotPe
 import * as config from './commands/config';
 import * as help from './commands/help';
 
+// Merged into `/security honeypot ...` — keep prefix access, skip its own slash slot.
+export const skipSlashDeploy = true;
+
 export const data = new SlashCommandBuilder()
   .setName('honeypot')
   .setDescription('Honeypot trap channel — auto-punish spam bots and raiders')

@@ -19,6 +19,7 @@ import { startManagerFleetListener } from '@/music/fleet/managerListener';
 import { startSocialNotifyPoller } from '@/social/notify/poller';
 import { initCounterManager } from '@/counter/manager';
 import { initGiveawayManager } from '@/giveaway/manager';
+import { initCurfewManager } from '@/security/curfew/manager';
 
 /**
  * Ensure every guild the bot is in has a row in the guild_prefixes table.
@@ -111,5 +112,6 @@ export async function handleReady(client: Client<true>) {
   startSocialNotifyPoller(client);
   initCounterManager(client);
   initGiveawayManager(client);
+  initCurfewManager(client);
   sendStartupLog(client);
 }

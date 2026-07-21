@@ -927,6 +927,28 @@ export const greetingSettings = sqliteTable('greeting_settings', {
  * Scam image shield settings (per guild)
  */
 /**
+ * Curfew (ihrz "Night Mode") — schedules temporary Administrator removal
+ */
+export const curfewSettings = sqliteTable('curfew_settings', {
+  guildId: text('guild_id').primaryKey(),
+  enabled: integer('enabled', { mode: 'boolean' }).default(false).notNull(),
+  notifyOwner: integer('notify_owner', { mode: 'boolean' }).default(true).notNull(),
+  derankBots: integer('derank_bots', { mode: 'boolean' }).default(false).notNull(),
+  startHour: integer('start_hour').default(21).notNull(),
+  startMinute: integer('start_minute').default(0).notNull(),
+  endHour: integer('end_hour').default(9).notNull(),
+  endMinute: integer('end_minute').default(0).notNull(),
+  lastState: text('last_state').default('ended').notNull(), // started | ended
+  changedRoleIds: text('changed_role_ids').default('[]').notNull(), // JSON string[]
+  createdAt: text('created_at')
+    .default(sql`(CURRENT_TIMESTAMP)`)
+    .notNull(),
+  updatedAt: text('updated_at')
+    .default(sql`(CURRENT_TIMESTAMP)`)
+    .notNull(),
+});
+
+/**
  * Honeypot trap-channel protection settings
  */
 export const honeypotSettings = sqliteTable('honeypot_settings', {
