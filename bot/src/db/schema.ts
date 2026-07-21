@@ -1242,3 +1242,64 @@ export const economyOwnedRoles = sqliteTable(
     guildUserIdx: index('economy_owned_roles_guild_user_idx').on(table.guildId, table.userId),
   }),
 );
+
+export const userProfiles = sqliteTable(
+  'user_profiles',
+  {
+    id: text('id')
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    guildId: text('guild_id').notNull(),
+    userId: text('user_id').notNull(),
+    age: integer('age'),
+    description: text('description'),
+    gender: text('gender'),
+    pronoun: text('pronoun'),
+    birthdayDay: integer('birthday_day'),
+    birthdayMonth: integer('birthday_month'),
+    birthdayYear: integer('birthday_year'),
+    updatedAt: text('updated_at')
+      .default(sql`(CURRENT_TIMESTAMP)`)
+      .notNull(),
+  },
+  (table) => ({
+    guildUserUnique: uniqueIndex('user_profiles_guild_user').on(table.guildId, table.userId),
+    guildIdx: index('user_profiles_guild_idx').on(table.guildId),
+  }),
+);
+
+export const rankGuildSettings = sqliteTable('rank_guild_settings', {
+  guildId: text('guild_id').primaryKey(),
+  enabled: integer('enabled', { mode: 'boolean' }).default(true).notNull(),
+  announceEnabled: integer('announce_enabled', { mode: 'boolean' }).default(true).notNull(),
+  announceChannelId: text('announce_channel_id'),
+  message: text('message'),
+  ignoreChannels: textArray()('ignore_channels').default([]),
+  levelRoles: jsonField<Record<string, string>>()('level_roles').default({}),
+  xpCooldownMs: integer('xp_cooldown_ms').default(60_000).notNull(),
+  updatedAt: text('updated_at')
+    .default(sql`(CURRENT_TIMESTAMP)`)
+    .notNull(),
+});
+
+export const rankUsers = sqliteTable(
+  'rank_users',
+  {
+    id: text('id')
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    guildId: text('guild_id').notNull(),
+    userId: text('user_id').notNull(),
+    xp: integer('xp').default(0).notNull(),
+    xpTotal: integer('xp_total').default(0).notNull(),
+    level: integer('level').default(1).notNull(),
+    lastXpAt: text('last_xp_at'),
+    updatedAt: text('updated_at')
+      .default(sql`(CURRENT_TIMESTAMP)`)
+      .notNull(),
+  },
+  (table) => ({
+    guildUserUnique: uniqueIndex('rank_users_guild_user').on(table.guildId, table.userId),
+    guildIdx: index('rank_users_guild_idx').on(table.guildId),
+  }),
+);

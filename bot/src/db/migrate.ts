@@ -351,6 +351,44 @@ const TABLE_MIGRATIONS: string[] = [
   )`,
   `CREATE UNIQUE INDEX IF NOT EXISTS economy_owned_roles_guild_user_role ON economy_owned_roles (guild_id, user_id, role_id)`,
   `CREATE INDEX IF NOT EXISTS economy_owned_roles_guild_user_idx ON economy_owned_roles (guild_id, user_id)`,
+  `CREATE TABLE IF NOT EXISTS user_profiles (
+    id TEXT PRIMARY KEY NOT NULL,
+    guild_id TEXT NOT NULL,
+    user_id TEXT NOT NULL,
+    age INTEGER,
+    description TEXT,
+    gender TEXT,
+    pronoun TEXT,
+    birthday_day INTEGER,
+    birthday_month INTEGER,
+    birthday_year INTEGER,
+    updated_at TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP)
+  )`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS user_profiles_guild_user ON user_profiles (guild_id, user_id)`,
+  `CREATE INDEX IF NOT EXISTS user_profiles_guild_idx ON user_profiles (guild_id)`,
+  `CREATE TABLE IF NOT EXISTS rank_guild_settings (
+    guild_id TEXT PRIMARY KEY NOT NULL,
+    enabled INTEGER NOT NULL DEFAULT 1,
+    announce_enabled INTEGER NOT NULL DEFAULT 1,
+    announce_channel_id TEXT,
+    message TEXT,
+    ignore_channels TEXT DEFAULT '[]',
+    level_roles TEXT DEFAULT '{}',
+    xp_cooldown_ms INTEGER NOT NULL DEFAULT 60000,
+    updated_at TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP)
+  )`,
+  `CREATE TABLE IF NOT EXISTS rank_users (
+    id TEXT PRIMARY KEY NOT NULL,
+    guild_id TEXT NOT NULL,
+    user_id TEXT NOT NULL,
+    xp INTEGER NOT NULL DEFAULT 0,
+    xp_total INTEGER NOT NULL DEFAULT 0,
+    level INTEGER NOT NULL DEFAULT 1,
+    last_xp_at TEXT,
+    updated_at TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP)
+  )`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS rank_users_guild_user ON rank_users (guild_id, user_id)`,
+  `CREATE INDEX IF NOT EXISTS rank_users_guild_idx ON rank_users (guild_id)`,
 ];
 
 const COLUMN_MIGRATIONS: ColumnMigration[] = [

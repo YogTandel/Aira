@@ -47,6 +47,7 @@ const CATEGORY_LABELS: Record<string, string> = {
   instagram: 'Instagram',
   social: 'Social',
   rank: 'Rank',
+  profile: 'Profile',
   minecraft: 'Minecraft',
   valorant: 'Valorant',
 };
@@ -80,6 +81,7 @@ const CATEGORY_ICONS: Record<string, string> = {
   instagram: icons.instagram,
   social: icons.youtube,
   rank: icons.rank,
+  profile: icons.user,
   minecraft: icons.minecraft,
   valorant: icons.valorant,
 };
@@ -181,7 +183,8 @@ const CATEGORY_COMMANDS: Record<string, string[]> = {
   x: ['x', 'socialembed'],
   instagram: ['instagram', 'socialembed'],
   social: ['social', 'socialembed', 'youtube', 'twitch', 'kicklive', 'x', 'instagram'],
-  rank: [],
+  rank: ['rank'],
+  profile: ['profile'],
   minecraft: [],
   valorant: [],
 };

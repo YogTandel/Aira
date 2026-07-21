@@ -39,6 +39,7 @@ import { registerAutoroleEvents } from '@/autorole/register';
 import { registerInviteEvents } from '@/invites/register';
 import { registerRoleReactionEvents } from '@/roles/register';
 import { registerSuggestionEvents } from '@/suggestions/register';
+import { registerRankEvents } from '@/rank/register';
 
 export function registerEvents(client: any) {
   // CHANNEL
@@ -114,6 +115,7 @@ export function registerEvents(client: any) {
   registerInviteEvents(client);
   registerRoleReactionEvents(client);
   registerSuggestionEvents(client);
+  registerRankEvents(client);
 
   logger.info('✅ Antinuke events registered');
 }

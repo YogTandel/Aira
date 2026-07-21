@@ -28,6 +28,7 @@ export const HELP_CATEGORY_LINES = [
   `${icons.instagram} **: Instagram**`,
   `${icons.youtube} **: Social**`,
   `${icons.rank} **: Rank**`,
+  `${icons.user} **: Profile**`,
   `${icons.minecraft} **: Minecraft**`,
   `${icons.valorant} **: Valorant**`,
 ] as const;
@@ -200,6 +201,12 @@ export const HELP_SELECT_OPTIONS = [
     value: 'rank',
     description: 'Show all Rank system commands',
     emoji: { id: '1496532132779262123', name: 'rank' },
+  },
+  {
+    label: 'Profile',
+    value: 'profile',
+    description: 'Show all Profile commands',
+    emoji: { id: '1496478219451371600', name: 'user' },
   },
   {
     label: 'Minecraft',

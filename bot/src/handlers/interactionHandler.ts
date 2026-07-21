@@ -85,6 +85,7 @@ import {
 } from '@/roles/handlers/interactions';
 import { handleRoleplayButton } from '@/commands/roleplay/handlers/buttons';
 import { handleEconomyShopSelect } from '@/economy/shopInteraction';
+import { handleProfileBirthdayModal } from '@/profile/handlers/modals';
 import { Client, ContainerBuilder, MessageFlags, TextDisplayBuilder } from 'discord.js';
 import { buildSimpleReply } from '@/ui/SimpleUI';
 import { handleAntinukeCategory } from '@/commands/security/antinuke/utils/handleAntinukeCategory';
@@ -442,6 +443,8 @@ async function handleModalSubmit(interaction: any) {
   if (await handleGameModal(interaction)) return true;
 
   if (await handleGreetingModal(interaction)) return true;
+
+  if (await handleProfileBirthdayModal(interaction)) return true;
 
   if (!id.startsWith('antinuke_limit_modal_')) return false;
   if (!interaction.guild) return true;
