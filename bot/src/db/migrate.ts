@@ -303,6 +303,54 @@ const TABLE_MIGRATIONS: string[] = [
   )`,
   `CREATE UNIQUE INDEX IF NOT EXISTS member_counters_guild_channel ON member_counters (guild_id, channel_id)`,
   `CREATE INDEX IF NOT EXISTS member_counters_guild_idx ON member_counters (guild_id)`,
+  `CREATE TABLE IF NOT EXISTS economy_guild_settings (
+    guild_id TEXT PRIMARY KEY NOT NULL,
+    disabled INTEGER NOT NULL DEFAULT 0,
+    daily_amount INTEGER NOT NULL DEFAULT 500,
+    daily_cooldown_ms INTEGER NOT NULL DEFAULT 86400000,
+    weekly_amount INTEGER NOT NULL DEFAULT 1000,
+    weekly_cooldown_ms INTEGER NOT NULL DEFAULT 604800000,
+    monthly_amount INTEGER NOT NULL DEFAULT 5000,
+    monthly_cooldown_ms INTEGER NOT NULL DEFAULT 2592000000,
+    work_cooldown_ms INTEGER NOT NULL DEFAULT 3600000,
+    rob_cooldown_ms INTEGER NOT NULL DEFAULT 3000000,
+    log_channel_id TEXT,
+    updated_at TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP)
+  )`,
+  `CREATE TABLE IF NOT EXISTS economy_users (
+    id TEXT PRIMARY KEY NOT NULL,
+    guild_id TEXT NOT NULL,
+    user_id TEXT NOT NULL,
+    money INTEGER NOT NULL DEFAULT 0,
+    bank INTEGER NOT NULL DEFAULT 0,
+    last_daily TEXT,
+    last_weekly TEXT,
+    last_monthly TEXT,
+    last_work TEXT,
+    last_rob TEXT,
+    updated_at TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP)
+  )`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS economy_users_guild_user ON economy_users (guild_id, user_id)`,
+  `CREATE INDEX IF NOT EXISTS economy_users_guild_idx ON economy_users (guild_id)`,
+  `CREATE TABLE IF NOT EXISTS economy_shop_roles (
+    id TEXT PRIMARY KEY NOT NULL,
+    guild_id TEXT NOT NULL,
+    role_id TEXT NOT NULL,
+    price INTEGER NOT NULL,
+    boost INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP)
+  )`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS economy_shop_roles_guild_role ON economy_shop_roles (guild_id, role_id)`,
+  `CREATE INDEX IF NOT EXISTS economy_shop_roles_guild_idx ON economy_shop_roles (guild_id)`,
+  `CREATE TABLE IF NOT EXISTS economy_owned_roles (
+    id TEXT PRIMARY KEY NOT NULL,
+    guild_id TEXT NOT NULL,
+    user_id TEXT NOT NULL,
+    role_id TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP)
+  )`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS economy_owned_roles_guild_user_role ON economy_owned_roles (guild_id, user_id, role_id)`,
+  `CREATE INDEX IF NOT EXISTS economy_owned_roles_guild_user_idx ON economy_owned_roles (guild_id, user_id)`,
 ];
 
 const COLUMN_MIGRATIONS: ColumnMigration[] = [

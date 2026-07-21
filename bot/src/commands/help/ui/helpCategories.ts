@@ -7,6 +7,7 @@ export const HELP_CATEGORY_LINES = [
   `${icons.paintbrush} **: Customize**`,
   `${icons.utility} **: Utility**`,
   `${icons.others} **: Others**`,
+  `${icons.economy} **: Economy**`,
   `${icons.np} **: No Prefix**`,
   `${icons.voice} **: Voice**`,
   `${icons.role} **: Custom Roles**`,
@@ -115,6 +116,12 @@ export const HELP_SELECT_OPTIONS = [
     value: 'others',
     description: 'Show giveaways and community events',
     emoji: { id: '1496509468651950211', name: 'others' },
+  },
+  {
+    label: 'Economy',
+    value: 'economy',
+    description: 'Show all Economy commands',
+    emoji: { id: '1529052051978326057', name: 'economy' },
   },
   {
     label: 'No Prefix',

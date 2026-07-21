@@ -84,6 +84,7 @@ import {
   handleRoleSelectInteraction,
 } from '@/roles/handlers/interactions';
 import { handleRoleplayButton } from '@/commands/roleplay/handlers/buttons';
+import { handleEconomyShopSelect } from '@/economy/shopInteraction';
 import { Client, ContainerBuilder, MessageFlags, TextDisplayBuilder } from 'discord.js';
 import { buildSimpleReply } from '@/ui/SimpleUI';
 import { handleAntinukeCategory } from '@/commands/security/antinuke/utils/handleAntinukeCategory';
@@ -596,6 +597,10 @@ export function createInteractionHandler(commands: any, client: Client) {
       }
 
       if (interaction.isStringSelectMenu() && (await handleRoleSelectInteraction(interaction))) {
+        return;
+      }
+
+      if (interaction.isStringSelectMenu() && (await handleEconomyShopSelect(interaction))) {
         return;
       }
 

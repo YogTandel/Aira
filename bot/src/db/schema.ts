@@ -1157,3 +1157,88 @@ export const memberCounters = sqliteTable(
     guildIdx: index('member_counters_guild_idx').on(table.guildId),
   }),
 );
+
+export const economyGuildSettings = sqliteTable('economy_guild_settings', {
+  guildId: text('guild_id').primaryKey(),
+  disabled: integer('disabled', { mode: 'boolean' }).default(false).notNull(),
+  dailyAmount: integer('daily_amount').default(500).notNull(),
+  dailyCooldownMs: integer('daily_cooldown_ms').default(86_400_000).notNull(),
+  weeklyAmount: integer('weekly_amount').default(1000).notNull(),
+  weeklyCooldownMs: integer('weekly_cooldown_ms').default(604_800_000).notNull(),
+  monthlyAmount: integer('monthly_amount').default(5000).notNull(),
+  monthlyCooldownMs: integer('monthly_cooldown_ms').default(2_592_000_000).notNull(),
+  workCooldownMs: integer('work_cooldown_ms').default(3_600_000).notNull(),
+  robCooldownMs: integer('rob_cooldown_ms').default(3_000_000).notNull(),
+  logChannelId: text('log_channel_id'),
+  updatedAt: text('updated_at')
+    .default(sql`(CURRENT_TIMESTAMP)`)
+    .notNull(),
+});
+
+export const economyUsers = sqliteTable(
+  'economy_users',
+  {
+    id: text('id')
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    guildId: text('guild_id').notNull(),
+    userId: text('user_id').notNull(),
+    money: integer('money').default(0).notNull(),
+    bank: integer('bank').default(0).notNull(),
+    lastDaily: text('last_daily'),
+    lastWeekly: text('last_weekly'),
+    lastMonthly: text('last_monthly'),
+    lastWork: text('last_work'),
+    lastRob: text('last_rob'),
+    updatedAt: text('updated_at')
+      .default(sql`(CURRENT_TIMESTAMP)`)
+      .notNull(),
+  },
+  (table) => ({
+    guildUserUnique: uniqueIndex('economy_users_guild_user').on(table.guildId, table.userId),
+    guildIdx: index('economy_users_guild_idx').on(table.guildId),
+  }),
+);
+
+export const economyShopRoles = sqliteTable(
+  'economy_shop_roles',
+  {
+    id: text('id')
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    guildId: text('guild_id').notNull(),
+    roleId: text('role_id').notNull(),
+    price: integer('price').notNull(),
+    boost: integer('boost').default(1).notNull(),
+    createdAt: text('created_at')
+      .default(sql`(CURRENT_TIMESTAMP)`)
+      .notNull(),
+  },
+  (table) => ({
+    guildRoleUnique: uniqueIndex('economy_shop_roles_guild_role').on(table.guildId, table.roleId),
+    guildIdx: index('economy_shop_roles_guild_idx').on(table.guildId),
+  }),
+);
+
+export const economyOwnedRoles = sqliteTable(
+  'economy_owned_roles',
+  {
+    id: text('id')
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    guildId: text('guild_id').notNull(),
+    userId: text('user_id').notNull(),
+    roleId: text('role_id').notNull(),
+    createdAt: text('created_at')
+      .default(sql`(CURRENT_TIMESTAMP)`)
+      .notNull(),
+  },
+  (table) => ({
+    guildUserRoleUnique: uniqueIndex('economy_owned_roles_guild_user_role').on(
+      table.guildId,
+      table.userId,
+      table.roleId,
+    ),
+    guildUserIdx: index('economy_owned_roles_guild_user_idx').on(table.guildId, table.userId),
+  }),
+);

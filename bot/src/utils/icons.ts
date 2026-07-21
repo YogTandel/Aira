@@ -30,6 +30,7 @@ export const icons = {
   greet: '<:greeting:1496512938079424643>',
   ticket: '<:ticket:1496520100600221738>',
   others: '<:others:1496509468651950211>',
+  economy: '<:economy:1529052051978326057>',
   search: '<:search:1496536809222443018>',
   helphome: '<:home:1496478229043875912>',
   twitch: '<:twitch:1496480336131915837>',
