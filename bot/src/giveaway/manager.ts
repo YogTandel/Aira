@@ -26,7 +26,8 @@ import {
   sendGiveawayMessage,
 } from '@/giveaway/embed';
 import { meetsRequirement, pickWinners } from '@/giveaway/requirements';
-import { buildSimpleReply } from '@/ui/SimpleUI';
+import { buildGiveawayEntriesUI } from '@/giveaway/ui/buildEntriesUI';
+import { buildSimpleReply, wrapV2 } from '@/ui/SimpleUI';
 import { icons } from '@/utils/icons';
 import { logger } from '@/utils/logger';
 
@@ -172,15 +173,9 @@ export async function handleGiveawayButton(interaction: ButtonInteraction): Prom
   }
 
   if (interaction.customId === GIVEAWAY_LIST_ID) {
-    const list =
-      gw.entries.length > 0
-        ? gw.entries.map((id, i) => `${i + 1}. <@${id}>`).join('\n')
-        : 'No entries yet.';
-
-    await interaction.reply({
-      content: `**Entries (${gw.entries.length})**\n${list}`,
-      flags: MessageFlags.Ephemeral,
-    });
+    await interaction.reply(
+      wrapV2(buildGiveawayEntriesUI(gw.entries, gw.prize), true),
+    );
     return true;
   }
 

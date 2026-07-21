@@ -9,7 +9,8 @@ import {
   parseDuration,
   rerollGiveaway,
 } from '@/giveaway/manager';
-import { buildSimpleReply } from '@/ui/SimpleUI';
+import { buildGiveawayEntriesUI } from '@/giveaway/ui/buildEntriesUI';
+import { buildSimpleReply, wrapV2 } from '@/ui/SimpleUI';
 import { getBotAvatar } from '@/utils/getBotProfile';
 import { getGuildPrefix } from '@/utils/getGuildPrefix';
 import { icons } from '@/utils/icons';
@@ -126,15 +127,7 @@ export async function executeListEntries(interaction: any) {
     return interaction.reply(buildSimpleReply(`${icons.cross} Giveaway not found.`, true));
   }
 
-  const list =
-    gw.entries.length > 0
-      ? gw.entries.map((id, i) => `${i + 1}. <@${id}>`).join('\n')
-      : 'No entries.';
-
-  return interaction.reply({
-    content: `**Entries (${gw.entries.length})**\n${list}`,
-    flags: MessageFlags.Ephemeral,
-  });
+  return interaction.reply(wrapV2(buildGiveawayEntriesUI(gw.entries, gw.prize), true));
 }
 
 export async function executeGetData(interaction: any) {
