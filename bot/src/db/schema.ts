@@ -926,6 +926,25 @@ export const greetingSettings = sqliteTable('greeting_settings', {
 /**
  * Scam image shield settings (per guild)
  */
+/**
+ * Honeypot trap-channel protection settings
+ */
+export const honeypotSettings = sqliteTable('honeypot_settings', {
+  guildId: text('guild_id').primaryKey(),
+  enabled: integer('enabled', { mode: 'boolean' }).default(false).notNull(),
+  channelId: text('channel_id'),
+  logChannelId: text('log_channel_id'),
+  action: text('action').default('none').notNull(), // kick | ban | none
+  messageId: text('message_id'),
+  lastTriggeredAt: integer('last_triggered_at').default(0).notNull(),
+  createdAt: text('created_at')
+    .default(sql`(CURRENT_TIMESTAMP)`)
+    .notNull(),
+  updatedAt: text('updated_at')
+    .default(sql`(CURRENT_TIMESTAMP)`)
+    .notNull(),
+});
+
 export const scamShieldSettings = sqliteTable('scam_shield_settings', {
   guildId: text('guild_id').primaryKey(),
   logChannelId: text('log_channel_id'),

@@ -57,6 +57,11 @@ import {
   handleScamChannelSelect,
   handleScamStringSelect,
 } from '@/commands/security/scam/handlers/selects';
+import {
+  handleHoneypotChannelSelect,
+  handleHoneypotStringSelect,
+} from '@/commands/security/honeypot/handlers/selects';
+import { handleHoneypotButton } from '@/commands/security/honeypot/handlers/buttons';
 import { handleSpotifySelect } from '@/handlers/spotifySelect';
 import { handleJailButton } from '@/commands/security/jail/handlers/buttons';
 import {
@@ -133,6 +138,8 @@ async function handleButtonInteraction(interaction: any) {
   const id = interaction.customId;
 
   if (await handleJailButton(interaction)) return true;
+
+  if (await handleHoneypotButton(interaction)) return true;
 
   if (await handleFleetMusicButton(interaction)) return true;
 
@@ -635,6 +642,14 @@ export function createInteractionHandler(commands: any, client: Client) {
       }
 
       if (interaction.isStringSelectMenu() && (await handleScamStringSelect(interaction))) {
+        return;
+      }
+
+      if (interaction.isChannelSelectMenu() && (await handleHoneypotChannelSelect(interaction))) {
+        return;
+      }
+
+      if (interaction.isStringSelectMenu() && (await handleHoneypotStringSelect(interaction))) {
         return;
       }
 

@@ -1,0 +1,45 @@
+import { MessageFlags, SlashCommandBuilder } from 'discord.js';
+
+import { buildNoPermissionUI } from '@/commands/security/antinuke/ui/PunishmentUI';
+import { hasHoneypotAccess } from '@/commands/security/honeypot/utils/honeypotPermission';
+import * as config from './commands/config';
+import * as help from './commands/help';
+
+export const data = new SlashCommandBuilder()
+  .setName('honeypot')
+  .setDescription('Honeypot trap channel — auto-punish spam bots and raiders')
+  .addSubcommand((sub) => sub.setName('help').setDescription('Show honeypot help'))
+  .addSubcommand((sub) =>
+    sub.setName('config').setDescription('Configure the honeypot trap channel, logs, and action'),
+  );
+
+export async function execute(interaction: any) {
+  const sub = interaction.options.getSubcommand();
+
+  if (sub === 'help') return help.execute(interaction);
+
+  const allowed = await hasHoneypotAccess(interaction);
+  if (!allowed) {
+    return interaction.reply({
+      ...buildNoPermissionUI(interaction.user),
+      flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral,
+    });
+  }
+
+  if (sub === 'config') return config.execute(interaction);
+}
+
+export async function executePrefix(message: any, args: string[]) {
+  const sub = args.shift()?.toLowerCase();
+
+  if (!sub || sub === 'help') return help.executePrefix(message);
+
+  const allowed = await hasHoneypotAccess(message);
+  if (!allowed) {
+    return message.reply(buildNoPermissionUI(message.author));
+  }
+
+  if (sub === 'config') return config.executePrefix(message);
+
+  return help.executePrefix(message);
+}

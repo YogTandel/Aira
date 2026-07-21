@@ -182,6 +182,17 @@ const TABLE_MIGRATIONS: string[] = [
     farewell_footer TEXT,
     updated_at TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP)
   )`,
+  `CREATE TABLE IF NOT EXISTS honeypot_settings (
+    guild_id TEXT PRIMARY KEY NOT NULL,
+    enabled INTEGER NOT NULL DEFAULT 0,
+    channel_id TEXT,
+    log_channel_id TEXT,
+    action TEXT NOT NULL DEFAULT 'none',
+    message_id TEXT,
+    last_triggered_at INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP),
+    updated_at TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP)
+  )`,
   `CREATE TABLE IF NOT EXISTS scam_shield_settings (
     guild_id TEXT PRIMARY KEY NOT NULL,
     log_channel_id TEXT,
