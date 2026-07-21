@@ -62,6 +62,7 @@ const managerIntents = [
   GatewayIntentBits.GuildMembers,
   GatewayIntentBits.GuildModeration,
   GatewayIntentBits.MessageContent,
+  GatewayIntentBits.GuildMessageReactions,
   GatewayIntentBits.AutoModerationConfiguration,
   GatewayIntentBits.AutoModerationExecution,
 ];

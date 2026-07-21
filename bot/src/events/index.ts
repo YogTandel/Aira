@@ -35,6 +35,10 @@ import messageDeleteHandler from '@/events/guild/messageDeleteHandler';
 import messageDeleteBulkHandler from '@/events/guild/messageDeleteBulkHandler';
 import { registerLoggerEvents } from '@/logger/register';
 import { registerGreetingEvents } from '@/greeting/register';
+import { registerAutoroleEvents } from '@/autorole/register';
+import { registerInviteEvents } from '@/invites/register';
+import { registerRoleReactionEvents } from '@/roles/register';
+import { registerSuggestionEvents } from '@/suggestions/register';
 
 export function registerEvents(client: any) {
   // CHANNEL
@@ -106,6 +110,10 @@ export function registerEvents(client: any) {
 
   registerLoggerEvents(client);
   registerGreetingEvents(client);
+  registerAutoroleEvents(client);
+  registerInviteEvents(client);
+  registerRoleReactionEvents(client);
+  registerSuggestionEvents(client);
 
   logger.info('✅ Antinuke events registered');
 }

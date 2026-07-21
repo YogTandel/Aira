@@ -17,6 +17,8 @@ import { getLavalinkNodeSummary } from '@/config/lavalink';
 import { startWorkerFleetListener } from '@/music/fleet/workerListener';
 import { startManagerFleetListener } from '@/music/fleet/managerListener';
 import { startSocialNotifyPoller } from '@/social/notify/poller';
+import { initCounterManager } from '@/counter/manager';
+import { initGiveawayManager } from '@/giveaway/manager';
 
 /**
  * Ensure every guild the bot is in has a row in the guild_prefixes table.
@@ -107,5 +109,7 @@ export async function handleReady(client: Client<true>) {
     });
   }, 5_000);
   startSocialNotifyPoller(client);
+  initCounterManager(client);
+  initGiveawayManager(client);
   sendStartupLog(client);
 }

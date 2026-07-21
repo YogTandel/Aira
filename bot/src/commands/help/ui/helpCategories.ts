@@ -113,7 +113,7 @@ export const HELP_SELECT_OPTIONS = [
   {
     label: 'Others',
     value: 'others',
-    description: 'Show all auto-responder commands',
+    description: 'Show giveaways and community events',
     emoji: { id: '1496509468651950211', name: 'others' },
   },
   {

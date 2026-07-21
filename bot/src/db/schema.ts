@@ -985,3 +985,175 @@ export const scamShieldHits = sqliteTable(
     guildIndex: index('scam_shield_hits_guild_idx').on(table.guildId),
   }),
 );
+
+/* ── COMMUNITY ENGAGEMENT ─────────────────────────────────────────────────── */
+
+export type GiveawayRequirementType = 'none' | 'invites' | 'roles';
+
+export const giveaways = sqliteTable(
+  'giveaways',
+  {
+    messageId: text('message_id').primaryKey(),
+    guildId: text('guild_id').notNull(),
+    channelId: text('channel_id').notNull(),
+    prize: text('prize').notNull(),
+    hostedBy: text('hosted_by').notNull(),
+    winnerCount: integer('winner_count').notNull(),
+    entries: textArray()('entries').notNull(),
+    winners: textArray()('winners'),
+    ended: integer('ended', { mode: 'boolean' }).default(false).notNull(),
+    expiresAt: text('expires_at').notNull(),
+    embedImageUrl: text('embed_image_url'),
+    requirementType: text('requirement_type').default('none').notNull(),
+    requirementValue: text('requirement_value'),
+    createdAt: text('created_at')
+      .default(sql`(CURRENT_TIMESTAMP)`)
+      .notNull(),
+  },
+  (table) => ({
+    guildIdx: index('giveaways_guild_idx').on(table.guildId),
+    expiresIdx: index('giveaways_expires_idx').on(table.expiresAt),
+  }),
+);
+
+export const suggestionSettings = sqliteTable('suggestion_settings', {
+  guildId: text('guild_id').primaryKey(),
+  channelId: text('channel_id'),
+  enabled: integer('enabled', { mode: 'boolean' }).default(true).notNull(),
+  updatedAt: text('updated_at')
+    .default(sql`(CURRENT_TIMESTAMP)`)
+    .notNull(),
+});
+
+export const suggestions = sqliteTable(
+  'suggestions',
+  {
+    id: text('id').primaryKey(),
+    guildId: text('guild_id').notNull(),
+    authorId: text('author_id').notNull(),
+    messageId: text('message_id').notNull(),
+    threadId: text('thread_id'),
+    replied: integer('replied', { mode: 'boolean' }).default(false).notNull(),
+    createdAt: text('created_at')
+      .default(sql`(CURRENT_TIMESTAMP)`)
+      .notNull(),
+  },
+  (table) => ({
+    guildIdx: index('suggestions_guild_idx').on(table.guildId),
+    messageIdx: uniqueIndex('suggestions_message_idx').on(table.messageId),
+  }),
+);
+
+export const reactionRoles = sqliteTable(
+  'reaction_roles',
+  {
+    id: text('id')
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    guildId: text('guild_id').notNull(),
+    messageId: text('message_id').notNull(),
+    roleId: text('role_id').notNull(),
+    type: text('type').notNull(), // reaction | button
+    emojiKey: text('emoji_key').notNull(),
+    emojiName: text('emoji_name'),
+    enabled: integer('enabled', { mode: 'boolean' }).default(true).notNull(),
+    createdAt: text('created_at')
+      .default(sql`(CURRENT_TIMESTAMP)`)
+      .notNull(),
+  },
+  (table) => ({
+    messageIdx: index('reaction_roles_message_idx').on(table.messageId),
+    uniqueMapping: uniqueIndex('reaction_roles_unique').on(
+      table.messageId,
+      table.type,
+      table.emojiKey,
+    ),
+  }),
+);
+
+export const roleSelectPanels = sqliteTable(
+  'role_select_panels',
+  {
+    id: text('id')
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    guildId: text('guild_id').notNull(),
+    messageId: text('message_id').notNull(),
+    roleId: text('role_id').notNull(),
+    label: text('label').notNull(),
+    description: text('description'),
+    emoji: text('emoji'),
+    position: integer('position').default(0).notNull(),
+    placeholder: text('placeholder'),
+    createdAt: text('created_at')
+      .default(sql`(CURRENT_TIMESTAMP)`)
+      .notNull(),
+  },
+  (table) => ({
+    messageIdx: index('role_select_panels_message_idx').on(table.messageId),
+    uniqueRole: uniqueIndex('role_select_panels_unique').on(table.messageId, table.roleId),
+  }),
+);
+
+export const autoroleSettings = sqliteTable('autorole_settings', {
+  guildId: text('guild_id').primaryKey(),
+  roleIds: textArray()('role_ids').notNull(),
+  updatedAt: text('updated_at')
+    .default(sql`(CURRENT_TIMESTAMP)`)
+    .notNull(),
+});
+
+export const inviteStats = sqliteTable(
+  'invite_stats',
+  {
+    id: text('id')
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    guildId: text('guild_id').notNull(),
+    userId: text('user_id').notNull(),
+    regular: integer('regular').default(0).notNull(),
+    bonus: integer('bonus').default(0).notNull(),
+    leaves: integer('leaves').default(0).notNull(),
+    invitedBy: text('invited_by'),
+    inviteCode: text('invite_code'),
+    updatedAt: text('updated_at')
+      .default(sql`(CURRENT_TIMESTAMP)`)
+      .notNull(),
+  },
+  (table) => ({
+    guildUserUnique: uniqueIndex('invite_stats_guild_user').on(table.guildId, table.userId),
+    guildIdx: index('invite_stats_guild_idx').on(table.guildId),
+  }),
+);
+
+export type MemberCounterType =
+  | 'member'
+  | 'bot'
+  | 'boost'
+  | 'role'
+  | 'channel'
+  | 'voice'
+  | 'online';
+
+export const memberCounters = sqliteTable(
+  'member_counters',
+  {
+    id: text('id')
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    guildId: text('guild_id').notNull(),
+    channelId: text('channel_id').notNull(),
+    template: text('template').notNull(),
+    counterType: text('counter_type').notNull(),
+    createdAt: text('created_at')
+      .default(sql`(CURRENT_TIMESTAMP)`)
+      .notNull(),
+  },
+  (table) => ({
+    guildChannelUnique: uniqueIndex('member_counters_guild_channel').on(
+      table.guildId,
+      table.channelId,
+    ),
+    guildIdx: index('member_counters_guild_idx').on(table.guildId),
+  }),
+);

@@ -78,6 +78,11 @@ import {
   handleGameModal,
   handleGameSelect,
 } from '@/commands/game/handlers/interactions';
+import { handleGiveawayButton } from '@/giveaway/manager';
+import {
+  handleRoleButtonInteraction,
+  handleRoleSelectInteraction,
+} from '@/roles/handlers/interactions';
 import { handleRoleplayButton } from '@/commands/roleplay/handlers/buttons';
 import { Client, ContainerBuilder, MessageFlags, TextDisplayBuilder } from 'discord.js';
 import { buildSimpleReply } from '@/ui/SimpleUI';
@@ -150,6 +155,10 @@ async function handleButtonInteraction(interaction: any) {
   if (await handleCreateInviteButton(interaction)) return true;
 
   if (await handleGameButton(interaction)) return true;
+
+  if (await handleGiveawayButton(interaction)) return true;
+
+  if (await handleRoleButtonInteraction(interaction)) return true;
 
   if (await handleRoleplayButton(interaction)) return true;
 
@@ -583,6 +592,10 @@ export function createInteractionHandler(commands: any, client: Client) {
       }
 
       if (interaction.isStringSelectMenu() && (await handleGameSelect(interaction))) {
+        return;
+      }
+
+      if (interaction.isStringSelectMenu() && (await handleRoleSelectInteraction(interaction))) {
         return;
       }
 

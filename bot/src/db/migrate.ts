@@ -213,6 +213,96 @@ const TABLE_MIGRATIONS: string[] = [
     created_at TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP)
   )`,
   `CREATE INDEX IF NOT EXISTS scam_shield_hits_guild_idx ON scam_shield_hits (guild_id)`,
+  `CREATE TABLE IF NOT EXISTS giveaways (
+    message_id TEXT PRIMARY KEY,
+    guild_id TEXT NOT NULL,
+    channel_id TEXT NOT NULL,
+    prize TEXT NOT NULL,
+    hosted_by TEXT NOT NULL,
+    winner_count INTEGER NOT NULL,
+    entries TEXT NOT NULL DEFAULT '[]',
+    winners TEXT,
+    ended INTEGER NOT NULL DEFAULT 0,
+    expires_at TEXT NOT NULL,
+    embed_image_url TEXT,
+    requirement_type TEXT NOT NULL DEFAULT 'none',
+    requirement_value TEXT,
+    created_at TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP)
+  )`,
+  `CREATE INDEX IF NOT EXISTS giveaways_guild_idx ON giveaways (guild_id)`,
+  `CREATE INDEX IF NOT EXISTS giveaways_expires_idx ON giveaways (expires_at)`,
+  `CREATE TABLE IF NOT EXISTS suggestion_settings (
+    guild_id TEXT PRIMARY KEY NOT NULL,
+    channel_id TEXT,
+    enabled INTEGER NOT NULL DEFAULT 1,
+    updated_at TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP)
+  )`,
+  `CREATE TABLE IF NOT EXISTS suggestions (
+    id TEXT PRIMARY KEY NOT NULL,
+    guild_id TEXT NOT NULL,
+    author_id TEXT NOT NULL,
+    message_id TEXT NOT NULL,
+    thread_id TEXT,
+    replied INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP)
+  )`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS suggestions_message_idx ON suggestions (message_id)`,
+  `CREATE INDEX IF NOT EXISTS suggestions_guild_idx ON suggestions (guild_id)`,
+  `CREATE TABLE IF NOT EXISTS reaction_roles (
+    id TEXT PRIMARY KEY NOT NULL,
+    guild_id TEXT NOT NULL,
+    message_id TEXT NOT NULL,
+    role_id TEXT NOT NULL,
+    type TEXT NOT NULL,
+    emoji_key TEXT NOT NULL,
+    emoji_name TEXT,
+    enabled INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP)
+  )`,
+  `CREATE INDEX IF NOT EXISTS reaction_roles_message_idx ON reaction_roles (message_id)`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS reaction_roles_unique ON reaction_roles (message_id, type, emoji_key)`,
+  `CREATE TABLE IF NOT EXISTS role_select_panels (
+    id TEXT PRIMARY KEY NOT NULL,
+    guild_id TEXT NOT NULL,
+    message_id TEXT NOT NULL,
+    role_id TEXT NOT NULL,
+    label TEXT NOT NULL,
+    description TEXT,
+    emoji TEXT,
+    position INTEGER NOT NULL DEFAULT 0,
+    placeholder TEXT,
+    created_at TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP)
+  )`,
+  `CREATE INDEX IF NOT EXISTS role_select_panels_message_idx ON role_select_panels (message_id)`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS role_select_panels_unique ON role_select_panels (message_id, role_id)`,
+  `CREATE TABLE IF NOT EXISTS autorole_settings (
+    guild_id TEXT PRIMARY KEY NOT NULL,
+    role_ids TEXT NOT NULL DEFAULT '[]',
+    updated_at TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP)
+  )`,
+  `CREATE TABLE IF NOT EXISTS invite_stats (
+    id TEXT PRIMARY KEY NOT NULL,
+    guild_id TEXT NOT NULL,
+    user_id TEXT NOT NULL,
+    regular INTEGER NOT NULL DEFAULT 0,
+    bonus INTEGER NOT NULL DEFAULT 0,
+    leaves INTEGER NOT NULL DEFAULT 0,
+    invited_by TEXT,
+    invite_code TEXT,
+    updated_at TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP)
+  )`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS invite_stats_guild_user ON invite_stats (guild_id, user_id)`,
+  `CREATE INDEX IF NOT EXISTS invite_stats_guild_idx ON invite_stats (guild_id)`,
+  `CREATE TABLE IF NOT EXISTS member_counters (
+    id TEXT PRIMARY KEY NOT NULL,
+    guild_id TEXT NOT NULL,
+    channel_id TEXT NOT NULL,
+    template TEXT NOT NULL,
+    counter_type TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP)
+  )`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS member_counters_guild_channel ON member_counters (guild_id, channel_id)`,
+  `CREATE INDEX IF NOT EXISTS member_counters_guild_idx ON member_counters (guild_id)`,
 ];
 
 const COLUMN_MIGRATIONS: ColumnMigration[] = [
