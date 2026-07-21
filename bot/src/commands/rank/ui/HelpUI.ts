@@ -20,6 +20,7 @@ export function buildRankHelpUI(prefix: string, avatar: string) {
           new TextDisplayBuilder().setContent(
             [
               `Award XP for chatting and reward level milestones with roles.`,
+              `> ${icons.info} **Disabled by default** — run \`${p}rank config enabled:true\` to turn on XP gain for this server.`,
               ``,
               `> \`${p}rank show [user]\` — View a rank card`,
               `> \`${p}rank leaderboard\` — Top levels in this server`,

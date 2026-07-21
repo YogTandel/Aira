@@ -17,7 +17,9 @@ export type RankGuildSettings = {
 export type RankUserRow = typeof rankUsers.$inferSelect;
 
 const DEFAULTS: Omit<RankGuildSettings, 'guildId'> = {
-  enabled: true,
+  // Leveling must be opted into per-server via `/rank config enabled:true` — it should
+  // never silently start granting XP in a guild that never set it up.
+  enabled: false,
   announceEnabled: true,
   announceChannelId: null,
   message: null,
