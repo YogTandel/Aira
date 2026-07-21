@@ -7,6 +7,10 @@ import { setLoggerSettings } from '@/logger/db/loggerDb';
 import type { LoggerChannelKey } from '@/logger/types';
 import { saveGreetingDashboardSettings, type GreetingDashboardSaveBody } from '@/greeting/dashboardSave';
 import { invalidateGuildPrefixCache } from '@/utils/getGuildPrefix';
+import { setAutoroleIds } from '@/autorole/db';
+import { setSuggestionChannel, setSuggestionEnabled } from '@/suggestions/db';
+import { deleteCounterByChannel, upsertCounter } from '@/counter/db';
+import type { MemberCounterType } from '@/db/schema';
 
 type SaveBody = {
   prefix?: string;
@@ -20,6 +24,17 @@ type SaveBody = {
     channels?: Partial<Record<LoggerChannelKey, string | null>>;
   };
   greeting?: GreetingDashboardSaveBody;
+  autorole?: {
+    roleIds?: string[];
+  };
+  suggestions?: {
+    channelId?: string | null;
+    enabled?: boolean;
+  };
+  counters?: {
+    upsert?: Array<{ channelId: string; template: string; counterType: MemberCounterType }>;
+    remove?: string[];
+  };
 };
 
 export async function saveGuildDashboardSettings(guildId: string, body: SaveBody) {
@@ -84,5 +99,27 @@ export async function saveGuildDashboardSettings(guildId: string, body: SaveBody
 
   if (body.greeting) {
     await saveGreetingDashboardSettings(guildId, body.greeting);
+  }
+
+  if (body.autorole?.roleIds) {
+    await setAutoroleIds(guildId, body.autorole.roleIds);
+  }
+
+  if (body.suggestions) {
+    if (body.suggestions.channelId !== undefined && body.suggestions.channelId !== null) {
+      await setSuggestionChannel(guildId, body.suggestions.channelId);
+    }
+    if (typeof body.suggestions.enabled === 'boolean') {
+      await setSuggestionEnabled(guildId, body.suggestions.enabled);
+    }
+  }
+
+  if (body.counters) {
+    for (const entry of body.counters.upsert ?? []) {
+      await upsertCounter(guildId, entry.channelId, entry.template, entry.counterType);
+    }
+    for (const channelId of body.counters.remove ?? []) {
+      await deleteCounterByChannel(guildId, channelId);
+    }
   }
 }

@@ -14,6 +14,7 @@ import {
   exchangeCode,
   fetchDiscordUser,
   fetchGuildChannels,
+  fetchGuildRoles,
   fetchUserGuilds,
   guildIconUrl,
   isGuildCategory,
@@ -70,6 +71,7 @@ export function registerDiscordDashboardRoutes(app: Elysia<any>, webhookEnv: Web
     .options('/api/guilds', preflight)
     .options('/api/guilds/:guildId', preflight)
     .options('/api/guilds/:guildId/channels', preflight)
+    .options('/api/guilds/:guildId/roles', preflight)
     .options('/api/guilds/:guildId/settings', preflight)
     .options('/api/logout', preflight)
     .options('/api/logout', preflight)
@@ -240,6 +242,39 @@ export function registerDiscordDashboardRoutes(app: Elysia<any>, webhookEnv: Web
           },
           channels: mapped,
         });
+      } catch (e) {
+        const status = (e as { status?: number }).status || 502;
+        return json(env, request, { error: (e as Error).message }, status);
+      }
+    })
+    .get('/api/guilds/:guildId/roles', async ({ request, params }) => {
+      const session = verifySession(env, bearerToken(request));
+      if (!session) return json(env, request, { error: 'Unauthorized' }, 401);
+
+      const guildId = params.guildId;
+      if (!/^\d{17,20}$/.test(guildId)) {
+        return json(env, request, { error: 'Invalid guild id' }, 400);
+      }
+
+      try {
+        const guilds = await fetchUserGuilds(session.accessToken);
+        const guild = guilds.find((g) => g.id === guildId);
+        if (!guild || (!guild.owner && !canManageGuild(guild.permissions))) {
+          return json(env, request, { error: 'Missing Manage Server permission' }, 403);
+        }
+
+        const botPresent = await botInGuild(env, guildId);
+        if (!botPresent) {
+          return json(env, request, { error: 'Aira is not in this server', roles: [] }, 404);
+        }
+
+        const roles = await fetchGuildRoles(env, guildId);
+        const mapped = roles
+          .filter((r) => r.name !== '@everyone' && !r.managed)
+          .map((r) => ({ id: r.id, name: r.name, color: r.color, position: r.position, hoist: r.hoist }))
+          .sort((a, b) => b.position - a.position);
+
+        return json(env, request, { roles: mapped });
       } catch (e) {
         const status = (e as { status?: number }).status || 502;
         return json(env, request, { error: (e as Error).message }, status);

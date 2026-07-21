@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useOutletContext, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import {
   CheckCircle2,
   ChevronDown,
@@ -15,10 +15,10 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
+import { PageHeader } from '@/components/dashboard/PageHeader';
 import {
   fetchGuildSettings,
   saveGuildSettings,
-  type DashboardGuild,
   type GreetingMessageConfig,
   type GreetingMessageType,
   type GuildSettingsPayload,
@@ -27,8 +27,8 @@ import { GreetingPreview } from '@/components/dashboard/GreetingPreview';
 import type { GreetingPreviewContext } from '@/lib/greetingPreview';
 import { botInviteUrl } from '@/lib/site';
 import { cn } from '@/lib/utils';
+import { useDashboardOutletContext } from '@/lib/useDashboardOutletContext';
 
-type OutletCtx = { guilds: DashboardGuild[]; activeGuild?: DashboardGuild };
 type Section = 'welcome' | 'farewell';
 
 function ChannelSelect({
@@ -96,7 +96,7 @@ function GreetingEditor({
 }) {
   return (
     <div className='grid gap-6 xl:grid-cols-[minmax(0,1fr)_320px] xl:items-start'>
-      <section className='overflow-hidden rounded-3xl border border-white/8 bg-white/3'>
+      <section className='overflow-hidden rounded-3xl border border-slate-800 bg-[#141B2D]'>
       <div className='flex flex-wrap items-center justify-between gap-3 border-b border-white/5 px-5 py-4 sm:px-6'>
         <div>
           <h2 className='text-base font-semibold'>{label}</h2>
@@ -206,8 +206,8 @@ function GreetingEditor({
 
 export function GuildWelcomePage() {
   const { guildId = '' } = useParams();
-  const ctx = useOutletContext<OutletCtx>();
-  const guild = ctx.activeGuild || ctx.guilds.find((g) => g.id === guildId);
+  const ctx = useDashboardOutletContext();
+  const guild = ctx?.activeGuild || ctx?.guilds.find((g) => g.id === guildId);
 
   const [section, setSection] = useState<Section>('welcome');
   const [payload, setPayload] = useState<GuildSettingsPayload | null>(null);
@@ -299,9 +299,9 @@ export function GuildWelcomePage() {
 
   if (!guild.botPresent) {
     return (
-      <div className='px-4 py-8 sm:px-8'>
-        <h1 className='text-3xl font-bold'>Welcome & Farewell</h1>
-        <p className='mt-4 text-muted-foreground'>
+      <div>
+        <PageHeader title='Welcome & Farewell' icon={HandHeart} />
+        <p className='text-muted-foreground'>
           <a className='text-primary hover:underline' href={botInviteUrl(guild.id)}>
             Invite Aira
           </a>{' '}
@@ -317,18 +317,12 @@ export function GuildWelcomePage() {
   ];
 
   return (
-    <div className='px-4 py-8 sm:px-8'>
-      <div className='mb-8 flex flex-wrap items-start justify-between gap-4'>
-        <div>
-          <div className='mb-1 flex items-center gap-2 text-primary'>
-            <HandHeart className='size-4' />
-            <p className='text-xs font-semibold tracking-[0.18em] uppercase'>Greeting</p>
-          </div>
-          <h1 className='text-3xl font-bold tracking-tight'>Welcome & Farewell</h1>
-          <p className='mt-2 text-sm text-muted-foreground'>
-            Join and leave messages for {guild.name}. Use `/greet setup` or `/farewell setup` in Discord too.
-          </p>
-        </div>
+    <div>
+      <PageHeader
+        title='Welcome & Farewell'
+        icon={HandHeart}
+        description={`Join and leave messages for ${guild.name}. Use /greet setup or /farewell setup in Discord too.`}
+      >
         <div className='flex flex-col items-end gap-2'>
           <Button
             className={cn('rounded-full px-5', !dirty && 'opacity-70')}
@@ -348,7 +342,7 @@ export function GuildWelcomePage() {
           {saveError && <p className='text-xs text-red-300/90'>{saveError}</p>}
           {notice && <p className='text-xs text-emerald-300/90'>{notice}</p>}
         </div>
-      </div>
+      </PageHeader>
 
       {loading ? (
         <div className='flex items-center gap-2 py-16 text-muted-foreground'>

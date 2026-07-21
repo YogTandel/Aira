@@ -20,6 +20,14 @@ export type DashboardGuild = {
   botPresent: boolean;
 };
 
+export type DashboardRole = {
+  id: string;
+  name: string;
+  color: number;
+  position: number;
+  hoist: boolean;
+};
+
 export type DashboardChannel = {
   id: string;
   name: string;
@@ -41,6 +49,62 @@ export type LoggerChannelKey =
   | 'serverChannelId';
 
 export type GreetingMessageType = 'simple' | 'container' | 'embed';
+
+export type MemberCounterType =
+  | 'members'
+  | 'humans'
+  | 'bots'
+  | 'boosts'
+  | 'online'
+  | 'channels'
+  | 'roles';
+
+export type InviteLeaderboardEntry = {
+  userId: string;
+  regular: number;
+  bonus: number;
+  leaves: number;
+  total: number;
+};
+
+export type GiveawaySummary = {
+  messageId: string;
+  channelId: string;
+  prize: string;
+  hostedBy: string;
+  winnerCount: number;
+  entryCount: number;
+  expiresAt: string;
+  requirementType: string;
+  requirementValue: string | null;
+};
+
+export type EndedGiveawaySummary = {
+  messageId: string;
+  channelId: string;
+  prize: string;
+  winnerCount: number;
+  winners: string[];
+};
+
+export type ReactionRolePanel = {
+  messageId: string;
+  type: string;
+  roles: { roleId: string; emojiKey: string; emojiName: string | null }[];
+};
+
+export type RoleSelectPanel = {
+  messageId: string;
+  placeholder: string | null;
+  options: { roleId: string; label: string; description: string | null; emoji: string | null }[];
+};
+
+export type CounterEntry = {
+  id: string;
+  channelId: string;
+  template: string;
+  counterType: MemberCounterType;
+};
 
 export type GreetingMessageConfig = {
   enabled: boolean;
@@ -92,6 +156,26 @@ export type GuildSettingsPayload = {
     type: number;
     parentId: string | null;
   }>;
+  autorole: {
+    roleIds: string[];
+  };
+  invites: {
+    topInviters: InviteLeaderboardEntry[];
+    guildTotal: number;
+  };
+  giveaways: {
+    active: GiveawaySummary[];
+    ended: EndedGiveawaySummary[];
+  };
+  suggestions: {
+    channelId: string | null;
+    enabled: boolean;
+  };
+  counters: CounterEntry[];
+  roles: {
+    reactionPanels: ReactionRolePanel[];
+    selectPanels: RoleSelectPanel[];
+  };
   meta: {
     loggerLabels: Array<{
       key: LoggerChannelKey;
@@ -115,6 +199,17 @@ export type GuildSettingsSaveBody = {
   greeting?: {
     welcome?: Partial<GreetingMessageConfig>;
     farewell?: Partial<GreetingMessageConfig>;
+  };
+  autorole?: {
+    roleIds?: string[];
+  };
+  suggestions?: {
+    channelId?: string | null;
+    enabled?: boolean;
+  };
+  counters?: {
+    upsert?: Array<{ channelId: string; template: string; counterType: MemberCounterType }>;
+    remove?: string[];
   };
 };
 
@@ -195,6 +290,10 @@ export function channelTypeLabel(channel: Pick<DashboardChannel, 'type' | 'typeL
 
 export async function fetchGuildSettings(guildId: string) {
   return apiFetch<GuildSettingsPayload>(`/api/guilds/${guildId}`);
+}
+
+export async function fetchGuildRoles(guildId: string) {
+  return apiFetch<{ roles: DashboardRole[] }>(`/api/guilds/${guildId}/roles`);
 }
 
 export async function saveGuildSettings(guildId: string, body: GuildSettingsSaveBody) {

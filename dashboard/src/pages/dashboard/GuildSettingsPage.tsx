@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Link, useOutletContext, useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import {
   CheckCircle2,
   ChevronDown,
@@ -16,21 +16,17 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
+import { PageHeader } from '@/components/dashboard/PageHeader';
 import {
   fetchGuildSettings,
   saveGuildSettings,
-  type DashboardGuild,
   type GuildSettingsPayload,
   type GuildSettingsSaveBody,
   type LoggerChannelKey,
 } from '@/lib/dashboardApi';
 import { botInviteUrl } from '@/lib/site';
 import { cn } from '@/lib/utils';
-
-type OutletCtx = {
-  guilds: DashboardGuild[];
-  activeGuild?: DashboardGuild;
-};
+import { useDashboardOutletContext } from '@/lib/useDashboardOutletContext';
 
 type SectionId = 'general' | 'logger' | 'antinuke';
 
@@ -77,7 +73,7 @@ function SettingsPanel({
   children: ReactNode;
 }) {
   return (
-    <section className='overflow-hidden rounded-3xl border border-white/8 bg-white/3'>
+    <section className='overflow-hidden rounded-3xl border border-slate-800 bg-[#141B2D]'>
       <div className='flex flex-wrap items-start justify-between gap-3 border-b border-white/5 px-5 py-4 sm:px-6'>
         <div className='min-w-0'>
           <h2 className='text-base font-semibold tracking-tight'>{title}</h2>
@@ -179,8 +175,8 @@ function SectionNav({
 
 export function GuildSettingsPage() {
   const { guildId = '' } = useParams();
-  const ctx = useOutletContext<OutletCtx>();
-  const guild = ctx.activeGuild || ctx.guilds.find((g) => g.id === guildId);
+  const ctx = useDashboardOutletContext();
+  const guild = ctx?.activeGuild || ctx?.guilds.find((g) => g.id === guildId);
 
   const [section, setSection] = useState<SectionId>('general');
   const [payload, setPayload] = useState<GuildSettingsPayload | null>(null);
@@ -283,14 +279,8 @@ export function GuildSettingsPage() {
 
   if (!guild.botPresent) {
     return (
-      <div className='px-4 py-8 sm:px-8'>
-        <div className='mb-6'>
-          <div className='mb-1 flex items-center gap-2 text-primary'>
-            <Settings2 className='size-4' />
-            <p className='text-xs font-semibold tracking-[0.18em] uppercase'>Configuration</p>
-          </div>
-          <h1 className='text-3xl font-bold tracking-tight'>Settings</h1>
-        </div>
+      <div>
+        <PageHeader title='Settings' icon={Settings2} />
         <SettingsPanel
           title='Invite Aira first'
           description='Settings load from the bot in your server. Invite Aira, then come back here.'
@@ -307,19 +297,12 @@ export function GuildSettingsPage() {
   }
 
   return (
-    <div className='px-4 py-8 sm:px-8'>
-      <div className='mb-8 flex flex-wrap items-start justify-between gap-4'>
-        <div>
-          <div className='mb-1 flex items-center gap-2 text-primary'>
-            <Settings2 className='size-4' />
-            <p className='text-xs font-semibold tracking-[0.18em] uppercase'>Configuration</p>
-          </div>
-          <h1 className='text-3xl font-bold tracking-tight'>Settings</h1>
-          <p className='mt-2 max-w-xl text-sm text-muted-foreground'>
-            Prefix, logging, and antinuke for {guild.name}.
-          </p>
-        </div>
-
+    <div>
+      <PageHeader
+        title='Settings'
+        icon={Settings2}
+        description={`Prefix, logging, and antinuke for ${guild.name}.`}
+      >
         <div className='flex flex-col items-end gap-2'>
           <Button
             className={cn('rounded-full px-5', !dirty && 'opacity-70')}
@@ -343,7 +326,7 @@ export function GuildSettingsPage() {
             <p className='text-xs text-emerald-300/90'>{notice}</p>
           )}
         </div>
-      </div>
+      </PageHeader>
 
       {loading ? (
         <div className='flex items-center gap-2 py-16 text-muted-foreground'>

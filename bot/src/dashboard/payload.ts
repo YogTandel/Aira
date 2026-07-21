@@ -2,13 +2,18 @@ import type { Client, Guild } from 'discord.js';
 import { eq } from 'drizzle-orm';
 
 import { db } from '@/db';
-import { antinuke, guildPrefixes } from '@/db/schema';
+import { antinuke, guildPrefixes, reactionRoles, roleSelectPanels } from '@/db/schema';
 import { getAutomodLogChannel, getAutomodRules } from '@/commands/automod/db/automodDb';
 import { getLoggerSettings } from '@/logger/db/loggerDb';
 import { LOGGER_CHANNEL_META } from '@/logger/types';
 import { getGreetingSettings } from '@/greeting/db/greetingDb';
 import { env } from '@/config/env';
 import { getGuildPrefix } from '@/utils/getGuildPrefix';
+import { getAutoroleIds } from '@/autorole/db';
+import { getLeaderboard, totalInvites } from '@/invites/db';
+import { getGuildGiveaways } from '@/giveaway/db';
+import { getSuggestionSettings } from '@/suggestions/db';
+import { getGuildCounters } from '@/counter/db';
 
 function mapDashboardChannels(guild: Guild) {
   const text = guild.channels.cache
@@ -51,6 +56,67 @@ export async function buildGuildDashboardPayload(client: Client, guildId: string
   const greeting = await getGreetingSettings(guildId);
   const prefix = await getGuildPrefix(guildId);
 
+  const autoroleIds = await getAutoroleIds(guildId);
+  const inviteLeaderboard = await getLeaderboard(guildId, 15);
+  const guildGiveaways = await getGuildGiveaways(guildId);
+  const suggestionSettingsRow = await getSuggestionSettings(guildId);
+  const counters = await getGuildCounters(guildId);
+
+  const guildReactionRoles = await db
+    .select()
+    .from(reactionRoles)
+    .where(eq(reactionRoles.guildId, guildId));
+  const guildRoleSelectPanels = await db
+    .select()
+    .from(roleSelectPanels)
+    .where(eq(roleSelectPanels.guildId, guildId));
+
+  const reactionPanelsByMessage = new Map<
+    string,
+    { messageId: string; type: string; roles: { roleId: string; emojiKey: string; emojiName: string | null }[] }
+  >();
+  for (const row of guildReactionRoles) {
+    const existing = reactionPanelsByMessage.get(row.messageId);
+    if (existing) {
+      existing.roles.push({ roleId: row.roleId, emojiKey: row.emojiKey, emojiName: row.emojiName });
+    } else {
+      reactionPanelsByMessage.set(row.messageId, {
+        messageId: row.messageId,
+        type: row.type,
+        roles: [{ roleId: row.roleId, emojiKey: row.emojiKey, emojiName: row.emojiName }],
+      });
+    }
+  }
+
+  const selectPanelsByMessage = new Map<
+    string,
+    {
+      messageId: string;
+      placeholder: string | null;
+      options: { roleId: string; label: string; description: string | null; emoji: string | null }[];
+    }
+  >();
+  for (const row of guildRoleSelectPanels) {
+    const existing = selectPanelsByMessage.get(row.messageId);
+    if (existing) {
+      existing.options.push({
+        roleId: row.roleId,
+        label: row.label,
+        description: row.description,
+        emoji: row.emoji,
+      });
+      if (row.placeholder) existing.placeholder = row.placeholder;
+    } else {
+      selectPanelsByMessage.set(row.messageId, {
+        messageId: row.messageId,
+        placeholder: row.placeholder ?? null,
+        options: [
+          { roleId: row.roleId, label: row.label, description: row.description, emoji: row.emoji },
+        ],
+      });
+    }
+  }
+
   return {
     guild: {
       id: guild.id,
@@ -84,6 +150,57 @@ export async function buildGuildDashboardPayload(client: Client, guildId: string
       },
     },
     channels: mapDashboardChannels(guild),
+    autorole: {
+      roleIds: autoroleIds,
+    },
+    invites: {
+      topInviters: inviteLeaderboard.map((row) => ({
+        userId: row.userId,
+        regular: row.regular,
+        bonus: row.bonus,
+        leaves: row.leaves,
+        total: totalInvites(row),
+      })),
+      guildTotal: inviteLeaderboard.reduce((sum, row) => sum + totalInvites(row), 0),
+    },
+    giveaways: {
+      active: guildGiveaways
+        .filter((g) => !g.ended)
+        .map((g) => ({
+          messageId: g.messageId,
+          channelId: g.channelId,
+          prize: g.prize,
+          hostedBy: g.hostedBy,
+          winnerCount: g.winnerCount,
+          entryCount: g.entries.length,
+          expiresAt: g.expiresAt,
+          requirementType: g.requirementType,
+          requirementValue: g.requirementValue,
+        })),
+      ended: guildGiveaways
+        .filter((g) => g.ended)
+        .map((g) => ({
+          messageId: g.messageId,
+          channelId: g.channelId,
+          prize: g.prize,
+          winnerCount: g.winnerCount,
+          winners: g.winners ?? [],
+        })),
+    },
+    suggestions: {
+      channelId: suggestionSettingsRow?.channelId ?? null,
+      enabled: suggestionSettingsRow?.enabled ?? false,
+    },
+    counters: counters.map((c) => ({
+      id: c.id,
+      channelId: c.channelId,
+      template: c.template,
+      counterType: c.counterType,
+    })),
+    roles: {
+      reactionPanels: Array.from(reactionPanelsByMessage.values()),
+      selectPanels: Array.from(selectPanelsByMessage.values()),
+    },
     meta: {
       loggerLabels: LOGGER_CHANNEL_META.map((m) => ({
         key: m.key,

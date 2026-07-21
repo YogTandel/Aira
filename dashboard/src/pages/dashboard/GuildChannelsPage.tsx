@@ -1,29 +1,17 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useOutletContext, useParams } from 'react-router-dom';
-import {
-  Hash,
-  Loader2,
-  Megaphone,
-  MessageSquare,
-  Volume2,
-} from 'lucide-react';
+import { Link, useParams } from 'react-router-dom';
+import { Hash, Loader2, Megaphone, MessageSquare, Volume2 } from 'lucide-react';
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { PageHeader } from '@/components/dashboard/PageHeader';
 import {
   apiFetch,
   channelTypeLabel,
   type DashboardChannel,
-  type DashboardGuild,
 } from '@/lib/dashboardApi';
 import { botInviteUrl } from '@/lib/site';
 import { cn } from '@/lib/utils';
-
-type OutletCtx = {
-  guilds: DashboardGuild[];
-  activeGuild?: DashboardGuild;
-};
 
 function ChannelIcon({ type }: { type: number }) {
   if (type === 2 || type === 13) return <Volume2 className='size-4 text-muted-foreground' />;
@@ -34,8 +22,6 @@ function ChannelIcon({ type }: { type: number }) {
 
 export function GuildChannelsPage() {
   const { guildId = '' } = useParams();
-  const ctx = useOutletContext<OutletCtx>();
-  const guild = ctx.activeGuild || ctx.guilds.find((g) => g.id === guildId);
   const [channels, setChannels] = useState<DashboardChannel[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -82,27 +68,13 @@ export function GuildChannelsPage() {
     return { categories, byParent };
   }, [channels]);
 
-  if (!guild) {
-    return <div className='p-8 text-sm text-muted-foreground'>Server not found.</div>;
-  }
-
   return (
-    <div className='px-4 py-8 sm:px-8'>
-      <div className='mb-6 flex flex-wrap items-center justify-between gap-3'>
-        <div>
-          <div className='mb-1 flex items-center gap-2 text-primary'>
-            <Hash className='size-4' />
-            <p className='text-xs font-semibold tracking-[0.18em] uppercase'>Channels</p>
-          </div>
-          <h1 className='text-3xl font-bold tracking-tight'>Channel list</h1>
-          <p className='mt-2 text-sm text-muted-foreground'>
-            Loaded after verifying Manage Server permission.
-          </p>
-        </div>
+    <div>
+      <PageHeader title='Channel list' description='Loaded after verifying Manage Server permission.' icon={Hash}>
         <Badge variant='outline' className='border-white/15'>
           {channels.filter((c) => !(c.isCategory ?? c.type === 4)).length} channels
         </Badge>
-      </div>
+      </PageHeader>
 
       {loading && (
         <div className='flex items-center gap-2 text-muted-foreground'>
@@ -112,23 +84,18 @@ export function GuildChannelsPage() {
       )}
 
       {!loading && error && (
-        <Card className='border-border/50 bg-card/70'>
-          <CardHeader>
-            <CardTitle className='text-base'>Channels unavailable</CardTitle>
-            <CardDescription>{error}</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <Button
-              className='rounded-full'
-              render={<a href={botInviteUrl(guildId)} target='_blank' rel='noreferrer' />}
-            >
+        <div className='rounded-3xl border border-slate-800 bg-[#141B2D] p-6'>
+          <h2 className='font-outfit text-base font-semibold text-white'>Channels unavailable</h2>
+          <p className='mt-1 text-sm text-muted-foreground'>{error}</p>
+          <div className='mt-4 flex gap-2'>
+            <Button className='rounded-full' render={<a href={botInviteUrl(guildId)} target='_blank' rel='noreferrer' />}>
               Invite Aira
             </Button>
-            <Button variant='ghost' className='ml-2 rounded-full' render={<Link to={`/dashboard/${guildId}`} />}>
+            <Button variant='ghost' className='rounded-full' render={<Link to={`/dashboard/${guildId}`} />}>
               Back to overview
             </Button>
-          </CardContent>
-        </Card>
+          </div>
+        </div>
       )}
 
       {!loading && !error && (
@@ -137,11 +104,7 @@ export function GuildChannelsPage() {
             <ChannelGroup title='Uncategorized' channels={grouped.byParent.get(null) || []} />
           )}
           {grouped.categories.map((cat) => (
-            <ChannelGroup
-              key={cat.id}
-              title={cat.name}
-              channels={grouped.byParent.get(cat.id) || []}
-            />
+            <ChannelGroup key={cat.id} title={cat.name} channels={grouped.byParent.get(cat.id) || []} />
           ))}
         </div>
       )}
@@ -153,15 +116,13 @@ function ChannelGroup({ title, channels }: { title: string; channels: DashboardC
   if (!channels.length) return null;
   return (
     <section>
-      <h2 className='mb-2 px-1 text-[11px] font-semibold tracking-[0.16em] text-muted-foreground uppercase'>
-        {title}
-      </h2>
-      <div className='overflow-hidden rounded-3xl border border-white/8 bg-white/3'>
+      <h2 className='mb-2 px-1 text-[11px] font-black tracking-[0.16em] text-slate-500 uppercase'>{title}</h2>
+      <div className='overflow-hidden rounded-3xl border border-slate-800 bg-[#141B2D]'>
         {channels.map((ch, i) => (
           <div
             key={ch.id}
             className={cn(
-              'flex items-center gap-3 px-4 py-3.5 transition hover:bg-white/3',
+              'flex items-center gap-3 px-4 py-3.5 transition hover:bg-white/[0.03]',
               i > 0 && 'border-t border-white/5',
             )}
           >

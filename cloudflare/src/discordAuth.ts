@@ -213,6 +213,15 @@ export type DiscordChannel = {
   position: number;
 };
 
+export type DiscordRole = {
+  id: string;
+  name: string;
+  color: number;
+  position: number;
+  managed: boolean;
+  hoist: boolean;
+};
+
 export async function exchangeCode(
   env: DiscordEnv,
   code: string,
@@ -310,6 +319,18 @@ export async function fetchGuildChannels(
   }
   if (!res.ok) throw new Error(`Failed to fetch channels (${res.status})`);
   return res.json() as Promise<DiscordChannel[]>;
+}
+
+export async function fetchGuildRoles(env: DiscordEnv, guildId: string): Promise<DiscordRole[]> {
+  if (!env.DISCORD_BOT_TOKEN) throw new Error('Bot token not configured');
+  const res = await fetch(`https://discord.com/api/v10/guilds/${guildId}/roles`, {
+    headers: { Authorization: `Bot ${env.DISCORD_BOT_TOKEN}` },
+  });
+  if (res.status === 403 || res.status === 404) {
+    throw Object.assign(new Error('Bot is not in this server'), { status: 404 });
+  }
+  if (!res.ok) throw new Error(`Failed to fetch roles (${res.status})`);
+  return res.json() as Promise<DiscordRole[]>;
 }
 
 export function buildAuthorizeUrl(env: DiscordEnv, state: string) {
