@@ -1,10 +1,4 @@
-import {
-  ContainerBuilder,
-  SectionBuilder,
-  SeparatorBuilder,
-  SeparatorSpacingSize,
-  TextDisplayBuilder,
-} from 'discord.js';
+import { ContainerBuilder, TextDisplayBuilder } from 'discord.js';
 
 import { icons } from '@/utils/icons';
 
@@ -23,14 +17,8 @@ export function buildGiveawayEntriesUI(entries: string[], prize?: string) {
     .filter((line) => line !== null)
     .join('\n');
 
-  return new ContainerBuilder()
-    .addSectionComponents(
-      new SectionBuilder().addTextDisplayComponents(
-        new TextDisplayBuilder().setContent(`${icons.others} **Giveaway Entries**`),
-        new TextDisplayBuilder().setContent(header),
-      ),
-    )
-    .addSeparatorComponents(
-      new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small),
-    );
+  return new ContainerBuilder().addTextDisplayComponents(
+    new TextDisplayBuilder().setContent(`${icons.others} **Giveaway Entries**`),
+    new TextDisplayBuilder().setContent(header),
+  );
 }
