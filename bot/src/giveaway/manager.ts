@@ -134,7 +134,14 @@ export async function rerollGiveaway(client: Client, messageId: string) {
 
 async function refreshGiveaways(client: Client) {
   const now = new Date().toISOString();
-  const expired = await getExpiredGiveaways(now);
+
+  let expired: Awaited<ReturnType<typeof getExpiredGiveaways>>;
+  try {
+    expired = await getExpiredGiveaways(now);
+  } catch (err) {
+    logger.error('[Giveaway] failed to query expired giveaways:', err);
+    return;
+  }
 
   for (const gw of expired) {
     try {

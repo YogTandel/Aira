@@ -21,7 +21,13 @@ async function refreshCounter(client: Client, guild: Guild, row: Awaited<ReturnT
 }
 
 async function refreshAll(client: Client) {
-  const counters = await getAllCounters();
+  let counters: Awaited<ReturnType<typeof getAllCounters>>;
+  try {
+    counters = await getAllCounters();
+  } catch (err) {
+    logger.error('[Counter] failed to query counters:', err);
+    return;
+  }
   if (!counters.length) return;
 
   for (const row of counters) {
