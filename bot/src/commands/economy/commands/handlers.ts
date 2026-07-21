@@ -1,4 +1,12 @@
-import { MessageFlags, PermissionFlagsBits } from 'discord.js';
+import {
+  AttachmentBuilder,
+  ContainerBuilder,
+  MediaGalleryBuilder,
+  MediaGalleryItemBuilder,
+  MessageFlags,
+  PermissionFlagsBits,
+  TextDisplayBuilder,
+} from 'discord.js';
 
 import { buildEconomyHelpUI } from '@/commands/economy/ui/HelpUI';
 import { getMemberBoost } from '@/economy/boost';
@@ -18,14 +26,17 @@ import {
   subMoney,
   upsertShopRole,
 } from '@/economy/db';
+import { renderEconomyLeaderboardCard, type EconomyPodiumUser } from '@/economy/renderLeaderboardCard';
 import { attemptRob, claimDaily, claimMonthly, claimWeekly, claimWork, formatDuration } from '@/economy/rewards';
 import { buildBalanceUI } from '@/economy/ui/buildBalanceUI';
-import { buildLeaderboardUI } from '@/economy/ui/buildLeaderboardUI';
+import { buildLeaderboardLines, buildLeaderboardUI } from '@/economy/ui/buildLeaderboardUI';
 import { buildShopUI } from '@/economy/ui/buildShopUI';
 import { buildSimpleReply, wrapV2 } from '@/ui/SimpleUI';
 import { getBotAvatar } from '@/utils/getBotProfile';
 import { getGuildPrefix } from '@/utils/getGuildPrefix';
 import { icons } from '@/utils/icons';
+
+const ECONOMY_LEADERBOARD_FILENAME = 'economy-leaderboard.png';
 
 function requireAdmin(interaction: any) {
   if (!interaction.memberPermissions?.has(PermissionFlagsBits.Administrator)) {
@@ -363,18 +374,70 @@ export async function executeShop(interaction: any) {
   return interaction.reply(wrapV2(buildShopUI(entries, ownedRoleIds), true));
 }
 
+async function buildEconomyLeaderboardPayload(
+  client: any,
+  guildName: string,
+  rows: { userId: string; money: number; bank: number }[],
+) {
+  if (!rows.length) {
+    return wrapV2(buildLeaderboardUI([]), false);
+  }
+
+  const top3 = await Promise.all(
+    rows.slice(0, 3).map(async (row): Promise<EconomyPodiumUser | null> => {
+      try {
+        const user = await client.users.fetch(row.userId);
+        return {
+          username: user.globalName ?? user.username,
+          avatarURL: user.displayAvatarURL({ extension: 'png', size: 128 }),
+          total: row.money + row.bank,
+        };
+      } catch {
+        return null;
+      }
+    }),
+  );
+  while (top3.length < 3) top3.push(null);
+
+  const buffer = await renderEconomyLeaderboardCard(guildName, top3);
+  const attachment = new AttachmentBuilder(buffer, { name: ECONOMY_LEADERBOARD_FILENAME });
+
+  const container = new ContainerBuilder().addMediaGalleryComponents(
+    new MediaGalleryBuilder().addItems(
+      new MediaGalleryItemBuilder().setURL(`attachment://${ECONOMY_LEADERBOARD_FILENAME}`),
+    ),
+  );
+
+  const rest = rows.slice(3);
+  if (rest.length) {
+    container.addTextDisplayComponents(
+      new TextDisplayBuilder().setContent(buildLeaderboardLines(rest, 4)),
+    );
+  }
+
+  return { components: [container], files: [attachment], flags: MessageFlags.IsComponentsV2 };
+}
+
 export async function executeLeaderboard(interaction: any) {
   const rows = await getLeaderboard(interaction.guildId, 10);
-  const entries = rows.map((r) => ({ userId: r.userId, money: r.money, bank: r.bank }));
+  const payload = await buildEconomyLeaderboardPayload(
+    interaction.client,
+    interaction.guild?.name ?? 'Server',
+    rows,
+  );
 
-  return interaction.reply(wrapV2(buildLeaderboardUI(entries), false));
+  return interaction.reply(payload);
 }
 
 export async function executePrefixLeaderboard(message: any) {
   const rows = await getLeaderboard(message.guildId, 10);
-  const entries = rows.map((r) => ({ userId: r.userId, money: r.money, bank: r.bank }));
+  const payload = await buildEconomyLeaderboardPayload(
+    message.client,
+    message.guild?.name ?? 'Server',
+    rows,
+  );
 
-  return message.reply(wrapV2(buildLeaderboardUI(entries), false));
+  return message.reply(payload);
 }
 
 /* ── ADMIN ────────────────────────────────────────────────────────────── */

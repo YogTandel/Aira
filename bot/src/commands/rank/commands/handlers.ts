@@ -1,4 +1,12 @@
-import { AttachmentBuilder, ContainerBuilder, MediaGalleryBuilder, MediaGalleryItemBuilder, MessageFlags, PermissionFlagsBits } from 'discord.js';
+import {
+  AttachmentBuilder,
+  ContainerBuilder,
+  MediaGalleryBuilder,
+  MediaGalleryItemBuilder,
+  MessageFlags,
+  PermissionFlagsBits,
+  TextDisplayBuilder,
+} from 'discord.js';
 
 import { buildRankHelpUI } from '@/commands/rank/ui/HelpUI';
 import { formatDuration } from '@/economy/rewards';
@@ -13,14 +21,16 @@ import {
   setGuildSettings,
   upsertLevelRole,
 } from '@/rank/db';
-import { buildLeaderboardUI } from '@/rank/ui/buildLeaderboardUI';
+import { renderRankLeaderboardCard, type RankPodiumUser } from '@/rank/renderLeaderboardCard';
 import { renderRankCard } from '@/rank/renderRankCard';
+import { buildLeaderboardLines, buildLeaderboardUI } from '@/rank/ui/buildLeaderboardUI';
 import { buildSimpleReply, wrapV2 } from '@/ui/SimpleUI';
 import { getBotAvatar } from '@/utils/getBotProfile';
 import { getGuildPrefix } from '@/utils/getGuildPrefix';
 import { icons } from '@/utils/icons';
 
 const RANK_CARD_FILENAME = 'rank-card.png';
+const RANK_LEADERBOARD_FILENAME = 'rank-leaderboard.png';
 
 function requireAdmin(interaction: any) {
   if (!interaction.memberPermissions?.has(PermissionFlagsBits.Administrator)) {
@@ -101,18 +111,71 @@ export async function executePrefixShow(message: any) {
   return message.reply(payload);
 }
 
+async function buildRankLeaderboardPayload(
+  client: any,
+  guildName: string,
+  rows: { userId: string; level: number; xpTotal: number }[],
+) {
+  if (!rows.length) {
+    return wrapV2(buildLeaderboardUI([]), false);
+  }
+
+  const top3 = await Promise.all(
+    rows.slice(0, 3).map(async (row): Promise<RankPodiumUser | null> => {
+      try {
+        const user = await client.users.fetch(row.userId);
+        return {
+          username: user.globalName ?? user.username,
+          avatarURL: user.displayAvatarURL({ extension: 'png', size: 128 }),
+          level: row.level,
+          xpTotal: row.xpTotal,
+        };
+      } catch {
+        return null;
+      }
+    }),
+  );
+  while (top3.length < 3) top3.push(null);
+
+  const buffer = await renderRankLeaderboardCard(guildName, top3);
+  const attachment = new AttachmentBuilder(buffer, { name: RANK_LEADERBOARD_FILENAME });
+
+  const container = new ContainerBuilder().addMediaGalleryComponents(
+    new MediaGalleryBuilder().addItems(
+      new MediaGalleryItemBuilder().setURL(`attachment://${RANK_LEADERBOARD_FILENAME}`),
+    ),
+  );
+
+  const rest = rows.slice(3);
+  if (rest.length) {
+    container.addTextDisplayComponents(
+      new TextDisplayBuilder().setContent(buildLeaderboardLines(rest, 4)),
+    );
+  }
+
+  return { components: [container], files: [attachment], flags: MessageFlags.IsComponentsV2 };
+}
+
 export async function executeLeaderboard(interaction: any) {
   const rows = await getLeaderboard(interaction.guildId, 10);
-  const entries = rows.map((r) => ({ userId: r.userId, level: r.level, xpTotal: r.xpTotal }));
+  const payload = await buildRankLeaderboardPayload(
+    interaction.client,
+    interaction.guild?.name ?? 'Server',
+    rows,
+  );
 
-  return interaction.reply(wrapV2(buildLeaderboardUI(entries), false));
+  return interaction.reply(payload);
 }
 
 export async function executePrefixLeaderboard(message: any) {
   const rows = await getLeaderboard(message.guildId, 10);
-  const entries = rows.map((r) => ({ userId: r.userId, level: r.level, xpTotal: r.xpTotal }));
+  const payload = await buildRankLeaderboardPayload(
+    message.client,
+    message.guild?.name ?? 'Server',
+    rows,
+  );
 
-  return message.reply(wrapV2(buildLeaderboardUI(entries), false));
+  return message.reply(payload);
 }
 
 /* ── ADMIN ────────────────────────────────────────────────────────────── */

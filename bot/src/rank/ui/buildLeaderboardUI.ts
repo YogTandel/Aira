@@ -4,16 +4,18 @@ import { icons } from '@/utils/icons';
 
 export type RankLeaderboardEntry = { userId: string; level: number; xpTotal: number };
 
-export function buildLeaderboardUI(entries: RankLeaderboardEntry[]) {
-  const lines = entries.length
-    ? entries
-        .map(
-          (row, i) =>
-            `**${i + 1}.** <@${row.userId}> — Level **${row.level}** (${row.xpTotal.toLocaleString()} XP)`,
-        )
-        .join('\n')
-    : '> No rank data yet.';
+export function buildLeaderboardLines(entries: RankLeaderboardEntry[], startRank = 1): string {
+  return entries
+    .map(
+      (row, i) =>
+        `**${startRank + i}.** <@${row.userId}> — Level **${row.level}** (${row.xpTotal.toLocaleString()} XP)`,
+    )
+    .join('\n');
+}
 
+/** Fallback text-only leaderboard, used when there's no data (or the podium card can't be rendered). */
+export function buildLeaderboardUI(entries: RankLeaderboardEntry[]) {
+  const lines = entries.length ? buildLeaderboardLines(entries) : '> No rank data yet.';
   const content = [`${icons.rank} **Rank Leaderboard**`, ``, lines].join('\n');
 
   return new ContainerBuilder().addTextDisplayComponents(
