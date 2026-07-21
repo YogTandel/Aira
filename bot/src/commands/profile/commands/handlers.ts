@@ -1,15 +1,25 @@
-import { MessageFlags } from 'discord.js';
+import { AttachmentBuilder, ContainerBuilder, MediaGalleryBuilder, MediaGalleryItemBuilder, MessageFlags } from 'discord.js';
 
 import { buildProfileHelpUI } from '@/commands/profile/ui/HelpUI';
 import { buildBirthdayModal } from '@/profile/handlers/modals';
 import { getProfile, setAge, setDescription, setGender, setPronoun } from '@/profile/db';
-import { buildProfileUI } from '@/profile/ui/buildProfileUI';
+import { formatBirthday, PRONOUN_LABELS } from '@/profile/ui/buildProfileUI';
+import { renderProfileCard } from '@/profile/renderProfileCard';
 import { getBalance } from '@/economy/db';
 import { getUserRank } from '@/rank/db';
 import { buildSimpleReply } from '@/ui/SimpleUI';
 import { getBotAvatar } from '@/utils/getBotProfile';
 import { getGuildPrefix } from '@/utils/getGuildPrefix';
 import { icons } from '@/utils/icons';
+
+const PROFILE_CARD_FILENAME = 'profile-card.png';
+
+/** Plain-text labels for canvas rendering (no glyphs the default font can't render). */
+const CARD_GENDER_LABELS: Record<string, string> = {
+  female: 'Female',
+  male: 'Male',
+  'non-binary': 'Non-binary',
+};
 
 export async function executeHelp(interaction: any) {
   const prefix = await getGuildPrefix(interaction.guildId);
@@ -31,33 +41,55 @@ export async function executePrefixHelp(message: any) {
   });
 }
 
-async function loadProfileUI(guildId: string, target: any) {
+async function buildProfileCardPayload(guildId: string, target: any) {
   const [profile, rank, balance] = await Promise.all([
     getProfile(guildId, target.id),
     getUserRank(guildId, target.id).catch(() => null),
     getBalance(guildId, target.id).catch(() => null),
   ]);
 
-  return buildProfileUI(
-    target,
-    profile,
-    rank ? { level: rank.level, xp: rank.xp, xpTotal: rank.xpTotal } : null,
-    balance ? { money: balance.money, bank: balance.bank } : null,
+  const buffer = await renderProfileCard({
+    username: target.username,
+    displayName: target.globalName ?? target.username,
+    avatarURL: target.displayAvatarURL({ extension: 'png', size: 256 }),
+    age: profile?.age ?? null,
+    gender: profile?.gender ? CARD_GENDER_LABELS[profile.gender] ?? profile.gender : null,
+    pronoun: profile?.pronoun ? PRONOUN_LABELS[profile.pronoun] ?? profile.pronoun : null,
+    birthday:
+      profile?.birthdayDay && profile?.birthdayMonth
+        ? formatBirthday(profile.birthdayDay, profile.birthdayMonth, profile.birthdayYear)
+        : null,
+    description: profile?.description ?? null,
+    level: rank?.level ?? null,
+    balance: balance ? balance.money + balance.bank : null,
+  });
+
+  const attachment = new AttachmentBuilder(buffer, { name: PROFILE_CARD_FILENAME });
+  const container = new ContainerBuilder().addMediaGalleryComponents(
+    new MediaGalleryBuilder().addItems(
+      new MediaGalleryItemBuilder().setURL(`attachment://${PROFILE_CARD_FILENAME}`),
+    ),
   );
+
+  return {
+    components: [container],
+    files: [attachment],
+    flags: MessageFlags.IsComponentsV2,
+  };
 }
 
 export async function executeShow(interaction: any) {
   const target = interaction.options.getUser('user') ?? interaction.user;
-  const ui = await loadProfileUI(interaction.guildId, target);
+  const payload = await buildProfileCardPayload(interaction.guildId, target);
 
-  return interaction.reply({ components: [ui], flags: MessageFlags.IsComponentsV2 });
+  return interaction.reply(payload);
 }
 
 export async function executePrefixShow(message: any, _args: string[]) {
   const target = message.mentions.users.first() ?? message.author;
-  const ui = await loadProfileUI(message.guildId, target);
+  const payload = await buildProfileCardPayload(message.guildId, target);
 
-  return message.reply({ components: [ui], flags: MessageFlags.IsComponentsV2 });
+  return message.reply(payload);
 }
 
 export async function executeSetAge(interaction: any) {

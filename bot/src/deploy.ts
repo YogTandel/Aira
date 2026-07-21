@@ -29,6 +29,8 @@ function loadCommands() {
 
             if (!command?.data) {
               logger.warn(`⚠️ Skipping ${indexPath} (no data)`);
+            } else if (command.skipSlashDeploy) {
+              logger.info(`⏭️  Prefix-only (skipping slash deploy): ${command.data.name}`);
             } else {
               const json = command.data.toJSON();
               const isContextMenu = json.type === 2 || json.type === 3;

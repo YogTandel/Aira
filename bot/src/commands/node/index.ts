@@ -19,6 +19,9 @@ import { buildSimpleReply } from '@/ui/SimpleUI';
 import { getBotAvatar, getBotProfile } from '@/utils/getBotProfile';
 import { icons } from '@/utils/icons';
 
+// Developer-only; only ever invoked via prefix, so skip the global slash deploy to save a slot.
+export const skipSlashDeploy = true;
+
 export const data = new SlashCommandBuilder()
   .setName('node')
   .setDescription('Developer: audio node status (NodeLink)');

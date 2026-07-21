@@ -1,7 +1,7 @@
 import {
   MessageFlags,
   PermissionFlagsBits,
-  SlashCommandBuilder,
+  SlashCommandSubcommandGroupBuilder,
 } from 'discord.js';
 
 import {
@@ -129,7 +129,7 @@ function buildPrefixHelp(config: PlatformConfig): string {
         '**Stream alert options** (subscribe / edit):',
         '> `ping_role` · `live_message` · `offline_message` · `cleanup`',
         '> Templates: `{{name}}` `{{url}}` `{{title}}` `{{game}}`',
-        `> \`/${config.commandName} edit\` — change alert settings`,
+        `> \`/social ${config.commandName} edit\` — change alert settings`,
       ]
     : [];
 
@@ -139,18 +139,18 @@ function buildPrefixHelp(config: PlatformConfig): string {
         '**Post alert options** (subscribe / edit):',
         '> `ping_role` · `post_message`',
         '> Templates: `{{name}}` `{{url}}` `{{title}}` `{{caption}}`',
-        `> \`/${config.commandName} edit\` — change alert settings`,
+        `> \`/social ${config.commandName} edit\` — change alert settings`,
       ]
     : [];
 
   return [
     `${platformIcon(config)} **${config.label} notifications**`,
     '',
-    `> \`/${config.commandName} find\` — browse creators with profile pictures`,
-    `> \`/${config.commandName} subscribe\` — search name or pick from list`,
-    `> \`/${config.commandName} list\` — view subscriptions`,
-    `> \`/${config.commandName} unsubscribe\` — remove one`,
-    `> \`/${config.commandName} test\` — send a test alert`,
+    `> \`/social ${config.commandName} find\` — browse creators with profile pictures`,
+    `> \`/social ${config.commandName} subscribe\` — search name or pick from list`,
+    `> \`/social ${config.commandName} list\` — view subscriptions`,
+    `> \`/social ${config.commandName} unsubscribe\` — remove one`,
+    `> \`/social ${config.commandName} test\` — send a test alert`,
     ...streamExtra,
     ...postExtra,
     '',
@@ -266,8 +266,11 @@ function addTargetOption(sub: any, config: PlatformConfig) {
   );
 }
 
-export function buildPlatformCommand(config: PlatformConfig) {
-  const data = new SlashCommandBuilder()
+export function buildPlatformGroup(
+  group: SlashCommandSubcommandGroupBuilder,
+  config: PlatformConfig,
+): SlashCommandSubcommandGroupBuilder {
+  const data = group
     .setName(config.commandName)
     .setDescription(`${config.label} live and content notifications`)
     .addSubcommand((sub) => {
@@ -378,9 +381,10 @@ export function buildPlatformCommand(config: PlatformConfig) {
     });
   }
 
-  const commandData = data;
+  return data;
+}
 
-  async function execute(interaction: any) {
+export async function executePlatform(config: PlatformConfig, interaction: any) {
     if (!interaction.guild) {
       return interaction.reply(buildSimpleReply('This command only works in a server.', true));
     }
@@ -449,7 +453,7 @@ export function buildPlatformCommand(config: PlatformConfig) {
 
         return interaction.reply(
           buildSimpleReply(
-            `${icons.cross} Could not find that ${config.label} creator. Try \`/${config.commandName} find\`.`,
+            `${icons.cross} Could not find that ${config.label} creator. Try \`/social ${config.commandName} find\`.`,
             true,
           ),
         );
@@ -591,9 +595,9 @@ export function buildPlatformCommand(config: PlatformConfig) {
     }
 
     return interaction.reply(buildSimpleReply(`${icons.cross} Unknown subcommand.`, true));
-  }
+}
 
-  async function executePrefix(message: any, args: string[]) {
+export async function executePlatformPrefix(config: PlatformConfig, message: any, args: string[]) {
     if (!message.guild) {
       return message.reply(
         buildPrefixMentionReply(message.author, `${icons.cross} Use this in a server.`),
@@ -724,9 +728,9 @@ export function buildPlatformCommand(config: PlatformConfig) {
         `${icons.cross} Unknown subcommand. Try \`${config.commandName} help\`.`,
       ),
     );
-  }
+}
 
-  async function autocomplete(interaction: any) {
+export async function autocompletePlatform(config: PlatformConfig, interaction: any) {
     try {
       const focused = interaction.options.getFocused(true);
       if (focused.name !== config.targetOption && focused.name !== 'query') {
@@ -769,13 +773,4 @@ export function buildPlatformCommand(config: PlatformConfig) {
         // expired
       }
     }
-  }
-
-  return {
-    data: commandData,
-    execute,
-    executePrefix,
-    autocomplete,
-    aliases: config.aliases,
-  };
 }

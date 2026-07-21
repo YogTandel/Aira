@@ -1,4 +1,4 @@
-import { MessageFlags, PermissionFlagsBits } from 'discord.js';
+import { AttachmentBuilder, ContainerBuilder, MediaGalleryBuilder, MediaGalleryItemBuilder, MessageFlags, PermissionFlagsBits } from 'discord.js';
 
 import { buildRankHelpUI } from '@/commands/rank/ui/HelpUI';
 import { formatDuration } from '@/economy/rewards';
@@ -14,11 +14,13 @@ import {
   upsertLevelRole,
 } from '@/rank/db';
 import { buildLeaderboardUI } from '@/rank/ui/buildLeaderboardUI';
-import { buildRankUI } from '@/rank/ui/buildRankUI';
+import { renderRankCard } from '@/rank/renderRankCard';
 import { buildSimpleReply, wrapV2 } from '@/ui/SimpleUI';
 import { getBotAvatar } from '@/utils/getBotProfile';
 import { getGuildPrefix } from '@/utils/getGuildPrefix';
 import { icons } from '@/utils/icons';
+
+const RANK_CARD_FILENAME = 'rank-card.png';
 
 function requireAdmin(interaction: any) {
   if (!interaction.memberPermissions?.has(PermissionFlagsBits.Administrator)) {
@@ -58,18 +60,45 @@ export async function executePrefixHelp(message: any) {
 
 /* ── SHOW / LEADERBOARD ───────────────────────────────────────────────── */
 
+async function buildRankCardPayload(target: any, row: { level: number; xp: number; xpTotal: number }) {
+  const buffer = await renderRankCard({
+    username: target.username,
+    displayName: target.globalName ?? target.username,
+    avatarURL: target.displayAvatarURL({ extension: 'png', size: 256 }),
+    level: row.level,
+    xp: row.xp,
+    xpNeeded: row.level * 500,
+    xpTotal: row.xpTotal,
+  });
+
+  const attachment = new AttachmentBuilder(buffer, { name: RANK_CARD_FILENAME });
+  const container = new ContainerBuilder().addMediaGalleryComponents(
+    new MediaGalleryBuilder().addItems(
+      new MediaGalleryItemBuilder().setURL(`attachment://${RANK_CARD_FILENAME}`),
+    ),
+  );
+
+  return {
+    components: [container],
+    files: [attachment],
+    flags: MessageFlags.IsComponentsV2,
+  };
+}
+
 export async function executeShow(interaction: any) {
   const target = interaction.options.getUser('user') ?? interaction.user;
   const row = await getUserRank(interaction.guildId, target.id);
+  const payload = await buildRankCardPayload(target, row);
 
-  return interaction.reply(wrapV2(buildRankUI(target, row.level, row.xp, row.xpTotal), false));
+  return interaction.reply(payload);
 }
 
 export async function executePrefixShow(message: any) {
   const target = message.mentions.users.first() ?? message.author;
   const row = await getUserRank(message.guildId, target.id);
+  const payload = await buildRankCardPayload(target, row);
 
-  return message.reply(wrapV2(buildRankUI(target, row.level, row.xp, row.xpTotal), false));
+  return message.reply(payload);
 }
 
 export async function executeLeaderboard(interaction: any) {

@@ -14,4 +14,7 @@ export interface Command {
   aliases?: string[];
 
   autocomplete?: (interaction: any) => Promise<any>;
+
+  /** Keep the command prefix-only (e.g. dev tools) and skip pushing it to Discord's global slash deploy. */
+  skipSlashDeploy?: boolean;
 }

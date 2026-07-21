@@ -2,13 +2,13 @@ import { ContainerBuilder, SectionBuilder, TextDisplayBuilder, ThumbnailBuilder 
 
 import { icons } from '@/utils/icons';
 
-const GENDER_LABELS: Record<string, string> = {
+export const GENDER_LABELS: Record<string, string> = {
   female: '♀ Female',
   male: '♂ Male',
   'non-binary': '⚧ Non-binary',
 };
 
-const PRONOUN_LABELS: Record<string, string> = {
+export const PRONOUN_LABELS: Record<string, string> = {
   'she-her': 'she/her',
   'he-him': 'he/him',
   'they-them': 'they/them',
@@ -44,7 +44,7 @@ const MONTH_NAMES = [
   'December',
 ];
 
-function formatBirthday(day: number | null, month: number | null, year: number | null): string {
+export function formatBirthday(day: number | null, month: number | null, year: number | null): string {
   if (!day || !month) return 'Not set';
   const monthName = MONTH_NAMES[month - 1] ?? String(month);
   return year ? `${monthName} ${day}, ${year}` : `${monthName} ${day}`;

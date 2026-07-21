@@ -11,6 +11,9 @@ import { getBotProfile } from '@/utils/getBotProfile';
 import { buildNPContainer } from '@/commands/np/ui/ui';
 import { buildSimpleReply } from '@/ui/SimpleUI';
 
+// Developer-only; only ever invoked via prefix, so skip the global slash deploy to save a slot.
+export const skipSlashDeploy = true;
+
 export const data = new SlashCommandBuilder()
   .setName('np')
   .setDescription('Manage no prefix users')
