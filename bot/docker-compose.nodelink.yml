@@ -25,6 +25,9 @@ services:
       NODELINK_SOURCES_YOUTUBE_ENABLED: 'true'
       NODELINK_SOURCES_SOUNDCLOUD_ENABLED: 'true'
       NODELINK_SOURCES_SPOTIFY_ENABLED: 'true'
+      # Disabled: Deezer's scraped session/CSRF token expires unpredictably server-side,
+      # causing silent (progress-bar-only) playback. See bot/src/music/resolve.ts.
+      NODELINK_SOURCES_DEEZER_ENABLED: 'false'
       NODELINK_SOURCES_HTTP_ENABLED: 'true'
       NODELINK_SOURCES_SPOTIFY_CLIENTID: '${SPOTIFY_CLIENT_ID:-}'
       NODELINK_SOURCES_SPOTIFY_CLIENTSECRET: '${SPOTIFY_CLIENT_SECRET:-}'

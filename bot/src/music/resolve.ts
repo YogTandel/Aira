@@ -1,7 +1,6 @@
 import { LAVALINK_DEFAULT_SEARCH } from '@/config/lavalink';
 import {
   extractSpotifyTrackId,
-  fetchDeezerTrackUrlByIsrc,
   fetchSongLinkPlaybackUrls,
   fetchSpotifyTrackMeta,
   type SpotifyTrackMeta,
@@ -687,32 +686,13 @@ async function resolveSpotifyViaYoutubeSearch(
     }
   };
 
-  // 1) Exact recording via Deezer (ISRC / song.link) — not a YouTube “same title” guess
+  // NOTE: Deezer is intentionally NOT attempted here — NodeLink's Deezer source
+  // relies on a scraped session/CSRF token that expires unpredictably server-side.
+  // When it's stale, NodeLink logs "Invalid CSRF token, falling back to default
+  // search" but can still hand back a "resolvable" track with no real audio (the
+  // progress bar advances while nothing plays). song.link/YouTube Music below give
+  // the exact recording just as reliably without that failure mode.
   const songLink = await fetchSongLinkPlaybackUrls(trackId);
-  const deezerFromIsrc = meta?.isrc ? await fetchDeezerTrackUrlByIsrc(meta.isrc) : null;
-
-  for (const [url, label] of [
-    [songLink?.deezerUrl, 'song.link Deezer'],
-    [deezerFromIsrc, 'Deezer ISRC'],
-  ] as const) {
-    const ok = await tryUrl(url, label, 8_000);
-    if (ok) return ok;
-  }
-
-  // Explicit Deezer search by ISRC when NodeLink supports dzsearch
-  if (meta?.isrc) {
-    try {
-      const dz = (await riffy.resolve({
-        query: `isrc:${meta.isrc.replace(/[^A-Za-z0-9]/g, '')}`,
-        source: 'dzsearch',
-        requester,
-      })) as any;
-      const ok = acceptResolved(dz, 'dzsearch ISRC', 8_000);
-      if (ok) return ok;
-    } catch (err: any) {
-      logger.warn(`[Music] dzsearch ISRC failed: ${err?.message ?? err}`);
-    }
-  }
 
   const searchQueries = meta
     ? [

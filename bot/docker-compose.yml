@@ -108,7 +108,12 @@ services:
       NODELINK_SOURCES_YOUTUBE_ENABLED: 'true'
       NODELINK_SOURCES_SOUNDCLOUD_ENABLED: 'true'
       NODELINK_SOURCES_SPOTIFY_ENABLED: 'true'
-      NODELINK_SOURCES_DEEZER_ENABLED: 'true'
+      # Disabled: Deezer's scraped session/CSRF token expires unpredictably server-side.
+      # When stale, NodeLink logs "Invalid CSRF token, falling back to default search"
+      # but can still hand back a "resolvable" track with no real audio (progress bar
+      # advances, nothing plays). song.link/YouTube Music cover the same recordings
+      # reliably — see bot/src/music/resolve.ts.
+      NODELINK_SOURCES_DEEZER_ENABLED: 'false'
       NODELINK_SOURCES_HTTP_ENABLED: 'true'
       NODELINK_SOURCES_BANDCAMP_ENABLED: 'true'
       NODELINK_SOURCES_SPOTIFY_CLIENTID: '${SPOTIFY_CLIENT_ID:-}'
