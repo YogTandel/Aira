@@ -538,6 +538,20 @@ export const spotifyLinks = sqliteTable('spotify_links', {
     .notNull(),
 });
 
+/** Discord user ↔ Last.fm account link (scrobbling). */
+export const lastfmLinks = sqliteTable('lastfm_links', {
+  userId: text('user_id').primaryKey(),
+  username: text('username').notNull(),
+  sessionKey: text('session_key').notNull(),
+  enabled: integer('enabled', { mode: 'boolean' }).default(true).notNull(),
+  connectedAt: text('connected_at')
+    .default(sql`(CURRENT_TIMESTAMP)`)
+    .notNull(),
+  updatedAt: text('updated_at')
+    .default(sql`(CURRENT_TIMESTAMP)`)
+    .notNull(),
+});
+
 export const tempvoiceSettings = sqliteTable('tempvoice_settings', {
   guildId: text('guild_id').primaryKey(),
   creatorChannelId: text('creator_channel_id'),

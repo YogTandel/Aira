@@ -9,6 +9,11 @@ import * as help from '@/commands/music/commands/help';
 import * as listbots from '@/commands/music/commands/listbots';
 import * as fleetSetup from '@/commands/music/commands/fleetSetup';
 import * as fleetInvite from '@/commands/music/commands/fleetInvite';
+import * as lastfmHelp from '@/commands/lastfm/commands/help';
+import * as lastfmLogin from '@/commands/lastfm/commands/login';
+import * as lastfmUnlink from '@/commands/lastfm/commands/unlink';
+import * as lastfmMe from '@/commands/lastfm/commands/me';
+import * as lastfmConfig from '@/commands/lastfm/commands/config';
 import { buildSimpleReply } from '@/ui/SimpleUI';
 
 export const aliases = [...MUSIC_ALIASES.music];
@@ -87,6 +92,31 @@ export const data = new SlashCommandBuilder()
       .addSubcommand((sub) =>
         sub.setName('invite').setDescription('Get invite links for fleet worker bots (Player 1–2)'),
       ),
+  )
+  .addSubcommandGroup((group) =>
+    group
+      .setName('lastfm')
+      .setDescription('Last.fm scrobbling')
+      .addSubcommand((sub) => sub.setName('help').setDescription('Show Last.fm command help'))
+      .addSubcommand((sub) => sub.setName('login').setDescription('Connect your Last.fm account'))
+      .addSubcommand((sub) =>
+        sub.setName('unlink').setDescription('Disconnect your Last.fm account'),
+      )
+      .addSubcommand((sub) =>
+        sub.setName('me').setDescription('Show your Last.fm connection status'),
+      )
+      .addSubcommand((sub) =>
+        sub
+          .setName('config')
+          .setDescription('Turn scrobbling on or off')
+          .addStringOption((opt) =>
+            opt
+              .setName('power')
+              .setDescription('Enable or disable scrobbling')
+              .setRequired(true)
+              .addChoices({ name: 'Power On', value: 'on' }, { name: 'Power Off', value: 'off' }),
+          ),
+      ),
   );
 
 export async function execute(interaction: any) {
@@ -99,6 +129,15 @@ export async function execute(interaction: any) {
     if (sub === 'invite') {
       return fleetInvite.execute(interaction);
     }
+  }
+
+  if (group === 'lastfm') {
+    const sub = interaction.options.getSubcommand();
+    if (sub === 'help') return lastfmHelp.execute(interaction);
+    if (sub === 'login') return lastfmLogin.execute(interaction);
+    if (sub === 'unlink') return lastfmUnlink.execute(interaction);
+    if (sub === 'me') return lastfmMe.execute(interaction);
+    if (sub === 'config') return lastfmConfig.execute(interaction);
   }
 
   const sub = interaction.options.getSubcommand();
@@ -143,7 +182,7 @@ export async function executePrefix(message: any, args: string[]) {
 
   return message.reply(
     buildSimpleReply(
-      'Use `music help`, `music setup [category]`, `music fleet setup`, `music fleet invite`, `music reset`, or `music theme <melt|bloom|...> [light|dark] [preview]`.',
+      'Use `music help`, `music setup [category]`, `music fleet setup`, `music fleet invite`, `music reset`, `music theme <melt|bloom|...> [light|dark] [preview]`, or `lastfm`/`fm` for Last.fm scrobbling.',
       false,
     ),
   );

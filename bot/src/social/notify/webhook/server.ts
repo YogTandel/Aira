@@ -4,6 +4,7 @@ import { Elysia } from 'elysia';
 import { isManagerBot } from '@/config/botRole';
 import { registerDashboardRoutes } from '@/dashboard/routes';
 import { handleSpotifyOAuthCallback } from '@/music/spotify/callback';
+import { handleLastFmOAuthCallback } from '@/music/lastfm/callback';
 import { getTranscriptDir, readTranscriptHtml } from '@/ticket/transcriptStore';
 import { logger } from '@/utils/logger';
 
@@ -28,6 +29,7 @@ export function startBotWebhookServer(client: Client) {
     })
     .get('/health', () => ({ ok: true, service: 'aira-bot-webhooks' }))
     .get('/spotify/callback', ({ request }) => handleSpotifyOAuthCallback(request, client))
+    .get('/lastfm/callback', ({ request }) => handleLastFmOAuthCallback(request, client))
     .get('/transcripts/:id', async ({ params, set }) => {
       const html = await readTranscriptHtml(params.id);
       if (!html) {
@@ -62,6 +64,7 @@ export function startBotWebhookServer(client: Client) {
     `[StreamWebhook] Bot receiver on http://0.0.0.0:${port}/social/stream-events`,
   );
   logger.info(`[SpotifyOAuth] Callback on http://0.0.0.0:${port}/spotify/callback`);
+  logger.info(`[LastFmOAuth] Callback on http://0.0.0.0:${port}/lastfm/callback`);
   logger.info(
     `[Ticket] Local transcripts dir=${getTranscriptDir()} GET /transcripts/:id`,
   );

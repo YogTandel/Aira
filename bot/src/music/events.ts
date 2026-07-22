@@ -20,6 +20,7 @@ import {
 } from '@/music/nowPlayingCard';
 import { syncPanelIdle, syncPanelPlaying, fetchPanelMessage, ensureStandardPanelPlaying } from '@/music/panel';
 import { enrichTrackFromSpotify, getEnrichedTrackInfo } from '@/music/spotifyApi';
+import { handleLastfmTrackEnd, handleLastfmTrackStart } from '@/music/lastfm/manager';
 import { isWorkerBot, getWorkerId, isManagerBot, isFleetMode } from '@/config/botRole';
 import { syncFleetPlayerState } from '@/music/fleet/workerControl';
 import {
@@ -130,6 +131,8 @@ export function registerMusicEvents(client: any) {
 
   riffy.on('trackStart', async (player: any, track: any) => {
     try {
+      void handleLastfmTrackStart(client, player, track).catch(() => null);
+
       stopNowPlayingUpdater(player);
       player.queueEndedByUser = undefined;
       player._fleetIdlePanelSynced = false;
@@ -282,6 +285,8 @@ export function registerMusicEvents(client: any) {
   });
 
   riffy.on('queueEnd', async (player: any) => {
+    void handleLastfmTrackEnd(player.guildId).catch(() => null);
+
     // Capture before any destroy — Discord keeps the old title until we PUT null,
     // and clearing after leave needs Manage Channels.
     const voiceChannelId = player?.voiceChannel ?? player?._lastVoiceChannelId ?? null;

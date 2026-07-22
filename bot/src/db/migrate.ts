@@ -156,6 +156,14 @@ const TABLE_MIGRATIONS: string[] = [
     scope TEXT,
     updated_at TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP)
   )`,
+  `CREATE TABLE IF NOT EXISTS lastfm_links (
+    user_id TEXT PRIMARY KEY,
+    username TEXT NOT NULL,
+    session_key TEXT NOT NULL,
+    enabled INTEGER NOT NULL DEFAULT 1,
+    connected_at TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP),
+    updated_at TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP)
+  )`,
   `CREATE TABLE IF NOT EXISTS greeting_settings (
     guild_id TEXT PRIMARY KEY NOT NULL,
     welcome_enabled INTEGER NOT NULL DEFAULT 0,

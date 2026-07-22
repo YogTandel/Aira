@@ -22,6 +22,7 @@ import { syncFleetPlayerState } from '@/music/fleet/workerControl';
 import { clearVoiceChannelStatus, setIdleVoiceStatus } from '@/music/voiceChannelStatus';
 import { getPlayer } from '@/music/utils';
 import { logger } from '@/utils/logger';
+import { handleLastfmListenerJoin, handleLastfmListenerLeave } from '@/music/lastfm/manager';
 
 /** Prefer voiceStates cache (worker intents); fall back to channel.members. */
 export function countHumansInVoiceChannel(
@@ -238,6 +239,15 @@ export function registerMusicVoiceMonitor(client: any) {
       const affectedChannel =
         oldState.channelId === botChannelId || newState.channelId === botChannelId;
       if (!affectedChannel) return;
+
+      // Last.fm: a human joined/left the bot's VC mid-track.
+      if (newState?.id && newState.id !== botId && !newState.member?.user?.bot) {
+        if (newState.channelId === botChannelId && oldState.channelId !== botChannelId) {
+          void handleLastfmListenerJoin(guildId, newState.id).catch(() => null);
+        } else if (oldState.channelId === botChannelId && newState.channelId !== botChannelId) {
+          void handleLastfmListenerLeave(guildId, newState.id).catch(() => null);
+        }
+      }
 
       await handleVoiceChannelOccupancy(client, guildId);
     } catch {
