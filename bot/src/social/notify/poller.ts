@@ -67,7 +67,14 @@ async function shouldAlert(
 
 async function postAlert(client: Client, sub: NotifySubscription, content: NotifyContent) {
   const channel = await client.channels.fetch(sub.channelId).catch(() => null);
-  if (!channel || !('send' in channel) || typeof channel.send !== 'function') return;
+  if (!channel || !('send' in channel) || typeof channel.send !== 'function') {
+    // Throw so lastSeenId is not advanced — otherwise Instagram (and X) posts
+    // get marked "seen" forever with no Discord message if the channel is gone
+    // or the bot lacks access.
+    throw new Error(
+      `[Social] cannot post ${sub.platform}/${sub.target} — channel ${sub.channelId} missing or inaccessible`,
+    );
+  }
 
   const payload = buildAlertPayload(content, sub.streamSettings);
 
@@ -82,6 +89,18 @@ async function postAlert(client: Client, sub: NotifySubscription, content: Notif
 async function processContentSubscription(client: Client, sub: NotifySubscription) {
   const result = await fetchPlatformContent(sub.platform as NotifyPlatform, sub.target);
 
+  // Instagram soft-empty (profile OK, no shortcode) used to count as success and
+  // silently skip the cycle — treat it as a fetch failure so it shows in logs.
+  if (sub.platform === 'instagram' && !result.contents.length) {
+    throw new Error(
+      formatInstagramFetchError(
+        `Instagram @${sub.target}: profile loaded but no latest post shortcode (mirrors may be stale).`,
+      ),
+    );
+  }
+
+  // If send throws, we never reach updateSubscriptionState — lastSeenId stays put
+  // so the same post is retried next poll instead of being lost.
   for (const content of result.contents) {
     if (!(await shouldAlert(sub, content, result.live))) continue;
     await postAlert(client, sub, content);

@@ -229,9 +229,43 @@ async function fetchViaDirectHtml(username: string): Promise<InstagramProfileSna
   return parseProfileFromHtml(username, html);
 }
 
+/** Prefer the chronologically newest shortcode across mirror/sidecar sources. */
+function pickFreshestProfile(
+  candidates: InstagramProfileSnapshot[],
+): InstagramProfileSnapshot | null {
+  const withPosts = candidates.filter((c) => c.latestShortcode);
+  if (!withPosts.length) return candidates[0] ?? null;
+
+  let best = withPosts[0]!;
+  let bestTs = decodeShortcodeToTimestampMs(best.latestShortcode!) ?? 0;
+
+  for (let i = 1; i < withPosts.length; i++) {
+    const cur = withPosts[i]!;
+    const ts = decodeShortcodeToTimestampMs(cur.latestShortcode!) ?? 0;
+    if (ts > bestTs) {
+      best = cur;
+      bestTs = ts;
+    }
+  }
+
+  // Prefer identity fields from any candidate that has them, keeping the newest post.
+  const withAvatar = candidates.find((c) => c.avatarUrl);
+  const withName = candidates.find(
+    (c) => c.displayName && !c.displayName.startsWith('@'),
+  );
+  return {
+    ...best,
+    displayName: withName?.displayName ?? best.displayName,
+    avatarUrl: withAvatar?.avatarUrl ?? best.avatarUrl,
+    bio: candidates.find((c) => c.bio)?.bio ?? best.bio,
+  };
+}
+
 /**
  * Resolve a public Instagram profile + latest post snapshot.
- * sidecar/imginn (sessionless) → Meta API only when INSTAGRAM_SESSION_ID is set.
+ * Queries sidecar / oginstagram / imginn (and Meta when session is set) in parallel
+ * where possible, then picks the chronologically newest shortcode — so a stale
+ * sidecar can't hide a post that another mirror already sees.
  */
 export async function fetchInstagramProfile(
   username: string,
@@ -242,48 +276,45 @@ export async function fetchInstagramProfile(
   }
 
   const errors: string[] = [];
+  const candidates: InstagramProfileSnapshot[] = [];
+
+  const trySource = async (label: string, run: () => Promise<InstagramProfileSnapshot | null>) => {
+    try {
+      const profile = await run();
+      if (profile) candidates.push(profile);
+      else errors.push(`${label} returned empty profile`);
+    } catch (err) {
+      errors.push(`${label}: ${(err as Error).message}`);
+    }
+  };
+
+  // Sessionless mirrors first (fast + don't burn Meta rate limits).
+  const mirrorJobs: Array<Promise<void>> = [
+    trySource('oginstagram', () => fetchViaOgInstagramProfile(target)),
+    trySource('imginn', () => fetchViaImginnMirrors(target)),
+  ];
 
   if (socialNotifyConfig.instagramProxyUrl) {
-    try {
-      const fromProxy = await fetchViaConfiguredProxy(target);
-      if (fromProxy) return fromProxy;
-      errors.push('sidecar returned empty profile');
-    } catch (err) {
-      errors.push(`sidecar: ${(err as Error).message}`);
-    }
+    mirrorJobs.push(trySource('sidecar', () => fetchViaConfiguredProxy(target)));
   }
 
-  try {
-    return await fetchViaOgInstagramProfile(target);
-  } catch (err) {
-    errors.push(`oginstagram: ${(err as Error).message}`);
-  }
+  await Promise.all(mirrorJobs);
 
-  try {
-    return await fetchViaImginnMirrors(target);
-  } catch (err) {
-    errors.push(`imginn: ${(err as Error).message}`);
-  }
-
+  // Meta paths only when configured — still merge so we can beat a stale mirror.
   if (socialNotifyConfig.instagramSessionId) {
-    try {
-      const fromApi = await fetchViaWebProfileInfo(target);
-      if (fromApi) return fromApi;
-      errors.push('web_profile_info empty');
-    } catch (err) {
-      errors.push(`web_profile_info: ${(err as Error).message}`);
-    }
-
-    try {
-      const fromHtml = await fetchViaDirectHtml(target);
-      if (fromHtml) return fromHtml;
-      errors.push('direct HTML login wall or empty');
-    } catch (err) {
-      errors.push(`direct HTML: ${(err as Error).message}`);
-    }
+    await Promise.all([
+      trySource('web_profile_info', () => fetchViaWebProfileInfo(target)),
+      trySource('direct HTML', () => fetchViaDirectHtml(target)),
+    ]);
   }
+
+  const best = pickFreshestProfile(candidates);
+  if (best?.latestShortcode) return best;
+  if (best) return best;
 
   throw new Error(
-    formatInstagramFetchError(`Could not load Instagram profile @${target}.`),
+    formatInstagramFetchError(
+      `Could not load Instagram profile @${target}.${errors.length ? ` (${errors.join('; ')})` : ''}`,
+    ),
   );
 }

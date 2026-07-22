@@ -26,7 +26,11 @@ export function recordNotifyFetchFailure(
   failCounts.set(key, count);
   const msg = (err as Error).message || String(err);
 
-  if (count >= 3 && count % 3 === 0) {
+  // Channel/permission issues won't self-heal like a transient API blip — log immediately.
+  const isConfigError =
+    msg.includes('channel') && (msg.includes('missing') || msg.includes('inaccessible'));
+
+  if (isConfigError || (count >= 3 && count % 3 === 0)) {
     logger.warn(
       `[SocialNotify] ${platform}/${target} in ${guildId}: ${count} consecutive failures — ${msg}`,
     );
