@@ -131,6 +131,7 @@ const CATEGORY_COMMANDS: Record<string, string[]> = {
     'ping',
     'stats',
     'afk',
+    'schedule',
     'avatar',
     'banner',
     'invite',

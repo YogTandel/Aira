@@ -64,6 +64,12 @@ import {
 import { handleHoneypotButton } from '@/commands/security/honeypot/handlers/buttons';
 import { handleCurfewButton } from '@/commands/security/curfew/handlers/buttons';
 import { handleCurfewTimeModal } from '@/commands/security/curfew/handlers/modals';
+import { handleScheduleButton } from '@/commands/utility/schedule/handlers/buttons';
+import { handleScheduleCreateModal } from '@/commands/utility/schedule/handlers/modals';
+import {
+  handleScheduleMenuSelect,
+  handleScheduleDeleteSelect,
+} from '@/commands/utility/schedule/handlers/selects';
 import { handleSpotifySelect } from '@/handlers/spotifySelect';
 import { handleJailButton } from '@/commands/security/jail/handlers/buttons';
 import {
@@ -144,6 +150,8 @@ async function handleButtonInteraction(interaction: any) {
   if (await handleHoneypotButton(interaction)) return true;
 
   if (await handleCurfewButton(interaction)) return true;
+
+  if (await handleScheduleButton(interaction)) return true;
 
   if (await handleFleetMusicButton(interaction)) return true;
 
@@ -459,6 +467,8 @@ async function handleModalSubmit(interaction: any) {
 
   if (await handleCurfewTimeModal(interaction)) return true;
 
+  if (await handleScheduleCreateModal(interaction)) return true;
+
   if (!id.startsWith('antinuke_limit_modal_')) return false;
   if (!interaction.guild) return true;
 
@@ -686,6 +696,14 @@ export function createInteractionHandler(commands: any, client: Client) {
       }
 
       if (interaction.isStringSelectMenu() && (await handleHoneypotStringSelect(interaction))) {
+        return;
+      }
+
+      if (interaction.isStringSelectMenu() && (await handleScheduleMenuSelect(interaction))) {
+        return;
+      }
+
+      if (interaction.isStringSelectMenu() && (await handleScheduleDeleteSelect(interaction))) {
         return;
       }
 

@@ -256,6 +256,17 @@ const TABLE_MIGRATIONS: string[] = [
   )`,
   `CREATE INDEX IF NOT EXISTS giveaways_guild_idx ON giveaways (guild_id)`,
   `CREATE INDEX IF NOT EXISTS giveaways_expires_idx ON giveaways (expires_at)`,
+  `CREATE TABLE IF NOT EXISTS reminders (
+    id TEXT PRIMARY KEY NOT NULL,
+    user_id TEXT NOT NULL,
+    guild_id TEXT,
+    title TEXT NOT NULL,
+    description TEXT NOT NULL,
+    expires_at TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP)
+  )`,
+  `CREATE INDEX IF NOT EXISTS reminders_user_idx ON reminders (user_id)`,
+  `CREATE INDEX IF NOT EXISTS reminders_expires_idx ON reminders (expires_at)`,
   `CREATE TABLE IF NOT EXISTS suggestion_settings (
     guild_id TEXT PRIMARY KEY NOT NULL,
     channel_id TEXT,

@@ -20,6 +20,7 @@ import { startSocialNotifyPoller } from '@/social/notify/poller';
 import { initCounterManager } from '@/counter/manager';
 import { initGiveawayManager } from '@/giveaway/manager';
 import { initCurfewManager } from '@/security/curfew/manager';
+import { initReminderManager } from '@/reminders/manager';
 
 /**
  * Ensure every guild the bot is in has a row in the guild_prefixes table.
@@ -113,5 +114,6 @@ export async function handleReady(client: Client<true>) {
   initCounterManager(client);
   initGiveawayManager(client);
   initCurfewManager(client);
+  initReminderManager(client);
   sendStartupLog(client);
 }

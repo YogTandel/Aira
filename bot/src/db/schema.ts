@@ -1057,6 +1057,28 @@ export const giveaways = sqliteTable(
   }),
 );
 
+/**
+ * Reminders (ihrz "Schedule") — per-user reminders delivered via DM
+ */
+export const reminders = sqliteTable(
+  'reminders',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id').notNull(),
+    guildId: text('guild_id'),
+    title: text('title').notNull(),
+    description: text('description').notNull(),
+    expiresAt: text('expires_at').notNull(),
+    createdAt: text('created_at')
+      .default(sql`(CURRENT_TIMESTAMP)`)
+      .notNull(),
+  },
+  (table) => ({
+    userIdx: index('reminders_user_idx').on(table.userId),
+    expiresIdx: index('reminders_expires_idx').on(table.expiresAt),
+  }),
+);
+
 export const suggestionSettings = sqliteTable('suggestion_settings', {
   guildId: text('guild_id').primaryKey(),
   channelId: text('channel_id'),
