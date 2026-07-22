@@ -235,38 +235,62 @@ async function fetchWithProxy(url, init = {}) {
 
 async function fetchViaOgInstagramProfile(username) {
   const url = `${OGINSTAGRAM_BASE}/${encodeURIComponent(username)}/`;
-  const res = await undiciFetch(url, {
-    headers: { 'User-Agent': BROWSER_UA, Accept: 'text/html,application/xhtml+xml' },
-    signal: AbortSignal.timeout(TIMEOUT_MS),
-  });
-  if (!res.ok) throw new Error(`oginstagram HTTP ${res.status}`);
-  const html = await res.text();
-  const parsed = parseProfileFromImginnHtml(username, html);
-  if (parsed?.latestShortcode || parsed?.avatarUrl) return parsed;
-  throw new Error('oginstagram empty or login wall');
+  const errors = [];
+
+  for (const useProxy of [false, true]) {
+    if (useProxy && !PROXY) continue;
+    try {
+      const res = useProxy
+        ? await fetchWithProxy(url, {
+            headers: { 'User-Agent': BROWSER_UA, Accept: 'text/html,application/xhtml+xml' },
+          })
+        : await undiciFetch(url, {
+            headers: { 'User-Agent': BROWSER_UA, Accept: 'text/html,application/xhtml+xml' },
+            signal: AbortSignal.timeout(TIMEOUT_MS),
+          });
+      if (!res.ok) {
+        errors.push(`oginstagram${useProxy ? ' (proxy)' : ''} HTTP ${res.status}`);
+        continue;
+      }
+      const html = await res.text();
+      const parsed = parseProfileFromImginnHtml(username, html);
+      if (parsed?.latestShortcode || parsed?.avatarUrl) return parsed;
+      errors.push(`oginstagram${useProxy ? ' (proxy)' : ''} empty`);
+    } catch (err) {
+      errors.push(`oginstagram${useProxy ? ' (proxy)' : ''}: ${err.message}`);
+    }
+  }
+
+  throw new Error(errors.join(' | ') || 'oginstagram empty or login wall');
 }
 
 async function fetchViaImginnMirrors(username) {
   const errors = [];
   for (const base of IMGINN_MIRRORS) {
     const host = base.replace(/^https?:\/\//, '');
-    try {
-      const url = `${base}/${encodeURIComponent(username)}/`;
-      // Fetch imginn directly — WARP datacenter IPs are more likely to be blocked.
-      const res = await undiciFetch(url, {
-        headers: { 'User-Agent': BROWSER_UA, Accept: 'text/html,application/xhtml+xml' },
-        signal: AbortSignal.timeout(TIMEOUT_MS),
-      });
-      if (!res.ok) {
-        errors.push(`${host} HTTP ${res.status}`);
-        continue;
+    for (const useProxy of [false, true]) {
+      if (useProxy && !PROXY) continue;
+      try {
+        const url = `${base}/${encodeURIComponent(username)}/`;
+        const res = useProxy
+          ? await fetchWithProxy(url, {
+              headers: { 'User-Agent': BROWSER_UA, Accept: 'text/html,application/xhtml+xml' },
+            })
+          : await undiciFetch(url, {
+              headers: { 'User-Agent': BROWSER_UA, Accept: 'text/html,application/xhtml+xml' },
+              signal: AbortSignal.timeout(TIMEOUT_MS),
+            });
+        if (!res.ok) {
+          errors.push(`${host}${useProxy ? ' (proxy)' : ''} HTTP ${res.status}`);
+          continue;
+        }
+        const html = await res.text();
+        const parsed = parseProfileFromImginnHtml(username, html);
+        if (parsed?.latestShortcode || parsed?.avatarUrl) return parsed;
+        errors.push(`${host}${useProxy ? ' (proxy)' : ''} empty`);
+      } catch (err) {
+        errors.push(`${host}${useProxy ? ' (proxy)' : ''}: ${err.message}`);
       }
-      const html = await res.text();
-      const parsed = parseProfileFromImginnHtml(username, html);
-      if (parsed?.latestShortcode || parsed?.avatarUrl) return parsed;
-      errors.push(`${host} empty`);
-    } catch (err) {
-      errors.push(`${host}: ${err.message}`);
     }
   }
   throw new Error(errors.join(' | '));
@@ -357,8 +381,9 @@ async function scrapeProfile(username) {
     errors.push(`imginn: ${err.message}`);
   }
 
-  // Optional last resort: Meta API with throwaway session cookie.
-  if (SESSION_ID) {
+  // Optional Meta fallback when session is set, or when WARP proxy is available
+  // (public web_profile_info sometimes works through WARP without a cookie).
+  if (SESSION_ID || PROXY) {
     try {
       const fromApi = await fetchViaWebProfileInfo(username);
       if (fromApi?.latestShortcode || fromApi?.displayName) return fromApi;
@@ -367,12 +392,14 @@ async function scrapeProfile(username) {
       errors.push(err.message);
     }
 
-    try {
-      const fromPw = await scrapeWithPlaywright(username);
-      if (fromPw) return fromPw;
-      errors.push('playwright empty');
-    } catch (err) {
-      errors.push(`playwright: ${err.message}`);
+    if (SESSION_ID) {
+      try {
+        const fromPw = await scrapeWithPlaywright(username);
+        if (fromPw) return fromPw;
+        errors.push('playwright empty');
+      } catch (err) {
+        errors.push(`playwright: ${err.message}`);
+      }
     }
   }
 

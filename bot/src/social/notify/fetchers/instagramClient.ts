@@ -11,6 +11,7 @@ import {
 import {
   buildInstagramFetchHeaders,
   fetchText,
+  getSocialHttpProxy,
   normalizeTarget,
   socialFetch,
 } from '@/social/notify/fetchers/http';
@@ -300,8 +301,13 @@ export async function fetchInstagramProfile(
 
   await Promise.all(mirrorJobs);
 
-  // Meta paths only when configured — still merge so we can beat a stale mirror.
-  if (socialNotifyConfig.instagramSessionId) {
+  const hasFreshPost = candidates.some((c) => c.latestShortcode);
+  const canTryMeta =
+    Boolean(socialNotifyConfig.instagramSessionId) || Boolean(getSocialHttpProxy());
+
+  // Meta via WARP/session — used when mirrors are 403'd (common from VPS IPs)
+  // or to beat a stale mirror shortcode.
+  if (canTryMeta && (!hasFreshPost || socialNotifyConfig.instagramSessionId)) {
     await Promise.all([
       trySource('web_profile_info', () => fetchViaWebProfileInfo(target)),
       trySource('direct HTML', () => fetchViaDirectHtml(target)),

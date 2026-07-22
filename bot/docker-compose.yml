@@ -67,7 +67,8 @@ services:
   # Optional: headless Instagram profile scraper for /instagram subscribe alerts.
   # Start: docker compose --profile warp --profile instagram-proxy up -d warp-socks warp-proxy instagram-proxy
   # Bot .env: INSTAGRAM_PROXY_URL=http://instagram-proxy:3930
-  # imginn fetch is direct (no WARP). Optional: set INSTAGRAM_HTTP_PROXY=http://warp-proxy:9091 for Meta session fallback.
+  # Prefer WARP for Meta fallback when mirrors 403: INSTAGRAM_HTTP_PROXY=http://warp-proxy:9091
+  # Strongly recommended when mirrors are blocked: INSTAGRAM_SESSION_ID=<throwaway session cookie>
   instagram-proxy:
     profiles: ['instagram-proxy']
     build:
@@ -77,7 +78,7 @@ services:
     restart: unless-stopped
     environment:
       PORT: '3930'
-      HTTP_PROXY: '${INSTAGRAM_HTTP_PROXY:-}'
+      HTTP_PROXY: '${INSTAGRAM_HTTP_PROXY:-http://warp-proxy:9091}'
       INSTAGRAM_SESSION_ID: '${INSTAGRAM_SESSION_ID:-}'
       INSTAGRAM_CSRF_TOKEN: '${INSTAGRAM_CSRF_TOKEN:-}'
     ports:

@@ -1,6 +1,6 @@
 import { socialEmbedConfig } from '@/social/embed/config';
 import { applyNewestPostToProfile } from '@/social/notify/fetchers/instagramMirrorPosts';
-import { fetchText } from '@/social/notify/fetchers/http';
+import { fetchText, getSocialHttpProxy } from '@/social/notify/fetchers/http';
 import { unescapeJsonString } from '@/social/notify/format';
 import type { InstagramProfileSnapshot } from '@/social/notify/fetchers/instagramTypes';
 
@@ -85,14 +85,30 @@ export async function fetchViaOgInstagramProfile(
 ): Promise<InstagramProfileSnapshot> {
   const base = socialEmbedConfig.ogInstagramBaseUrl.replace(/\/$/, '');
   const url = `${base}/${encodeURIComponent(username)}/`;
-  const html = await fetchText(url, {
-    headers: { Accept: 'text/html,application/xhtml+xml' },
-    useSocialProxy: false,
-    useInstagramSession: false,
-  });
-  const profile = parseProfileFromMirrorHtml(username, html);
-  if (profile?.latestShortcode || profile?.avatarUrl) return profile;
-  throw new Error('oginstagram empty or login wall');
+  const errors: string[] = [];
+
+  // Direct first, then WARP — datacenter IPs often get 403 on mirrors.
+  for (const useSocialProxy of [false, true] as const) {
+    if (useSocialProxy && !getSocialHttpProxy()) continue;
+    try {
+      const html = await fetchText(url, {
+        headers: { Accept: 'text/html,application/xhtml+xml' },
+        useSocialProxy,
+        useInstagramSession: false,
+      });
+      const profile = parseProfileFromMirrorHtml(username, html);
+      if (profile?.latestShortcode || profile?.avatarUrl) return profile;
+      errors.push(useSocialProxy ? 'oginstagram empty via proxy' : 'oginstagram empty');
+    } catch (err) {
+      errors.push(
+        useSocialProxy
+          ? `oginstagram via proxy: ${(err as Error).message}`
+          : `oginstagram: ${(err as Error).message}`,
+      );
+    }
+  }
+
+  throw new Error(errors.join(' | ') || 'oginstagram empty or login wall');
 }
 
 export async function fetchViaImginnMirrors(
@@ -103,18 +119,21 @@ export async function fetchViaImginnMirrors(
 
   for (const base of mirrors) {
     const host = base.replace(/^https?:\/\//, '');
-    try {
-      const url = `${base.replace(/\/$/, '')}/${encodeURIComponent(username)}/`;
-      const html = await fetchText(url, {
-        headers: { Accept: 'text/html,application/xhtml+xml' },
-        useSocialProxy: false,
-        useInstagramSession: false,
-      });
-      const profile = parseProfileFromImginnHtml(username, html);
-      if (profile?.latestShortcode || profile?.avatarUrl) return profile;
-      errors.push(`${host} empty`);
-    } catch (err) {
-      errors.push(`${host}: ${(err as Error).message}`);
+    for (const useSocialProxy of [false, true] as const) {
+      if (useSocialProxy && !getSocialHttpProxy()) continue;
+      try {
+        const url = `${base.replace(/\/$/, '')}/${encodeURIComponent(username)}/`;
+        const html = await fetchText(url, {
+          headers: { Accept: 'text/html,application/xhtml+xml' },
+          useSocialProxy,
+          useInstagramSession: false,
+        });
+        const profile = parseProfileFromImginnHtml(username, html);
+        if (profile?.latestShortcode || profile?.avatarUrl) return profile;
+        errors.push(`${host}${useSocialProxy ? ' (proxy)' : ''} empty`);
+      } catch (err) {
+        errors.push(`${host}${useSocialProxy ? ' (proxy)' : ''}: ${(err as Error).message}`);
+      }
     }
   }
 

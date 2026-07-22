@@ -208,7 +208,9 @@ export async function testSubscription(
     await postAlert(client, sub, result.contents[0]);
   } catch (err) {
     if (sub.platform === 'instagram') {
-      throw new Error(formatInstagramFetchError((err as Error).message));
+      const msg = (err as Error).message;
+      // fetchInstagramProfile already formats — don't stack the tip twice.
+      throw new Error(msg.includes('Public profile mirrors') ? msg : formatInstagramFetchError(msg));
     }
     throw err;
   }

@@ -1,44 +1,56 @@
 # Instagram profile proxy sidecar
 
-Sessionless public-profile scraper for `/instagram subscribe` post alerts.  
-Uses **imginn.com / imgsed.com** mirrors — no Meta login or session cookie required.
+Scrapes public Instagram profiles for `/instagram` post alerts.
+
+## Why mirrors fail with 403
+
+`oginstagram` / `imginn` / `imgsed` often block VPS/datacenter IPs (`HTTP 403`).  
+When that happens you **must** set a throwaway `INSTAGRAM_SESSION_ID` and route Meta
+requests through WARP.
 
 ## Start
 
 ```bash
-cd /opt/aira/bot
-docker compose --profile instagram-proxy up -d instagram-proxy
+cd /opt/aira/bot   # or your bot path
+
+# WARP (Meta egress) + Instagram sidecar
+docker compose --profile warp --profile instagram-proxy up -d \
+  warp-socks warp-proxy instagram-proxy
 ```
 
 Bot `.env`:
 
 ```env
 INSTAGRAM_PROXY_URL=http://instagram-proxy:3930
+INSTAGRAM_HTTP_PROXY=http://warp-proxy:9091
+SOCIAL_HTTP_PROXY=http://warp-proxy:9091
+
+# Required when mirrors return 403 — cookie from a throwaway Instagram account:
+# Browser → instagram.com (logged in) → DevTools → Application → Cookies → sessionid
+INSTAGRAM_SESSION_ID=paste-sessionid-here
 ```
 
-Optional WARP (general egress, not required for imginn):
+Then recreate:
 
 ```bash
-docker compose --profile warp --profile instagram-proxy up -d warp-socks warp-proxy instagram-proxy
+docker compose --profile warp --profile instagram-proxy up -d --force-recreate \
+  warp-socks warp-proxy instagram-proxy
+docker compose up -d --build --force-recreate aira-manager
 ```
 
 ## How it works
 
-1. **imginn.com** → **imgsed.com** (mirror fallback) — sessionless HTML parse
-2. Optional Meta fallback only if `INSTAGRAM_SESSION_ID` is set (throwaway account, ban risk)
-
-No session cookie needed for normal operation — suitable for a public bot.
+1. Try **oginstagram** / **imginn** / **imgsed** (direct, then via WARP)
+2. If mirrors fail / are stale → **Meta `web_profile_info`** via WARP (+ session cookie when set)
+3. Optional Playwright scrape when `INSTAGRAM_SESSION_ID` is set
 
 ## Health
 
 ```bash
 curl http://127.0.0.1:3930/health
 curl http://127.0.0.1:3930/nike
-```
 
-Or from inside Docker:
-
-```bash
+# From inside Docker:
 docker compose exec aira-manager wget -qO- http://instagram-proxy:3930/health
 docker compose exec aira-manager wget -qO- http://instagram-proxy:3930/nike
 ```
@@ -59,4 +71,5 @@ docker compose exec aira-manager wget -qO- http://instagram-proxy:3930/nike
 
 ## Reliability
 
-Imginn mirrors are third-party and can break without notice. The bot also tries imginn directly if the sidecar is down. Increase `SOCIAL_NOTIFY_POLL_MS` (e.g. 600000) to reduce load.
+Third-party mirrors break without notice. Keep `INSTAGRAM_SESSION_ID` set as the reliable
+fallback. Increase `SOCIAL_NOTIFY_POLL_MS` (e.g. `600000`) if you hit rate limits.
