@@ -4,6 +4,7 @@ import { ProxyAgent, fetch as undiciFetch } from 'undici';
 const PORT = Number(process.env.PORT || 3930);
 const PROXY = process.env.HTTP_PROXY || process.env.http_proxy || '';
 const SESSION_ID = process.env.INSTAGRAM_SESSION_ID || '';
+const ALLOW_SESSION = process.env.INSTAGRAM_ALLOW_SESSION === 'true';
 const CSRF_TOKEN = process.env.INSTAGRAM_CSRF_TOKEN || '';
 const TIMEOUT_MS = Number(process.env.SCRAPE_TIMEOUT_MS || 45_000);
 const CACHE_TTL_MS = Number(process.env.CACHE_TTL_MS || 300_000);
@@ -13,8 +14,13 @@ const OGINSTAGRAM_BASE = (process.env.OGINSTAGRAM_BASE_URL || 'https://oginstagr
   '',
 );
 
-/** Sessionless public-profile mirrors (no Meta login, suitable for public bots). */
-const IMGINN_MIRRORS = ['https://imginn.com', 'https://imgsed.com'];
+/** Sessionless public-profile mirrors (no Meta login — session cookies risk bans). */
+const IMGINN_MIRRORS = [
+  'https://imginn.com',
+  'https://imgsed.com',
+  'https://www.pixwox.com',
+  'https://anonigs.com',
+];
 
 const BROWSER_UA =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
@@ -32,7 +38,7 @@ function getProxyAgent() {
 }
 
 function cookieHeader() {
-  if (!SESSION_ID) return {};
+  if (!ALLOW_SESSION || !SESSION_ID) return {};
   const parts = [`sessionid=${SESSION_ID}`, 'ig_nrcb=1'];
   if (CSRF_TOKEN) parts.push(`csrftoken=${CSRF_TOKEN}`);
   return { Cookie: parts.join('; ') };
@@ -381,9 +387,9 @@ async function scrapeProfile(username) {
     errors.push(`imginn: ${err.message}`);
   }
 
-  // Optional Meta fallback when session is set, or when WARP proxy is available
-  // (public web_profile_info sometimes works through WARP without a cookie).
-  if (SESSION_ID || PROXY) {
+  // Anonymous Meta via WARP (no cookie). Session only if INSTAGRAM_ALLOW_SESSION=true
+  // — Meta often suspends accounts used as scrapers.
+  if (PROXY || (ALLOW_SESSION && SESSION_ID)) {
     try {
       const fromApi = await fetchViaWebProfileInfo(username);
       if (fromApi?.latestShortcode || fromApi?.displayName) return fromApi;
@@ -392,7 +398,7 @@ async function scrapeProfile(username) {
       errors.push(err.message);
     }
 
-    if (SESSION_ID) {
+    if (ALLOW_SESSION && SESSION_ID) {
       try {
         const fromPw = await scrapeWithPlaywright(username);
         if (fromPw) return fromPw;
@@ -422,8 +428,9 @@ const server = createServer(async (req, res) => {
         source: 'oginstagram',
         mirrors: [OGINSTAGRAM_BASE, ...IMGINN_MIRRORS],
         proxy: Boolean(PROXY),
-        session: Boolean(SESSION_ID),
-        metaFallback: Boolean(SESSION_ID),
+        session: Boolean(ALLOW_SESSION && SESSION_ID),
+        metaFallback: Boolean(PROXY || (ALLOW_SESSION && SESSION_ID)),
+        allowSession: ALLOW_SESSION,
       }),
     );
     return;
@@ -458,7 +465,7 @@ const server = createServer(async (req, res) => {
 
 server.listen(PORT, '0.0.0.0', () => {
   console.log(
-    `[instagram-proxy] :${PORT} source=oginstagram warp=${PROXY ? 'yes' : 'no'} session=${SESSION_ID ? 'yes' : 'no'}`,
+    `[instagram-proxy] :${PORT} source=sessionless-mirrors warp=${PROXY ? 'yes' : 'no'} session=${ALLOW_SESSION && SESSION_ID ? 'yes' : 'no'}`,
   );
 });
 

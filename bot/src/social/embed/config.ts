@@ -22,8 +22,13 @@ export const socialNotifyConfig = {
   xBearerToken: readBearerToken(process.env.X_BEARER_TOKEN),
   /** HTML/JSON profile proxy: GET {base}/{username}. */
   instagramProxyUrl: process.env.INSTAGRAM_PROXY_URL?.trim() || '',
-  /** Optional sessionid cookie from browser — improves Meta scrape reliability. */
+  /**
+   * Optional sessionid cookie — NOT recommended (Meta often suspends accounts).
+   * Only used when INSTAGRAM_ALLOW_SESSION=true.
+   */
   instagramSessionId: process.env.INSTAGRAM_SESSION_ID?.trim() || '',
+  /** Explicit opt-in to use INSTAGRAM_SESSION_ID (default: false — ban risk). */
+  instagramAllowSession: process.env.INSTAGRAM_ALLOW_SESSION === 'true',
   /** When true (default), /instagram subscribe fails if profile cannot be fetched. */
   instagramRequireVerify: process.env.INSTAGRAM_REQUIRE_VERIFY !== 'false',
   /**

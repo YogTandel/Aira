@@ -5,7 +5,12 @@ import { unescapeJsonString } from '@/social/notify/format';
 import type { InstagramProfileSnapshot } from '@/social/notify/fetchers/instagramTypes';
 
 /** Sessionless mirrors that render public IG profiles as HTML (no Meta login). */
-export const IMGINN_MIRRORS = ['https://imginn.com', 'https://imgsed.com'] as const;
+export const IMGINN_MIRRORS = [
+  'https://imginn.com',
+  'https://imgsed.com',
+  'https://www.pixwox.com',
+  'https://anonigs.com',
+] as const;
 
 function decodeHtmlAttr(value: string | undefined): string | undefined {
   if (!value) return undefined;

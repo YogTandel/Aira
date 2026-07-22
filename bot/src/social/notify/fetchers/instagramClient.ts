@@ -23,6 +23,8 @@ export type { InstagramProfileSnapshot } from '@/social/notify/fetchers/instagra
 
 /** Public Instagram web app id used by browser web_profile_info. */
 const IG_WEB_APP_ID = '936619743392459';
+const BROWSER_UA =
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
 
 function lookLikeLoginWall(html: string): boolean {
   const lower = html.toLowerCase();
@@ -196,18 +198,21 @@ async function fetchViaConfiguredProxy(username: string): Promise<InstagramProfi
 
 async function fetchViaWebProfileInfo(
   username: string,
+  opts?: { anonymous?: boolean },
 ): Promise<InstagramProfileSnapshot | null> {
   const url = `https://www.instagram.com/api/v1/users/web_profile_info/?username=${encodeURIComponent(username)}`;
+  const anonymous = opts?.anonymous === true;
   const res = await socialFetch(url, {
     headers: {
-      ...buildInstagramFetchHeaders(),
+      'User-Agent': BROWSER_UA,
+      'Accept-Language': 'en-US,en;q=0.9',
       Accept: '*/*',
       'X-IG-App-ID': IG_WEB_APP_ID,
       'X-Requested-With': 'XMLHttpRequest',
       Referer: `https://www.instagram.com/${encodeURIComponent(username)}/`,
     },
     useSocialProxy: true,
-    useInstagramSession: true,
+    useInstagramSession: !anonymous,
   });
 
   if (!res.ok) {
@@ -218,17 +223,26 @@ async function fetchViaWebProfileInfo(
   return parseProfileFromWebApi(username, json);
 }
 
-async function fetchViaDirectHtml(username: string): Promise<InstagramProfileSnapshot | null> {
+async function fetchViaDirectHtml(
+  username: string,
+  opts?: { anonymous?: boolean },
+): Promise<InstagramProfileSnapshot | null> {
+  const anonymous = opts?.anonymous === true;
   const url = `https://www.instagram.com/${encodeURIComponent(username)}/`;
   const html = await fetchText(url, {
-    headers: buildInstagramFetchHeaders({
+    headers: {
       Accept: 'text/html,application/xhtml+xml',
-    }),
+    },
     useSocialProxy: true,
-    useInstagramSession: true,
+    useInstagramSession: !anonymous,
   });
   return parseProfileFromHtml(username, html);
 }
+
+const fetchViaWebProfileInfoAnonymous = (username: string) =>
+  fetchViaWebProfileInfo(username, { anonymous: true });
+const fetchViaDirectHtmlAnonymous = (username: string) =>
+  fetchViaDirectHtml(username, { anonymous: true });
 
 /** Prefer the chronologically newest shortcode across mirror/sidecar sources. */
 function pickFreshestProfile(
@@ -302,16 +316,24 @@ export async function fetchInstagramProfile(
   await Promise.all(mirrorJobs);
 
   const hasFreshPost = candidates.some((c) => c.latestShortcode);
-  const canTryMeta =
-    Boolean(socialNotifyConfig.instagramSessionId) || Boolean(getSocialHttpProxy());
+  const useSession =
+    socialNotifyConfig.instagramAllowSession && Boolean(socialNotifyConfig.instagramSessionId);
+  // Anonymous Meta via WARP (no cookie) — often fails, but never risks an account ban.
+  const canTryAnonymousMeta = Boolean(getSocialHttpProxy());
 
-  // Meta via WARP/session — used when mirrors are 403'd (common from VPS IPs)
-  // or to beat a stale mirror shortcode.
-  if (canTryMeta && (!hasFreshPost || socialNotifyConfig.instagramSessionId)) {
-    await Promise.all([
-      trySource('web_profile_info', () => fetchViaWebProfileInfo(target)),
-      trySource('direct HTML', () => fetchViaDirectHtml(target)),
-    ]);
+  if (!hasFreshPost && (canTryAnonymousMeta || useSession)) {
+    if (useSession) {
+      await Promise.all([
+        trySource('web_profile_info', () => fetchViaWebProfileInfo(target)),
+        trySource('direct HTML', () => fetchViaDirectHtml(target)),
+      ]);
+    } else if (canTryAnonymousMeta) {
+      // Force no-cookie Meta scrape even if a session env var is present but not allowed.
+      await Promise.all([
+        trySource('web_profile_info (anon)', () => fetchViaWebProfileInfoAnonymous(target)),
+        trySource('direct HTML (anon)', () => fetchViaDirectHtmlAnonymous(target)),
+      ]);
+    }
   }
 
   const best = pickFreshestProfile(candidates);

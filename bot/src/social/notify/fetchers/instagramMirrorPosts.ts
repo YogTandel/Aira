@@ -53,7 +53,9 @@ export function extractMirrorGridPosts(html: string): MirrorGridPost[] {
     }
   }
 
-  for (const match of html.matchAll(/oginstagram\.com\/(p|reel)\/([A-Za-z0-9_-]+)/gi)) {
+  for (const match of html.matchAll(
+    /(?:instagram|oginstagram|imginn|imgsed|pixwox|anonigs)\.com\/(p|reel)\/([A-Za-z0-9_-]+)/gi,
+  )) {
     const shortcode = match[2];
     if (byShortcode.has(shortcode)) continue;
     const timestampMs = decodeShortcodeToTimestampMs(shortcode);

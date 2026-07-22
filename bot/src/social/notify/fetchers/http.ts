@@ -43,9 +43,12 @@ export function buildInstagramFetchHeaders(extra?: Record<string, string>): Reco
     'Accept-Language': 'en-US,en;q=0.9',
     ...extra,
   };
-  const session = socialNotifyConfig.instagramSessionId;
-  if (session) {
-    headers.Cookie = `sessionid=${session}; ig_nrcb=1`;
+  // Session cookies risk account bans — only attach when explicitly opted in.
+  if (
+    socialNotifyConfig.instagramAllowSession &&
+    socialNotifyConfig.instagramSessionId
+  ) {
+    headers.Cookie = `sessionid=${socialNotifyConfig.instagramSessionId}; ig_nrcb=1`;
   }
   return headers;
 }
@@ -54,9 +57,14 @@ export async function socialFetch(url: string, init: SocialFetchInit = {}): Prom
   const { useSocialProxy, useInstagramSession, userAgent, headers, ...rest } = init;
   const proxy = useSocialProxy ? getSocialHttpProxy() : undefined;
   const igHeaders =
-    useInstagramSession !== false && socialNotifyConfig.instagramSessionId
+    useInstagramSession !== false &&
+    socialNotifyConfig.instagramAllowSession &&
+    socialNotifyConfig.instagramSessionId
       ? buildInstagramFetchHeaders()
-      : {};
+      : {
+          'User-Agent': BROWSER_UA,
+          'Accept-Language': 'en-US,en;q=0.9',
+        };
 
   return fetch(url, {
     ...rest,
