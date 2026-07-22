@@ -508,6 +508,34 @@ async function handleModalSubmit(interaction: any) {
   return true;
 }
 
+/** Discord API error codes that mean "I don't have the permissions to do that". */
+const MISSING_PERMISSION_CODES = new Set([50013, 50001]);
+
+function getDiscordApiErrorCode(err: unknown): number | undefined {
+  const e = err as Record<string, any> | null | undefined;
+  return e?.code ?? e?.rawError?.code;
+}
+
+/** Best-effort ephemeral reply so users see *something* instead of a silently failed command. */
+async function replyWithCommandError(interaction: any, err: unknown) {
+  const code = getDiscordApiErrorCode(err);
+  const isMissingPermission = MISSING_PERMISSION_CODES.has(code as number);
+
+  const content = isMissingPermission
+    ? `${icons.cross} I'm missing permissions to do that. Please check my role's permissions (and role position, for role-related actions) and try again.`
+    : `${icons.cross} Something went wrong running that command. Please try again.`;
+
+  try {
+    if (interaction.deferred || interaction.replied) {
+      await interaction.followUp(buildSimpleReply(content, true));
+    } else {
+      await interaction.reply(buildSimpleReply(content, true));
+    }
+  } catch {
+    // interaction expired or already handled — nothing more we can do
+  }
+}
+
 async function handleChatInputCommand(interaction: any, commands: any, client: Client) {
   const command = commands.get(interaction.commandName);
   if (!command) return;
@@ -540,6 +568,7 @@ async function handleChatInputCommand(interaction: any, commands: any, client: C
 
     Sentry.captureException(err);
     sendErrorLog(err, `Slash: ${interaction.commandName}`);
+    await replyWithCommandError(interaction, err);
   }
 }
 
@@ -568,6 +597,7 @@ async function handleContextMenuCommand(interaction: any, commands: any, client:
     logger.error(`Context menu error: ${interaction.commandName}`, err);
     Sentry.captureException(err);
     sendErrorLog(err, `Context menu: ${interaction.commandName}`);
+    await replyWithCommandError(interaction, err);
   }
 }
 
@@ -711,6 +741,7 @@ export function createInteractionHandler(commands: any, client: Client) {
       });
 
       Sentry.captureException(err);
+      await replyWithCommandError(interaction, err);
     }
   };
 }
