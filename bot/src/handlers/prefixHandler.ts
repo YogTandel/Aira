@@ -4,6 +4,11 @@ import { sendCommandLog, sendErrorLog } from '@/utils/webhookLogger';
 import { getGuildPrefix } from '@/utils/getGuildPrefix';
 import { buildPrefixErrorReply, buildPrefixMentionReply } from '@/ui/SimpleUI';
 import { icons } from '@/utils/icons';
+import {
+  formatMissingBotPermissionsMessage,
+  isMissingPermissionError,
+  resolveBotMember,
+} from '@/utils/botPermissions';
 
 import { getNoPrefixAccess } from '@/commands/np/db/npDb';
 
@@ -83,23 +88,38 @@ export async function handlePrefix(message: any, commands: any, client: any) {
       client,
     });
   } catch (err) {
-    const text =
-      err instanceof Error && err.message
-        ? err.message
-        : 'Something went wrong while running that command.';
-
     logger.error('Prefix handler error:', err);
 
     try {
       if (message?.channel && message.author && !message.author.bot) {
-        await message.reply(
-          buildPrefixErrorReply(message.author, `${icons.cross} ${text}`),
-        );
+        if (isMissingPermissionError(err)) {
+          const botMember = await resolveBotMember(message.guild, client?.user?.id);
+          const content = formatMissingBotPermissionsMessage(message.channel, botMember);
+          try {
+            await message.reply(buildPrefixErrorReply(message.author, content));
+          } catch {
+            // Can't post in-channel (e.g. missing SEND_MESSAGES) — DM the user instead.
+            await message.author
+              .send(buildPrefixErrorReply(message.author, content))
+              .catch(() => null);
+          }
+        } else {
+          const text =
+            err instanceof Error && err.message
+              ? err.message
+              : 'Something went wrong while running that command.';
+          await message.reply(
+            buildPrefixErrorReply(message.author, `${icons.cross} ${text}`),
+          );
+        }
       }
     } catch (replyErr) {
       logger.error('Failed to send prefix error UI:', replyErr);
     }
 
-    await sendErrorLog(err, 'Prefix Handler Error', client);
+    // Missing perms are a channel/role config issue — don't spam the error log channel.
+    if (!isMissingPermissionError(err)) {
+      await sendErrorLog(err, 'Prefix Handler Error', client);
+    }
   }
 }

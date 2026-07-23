@@ -101,6 +101,11 @@ import { handleEconomyShopSelect } from '@/economy/shopInteraction';
 import { handleProfileBirthdayModal } from '@/profile/handlers/modals';
 import { Client, ContainerBuilder, MessageFlags, TextDisplayBuilder } from 'discord.js';
 import { buildSimpleReply } from '@/ui/SimpleUI';
+import {
+  formatMissingBotPermissionsMessage,
+  isMissingPermissionError,
+  resolveBotMember,
+} from '@/utils/botPermissions';
 import { handleAntinukeCategory } from '@/commands/security/antinuke/utils/handleAntinukeCategory';
 
 async function handleStatsButton(interaction: any) {
@@ -518,22 +523,16 @@ async function handleModalSubmit(interaction: any) {
   return true;
 }
 
-/** Discord API error codes that mean "I don't have the permissions to do that". */
-const MISSING_PERMISSION_CODES = new Set([50013, 50001]);
-
-function getDiscordApiErrorCode(err: unknown): number | undefined {
-  const e = err as Record<string, any> | null | undefined;
-  return e?.code ?? e?.rawError?.code;
-}
-
 /** Best-effort ephemeral reply so users see *something* instead of a silently failed command. */
 async function replyWithCommandError(interaction: any, err: unknown) {
-  const code = getDiscordApiErrorCode(err);
-  const isMissingPermission = MISSING_PERMISSION_CODES.has(code as number);
+  let content: string;
 
-  const content = isMissingPermission
-    ? `${icons.cross} I'm missing permissions to do that. Please check my role's permissions (and role position, for role-related actions) and try again.`
-    : `${icons.cross} Something went wrong running that command. Please try again.`;
+  if (isMissingPermissionError(err)) {
+    const botMember = await resolveBotMember(interaction.guild, interaction.client?.user?.id);
+    content = formatMissingBotPermissionsMessage(interaction.channel, botMember);
+  } else {
+    content = `${icons.cross} Something went wrong running that command. Please try again.`;
+  }
 
   try {
     if (interaction.deferred || interaction.replied) {
@@ -577,7 +576,10 @@ async function handleChatInputCommand(interaction: any, commands: any, client: C
     });
 
     Sentry.captureException(err);
-    sendErrorLog(err, `Slash: ${interaction.commandName}`);
+    // Missing perms are a server-config issue — tell the user, don't spam the error log.
+    if (!isMissingPermissionError(err)) {
+      sendErrorLog(err, `Slash: ${interaction.commandName}`);
+    }
     await replyWithCommandError(interaction, err);
   }
 }
@@ -606,7 +608,9 @@ async function handleContextMenuCommand(interaction: any, commands: any, client:
     }
     logger.error(`Context menu error: ${interaction.commandName}`, err);
     Sentry.captureException(err);
-    sendErrorLog(err, `Context menu: ${interaction.commandName}`);
+    if (!isMissingPermissionError(err)) {
+      sendErrorLog(err, `Context menu: ${interaction.commandName}`);
+    }
     await replyWithCommandError(interaction, err);
   }
 }
