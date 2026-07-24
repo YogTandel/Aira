@@ -1,19 +1,5 @@
 {
   "name": "aira-bot",
-  "type": "module",
-  "private": true,
-  "devDependencies": {
-    "@types/bun": "latest",
-    "@types/node": "^25.9.4",
-    "@types/streamifier": "^0.1.2",
-    "@types/ws": "^8.18.1",
-    "drizzle-kit": "^0.31.10",
-    "nodemon": "^3.1.14",
-    "tsx": "^4.22.4"
-  },
-  "peerDependencies": {
-    "typescript": "^6.0.2"
-  },
   "author": "YOG TANDEL",
   "repository": {
     "url": "https://github.com/YogTandel/Aira"
@@ -43,7 +29,20 @@
     "tesseract.js": "^7.0.0",
     "ws": "^8.21.0"
   },
+  "devDependencies": {
+    "@types/bun": "latest",
+    "@types/node": "^25.9.4",
+    "@types/streamifier": "^0.1.2",
+    "@types/ws": "^8.18.1",
+    "drizzle-kit": "^0.31.10",
+    "husky": "^9.1.7",
+    "nodemon": "^3.1.14",
+    "tsx": "^4.22.4",
+    "typescript": "6.0.2"
+  },
+  "private": true,
   "scripts": {
+    "prepare": "cd .. && husky bot/.husky",
     "dev": "nodemon",
     "cmd": "bun run src/deploy.ts",
     "start": "bun run src/index.ts",
@@ -62,5 +61,6 @@
     "nodelink:logs": "docker compose logs -f nodelink",
     "dev:stack": "docker compose up -d --build && docker compose logs -f",
     "topgg:commands": "bun run scripts/post-topgg-commands.ts"
-  }
+  },
+  "type": "module"
 }
