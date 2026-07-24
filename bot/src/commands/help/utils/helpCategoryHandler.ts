@@ -91,7 +91,7 @@ const CATEGORY_ICONS: Record<string, string> = {
  * These are matched against loaded command names (cmd.data.name).
  */
 const CATEGORY_COMMANDS: Record<string, string[]> = {
-  security: ['antinuke', 'extraowner', 'jail', 'whitelist', 'security', 'scam', 'honeypot', 'curfew'],
+  security: ['antinuke', 'extraowner', 'jail', 'whitelist', 'security', 'scam', 'honeypot', 'curfew', 'punishpub'],
   automod: ['automod'],
   moderation: [
     'ban',

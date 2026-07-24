@@ -246,6 +246,21 @@ const TABLE_MIGRATIONS: string[] = [
     created_at TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP)
   )`,
   `CREATE INDEX IF NOT EXISTS scam_shield_hits_guild_idx ON scam_shield_hits (guild_id)`,
+  `CREATE TABLE IF NOT EXISTS punish_pub_settings (
+    guild_id TEXT PRIMARY KEY NOT NULL,
+    enabled INTEGER NOT NULL DEFAULT 0,
+    amount_max INTEGER NOT NULL DEFAULT 3,
+    punishment TEXT NOT NULL DEFAULT 'mute',
+    updated_at TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP)
+  )`,
+  `CREATE TABLE IF NOT EXISTS punish_pub_flags (
+    guild_id TEXT NOT NULL,
+    user_id TEXT NOT NULL,
+    flags INTEGER NOT NULL DEFAULT 0,
+    updated_at TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP)
+  )`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS punish_pub_flags_guild_user ON punish_pub_flags (guild_id, user_id)`,
+  `CREATE INDEX IF NOT EXISTS punish_pub_flags_guild_idx ON punish_pub_flags (guild_id)`,
   `CREATE TABLE IF NOT EXISTS giveaways (
     message_id TEXT PRIMARY KEY,
     guild_id TEXT NOT NULL,

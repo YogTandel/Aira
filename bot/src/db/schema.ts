@@ -1041,6 +1041,35 @@ export const scamShieldHits = sqliteTable(
   }),
 );
 
+/**
+ * PunishPub — anti-advertisement flag threshold + punishment (ihrz)
+ */
+export const punishPubSettings = sqliteTable('punish_pub_settings', {
+  guildId: text('guild_id').primaryKey(),
+  enabled: integer('enabled', { mode: 'boolean' }).default(false).notNull(),
+  amountMax: integer('amount_max').default(3).notNull(),
+  punishment: text('punishment').default('mute').notNull(), // ban | kick | mute
+  updatedAt: text('updated_at')
+    .default(sql`(CURRENT_TIMESTAMP)`)
+    .notNull(),
+});
+
+export const punishPubFlags = sqliteTable(
+  'punish_pub_flags',
+  {
+    guildId: text('guild_id').notNull(),
+    userId: text('user_id').notNull(),
+    flags: integer('flags').default(0).notNull(),
+    updatedAt: text('updated_at')
+      .default(sql`(CURRENT_TIMESTAMP)`)
+      .notNull(),
+  },
+  (table) => ({
+    pk: uniqueIndex('punish_pub_flags_guild_user').on(table.guildId, table.userId),
+    guildIndex: index('punish_pub_flags_guild_idx').on(table.guildId),
+  }),
+);
+
 /* ── COMMUNITY ENGAGEMENT ─────────────────────────────────────────────────── */
 
 export type GiveawayRequirementType = 'none' | 'invites' | 'roles';
