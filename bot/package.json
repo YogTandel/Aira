@@ -42,7 +42,7 @@
   },
   "private": true,
   "scripts": {
-    "prepare": "cd .. && husky bot/.husky",
+    "prepare": "cd .. && husky bot/.husky || true",
     "dev": "nodemon",
     "cmd": "bun run src/deploy.ts",
     "start": "bun run src/index.ts",
