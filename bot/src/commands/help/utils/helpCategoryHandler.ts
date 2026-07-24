@@ -169,6 +169,7 @@ const CATEGORY_COMMANDS: Record<string, string[]> = {
     'music',
     'spotify',
     'lastfm',
+    'lyrics',
   ],
   spotify: ['spotify'],
   f1: ['f1'],

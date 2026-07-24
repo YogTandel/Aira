@@ -1,11 +1,21 @@
 import type { LucideIcon } from 'lucide-react';
 import {
+  CircleDollarSign,
+  Gamepad2,
+  Gift,
   Headphones,
+  Laugh,
+  MessageSquareHeart,
   Mic2,
+  PartyPopper,
   ScrollText,
   Shield,
   ShieldAlert,
   Sparkles,
+  Ticket,
+  Trophy,
+  UserRound,
+  Users,
   Terminal,
   Wrench,
 } from 'lucide-react';
@@ -110,8 +120,25 @@ const music: BotCommand[] = [
   },
   {
     name: 'music',
-    description: 'Open the interactive music panel with playback controls.',
-    usage: '/music',
+    description: 'Music settings, panel setup, fleet tools, and Last.fm.',
+    usage: '/music <theme|setup|lastfm|…>',
+    howToUse: 'Use `/music lastfm login` to connect Last.fm, or `/music setup` for the music panel.',
+  },
+  {
+    name: 'spotify',
+    description: 'Link Spotify and play your playlists, liked songs, and recent tracks.',
+    usage: '/spotify <link|liked|playlists|…>',
+  },
+  {
+    name: 'lastfm',
+    description: 'Connect Last.fm and scrobble tracks you listen to through Aira.',
+    usage: '/music lastfm <login|config|me> · prefix: lastfm / fm',
+    howToUse: 'Slash lives under `/music lastfm`. Prefix aliases: `lastfm` and `fm`.',
+  },
+  {
+    name: 'lyrics',
+    description: 'Show synced or plain lyrics for the current track.',
+    usage: '/lyrics',
   },
 ];
 
@@ -128,7 +155,6 @@ const moderation: BotCommand[] = [
     description: 'Remove a ban and allow a user to rejoin the server.',
     usage: '/unban <user_id>',
     permission: 'Ban Members',
-    howToUse: 'Use the banned user\'s ID. Right-click their profile → Copy User ID if needed.',
   },
   {
     name: 'kick',
@@ -192,7 +218,7 @@ const moderation: BotCommand[] = [
   },
   {
     name: 'mutetext',
-    description: 'Remove a member\'s ability to send messages.',
+    description: "Remove a member's ability to send messages.",
     usage: '/mutetext <user>',
     permission: 'Moderate Members',
   },
@@ -233,7 +259,7 @@ const moderation: BotCommand[] = [
   },
   {
     name: 'nick',
-    description: 'Change a member\'s nickname on the server.',
+    description: "Change a member's nickname on the server.",
     usage: '/nick <user> <name>',
     permission: 'Manage Nicknames',
   },
@@ -321,13 +347,38 @@ const security: BotCommand[] = [
     usage: '/whitelist <user|role>',
     permission: 'Administrator',
   },
+  {
+    name: 'security',
+    description: 'Security hub for scam filters, honeypot traps, and curfew.',
+    usage: '/security <scam|honeypot|curfew>',
+    permission: 'Administrator',
+    howToUse: 'Use `/security scam`, `/security honeypot`, or `/security curfew`. Prefix aliases still work: `scam`, `honeypot`, `curfew`.',
+  },
+  {
+    name: 'scam',
+    description: 'Detect and punish scam / phishing messages.',
+    usage: '/security scam · prefix: scam',
+    permission: 'Administrator',
+  },
+  {
+    name: 'honeypot',
+    description: 'Create a trap channel that auto-punishes anyone who posts in it.',
+    usage: '/security honeypot · prefix: honeypot',
+    permission: 'Administrator',
+  },
+  {
+    name: 'curfew',
+    description: 'Temporarily remove Administrator from roles during a nightly window.',
+    usage: '/security curfew · prefix: curfew',
+    permission: 'Administrator',
+  },
 ];
 
 export const COMMAND_CATEGORIES: CommandCategory[] = [
   {
     id: 'music',
     label: 'Music',
-    description: 'Playback, queues, filters, and the live music panel.',
+    description: 'Playback, queues, filters, Spotify, and Last.fm.',
     icon: Headphones,
     commands: music,
   },
@@ -341,7 +392,7 @@ export const COMMAND_CATEGORIES: CommandCategory[] = [
   {
     id: 'security',
     label: 'Security',
-    description: 'Antinuke, jail, and server protection tools.',
+    description: 'Antinuke, jail, scam filters, honeypot, and curfew.',
     icon: ShieldAlert,
     commands: security,
   },
@@ -363,22 +414,238 @@ export const COMMAND_CATEGORIES: CommandCategory[] = [
   {
     id: 'utility',
     label: 'Utility',
-    description: 'Everyday server tools and information commands.',
+    description: 'Everyday server tools, invites, counters, and reminders.',
     icon: Wrench,
     commands: [
       { name: 'help', description: 'Open the interactive help menu with all categories.', usage: '/help' },
       { name: 'ping', description: 'Check bot latency and API response time.', usage: '/ping' },
       { name: 'stats', description: 'View bot uptime, server count, and resource usage.', usage: '/stats' },
       { name: 'afk', description: 'Set an AFK status that replies when others mention you.', usage: '/afk [message]' },
-      { name: 'avatar', description: 'Display a user\'s avatar in full resolution.', usage: '/avatar [user]' },
-      { name: 'banner', description: 'Show a user\'s profile banner.', usage: '/banner [user]' },
+      {
+        name: 'schedule',
+        description: 'Create reminders — Aira DMs you when it is time.',
+        usage: '/schedule · prefix: remind / reminder',
+        howToUse: 'Open the menu to create, list, or delete reminders. Duration examples: `30m`, `2h`, `1d2h`.',
+      },
+      { name: 'avatar', description: "Display a user's avatar in full resolution.", usage: '/avatar [user]' },
+      { name: 'banner', description: "Show a user's profile banner.", usage: '/banner [user]' },
       { name: 'invite', description: 'Get the bot invite link with recommended permissions.', usage: '/invite' },
+      {
+        name: 'invites',
+        description: 'Track invites and show an invite leaderboard.',
+        usage: '/invites',
+        permission: 'Manage Guild',
+      },
+      {
+        name: 'counter',
+        description: 'Create member / boost / channel counters that auto-update.',
+        usage: '/counter',
+        permission: 'Manage Channels',
+      },
       { name: 'membercount', description: 'Show total, human, and bot member counts.', usage: '/membercount' },
       { name: 'serverinfo', description: 'Display server stats, owner, boosts, and creation date.', usage: '/serverinfo' },
       { name: 'userinfo', description: 'Show account details, roles, and join dates.', usage: '/userinfo [user]' },
-      { name: 'serveravatar', description: 'View the server\'s icon at full size.', usage: '/serveravatar' },
-      { name: 'serverbanner', description: 'View the server\'s banner image.', usage: '/serverbanner' },
+      { name: 'serveravatar', description: "View the server's icon at full size.", usage: '/serveravatar' },
+      { name: 'serverbanner', description: "View the server's banner image.", usage: '/serverbanner' },
       { name: 'system', description: 'Show system and runtime information.', usage: '/system' },
+    ],
+  },
+  {
+    id: 'economy',
+    label: 'Economy',
+    description: 'Wallet, bank, work, rob, shop, and leaderboards.',
+    icon: CircleDollarSign,
+    commands: [
+      {
+        name: 'economy',
+        description: 'Server economy — balance, daily/weekly rewards, work, rob, shop, and leaderboard.',
+        usage: '/economy <balance|daily|work|shop|…>',
+      },
+    ],
+  },
+  {
+    id: 'rank',
+    label: 'Rank',
+    description: 'XP leveling, rank cards, and level roles.',
+    icon: Trophy,
+    commands: [
+      {
+        name: 'rank',
+        description: 'View rank cards, leaderboards, and configure leveling (opt-in per server).',
+        usage: '/rank <show|leaderboard|config|…>',
+        permission: 'Manage Guild (config)',
+        howToUse: 'Leveling is off by default — enable with `/rank config enabled:true`.',
+      },
+    ],
+  },
+  {
+    id: 'profile',
+    label: 'Profile',
+    description: 'Per-server user profiles with age, bio, and more.',
+    icon: UserRound,
+    commands: [
+      {
+        name: 'profile',
+        description: 'Show or edit your server profile card.',
+        usage: '/profile <show|set-age|set-description|…>',
+      },
+    ],
+  },
+  {
+    id: 'greeting',
+    label: 'Greeting',
+    description: 'Welcome and farewell messages.',
+    icon: PartyPopper,
+    commands: [
+      {
+        name: 'greet',
+        description: 'Configure welcome messages for new members.',
+        usage: '/greet',
+        permission: 'Manage Guild',
+      },
+      {
+        name: 'farewell',
+        description: 'Configure farewell messages when members leave.',
+        usage: '/farewell',
+        permission: 'Manage Guild',
+      },
+    ],
+  },
+  {
+    id: 'custom_roles',
+    label: 'Custom Roles',
+    description: 'Reaction roles, buttons, selects, and autorole.',
+    icon: Users,
+    commands: [
+      {
+        name: 'autorole',
+        description: 'Automatically assign roles when members join.',
+        usage: '/autorole',
+        permission: 'Manage Roles',
+      },
+      {
+        name: 'rolereaction',
+        description: 'Create reaction-role panels.',
+        usage: '/rolereaction',
+        permission: 'Manage Roles',
+      },
+      {
+        name: 'rolebutton',
+        description: 'Create button-role panels.',
+        usage: '/rolebutton',
+        permission: 'Manage Roles',
+      },
+      {
+        name: 'roleselect',
+        description: 'Create select-menu role panels.',
+        usage: '/roleselect',
+        permission: 'Manage Roles',
+      },
+    ],
+  },
+  {
+    id: 'feedback',
+    label: 'Feedback',
+    description: 'Suggestions and bug reports.',
+    icon: MessageSquareHeart,
+    commands: [
+      { name: 'suggest', description: 'Submit a suggestion to the configured channel.', usage: '/suggest <text>' },
+      {
+        name: 'setsuggest',
+        description: 'Set the suggestions channel for this server.',
+        usage: '/setsuggest',
+        permission: 'Manage Guild',
+      },
+      {
+        name: 'report',
+        description: 'Report a bug or issue to the bot developers.',
+        usage: '/report <message>',
+      },
+    ],
+  },
+  {
+    id: 'social',
+    label: 'Social',
+    description: 'YouTube, Twitch, Kick, X, and Instagram notifications.',
+    icon: Headphones,
+    commands: [
+      {
+        name: 'social',
+        description: 'Subscribe to creators and get notified on new posts or streams.',
+        usage: '/social <youtube|twitch|kick|x|instagram> …',
+        permission: 'Manage Guild',
+        howToUse: 'Pick a platform, then subscribe / list / test. Example: `/social Instagram subscribe`.',
+      },
+      {
+        name: 'socialembed',
+        description: 'Fix or enhance embeds for social media links.',
+        usage: '/socialembed',
+        permission: 'Manage Guild',
+      },
+    ],
+  },
+  {
+    id: 'fun',
+    label: 'Fun',
+    description: 'Memes, entertainment, and roleplay actions.',
+    icon: Laugh,
+    commands: [
+      { name: 'fun', description: 'Fun commands like memes and random entertainment.', usage: '/fun <action>' },
+      { name: 'roleplay', description: 'Roleplay actions like hug, kiss, slap, and more.', usage: '/roleplay <action> [user]' },
+    ],
+  },
+  {
+    id: 'games',
+    label: 'Games',
+    description: 'Mini-games for your server.',
+    icon: Gamepad2,
+    commands: [
+      {
+        name: 'game',
+        description: 'Play mini-games such as hangman and rock-paper-scissors.',
+        usage: '/game <hangman|rps|…>',
+      },
+    ],
+  },
+  {
+    id: 'others',
+    label: 'Giveaways',
+    description: 'Run and manage giveaways.',
+    icon: Gift,
+    commands: [
+      {
+        name: 'giveaway',
+        description: 'Start, end, reroll, and manage giveaways.',
+        usage: '/giveaway <start|end|reroll|…>',
+        permission: 'Manage Guild',
+      },
+    ],
+  },
+  {
+    id: 'ticket',
+    label: 'Tickets',
+    description: 'Support ticket panels and controls.',
+    icon: Ticket,
+    commands: [
+      {
+        name: 'ticket',
+        description: 'Set up ticket panels, categories, and staff tools.',
+        usage: '/ticket <panel|setup|…>',
+        permission: 'Manage Guild',
+      },
+    ],
+  },
+  {
+    id: 'f1',
+    label: 'F1',
+    description: 'Formula 1 standings, schedules, and results.',
+    icon: Trophy,
+    commands: [
+      {
+        name: 'f1',
+        description: 'View F1 race schedules, standings, and results.',
+        usage: '/f1 <schedule|standings|…>',
+      },
     ],
   },
   {
@@ -448,10 +715,10 @@ export const POPULAR_TAGS = [
   'queue',
   'automod',
   'antinuke',
+  'economy',
+  'rank',
+  'schedule',
   'tempvoice',
   'help',
-  'warn',
-  'volume',
-  'filter',
-  'logsetup',
+  'spotify',
 ] as const;
