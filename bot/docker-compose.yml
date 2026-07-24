@@ -25,6 +25,7 @@ services:
   #   docker compose --profile warp up -d --force-recreate warp-socks warp-proxy nodelink aira-manager
   # Instagram alerts: also set INSTAGRAM_PROXY_URL and start instagram-proxy profile (see instagram-proxy/README.md)
   # Verify: docker compose exec aira-manager wget -qO- -e use_proxy=yes -e http_proxy=http://warp-proxy:9091 https://www.cloudflare.com/cdn-cgi/trace
+  # Host once: modprobe tun && sysctl -w net.ipv4.ip_forward=1
   warp-socks:
     profiles: ['warp']
     image: zhengxiongzhao/warp-svc:latest
@@ -35,17 +36,26 @@ services:
       BIND_PORT: '1080'
       # Datacenter UDP 2408 is often QoS'd; 4500 works more often on Oracle
       ENDPOINT_IP: '162.159.192.1:4500'
+      WARP_SLEEP: '5'
+      LOG_LEVEL: 'error'
       TZ: UTC
     cap_add:
       - NET_ADMIN
-      - SYS_MODULE
+      - MKNOD
+      - AUDIT_WRITE
     devices:
       - /dev/net/tun:/dev/net/tun
+    device_cgroup_rules:
+      - 'c 10:200 rwm'
     sysctls:
+      net.ipv4.ip_forward: '1'
       net.ipv4.conf.all.src_valid_mark: '1'
+    volumes:
+      - warp-data:/var/lib/cloudflare-warp
     networks:
       - aira
-    mem_limit: 64m
+    # Official image needs hundreds of MB; 64m caused restart loops / OOM
+    mem_limit: 512m
 
   # NodeLink / social HTTP need an HTTP proxy; warp-svc only speaks SOCKS5
   warp-proxy:
@@ -343,3 +353,4 @@ networks:
 volumes:
   redis-data:
   arcane-data:
+  warp-data:

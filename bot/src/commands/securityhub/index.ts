@@ -58,58 +58,55 @@ export const data = new SlashCommandBuilder()
         sub.setName('config').setDescription('Configure the curfew schedule and options'),
       ),
   )
-  .addSubcommand((sub) =>
-    sub
+  .addSubcommandGroup((group: SlashCommandSubcommandGroupBuilder) =>
+    group
       .setName('punishpub')
       .setDescription('Punish members who send too many advertisement / invite links')
-      .addStringOption((opt) =>
-        opt
-          .setName('status')
-          .setDescription('Enable or disable PunishPub')
-          .setRequired(true)
-          .addChoices({ name: 'ON', value: 'on' }, { name: 'OFF', value: 'off' }),
-      )
-      .addNumberOption((opt) =>
-        opt
-          .setName('amount')
-          .setDescription('Max advertisement flags before punishment (required when enabling)')
-          .setRequired(false)
-          .setMinValue(1)
-          .setMaxValue(MAX_FLAG_AMOUNT),
-      )
-      .addStringOption((opt) =>
-        opt
-          .setName('punishement')
-          .setDescription('Punishment when the flag limit is reached (required when enabling)')
-          .setRequired(false)
-          .addChoices(
-            { name: 'BAN', value: 'ban' },
-            { name: 'KICK', value: 'kick' },
-            { name: 'MUTE', value: 'mute' },
+      .addSubcommand((sub) => sub.setName('help').setDescription('Show PunishPub help'))
+      .addSubcommand((sub) =>
+        sub
+          .setName('config')
+          .setDescription('Enable or disable PunishPub and set the flag limit / punishment')
+          .addStringOption((opt) =>
+            opt
+              .setName('status')
+              .setDescription('Enable or disable PunishPub')
+              .setRequired(true)
+              .addChoices({ name: 'ON', value: 'on' }, { name: 'OFF', value: 'off' }),
+          )
+          .addNumberOption((opt) =>
+            opt
+              .setName('amount')
+              .setDescription('Max advertisement flags before punishment (required when enabling)')
+              .setRequired(false)
+              .setMinValue(1)
+              .setMaxValue(MAX_FLAG_AMOUNT),
+          )
+          .addStringOption((opt) =>
+            opt
+              .setName('punishement')
+              .setDescription('Punishment when the flag limit is reached (required when enabling)')
+              .setRequired(false)
+              .addChoices(
+                { name: 'BAN', value: 'ban' },
+                { name: 'KICK', value: 'kick' },
+                { name: 'MUTE', value: 'mute' },
+              ),
           ),
       ),
   );
 
 export async function execute(interaction: any) {
   const groupName = interaction.options.getSubcommandGroup(false);
-  if (groupName) {
-    const module = MODULES[groupName];
-    if (!module) {
-      return interaction.reply(
-        buildSimpleReply(`${icons.cross} Choose a section: ${SECTION_HINT}.`, true),
-      );
-    }
-    return module.execute(interaction);
+  const module = groupName ? MODULES[groupName] : undefined;
+
+  if (!module) {
+    return interaction.reply(
+      buildSimpleReply(`${icons.cross} Choose a section: ${SECTION_HINT}.`, true),
+    );
   }
 
-  const subName = interaction.options.getSubcommand(false);
-  if (subName === 'punishpub') {
-    return MODULES.punishpub.execute(interaction);
-  }
-
-  return interaction.reply(
-    buildSimpleReply(`${icons.cross} Choose a section: ${SECTION_HINT}.`, true),
-  );
+  return module.execute(interaction);
 }
 
 export async function executePrefix(message: any, args: string[]) {

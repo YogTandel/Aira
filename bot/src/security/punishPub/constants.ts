@@ -1,5 +1,7 @@
 export type PunishPubPunishment = 'ban' | 'kick' | 'mute';
 
+export const PUNISH_PUB_ACCENT = 0xc45c26;
+
 export const MAX_FLAG_AMOUNT = 50;
 export const DEFAULT_FLAG_AMOUNT = 3;
 export const DEFAULT_PUNISHMENT: PunishPubPunishment = 'mute';
