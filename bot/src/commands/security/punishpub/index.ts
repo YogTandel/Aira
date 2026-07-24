@@ -17,6 +17,9 @@ import {
 import { buildPrefixMentionReply, buildSimpleReply } from '@/ui/SimpleUI';
 import { icons } from '@/utils/icons';
 
+// Merged into `/security punishpub` — keep bare prefix `punishpub`, skip its own slash slot.
+export const skipSlashDeploy = true;
+
 export const data = new SlashCommandBuilder()
   .setName('punishpub')
   .setDescription('Punish members who send too many advertisement / invite links')
