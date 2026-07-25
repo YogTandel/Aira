@@ -42,7 +42,7 @@ export async function execute(interaction: any) {
     return interaction.reply(buildSimpleReply(`${icons.cross} Not allowed`, true));
   }
 
-  await interaction.deferReply();
+  await interaction.deferReply({ flags: MessageFlags.IsComponentsV2 });
 
   try {
     if (sub === 'add') {

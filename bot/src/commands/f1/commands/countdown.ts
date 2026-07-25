@@ -6,7 +6,7 @@ import { buildCountdownUI } from '@/commands/f1/ui/CountdownUI';
 import { buildF1ErrorUI } from '@/commands/f1/ui/ErrorUI';
 
 export async function execute(interaction: any) {
-  await interaction.deferReply();
+  await interaction.deferReply({ flags: MessageFlags.IsComponentsV2 });
 
   try {
     const info = await resolveCurrentGp();

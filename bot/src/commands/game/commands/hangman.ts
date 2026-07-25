@@ -78,7 +78,7 @@ export async function executePrefix(message: any) {
 }
 
 export async function startHangmanFromModal(interaction: any) {
-  await interaction.deferReply();
+  await interaction.deferReply({ flags: MessageFlags.IsComponentsV2 });
 
   const raw = interaction.fields.getTextInputValue('hangman_phrase_input')?.trim() ?? '';
   let phrase = '';

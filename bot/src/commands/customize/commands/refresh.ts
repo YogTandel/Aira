@@ -7,7 +7,7 @@ import { buildcustomizeContainer } from '@/commands/customize/ui/buildUI';
 import { enqueueProfileUpdate } from '@/utils/profileQueue';
 
 export async function execute(interaction: any) {
-  await interaction.deferReply();
+  await interaction.deferReply({ flags: MessageFlags.IsComponentsV2 });
 
   const guildId = interaction.guildId!;
   const client = interaction.client;

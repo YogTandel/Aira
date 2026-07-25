@@ -1,3 +1,5 @@
+import { MessageFlags } from 'discord.js';
+
 import { icons } from '@/utils/icons';
 import { buildSimpleReply } from '@/ui/SimpleUI';
 import { enqueueResolvedMusic, resolveMusicQuery } from '@/music/resolve';
@@ -31,7 +33,7 @@ export async function run(source: any, name: string) {
   }
 
   if (isSlash) {
-    await source.deferReply();
+    await source.deferReply({ flags: MessageFlags.IsComponentsV2 });
   }
 
   const riffy = source.client.riffy;

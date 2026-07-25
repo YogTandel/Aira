@@ -141,7 +141,7 @@ export async function beginSpotifyLoading(
 
   if (isInteraction) {
     if (!source.deferred && !source.replied) {
-      await source.deferReply();
+      await source.deferReply({ flags: MessageFlags.IsComponentsV2 });
     }
     await source.editReply(payload);
   } else {

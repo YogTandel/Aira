@@ -60,7 +60,7 @@ export async function handleWhitelistInteractions(interaction: any) {
           return interaction.reply(buildSimpleReply('Nothing to remove.', true));
         }
 
-        await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+        await interaction.deferReply({ flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral });
 
         for (const targetId of selected) {
           if (category === 'all') {

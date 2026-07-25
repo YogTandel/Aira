@@ -21,7 +21,7 @@ export async function beginLyricsResponse(interaction: any) {
 
   if (!alreadyAcked) {
     try {
-      await interaction.deferReply();
+      await interaction.deferReply({ flags: MessageFlags.IsComponentsV2 });
     } catch (err) {
       if (!isUnknownInteractionError(err)) throw err;
     }

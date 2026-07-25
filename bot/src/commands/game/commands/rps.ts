@@ -60,7 +60,7 @@ export async function execute(interaction: any) {
     );
   }
 
-  await interaction.deferReply();
+  await interaction.deferReply({ flags: MessageFlags.IsComponentsV2 });
 
   const gameId = interaction.id;
   const session: RpsSession = {

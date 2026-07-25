@@ -27,8 +27,11 @@ export async function execute(interaction: any) {
     );
   }
 
-  await interaction.deferReply(isStaff ? {} : { flags: MessageFlags.Ephemeral });
-
+  await interaction.deferReply({
+    flags: isStaff
+      ? MessageFlags.IsComponentsV2
+      : MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral,
+  });
   const [built, messageCount] = await Promise.all([
     buildChannelTranscript(interaction.channel, {
       openerId: ticket.openerId,

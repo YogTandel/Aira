@@ -182,7 +182,7 @@ async function runPurge(source: any, options: PurgeRunOptions) {
   }
 
   if (isSlash) {
-    await source.deferReply({ flags: MessageFlags.Ephemeral });
+    await source.deferReply({ flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral });
   }
 
   try {

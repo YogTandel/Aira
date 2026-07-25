@@ -65,7 +65,7 @@ export async function handleTicketControlButton(interaction: any): Promise<boole
       return true;
     }
 
-    await interaction.deferReply();
+    await interaction.deferReply({ flags: MessageFlags.IsComponentsV2 });
 
     const { file, buffer } = await buildChannelTranscript(channel, {
       openerId: ticket.openerId,

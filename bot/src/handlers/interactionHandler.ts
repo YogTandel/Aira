@@ -142,6 +142,7 @@ async function handleStatsButton(interaction: any) {
   await interaction.deferUpdate();
   await interaction.editReply({
     components: [await buildStatsUI(interaction.client, page)],
+    flags: MessageFlags.IsComponentsV2,
   });
 
   return true;
@@ -510,7 +511,7 @@ async function handleModalSubmit(interaction: any) {
     key,
   );
 
-  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+  await interaction.deferReply({ flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral });
 
   if (interaction.message) {
     await interaction.message.edit(ui);

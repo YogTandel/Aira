@@ -97,8 +97,7 @@ export async function execute(interaction: any) {
     });
   }
 
-  await interaction.deferReply({
-    flags: MessageFlags.Ephemeral,
+  await interaction.deferReply({ flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral,
   });
 
   try {

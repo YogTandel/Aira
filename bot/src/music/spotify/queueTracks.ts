@@ -1,3 +1,5 @@
+import { MessageFlags } from 'discord.js';
+
 import { enqueueResolvedMusic, resolveMusicQuery } from '@/music/resolve';
 import { startPlayerPlayback } from '@/music/playerConnection';
 import { waitForMusicBoot } from '@/music/recovery';
@@ -35,7 +37,7 @@ export async function queueSpotifyTracks(
   }
 
   if (!loading && !source.deferred && !source.replied && typeof source.deferReply === 'function') {
-    await source.deferReply();
+    await source.deferReply({ flags: MessageFlags.IsComponentsV2 });
   }
 
   await loading?.update('resolving', { current: 0, total: tracks.length });

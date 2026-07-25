@@ -392,7 +392,7 @@ export async function executePlatform(config: PlatformConfig, interaction: any) 
     const sub = interaction.options.getSubcommand();
 
     if (sub === 'list') {
-      await interaction.deferReply();
+      await interaction.deferReply({ flags: MessageFlags.IsComponentsV2 });
       const subs = await listGuildSubscriptions(interaction.guild.id);
       return interaction.editReply(await buildSubscriptionListUI(config, subs));
     }
@@ -411,7 +411,7 @@ export async function executePlatform(config: PlatformConfig, interaction: any) 
           : interaction.options.getString(config.targetOption, true);
 
     if (sub === 'find') {
-      await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+      await interaction.deferReply({ flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral });
       const results = await searchCreators(config.platform, rawTarget);
       if (!results.length) {
         return interaction.editReply(
@@ -578,7 +578,7 @@ export async function executePlatform(config: PlatformConfig, interaction: any) 
         );
       }
 
-      await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+      await interaction.deferReply({ flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral });
       try {
         const messageType = config.streamAlerts
           ? (interaction.options.getString('message_type') as 'online' | 'offline' | null)

@@ -73,7 +73,7 @@ export async function execute(interaction: any) {
 
   // Single panel → resend immediately
   if (panels.length === 1) {
-    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+    await interaction.deferReply({ flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral });
     try {
       const result = await resendTicketPanel({
         guild: interaction.guild,

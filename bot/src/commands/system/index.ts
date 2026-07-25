@@ -1,4 +1,4 @@
-import { SlashCommandBuilder } from 'discord.js';
+import { MessageFlags, SlashCommandBuilder } from 'discord.js';
 
 import { getSystemInfo } from '@/commands/system/getSystemInfo';
 import { buildSystemUI } from '@/commands/system/ui/buildSystemUI';
@@ -26,7 +26,7 @@ export async function execute(interaction: any) {
     );
   }
 
-  await interaction.deferReply();
+  await interaction.deferReply({ flags: MessageFlags.IsComponentsV2 });
 
   const info = await getSystemInfo();
   const payload = buildSystemUI(info, interaction.user.username);

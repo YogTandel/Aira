@@ -66,7 +66,7 @@ export async function execute(interaction: any) {
     });
   }
 
-  await interaction.deferReply();
+  await interaction.deferReply({ flags: MessageFlags.IsComponentsV2 });
 
   try {
     await performUnjail(

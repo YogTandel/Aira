@@ -8,7 +8,7 @@ import { resetGuildProfile } from '@/commands/customize/utils/resetGuildProfile'
 import { refreshPanelForProfile } from '@/music/panel';
 
 export async function execute(interaction: any) {
-  await interaction.deferReply();
+  await interaction.deferReply({ flags: MessageFlags.IsComponentsV2 });
 
   const guildId = interaction.guildId!;
   const client = interaction.client;

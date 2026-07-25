@@ -71,7 +71,7 @@ async function syncLogChannelToDiscord(guild: any, channelId: string | null) {
 export async function execute(interaction: any) {
   // Defer immediately — syncLogChannelToDiscord makes multiple Discord API
   // calls which would otherwise exceed the 3-second response window.
-  await interaction.deferReply();
+  await interaction.deferReply({ flags: MessageFlags.IsComponentsV2 });
 
   const guild = interaction.guild;
   const guildId = guild.id;

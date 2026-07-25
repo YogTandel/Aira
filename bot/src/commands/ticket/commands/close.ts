@@ -19,7 +19,7 @@ export async function execute(interaction: any) {
     );
   }
 
-  await interaction.deferReply();
+  await interaction.deferReply({ flags: MessageFlags.IsComponentsV2 });
 
   const channel = interaction.channel;
   const { file, buffer } = await buildChannelTranscript(channel, {

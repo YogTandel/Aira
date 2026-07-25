@@ -6,7 +6,7 @@ import { buildSprintUI } from '@/commands/f1/ui/SprintUI';
 
 export async function execute(interaction: any) {
   const round = interaction.options.getInteger('round');
-  await interaction.deferReply();
+  await interaction.deferReply({ flags: MessageFlags.IsComponentsV2 });
 
   try {
     const data = await fetchSprint(currentSeasonYear(), round ?? 'last');

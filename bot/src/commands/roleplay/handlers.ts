@@ -4,6 +4,7 @@ import {
   ContainerBuilder,
   MediaGalleryBuilder,
   MediaGalleryItemBuilder,
+  MessageFlags,
   SeparatorBuilder,
   SeparatorSpacingSize,
   TextDisplayBuilder,
@@ -93,7 +94,7 @@ export async function runRoleplay(
     return missingUserReply(source);
   }
 
-  if (isSlash) await source.deferReply();
+  if (isSlash) await source.deferReply({ flags: MessageFlags.IsComponentsV2 });
 
   const payload = await buildRoleplayResponse(action, actor, target ?? undefined, true);
   return isSlash ? source.editReply(payload) : source.reply(payload);

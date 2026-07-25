@@ -6,7 +6,7 @@ import { buildGridUI } from '@/commands/f1/ui/GridUI';
 
 export async function execute(interaction: any) {
   const round = interaction.options.getInteger('round');
-  await interaction.deferReply();
+  await interaction.deferReply({ flags: MessageFlags.IsComponentsV2 });
 
   try {
     const data = await fetchQualifying(

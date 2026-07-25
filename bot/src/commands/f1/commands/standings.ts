@@ -34,7 +34,7 @@ export async function execute(interaction: any, page = 0) {
     });
   }
 
-  if (page === 0) await interaction.deferReply();
+  if (page === 0) await interaction.deferReply({ flags: MessageFlags.IsComponentsV2 });
 
   try {
     if (championship === 'driver') {

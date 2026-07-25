@@ -97,7 +97,7 @@ export async function execute(interaction: any) {
     return interaction.reply(await deny(true));
   }
 
-  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+  await interaction.deferReply({ flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral });
 
   const nodes = await collectLavalinkNodeStatuses(interaction.client);
   const profile = await getBotProfile(interaction.guildId);

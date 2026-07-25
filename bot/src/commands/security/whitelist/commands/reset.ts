@@ -20,7 +20,7 @@ export async function execute(interaction: any) {
     });
   }
 
-  await interaction.deferReply();
+  await interaction.deferReply({ flags: MessageFlags.IsComponentsV2 });
 
   try {
     const removedCount = await resetWhitelistGuild(interaction.guild.id);

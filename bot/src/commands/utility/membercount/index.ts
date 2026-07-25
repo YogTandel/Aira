@@ -30,7 +30,7 @@ export async function execute(interaction: any) {
   }
 
   const defer = shouldDeferMemberCount(interaction.guild);
-  if (defer) await interaction.deferReply();
+  if (defer) await interaction.deferReply({ flags: MessageFlags.IsComponentsV2 });
 
   try {
     const stats = await getMemberStats(interaction.guild);

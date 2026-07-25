@@ -6,6 +6,7 @@ import {
   ContainerBuilder,
   MediaGalleryBuilder,
   MediaGalleryItemBuilder,
+  MessageFlags,
   TextDisplayBuilder,
   type User,
 } from 'discord.js';
@@ -108,7 +109,7 @@ async function roleplayGifAction(
 }
 
 export async function runMeme(source: any, isSlash: boolean) {
-  if (isSlash) await source.deferReply();
+  if (isSlash) await source.deferReply({ flags: MessageFlags.IsComponentsV2 });
 
   const subreddit = MEME_SUBREDDITS[Math.floor(Math.random() * MEME_SUBREDDITS.length)];
 
@@ -387,7 +388,7 @@ export async function runRickroll(source: any, url: string, isSlash: boolean) {
 }
 
 export async function runRizz(source: any, target: User, isSlash: boolean) {
-  if (isSlash) await source.deferReply();
+  if (isSlash) await source.deferReply({ flags: MessageFlags.IsComponentsV2 });
 
   let rizzLine: string | undefined;
   try {
@@ -471,7 +472,7 @@ export async function runFakeMessage(
   },
   isSlash: boolean,
 ) {
-  if (isSlash) await source.deferReply();
+  if (isSlash) await source.deferReply({ flags: MessageFlags.IsComponentsV2 });
 
   try {
     if (isSlash) {

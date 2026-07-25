@@ -49,9 +49,12 @@ export async function safeDeferReply(
 ) {
   if (interaction.deferred || interaction.replied) return false;
   try {
+    // Default to Components V2 — Discord rejects Containers on editReply if defer omitted the flag.
     const flags =
       options?.flags ??
-      (options?.ephemeral ? MessageFlags.Ephemeral : undefined);
+      (options?.ephemeral
+        ? MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral
+        : MessageFlags.IsComponentsV2);
 
     await interaction.deferReply({
       flags,
