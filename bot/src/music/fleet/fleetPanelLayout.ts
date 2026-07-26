@@ -20,7 +20,7 @@ function buildPanelComponents(options: {
   return buildFleetSharedPanelComponents(options) as MusicardActionRows;
 }
 
-/** Stacked musicard gallery + shared controls below the images. */
+/** Vertically stacked musicard containers + shared controls below. */
 export function buildFleetPanelPayload(options: {
   cards: FleetCardAttachment[];
   controllable: boolean;
