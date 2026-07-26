@@ -26,19 +26,13 @@ import { handleScopeConfirm } from '@/commands/utility/afk/index';
 import { handleProfileMediaButton } from '@/commands/utility/shared/handleProfileMediaButton';
 import { handleMusicButton } from '@/music/handlers/buttons';
 import { handleMusicSelect } from '@/music/handlers/selects';
-import {
-  handleFleetMusicButton,
-  handleFleetMusicSelect,
-} from '@/music/handlers/fleetButtons';
+import { handleFleetMusicButton, handleFleetMusicSelect } from '@/music/handlers/fleetButtons';
 import { handleTempVoiceButton } from '@/tempvoice/handlers/buttons';
 import { handleTempVoiceSelect } from '@/tempvoice/handlers/selects';
 import { handleTempVoiceModal } from '@/tempvoice/handlers/modals';
 import { handleF1PredictionModal } from '@/commands/f1/handlers/modals';
 import { handleF1Button } from '@/commands/f1/handlers/buttons';
-import {
-  handleTicketButton,
-  handleTicketSelect,
-} from '@/commands/ticket/handlers/interactions';
+import { handleTicketButton, handleTicketSelect } from '@/commands/ticket/handlers/interactions';
 import { handleTicketModal } from '@/commands/ticket/handlers/modals';
 import { handleTicketControlButton } from '@/ticket/handlers/ticketControls';
 import {
@@ -103,6 +97,7 @@ import { Client, ContainerBuilder, MessageFlags, TextDisplayBuilder } from 'disc
 import { buildSimpleReply } from '@/ui/SimpleUI';
 import {
   formatMissingBotPermissionsMessage,
+  dmUserMissingBotPermissions,
   isMissingPermissionError,
   resolveBotMember,
 } from '@/utils/botPermissions';
@@ -483,9 +478,7 @@ async function handleModalSubmit(interaction: any) {
   const parsed = parseInt(value);
 
   if (isNaN(parsed) || parsed < 0 || parsed > 5) {
-    await interaction.reply(
-      buildSimpleReply(`${icons.cross} Limit must be between 0 and 5`, true),
-    );
+    await interaction.reply(buildSimpleReply(`${icons.cross} Limit must be between 0 and 5`, true));
     return true;
   }
 
@@ -517,9 +510,7 @@ async function handleModalSubmit(interaction: any) {
     await interaction.message.edit(ui);
   }
 
-  await interaction.followUp(
-    buildSimpleReply(`${icons.tick} Limit updated → ${parsed}`, true),
-  );
+  await interaction.followUp(buildSimpleReply(`${icons.tick} Limit updated → ${parsed}`, true));
 
   return true;
 }
@@ -531,6 +522,16 @@ async function replyWithCommandError(interaction: any, err: unknown) {
   if (isMissingPermissionError(err)) {
     const botMember = await resolveBotMember(interaction.guild, interaction.client?.user?.id);
     content = formatMissingBotPermissionsMessage(interaction.channel, botMember);
+
+    // Always DM the runner so they can tell mods (ephemeral may be missed / interaction may expire).
+    await dmUserMissingBotPermissions({
+      user: interaction.user,
+      channel: interaction.channel,
+      guild: interaction.guild,
+      botMember,
+      commandName: interaction.commandName ? `/${interaction.commandName}` : null,
+      buildPayload: (text) => buildSimpleReply(text, false),
+    });
   } else {
     content = `${icons.cross} Something went wrong running that command. Please try again.`;
   }

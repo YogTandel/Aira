@@ -6,6 +6,7 @@ import { buildPrefixErrorReply, buildPrefixMentionReply } from '@/ui/SimpleUI';
 import { icons } from '@/utils/icons';
 import {
   formatMissingBotPermissionsMessage,
+  dmUserMissingBotPermissions,
   isMissingPermissionError,
   resolveBotMember,
 } from '@/utils/botPermissions';
@@ -13,6 +14,8 @@ import {
 import { getNoPrefixAccess } from '@/commands/np/db/npDb';
 
 export async function handlePrefix(message: any, commands: any, client: any) {
+  let ranCommandName: string | null = null;
+
   try {
     if (!message || message.author?.bot) return;
 
@@ -74,6 +77,7 @@ export async function handlePrefix(message: any, commands: any, client: any) {
       return;
     }
 
+    ranCommandName = name;
     await command.executePrefix(message, args, name);
 
     const mode = usedPrefix ? 'PX' : 'NP';
@@ -91,26 +95,35 @@ export async function handlePrefix(message: any, commands: any, client: any) {
     logger.error('Prefix handler error:', err);
 
     try {
-      if (message?.channel && message.author && !message.author.bot) {
+      if (message?.author && !message.author.bot) {
         if (isMissingPermissionError(err)) {
           const botMember = await resolveBotMember(message.guild, client?.user?.id);
           const content = formatMissingBotPermissionsMessage(message.channel, botMember);
-          try {
-            await message.reply(buildPrefixErrorReply(message.author, content));
-          } catch {
-            // Can't post in-channel (e.g. missing SEND_MESSAGES) — DM the user instead.
-            await message.author
-              .send(buildPrefixErrorReply(message.author, content))
-              .catch(() => null);
+
+          // Always DM the runner so they can tell mods (even if channel reply works).
+          await dmUserMissingBotPermissions({
+            user: message.author,
+            channel: message.channel,
+            guild: message.guild,
+            botMember,
+            commandName: ranCommandName,
+            buildPayload: (text) => buildPrefixErrorReply(message.author, text),
+          });
+
+          // Best-effort in-channel notice (may also fail with Missing Permissions).
+          if (message.channel) {
+            await message.reply(buildPrefixErrorReply(message.author, content)).catch(() => null);
           }
         } else {
           const text =
             err instanceof Error && err.message
               ? err.message
               : 'Something went wrong while running that command.';
-          await message.reply(
-            buildPrefixErrorReply(message.author, `${icons.cross} ${text}`),
-          );
+          if (message.channel) {
+            await message
+              .reply(buildPrefixErrorReply(message.author, `${icons.cross} ${text}`))
+              .catch(() => null);
+          }
         }
       }
     } catch (replyErr) {
