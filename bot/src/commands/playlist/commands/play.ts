@@ -4,6 +4,10 @@ import { icons } from '@/utils/icons';
 import { buildSimpleReply } from '@/ui/SimpleUI';
 import { PLAYLIST_MAX_TRACKS, enqueueResolvedMusic, resolveMusicQuery } from '@/music/resolve';
 import { startPlayerPlayback } from '@/music/playerConnection';
+import {
+  clearPlaylistFilling,
+  markPlaylistFilling,
+} from '@/music/playlistFillGuard';
 import { waitForMusicBoot } from '@/music/recovery';
 import { getConnectedLavalinkNodes } from '@/music/riffyClient';
 import { getPlaylistByName, getPlaylistTracks } from '@/music/playlists';
@@ -14,7 +18,7 @@ import { logger } from '@/utils/logger';
 /** Space between resolves so NodeLink/YouTube are not hammered while loading a saved playlist. */
 const RESOLVE_GAP_MS = 1_500;
 /** Fully load these before starting playback; the rest fill in the background. */
-const PRELOAD_COUNT = 3;
+const PRELOAD_COUNT = 5;
 
 function sleep(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -41,29 +45,59 @@ async function resolveAndEnqueueStored(
 async function fillPlaylistBackground(options: {
   client: any;
   guildId: string;
+  voiceChannelId: string;
+  textChannelId: string;
   riffy: any;
   requester: any;
   name: string;
   remaining: { trackUri: string }[];
 }) {
-  const { client, guildId, riffy, requester, name, remaining } = options;
+  const { client, guildId, voiceChannelId, textChannelId, riffy, requester, name, remaining } =
+    options;
   let filled = 0;
 
-  for (let i = 0; i < remaining.length; i++) {
-    const player = getPlayer(client, guildId);
-    if (!player?.connected) {
-      logger.warn(`[Playlist] Background fill stopped — player gone (${name})`);
-      return;
+  try {
+    for (let i = 0; i < remaining.length; i++) {
+      const player = getPlayer(client, guildId);
+      if (!player?.connected) {
+        logger.warn(`[Playlist] Background fill stopped — player gone (${name})`);
+        return;
+      }
+
+      const wasIdle =
+        !player.playing && !player.paused && (player.queue?.length ?? 0) === 0 && !player.current;
+
+      if (await resolveAndEnqueueStored(riffy, player, remaining[i]!.trackUri, requester)) {
+        filled += 1;
+
+        // Queue drained mid-fill — resume so playlist keeps playing.
+        if (wasIdle || (!player.playing && !player.paused && !player.current)) {
+          const playback = await startPlayerPlayback(
+            client,
+            player,
+            guildId,
+            voiceChannelId || player.voiceChannel,
+            textChannelId || player.textChannel,
+          );
+          if (playback.ok && playback.player.current) {
+            void setPlayingVoiceStatus(client, playback.player, playback.player.current);
+          }
+        }
+      }
+
+      if (i < remaining.length - 1) await sleep(RESOLVE_GAP_MS);
     }
 
-    if (await resolveAndEnqueueStored(riffy, player, remaining[i]!.trackUri, requester)) {
-      filled += 1;
+    logger.info(`[Playlist] Background fill done for "${name}" (+${filled}/${remaining.length})`);
+  } finally {
+    clearPlaylistFilling(guildId);
+    const p = getPlayer(client, guildId);
+    if (p && !p.playing && !p.paused && (p.queue?.length ?? 0) === 0) {
+      void import('@/music/leaveTimeouts').then(({ ensureQueueEndLeave, destroyIfStillIdle }) => {
+        ensureQueueEndLeave(guildId, () => destroyIfStillIdle(client, guildId));
+      });
     }
-
-    if (i < remaining.length - 1) await sleep(RESOLVE_GAP_MS);
   }
-
-  logger.info(`[Playlist] Background fill done for "${name}" (+${filled}/${remaining.length})`);
 }
 
 export async function run(source: any, name: string) {
@@ -179,9 +213,12 @@ export async function run(source: any, name: string) {
   // Load the rest of the playlist in the background (spaced) so every song loads reliably.
   const remaining = queued.slice(cursor);
   if (remaining.length) {
+    markPlaylistFilling(source.guild.id);
     void fillPlaylistBackground({
       client: source.client,
       guildId: source.guild.id,
+      voiceChannelId: voice.channel.id,
+      textChannelId: source.channel.id,
       riffy,
       requester,
       name: playlist.name,

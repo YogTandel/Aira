@@ -4,6 +4,7 @@
  */
 
 import { isStay247Enabled } from '@/music/db/musicDb';
+import { isPlaylistFilling } from '@/music/playlistFillGuard';
 import { setIdleVoiceStatus } from '@/music/voiceChannelStatus';
 import { getPlayer } from '@/music/utils';
 
@@ -93,6 +94,8 @@ export function ensureQueueEndLeave(
 export async function destroyIfStillIdle(client: any, guildId: string) {
   const stay247 = await isStay247Enabled(guildId);
   if (stay247) return;
+  // Progressive playlist still loading more tracks — stay in VC.
+  if (isPlaylistFilling(guildId)) return;
 
   const current = getPlayer(client, guildId);
   if (!current) return;

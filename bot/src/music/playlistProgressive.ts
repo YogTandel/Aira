@@ -6,6 +6,10 @@ import {
   resolveSpotifyPlaylistCatalog,
   resolveSpotifyTrackForPlaylist,
 } from '@/music/resolve';
+import {
+  clearPlaylistFilling,
+  markPlaylistFilling,
+} from '@/music/playlistFillGuard';
 import { fetchSpotifyCollectionCatalog } from '@/music/spotifyApi';
 import { getPlayer } from '@/music/utils';
 import { setIdleVoiceStatus, setPlayingVoiceStatus } from '@/music/voiceChannelStatus';
@@ -14,7 +18,7 @@ import { logger } from '@/utils/logger';
 /** Space between rematches so NodeLink/YouTube are not hammered mid-playback. */
 const REMATCH_GAP_MS = 2_500;
 /** Fully resolve these before starting playback (prevents first-track MP4 stuck). */
-const PRELOAD_COUNT = 3;
+const PRELOAD_COUNT = 5;
 
 export type PlaylistLoadProgress = {
   phase: 'fetching' | 'resolving' | 'queuing' | 'starting';
@@ -221,9 +225,12 @@ export async function playSpotifyPlaylistProgressive(options: {
   // --- Phase 3: background-fill remaining tracks (non-blocking) ---
   const remaining = sourceTracks.slice(cursor);
   if (remaining.length) {
+    markPlaylistFilling(guildId);
     void fillPlaylistQueueBackground({
       client,
       guildId,
+      voiceChannelId,
+      textChannelId,
       riffy,
       requester,
       name,
@@ -231,6 +238,14 @@ export async function playSpotifyPlaylistProgressive(options: {
       startIndex: cursor,
       remaining,
       onProgress,
+    }).finally(() => {
+      clearPlaylistFilling(guildId);
+      const p = getPlayer(client, guildId);
+      if (p && !p.playing && !p.paused && (p.queue?.length ?? 0) === 0) {
+        void import('@/music/leaveTimeouts').then(({ ensureQueueEndLeave, destroyIfStillIdle }) => {
+          ensureQueueEndLeave(guildId, () => destroyIfStillIdle(client, guildId));
+        });
+      }
     });
   }
 
@@ -251,6 +266,8 @@ export async function playSpotifyPlaylistProgressive(options: {
 async function fillPlaylistQueueBackground(options: {
   client: any;
   guildId: string;
+  voiceChannelId: string;
+  textChannelId: string;
   riffy: any;
   requester: any;
   name: string;
@@ -259,8 +276,19 @@ async function fillPlaylistQueueBackground(options: {
   remaining: PlaylistTrackRef[];
   onProgress?: (progress: PlaylistLoadProgress) => void | Promise<void>;
 }) {
-  const { client, guildId, riffy, requester, name, total, startIndex, remaining, onProgress } =
-    options;
+  const {
+    client,
+    guildId,
+    voiceChannelId,
+    textChannelId,
+    riffy,
+    requester,
+    name,
+    total,
+    startIndex,
+    remaining,
+    onProgress,
+  } = options;
 
   let filled = 0;
   for (let i = 0; i < remaining.length; i++) {
@@ -282,8 +310,24 @@ async function fillPlaylistQueueBackground(options: {
       rematched.info = rematched.info ?? {};
       rematched.info.requester = requester;
       try {
+        const wasIdle =
+          !player.playing && !player.paused && (player.queue?.length ?? 0) === 0 && !player.current;
         player.queue.add(rematched);
         filled += 1;
+
+        // Queue drained mid-fill (failed tracks / short preload) — resume playback.
+        if (wasIdle || (!player.playing && !player.paused && !player.current)) {
+          const playback = await startPlayerPlayback(
+            client,
+            player,
+            guildId,
+            voiceChannelId || player.voiceChannel,
+            textChannelId || player.textChannel,
+          );
+          if (playback.ok && playback.player.current) {
+            void setPlayingVoiceStatus(client, playback.player, playback.player.current);
+          }
+        }
       } catch (err: any) {
         logger.warn(`[Music] Background enqueue failed: ${err?.message ?? err}`);
         return;

@@ -18,6 +18,7 @@ import { buildFleetSlotFromPlayer, buildIdleFleetSlot } from '@/music/fleet/work
 import { publishFleetEvent } from '@/music/fleet/publish';
 import { updateFleetSlot } from '@/music/fleet/state';
 import { destroyGuildPlayer } from '@/music/playerConnection';
+import { isPlaylistFilling } from '@/music/playlistFillGuard';
 import { resetFleetPlayingUi, syncFleetPanelIdle } from '@/music/fleet/syncFleetPlayingUi';
 import { maybeForceNaturalQueueEnd } from '@/music/forceNaturalEnd';
 import { destroyIfStillIdle, ensureQueueEndLeave } from '@/music/leaveTimeouts';
@@ -66,7 +67,8 @@ export function startWorkerFleetStateUpdater(player: any, client: any) {
         syncFleetPlayerState(client, player.guildId).catch(() => null),
       );
       // queueEnd missed / race — leave VC immediately when 24/7 is off.
-      if (player._hadPlayback) {
+      // Stay connected while a progressive playlist is still filling.
+      if (player._hadPlayback && !isPlaylistFilling(player.guildId)) {
         ensureQueueEndLeave(player.guildId, () => destroyIfStillIdle(client, player.guildId));
       }
       return;
@@ -96,11 +98,11 @@ export function startManagerFleetStateUpdater(player: any, client: any) {
     if (!active && (player.queue?.length ?? 0) === 0) {
       void setIdleVoiceStatus(client, player).catch(() => null);
       void publishManagerFleetState(client, player.guildId);
-      if (!player._fleetIdlePanelSynced) {
+      if (!player._fleetIdlePanelSynced && !isPlaylistFilling(player.guildId)) {
         player._fleetIdlePanelSynced = true;
         void syncFleetPanelIdle(client, player.guildId, '0').catch(() => null);
       }
-      if (player._hadPlayback) {
+      if (player._hadPlayback && !isPlaylistFilling(player.guildId)) {
         ensureQueueEndLeave(player.guildId, () => destroyIfStillIdle(client, player.guildId));
       }
       return;

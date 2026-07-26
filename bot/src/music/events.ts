@@ -54,6 +54,7 @@ import { logger } from '@/utils/logger';
 import { buildSimpleReply } from '@/ui/SimpleUI';
 import { formatTrackPlaybackError } from '@/music/trackErrors';
 import { rematchStuckTrack } from '@/music/resolve';
+import { isPlaylistFilling } from '@/music/playlistFillGuard';
 import { rememberCurrentTrack } from '@/music/trackHistory';
 import { getPlayer } from '@/music/utils';
 import { syncPlayerVolumeOnly, ensureNativePlaybackRate } from '@/music/playerControls';
@@ -100,12 +101,14 @@ export function registerMusicEvents(client: any) {
     if (player?._vcCardFinalized) return;
 
     // Missed TrackEnd/queueEnd: was playing before, now idle → leave + idle panel.
+    // Skip while a progressive playlist is still filling the queue.
     if (
       player?.connected &&
       player._hadPlayback &&
       !player.playing &&
       !player.paused &&
-      (player.queue?.length ?? 0) === 0
+      (player.queue?.length ?? 0) === 0 &&
+      !isPlaylistFilling(player.guildId)
     ) {
       ensureQueueEndLeave(player.guildId, () => destroyIfStillIdle(client, player.guildId));
       if (!player._standardIdleSynced && !isWorkerBot()) {
@@ -292,6 +295,16 @@ export function registerMusicEvents(client: any) {
 
       const endedByStop = player.queueEndedByUser === 'stop';
       const stay247 = await isStay247Enabled(player.guildId);
+      const filling = isPlaylistFilling(player.guildId);
+
+      // Progressive playlist still loading — keep VC connected and wait for more tracks.
+      if (filling && !endedByStop) {
+        clearQueueEndLeaveTimeout(player.guildId);
+        logger.info(
+          `[Music] queueEnd while playlist still filling in ${player.guildId} — staying connected`,
+        );
+        return;
+      }
 
       // Riffy keeps `current` after TrackEnd; clear so idle leave / UI see a finished queue.
       if (!player.playing && !player.paused && (player.queue?.length ?? 0) === 0) {
@@ -410,14 +423,66 @@ export function registerMusicEvents(client: any) {
     const title = track?.info?.title ?? 'Unknown';
     logger.error(`[Music] track error in ${player.guildId}: ${message}`, title);
 
+    // Prefer rematch over skip — YouTube "all clients failed" / MP4 decode errors are common.
+    if (!player._errorRematching && client.riffy) {
+      player._errorRematching = true;
+      try {
+        const rematched = await rematchStuckTrack(
+          client.riffy,
+          track,
+          track?.info?.requester ?? player.current?.info?.requester,
+        );
+        if (rematched && getPlayer(client, player.guildId)) {
+          rematched.info = rematched.info ?? {};
+          rematched.info.requester = track?.info?.requester ?? rematched.info.requester;
+          try {
+            player.queue.add(rematched, 0);
+          } catch {
+            player.queue.add(rematched);
+          }
+          logger.info(`[Music] Rematched errored track → ${rematched.info?.title ?? title}`);
+          try {
+            player.stop();
+          } catch {
+            // ignore
+          }
+          return;
+        }
+      } catch (err: any) {
+        logger.warn(`[Music] error rematch failed: ${err?.message ?? err}`);
+      } finally {
+        player._errorRematching = false;
+      }
+    }
+
     const settings = await getMusicSettings(player.guildId);
     const hasQueue = (player.queue?.length ?? 0) > 0;
+    const filling = isPlaylistFilling(player.guildId);
     const notice = formatTrackPlaybackError(title, message);
 
     const channelId = player.textChannel ?? settings.panelChannelId;
     await sendSkipNotice(client, player.guildId, channelId, notice);
 
-    if (hasMusicPanel(settings) && !hasQueue) {
+    // Soundy: skip to next if queue has tracks; otherwise leave queueEnd / leave timers to clean up.
+    if (hasQueue) {
+      try {
+        player.stop();
+      } catch {
+        // riffy may auto-advance on error
+      }
+      return;
+    }
+
+    // More playlist tracks still loading — stay connected; don't idle/destroy yet.
+    if (filling) {
+      clearQueueEndLeaveTimeout(player.guildId);
+      logger.info(
+        `[Music] trackError with empty queue while playlist filling in ${player.guildId} — waiting`,
+      );
+      return;
+    }
+
+    if (hasMusicPanel(settings)) {
       if (isWorkerBot()) {
         const workerId = getWorkerId();
         if (workerId) {
@@ -445,16 +510,6 @@ export function registerMusicEvents(client: any) {
       } else {
         await syncPanelIdle(client, player.guildId).catch(() => null);
       }
-    }
-
-    // Soundy: skip to next if queue has tracks; otherwise leave queueEnd / leave timers to clean up.
-    if (hasQueue) {
-      try {
-        player.stop();
-      } catch {
-        // riffy may auto-advance on error
-      }
-      return;
     }
 
     await setIdleVoiceStatus(client, player);
@@ -515,6 +570,14 @@ export function registerMusicEvents(client: any) {
       return;
     }
 
+    if (isPlaylistFilling(player.guildId)) {
+      clearQueueEndLeaveTimeout(player.guildId);
+      logger.info(
+        `[Music] trackStuck with empty queue while playlist filling in ${player.guildId} — waiting`,
+      );
+      return;
+    }
+
     await setIdleVoiceStatus(client, player);
     if (hasMusicPanel(settings)) {
       if (isWorkerBot()) {
@@ -555,6 +618,8 @@ export function registerMusicEvents(client: any) {
       if (player.isAutoplay === true) return;
       if ((player.queue?.length ?? 0) > 0) return;
       if (player.playing || player.paused) return;
+      // Progressive playlist still loading — don't idle/finalize yet.
+      if (isPlaylistFilling(player.guildId)) return;
 
       const settings = await getMusicSettings(player.guildId);
       if (!hasMusicPanel(settings)) return;
