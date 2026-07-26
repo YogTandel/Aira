@@ -3,9 +3,20 @@ import { isFleetMode, isManagerBot, isWorkerBot, getWorkerId } from '@/config/bo
 import type { WorkerId } from '@/music/fleet/types';
 import { cacheMusicard } from '@/music/nowPlayingCard';
 import { getMusicSettings } from '@/music/db/musicDb';
+import {
+  buildMusicardV2ControlsOnly,
+  buildMusicardV2StripControls,
+  musicardFileNamesFromMessage,
+  MUSICARD_FILENAME,
+  type MusicardActionRows,
+} from '@/music/ui/buildMusicardV2';
 import { logger } from '@/utils/logger';
 
-export async function resolveVoiceTextChannel(client: any, guild: any, voiceChannelId?: string | null) {
+export async function resolveVoiceTextChannel(
+  client: any,
+  guild: any,
+  voiceChannelId?: string | null,
+) {
   if (!voiceChannelId) return null;
 
   const channel =
@@ -79,16 +90,16 @@ export async function syncFleetVoiceChannelCard(
   try {
     if (player.vcMessage?.channelId === channel.id) {
       if (options?.refreshImage === false) {
-        await player.vcMessage.edit({ components: payload.components });
+        await player.vcMessage.edit(
+          buildMusicardV2ControlsOnly({
+            fileNames: musicardFileNamesFromMessage(player.vcMessage, [MUSICARD_FILENAME]),
+            components: (payload.components ?? []).slice(1) as MusicardActionRows,
+          }),
+        );
         return true;
       }
 
-      await player.vcMessage.edit({
-        embeds: payload.embeds,
-        files: payload.files,
-        attachments: payload.attachments,
-        components: payload.components,
-      });
+      await player.vcMessage.edit(payload);
       if (payload.files?.[0]?.attachment) {
         cacheMusicard(player.vcMessage.id, payload.files[0].attachment as Buffer);
       }
@@ -123,7 +134,9 @@ export async function endFleetVoiceChannelCard(
 
   markFleetVcCardFinalized(player);
 
-  await message.edit({ components: [] }).catch(() => null);
+  await message
+    .edit(buildMusicardV2StripControls(musicardFileNamesFromMessage(message, [MUSICARD_FILENAME])))
+    .catch(() => null);
 
   if (player && player.vcMessage?.id === message.id) {
     player.vcMessage = message;

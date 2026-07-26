@@ -69,12 +69,18 @@ async function publishResult(
   });
 }
 
-export async function handleFleetControl(client: any, command: Extract<FleetCommand, { type: 'CONTROL' }>) {
+export async function handleFleetControl(
+  client: any,
+  command: Extract<FleetCommand, { type: 'CONTROL' }>,
+) {
   const { guildId, action, requestId, userId, extra } = command;
   const player = getPlayer(client, guildId);
 
   if (!player && action !== 'queue') {
-    await publishResult(guildId, requestId, { ok: false, error: 'No active player in this guild.' });
+    await publishResult(guildId, requestId, {
+      ok: false,
+      error: 'No active player in this guild.',
+    });
     return;
   }
 
@@ -127,9 +133,8 @@ export async function handleFleetControl(client: any, command: Extract<FleetComm
       }
       case 'stop': {
         player.queueEndedByUser = 'stop';
-        const { endFleetVoiceChannelCard, markFleetVcCardFinalized } = await import(
-          '@/music/fleet/fleetVcCard'
-        );
+        const { endFleetVoiceChannelCard, markFleetVcCardFinalized } =
+          await import('@/music/fleet/fleetVcCard');
         const workerId = getWorkerId();
 
         if (player._fleetStateTimer) {
@@ -214,7 +219,10 @@ export async function handleFleetControl(client: any, command: Extract<FleetComm
           return;
         }
         player.queue.clear();
-        await publishResult(guildId, requestId, { ok: true, message: 'Queue cleared (now playing kept).' });
+        await publishResult(guildId, requestId, {
+          ok: true,
+          message: 'Queue cleared (now playing kept).',
+        });
         await publishSlotState(client, guildId, player);
         return;
       }
@@ -227,11 +235,17 @@ export async function handleFleetControl(client: any, command: Extract<FleetComm
     await publishSlotState(client, guildId, player);
   } catch (err: any) {
     logger.error('[Fleet] control error:', err);
-    await publishResult(guildId, requestId, { ok: false, error: err?.message ?? 'Control failed.' });
+    await publishResult(guildId, requestId, {
+      ok: false,
+      error: err?.message ?? 'Control failed.',
+    });
   }
 }
 
-export async function handleFleetPlay(client: any, command: Extract<FleetCommand, { type: 'PLAY' }>) {
+export async function handleFleetPlay(
+  client: any,
+  command: Extract<FleetCommand, { type: 'PLAY' }>,
+) {
   const { guildId, voiceChannelId, textChannelId, query, requesterId, requestId } = command;
 
   try {
@@ -299,7 +313,10 @@ export async function handleFleetPlay(client: any, command: Extract<FleetCommand
   }
 }
 
-export async function handleFleetDisconnect(client: any, command: Extract<FleetCommand, { type: 'DISCONNECT' }>) {
+export async function handleFleetDisconnect(
+  client: any,
+  command: Extract<FleetCommand, { type: 'DISCONNECT' }>,
+) {
   const { guildId, requestId } = command;
   const player = getPlayer(client, guildId);
 
@@ -323,6 +340,7 @@ export async function handleFleetDisconnect(client: any, command: Extract<FleetC
         trackAuthor: null,
         trackAlbum: null,
         trackArtUrl: null,
+        trackRequester: null,
         positionMs: 0,
         durationMs: 0,
         memberCount: 0,

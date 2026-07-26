@@ -24,3 +24,8 @@ export function formatThemeLabel(theme: MusicTheme) {
 export function formatModeLabel(mode: MusicCardMode) {
   return mode.charAt(0).toUpperCase() + mode.slice(1);
 }
+
+/** Themes that draw a volume bar on the musicard (must refresh on volume change). */
+export function themeShowsVolumeBar(theme: MusicTheme) {
+  return theme === 'melt' || theme === 'ease';
+}

@@ -1,55 +1,43 @@
-import {
-  Bloom,
-  Calm,
-  Drift,
-  Ease,
-  Haze,
-  initializeFonts,
-  Melt,
-} from 'musicard';
-import sharp from 'sharp';
+import { Bloom, Calm, Drift, Ease, Haze, initializeFonts } from '@/musicard';
 
 import { FALLBACK_ART, normalizeAlbumArt } from '@/music/albumArt';
-import { getThemeRenderOptions } from '@/music/cardPalettes';
-import { renderMeltBlurCard } from '@/music/renderMeltBlur';
 import {
-  DEFAULT_MUSIC_CARD_MODE,
-  DEFAULT_MUSIC_THEME,
-  type MusicCardMode,
-  type MusicTheme,
-} from '@/music/themes';
+  overlayBadgesOnCard,
+  type CardBadgeOverlay,
+  type CardBadgeStatus,
+} from '@/music/cardBadges';
+import { getThemeRenderOptions } from '@/music/cardPalettes';
+import { HIDDEN_PROGRESS_BAR_STYLE } from '@/music/musicardNoProgress';
+import { renderMeltBlurCard } from '@/music/renderMeltBlur';
+import { DEFAULT_MUSIC_CARD_MODE, type MusicCardMode, type MusicTheme } from '@/music/themes';
 
-const CARD_WIDTH = 1415;
-const CARD_HEIGHT = 477;
-const DISPLAY_SCALE = 1;
-
-type MusicCardInput = {
+export type MusicCardInput = {
   trackName: string;
   artistName: string;
   albumArt: string;
   isExplicit?: boolean;
-  timeStart: string;
-  timeEnd: string;
-  progressBar: number;
-  volumeBar: number;
+  status?: CardBadgeStatus;
+  playerBadge?: string;
+  durationLabel?: string;
+  requestedBy?: string;
+  volumeBar?: number;
+  /** @deprecated progress timeline removed */
+  timeStart?: string;
+  timeEnd?: string;
+  progressBar?: number;
 };
 
-function clampCardLabel(text: string, max: number) {
-  const trimmed = text.trim();
-  if (trimmed.length <= max) return trimmed;
-  return `${trimmed.slice(0, max - 1)}…`;
-}
+export type { CardBadgeStatus };
 
 const THEME_RENDERERS: Record<
-  MusicTheme,
+  Exclude<MusicTheme, 'melt'>,
   (options: Record<string, unknown>) => Promise<Buffer>
 > = {
-  bloom: Bloom as any,
-  melt: Melt as any,
-  haze: Haze as any,
-  ease: Ease as any,
-  drift: Drift as any,
-  calm: Calm as any,
+  bloom: Bloom as (options: Record<string, unknown>) => Promise<Buffer>,
+  haze: Haze as (options: Record<string, unknown>) => Promise<Buffer>,
+  ease: Ease as (options: Record<string, unknown>) => Promise<Buffer>,
+  drift: Drift as (options: Record<string, unknown>) => Promise<Buffer>,
+  calm: Calm as (options: Record<string, unknown>) => Promise<Buffer>,
 };
 
 let fontsReady = false;
@@ -60,19 +48,25 @@ export function initMusicard() {
   fontsReady = true;
 }
 
-async function upscaleForDisplay(buffer: Buffer) {
-  if (DISPLAY_SCALE === 1) return buffer;
-
-  return sharp(buffer)
-    .resize(
-      Math.round(CARD_WIDTH * DISPLAY_SCALE),
-      Math.round(CARD_HEIGHT * DISPLAY_SCALE),
-      { fit: 'fill' },
-    )
-    .png()
-    .toBuffer();
+function clampCardLabel(text: string, max: number) {
+  const trimmed = text.trim();
+  if (trimmed.length <= max) return trimmed;
+  return `${trimmed.slice(0, max - 1)}…`;
 }
 
+function badgeOverlayFromInput(input: MusicCardInput): CardBadgeOverlay {
+  return {
+    status: input.status ?? 'playing',
+    playerBadge: input.playerBadge,
+    durationLabel: input.durationLabel,
+    requestedBy: input.requestedBy,
+  };
+}
+
+/**
+ * Render a musicard: each theme uses its musicard-src layout.
+ * Melt keeps the blurred panel variant; badges replace the progress bar.
+ */
 export async function renderMusicCard(
   theme: MusicTheme,
   input: MusicCardInput,
@@ -81,6 +75,8 @@ export async function renderMusicCard(
   initMusicard();
 
   const albumArt = normalizeAlbumArt(input.albumArt) || FALLBACK_ART;
+  const badges = badgeOverlayFromInput(input);
+  const volumeBar = input.volumeBar ?? 100;
 
   if (theme === 'melt') {
     return renderMeltBlurCard(
@@ -89,17 +85,16 @@ export async function renderMusicCard(
         artistName: input.artistName,
         albumArt,
         isExplicit: input.isExplicit,
-        timeStart: input.timeStart,
-        timeEnd: input.timeEnd,
-        progressBar: input.progressBar,
-        volumeBar: input.volumeBar,
+        volumeBar,
+        badges,
+        theme,
       },
       mode,
     );
   }
 
-  const renderer = THEME_RENDERERS[theme] ?? THEME_RENDERERS[DEFAULT_MUSIC_THEME];
-  const themeOptions = getThemeRenderOptions(theme, mode);
+  const renderer = THEME_RENDERERS[theme] ?? THEME_RENDERERS.bloom;
+  const { backgroundColor, styleConfig } = getThemeRenderOptions(theme, mode);
 
   const card = await renderer({
     trackName: clampCardLabel(input.trackName, 42),
@@ -108,13 +103,18 @@ export async function renderMusicCard(
     fallbackArt: FALLBACK_ART,
     isExplicit: input.isExplicit ?? false,
     timeAdjust: {
-      timeStart: input.timeStart,
-      timeEnd: input.timeEnd,
+      timeStart: '',
+      timeEnd: '',
     },
-    progressBar: input.progressBar,
-    volumeBar: input.volumeBar,
-    ...themeOptions,
+    progressBar: 0,
+    volumeBar,
+    backgroundColor,
+    styleConfig: {
+      ...styleConfig,
+      progressBarStyle: HIDDEN_PROGRESS_BAR_STYLE,
+      timeStyle: { textColor: 'transparent', textItalic: false },
+    },
   });
 
-  return upscaleForDisplay(card);
+  return overlayBadgesOnCard(card, theme, mode, badges);
 }

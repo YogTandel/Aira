@@ -1,6 +1,8 @@
-import { AttachmentBuilder, EmbedBuilder } from 'discord.js';
-
-import { buildNowPlayingControlsOnly, buildNowPlayingEditPayload, buildNowPlayingPayload } from '@/commands/music/ui/buildNowPlayingUI';
+import {
+  buildNowPlayingControlsOnly,
+  buildNowPlayingEditPayload,
+  buildNowPlayingPayload,
+} from '@/commands/music/ui/buildNowPlayingUI';
 import { deployMasterPanel } from '@/music/fleet/masterPanel';
 import {
   hasMusicPanel,
@@ -9,9 +11,12 @@ import {
   isFleetMusicPanel,
   invalidateMusicSettingsCache,
 } from '@/music/db/musicDb';
+import { shortPlayerBadge } from '@/music/cardBadges';
+import { IDLE_TRACK_NAME, idlePlayHint } from '@/music/musicCardCopy';
 import { renderMusicCard } from '@/music/musicardRender';
 import { getPlayerControlState } from '@/music/playerControls';
 import { buildIdleMusicControlRows } from '@/music/ui/buildMusicControls';
+import { buildSingleMusicardV2Payload, type MusicardActionRows } from '@/music/ui/buildMusicardV2';
 import {
   cacheMusicard,
   getCachedMusicard,
@@ -21,26 +26,12 @@ import {
 } from '@/music/nowPlayingCard';
 import { getPlayer } from '@/music/utils';
 import { getBotAvatar, getBotProfile } from '@/utils/getBotProfile';
+import { getGuildPrefix } from '@/utils/getGuildPrefix';
 import { logger } from '@/utils/logger';
 
 export const MUSIC_PANEL_CHANNEL_NAME = 'aira-music';
 
-const CARD_FILENAME = 'nowplaying.png';
 const standardPanelLocks = new Map<string, Promise<boolean>>();
-
-function musicardAttachment(musicard: Buffer) {
-  return new AttachmentBuilder(musicard, { name: CARD_FILENAME });
-}
-
-/** Fleet-style image-only embed so Discord reliably replaces the card art. */
-function musicardEmbedParts(musicard: Buffer) {
-  return {
-    content: null as null,
-    embeds: [new EmbedBuilder().setImage(`attachment://${CARD_FILENAME}`)],
-    files: [musicardAttachment(musicard)],
-    attachments: [] as [],
-  };
-}
 
 function trackKeyFor(player: any, track: any, messageId?: string | null) {
   const id = track?.info?.identifier ?? track?.info?.uri ?? track?.info?.title ?? '';
@@ -66,6 +57,7 @@ async function withStandardPanelLock(guildId: string, run: () => Promise<boolean
 
 export async function renderFleetIdlePanelCard(client: any, guildId: string) {
   const { theme, mode } = await getMusicSettings(guildId);
+  const prefix = await getGuildPrefix(guildId);
   const profile = await getBotProfile(guildId);
   const guild = client.guilds.cache.get(guildId);
   const albumArt = getBotAvatar(client, profile, guild);
@@ -73,12 +65,11 @@ export async function renderFleetIdlePanelCard(client: any, guildId: string) {
   return renderMusicCard(
     theme,
     {
-      trackName: 'Drop a song here',
-      artistName: 'Choose a player above · then send a song or link',
+      trackName: IDLE_TRACK_NAME,
+      artistName: `Choose a player · ${idlePlayHint(prefix)}`,
       albumArt,
-      timeStart: '0:00',
-      timeEnd: '0:00',
-      progressBar: 0,
+      status: 'idle',
+      playerBadge: shortPlayerBadge('0'),
       volumeBar: 100,
     },
     mode,
@@ -87,6 +78,7 @@ export async function renderFleetIdlePanelCard(client: any, guildId: string) {
 
 export async function renderIdlePanelCard(client: any, guildId: string) {
   const { theme, mode } = await getMusicSettings(guildId);
+  const prefix = await getGuildPrefix(guildId);
   const profile = await getBotProfile(guildId);
   const guild = client.guilds.cache.get(guildId);
   const albumArt = getBotAvatar(client, profile, guild);
@@ -94,12 +86,11 @@ export async function renderIdlePanelCard(client: any, guildId: string) {
   return renderMusicCard(
     theme,
     {
-      trackName: 'Drop a song here',
-      artistName: 'Type a song name or link in this channel',
+      trackName: IDLE_TRACK_NAME,
+      artistName: idlePlayHint(prefix),
       albumArt,
-      timeStart: '0:00',
-      timeEnd: '0:00',
-      progressBar: 0,
+      status: 'idle',
+      playerBadge: shortPlayerBadge('0'),
       volumeBar: 100,
     },
     mode,
@@ -107,17 +98,11 @@ export async function renderIdlePanelCard(client: any, guildId: string) {
 }
 
 export function buildIdlePanelPayload(musicard: Buffer) {
-  return {
-    ...musicardEmbedParts(musicard),
-    components: buildIdleMusicControlRows(),
-  };
+  return buildSingleMusicardV2Payload(musicard, buildIdleMusicControlRows() as MusicardActionRows);
 }
 
 export function buildIdlePanelEditPayload(musicard: Buffer) {
-  return {
-    ...musicardEmbedParts(musicard),
-    components: buildIdleMusicControlRows(),
-  };
+  return buildIdlePanelPayload(musicard);
 }
 
 export async function fetchPanelMessage(client: any, guildId: string) {
@@ -131,7 +116,11 @@ export async function fetchPanelMessage(client: any, guildId: string) {
 }
 
 /** Delete previously stored panel message(s) outside the current channel. */
-export async function deleteStalePanelMessages(client: any, guildId: string, keepChannelId: string) {
+export async function deleteStalePanelMessages(
+  client: any,
+  guildId: string,
+  keepChannelId: string,
+) {
   const settings = await getMusicSettings(guildId);
   const ids = new Set<string>();
   if (settings.panelMessageId) ids.add(settings.panelMessageId);
@@ -255,7 +244,7 @@ async function syncPanelPlayingUnlocked(player: any, client: any, track?: any) {
 }
 
 /**
- * Replace the standard setup card with the now-playing musicard (fleet-style embed).
+ * Replace the standard setup card with the now-playing musicard.
  */
 export async function syncPanelPlaying(player: any, client: any, track?: any) {
   return withStandardPanelLock(player.guildId, () =>
@@ -289,6 +278,7 @@ export async function syncStandardPanelFromSlot(
     trackTitle: string | null;
     trackAuthor: string | null;
     trackArtUrl: string | null;
+    trackRequester?: string | null;
     positionMs: number;
     durationMs: number;
     paused: boolean;
@@ -340,6 +330,7 @@ async function syncStandardPanelFromSlotUnlocked(
     trackTitle: string | null;
     trackAuthor: string | null;
     trackArtUrl: string | null;
+    trackRequester?: string | null;
     positionMs: number;
     durationMs: number;
     paused: boolean;
@@ -352,15 +343,13 @@ async function syncStandardPanelFromSlotUnlocked(
   if (!message) return false;
 
   const { theme, mode } = settings;
-  const lengthMs = slot.durationMs || 0;
-  const position = Math.max(0, slot.positionMs || 0);
-  const progressPercent = lengthMs
-    ? Math.min(100, Math.round((position / lengthMs) * 100))
-    : 0;
 
-  const { formatTrackTime } = await import('@/music/utils');
   const { normalizeAlbumArt } = await import('@/music/albumArt');
   const { normalizeLoopMode } = await import('@/music/playerControls');
+
+  const { formatDurationLabel } = await import('@/music/utils');
+  const workerId =
+    slot.workerId && ['0', '1', '2', '3'].includes(slot.workerId) ? slot.workerId : '0';
 
   const musicard = await renderMusicCard(
     theme,
@@ -368,15 +357,15 @@ async function syncStandardPanelFromSlotUnlocked(
       trackName: String(slot.trackTitle ?? 'Unknown Track'),
       artistName: String(slot.trackAuthor ?? 'Unknown Artist'),
       albumArt: normalizeAlbumArt(slot.trackArtUrl),
-      timeStart: formatTrackTime(position),
-      timeEnd: formatTrackTime(lengthMs),
-      progressBar: progressPercent,
+      status: slot.paused ? 'paused' : 'playing',
+      durationLabel: formatDurationLabel(slot.durationMs || 0),
+      requestedBy: slot.trackRequester || undefined,
+      playerBadge: shortPlayerBadge(workerId),
       volumeBar: slot.volume ?? 100,
     },
     mode,
   );
 
-  const workerId = slot.workerId && ['0', '1', '2', '3'].includes(slot.workerId) ? slot.workerId : '0';
   const idPrefix = `music:${workerId}`;
 
   await message.edit(
@@ -415,8 +404,7 @@ export async function mirrorPlayingViews(client: any, player: any, sourceMessage
     ? buildNowPlayingEditPayload(musicard, player, { kind: 'active', state })
     : buildNowPlayingControlsOnly({ kind: 'active', state }, player);
 
-  const target =
-    sourceMessage.id === panelMessage.id ? player.message : panelMessage;
+  const target = sourceMessage.id === panelMessage.id ? player.message : panelMessage;
 
   if (!target || target.id === sourceMessage.id) return false;
 

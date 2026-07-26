@@ -1,17 +1,19 @@
-import { AttachmentBuilder, EmbedBuilder } from 'discord.js';
-
 import {
   buildActiveMusicControlRows,
   buildDisabledMusicControlRows,
   type DisabledControlLabel,
 } from '@/music/ui/buildMusicControls';
+import {
+  buildMusicardV2ControlsOnly,
+  buildSingleMusicardV2Payload,
+  MUSICARD_FILENAME,
+  type MusicardActionRows,
+} from '@/music/ui/buildMusicardV2';
 import { getPlayerControlState, type MusicPlayerControlState } from '@/music/playerControls';
 
 export type NowPlayingControls =
   | { kind: 'active'; state?: MusicPlayerControlState }
   | { kind: 'disabled'; label: DisabledControlLabel };
-
-const CARD_FILENAME = 'nowplaying.png';
 
 function resolveActiveState(controls: NowPlayingControls, paused = false) {
   if (controls.kind === 'active' && controls.state) {
@@ -27,30 +29,22 @@ function resolveActiveState(controls: NowPlayingControls, paused = false) {
   };
 }
 
-function buildControlRows(controls: NowPlayingControls, paused = false, idPrefix = 'music') {
+function buildControlRows(
+  controls: NowPlayingControls,
+  paused = false,
+  idPrefix = 'music',
+): MusicardActionRows {
   if (controls.kind === 'disabled') {
-    return buildDisabledMusicControlRows(controls.label);
+    return buildDisabledMusicControlRows(controls.label) as MusicardActionRows;
   }
 
-  return buildActiveMusicControlRows(resolveActiveState(controls, paused), idPrefix);
+  return buildActiveMusicControlRows(
+    resolveActiveState(controls, paused),
+    idPrefix,
+  ) as MusicardActionRows;
 }
 
-function musicardAttachment(musicard: Buffer) {
-  return new AttachmentBuilder(musicard, { name: CARD_FILENAME });
-}
-
-/** Same pattern as fleet: image-only embed + attachment (reliable Discord image replace). */
-function musicardEmbedPayload(musicard: Buffer) {
-  return {
-    content: null,
-    embeds: [new EmbedBuilder().setImage(`attachment://${CARD_FILENAME}`)],
-    files: [musicardAttachment(musicard)],
-    // Drop previous attachments so Discord doesn't keep the idle "Drop a song here" art.
-    attachments: [] as [],
-  };
-}
-
-/** riffy-music-bot style: musicard embed + control rows. */
+/** Components V2 musicard + control rows below the image. */
 export function buildNowPlayingPayload(
   musicard: Buffer,
   playerOrPaused: any | boolean = false,
@@ -67,15 +61,14 @@ export function buildNowPlayingPayload(
         }
       : getPlayerControlState(playerOrPaused);
 
-  return {
-    ...musicardEmbedPayload(musicard),
-    components: buildActiveMusicControlRows(state, idPrefix),
-  };
+  return buildSingleMusicardV2Payload(
+    musicard,
+    buildActiveMusicControlRows(state, idPrefix) as MusicardActionRows,
+  );
 }
 
 /**
- * Edit payload that *replaces* the musicard image.
- * Uses an embed image (like fleet) so Discord reliably swaps the card art.
+ * Edit payload that replaces the musicard image (and refreshes control rows).
  */
 export function buildNowPlayingEditPayload(
   musicard: Buffer,
@@ -88,17 +81,14 @@ export function buildNowPlayingEditPayload(
 
   const rows = controls
     ? buildControlRows(controls, paused, idPrefix)
-    : buildActiveMusicControlRows(
+    : (buildActiveMusicControlRows(
         typeof playerOrPaused === 'boolean'
           ? resolveActiveState({ kind: 'active' }, playerOrPaused)
           : getPlayerControlState(playerOrPaused),
         idPrefix,
-      );
+      ) as MusicardActionRows);
 
-  return {
-    ...musicardEmbedPayload(musicard),
-    components: rows,
-  };
+  return buildSingleMusicardV2Payload(musicard, rows);
 }
 
 export function buildNowPlayingStatePayload(musicard: Buffer, controls: NowPlayingControls) {
@@ -106,14 +96,17 @@ export function buildNowPlayingStatePayload(musicard: Buffer, controls: NowPlayi
   return buildNowPlayingEditPayload(musicard, paused, controls);
 }
 
-/** Swap controls only — keep the existing attachment/embed. */
+/** Swap controls only — keep the existing V2 gallery attachment. */
 export function buildNowPlayingControlsOnly(controls: NowPlayingControls, player?: any) {
   const rows =
     controls.kind === 'disabled'
       ? buildControlRows(controls)
-      : buildActiveMusicControlRows(
+      : (buildActiveMusicControlRows(
           controls.state ?? (player ? getPlayerControlState(player) : resolveActiveState(controls)),
-        );
+        ) as MusicardActionRows);
 
-  return { components: rows };
+  return buildMusicardV2ControlsOnly({
+    fileNames: [MUSICARD_FILENAME],
+    components: rows,
+  });
 }

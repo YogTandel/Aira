@@ -1,8 +1,11 @@
-import { AttachmentBuilder, EmbedBuilder } from 'discord.js';
-
 import type { FleetSlot, WorkerId } from '@/music/fleet/types';
 import { buildFleetSharedPanelComponents } from '@/music/fleet/buildFleetControls';
 import type { MusicPlayerControlState } from '@/music/playerControls';
+import {
+  buildMusicardV2ControlsOnly,
+  buildMusicardV2Payload,
+  type MusicardActionRows,
+} from '@/music/ui/buildMusicardV2';
 
 export type FleetCardAttachment = {
   workerId: WorkerId;
@@ -10,20 +13,14 @@ export type FleetCardAttachment = {
   buffer: Buffer;
 };
 
-function toAttachments(cards: FleetCardAttachment[]) {
-  return cards.map(
-    (card) => new AttachmentBuilder(card.buffer, { name: card.name }),
-  );
-}
-
 function buildPanelComponents(options: {
   controllable: boolean;
   controlState: MusicPlayerControlState;
-}) {
-  return buildFleetSharedPanelComponents(options);
+}): MusicardActionRows {
+  return buildFleetSharedPanelComponents(options) as MusicardActionRows;
 }
 
-/** Image-only embeds (no accent bar) stacked vertically + shared controls. */
+/** Stacked musicard gallery + shared controls below the images. */
 export function buildFleetPanelPayload(options: {
   cards: FleetCardAttachment[];
   controllable: boolean;
@@ -31,26 +28,33 @@ export function buildFleetPanelPayload(options: {
 }) {
   const { cards, controllable, controlState } = options;
 
-  const embeds = cards.map((card) =>
-    new EmbedBuilder().setImage(`attachment://${card.name}`),
-  );
-
-  return {
-    content: null,
-    embeds,
-    files: toAttachments(cards),
-    // Replace prior card images on edit (omit = Discord keeps old attachments).
-    attachments: [],
+  return buildMusicardV2Payload({
+    files: cards.map((card) => ({ name: card.name, buffer: card.buffer })),
     components: buildPanelComponents({ controllable, controlState }),
-    allowedMentions: { parse: [] as const },
-  };
+  });
 }
 
 export function buildFleetPanelControlsOnlyPayload(options: {
   controllable: boolean;
   controlState: MusicPlayerControlState;
+  /** Existing fleet-* attachment names so the gallery survives a controls-only edit. */
+  fileNames: string[];
 }) {
-  return {
-    components: buildPanelComponents(options),
-  };
+  return buildMusicardV2ControlsOnly({
+    fileNames: options.fileNames,
+    components: buildPanelComponents({
+      controllable: options.controllable,
+      controlState: options.controlState,
+    }),
+  });
+}
+
+export function fleetCardFileNames(workerIds: WorkerId[]) {
+  return workerIds.map((workerId) => `fleet-${workerId}.png`);
+}
+
+export function fleetCardFileNamesFromSlots(slots: Array<Pick<FleetSlot, 'workerId'> | undefined>) {
+  return slots
+    .filter((slot): slot is Pick<FleetSlot, 'workerId'> => Boolean(slot?.workerId))
+    .map((slot) => `fleet-${slot.workerId}.png`);
 }

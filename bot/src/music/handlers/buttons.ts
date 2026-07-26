@@ -1,16 +1,7 @@
 import { MessageFlags } from 'discord.js';
 
-import {
-  editNowPlayingState,
-  resolveMusicardBuffer,
-  stopNowPlayingUpdater,
-  syncNowPlayingMessage,
-} from '@/music/nowPlayingCard';
-import {
-  adjustVolume,
-  cycleLoop,
-  getPlayerControlState,
-} from '@/music/playerControls';
+import { editNowPlayingState, resolveMusicardBuffer } from '@/music/nowPlayingCard';
+import { adjustVolume, cycleLoop, getPlayerControlState } from '@/music/playerControls';
 import { buildQueueReply } from '@/music/queueDisplay';
 import { syncPanelIdle, mirrorPlayingViews } from '@/music/panel';
 import {
@@ -19,6 +10,7 @@ import {
   isMusicPanelChannel,
   isStay247Enabled,
 } from '@/music/db/musicDb';
+import { refreshVolumeMusicards } from '@/music/refreshVolumeMusicards';
 import { toggleFavorite } from '@/music/favorites';
 import { trackFromPlayer } from '@/music/playlists';
 import { buildPlaylistSelectRow } from '@/music/ui/buildPlaylistUI';
@@ -26,10 +18,7 @@ import { shufflePlayerQueue } from '@/music/shuffleQueue';
 import { playPreviousTrack } from '@/music/trackHistory';
 import { stopPlaybackClearQueue } from '@/music/voiceMonitor';
 import { setIdleVoiceStatus } from '@/music/voiceChannelStatus';
-import {
-  assertSameVoice,
-  getPlayer,
-} from '@/music/utils';
+import { assertSameVoice, getPlayer } from '@/music/utils';
 import {
   buildNowPlayingCommandPayload,
   NP_TRACK_SELECT_ID,
@@ -201,7 +190,10 @@ export async function handleMusicButton(interaction: any) {
   if (action === 'forward') {
     const duration = player.current?.info?.duration ?? 0;
     const position = player.position ?? 0;
-    const nextPos = Math.min(duration > 0 ? duration - 1000 : position + SEEK_STEP_MS, position + SEEK_STEP_MS);
+    const nextPos = Math.min(
+      duration > 0 ? duration - 1000 : position + SEEK_STEP_MS,
+      position + SEEK_STEP_MS,
+    );
 
     if (typeof player.seek === 'function' && nextPos > position) {
       player.seek(nextPos);
@@ -246,8 +238,6 @@ export async function handleMusicButton(interaction: any) {
       return true;
     }
 
-    stopNowPlayingUpdater(player);
-
     if (!isMusicPanelChannel(settings, interaction.channel.id)) {
       await editNowPlayingState(interaction.message, musicard, {
         kind: 'disabled',
@@ -275,8 +265,12 @@ export async function handleMusicButton(interaction: any) {
       const payload = buildNowPlayingCommandPayload(player);
       if (payload) await interaction.message.edit(payload).catch(() => null);
     } else {
-      await syncNowPlayingMessage(interaction.message, player, { rerender: true });
-      await mirrorPlayingViews(interaction.client, player, interaction.message);
+      await refreshVolumeMusicards({
+        client: interaction.client,
+        guildId: interaction.guild.id,
+        player,
+        message: interaction.message,
+      });
     }
     return true;
   }

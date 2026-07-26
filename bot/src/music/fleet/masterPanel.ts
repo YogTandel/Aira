@@ -18,14 +18,14 @@ import {
 import {
   buildFleetPanelControlsOnlyPayload,
   buildFleetPanelPayload,
+  fleetCardFileNames,
   type FleetCardAttachment,
 } from '@/music/fleet/fleetPanelLayout';
 
 export function pickDefaultWorkerId(state: FleetState, presentWorkers: WorkerId[]): WorkerId {
   const present = new Set(presentWorkers);
   const active = state.slots.find(
-    (s) =>
-      present.has(s.workerId) && (s.status === 'playing' || s.status === 'paused'),
+    (s) => present.has(s.workerId) && (s.status === 'playing' || s.status === 'paused'),
   );
   if (active) return active.workerId;
   return presentWorkers[0] ?? '0';
@@ -34,8 +34,8 @@ export function pickDefaultWorkerId(state: FleetState, presentWorkers: WorkerId[
 export function isSlotControllable(slot: FleetSlot | null | undefined) {
   return Boolean(
     slot?.trackTitle &&
-      slot.voiceChannelId &&
-      (slot.status === 'playing' || slot.status === 'paused'),
+    slot.voiceChannelId &&
+    (slot.status === 'playing' || slot.status === 'paused'),
   );
 }
 
@@ -90,7 +90,10 @@ function resolveDisplaySlot(
     }
     // Live player not active — don't keep a finished track on the setup panel.
     if (!player || (!(player.playing || player.paused) && (player.queue?.length ?? 0) === 0)) {
-      if (cached && (cached.status === 'playing' || cached.status === 'paused' || cached.trackTitle)) {
+      if (
+        cached &&
+        (cached.status === 'playing' || cached.status === 'paused' || cached.trackTitle)
+      ) {
         return buildIdleFleetSlot('0', playerBotId('0'));
       }
     }
@@ -157,7 +160,7 @@ const PANEL_IMAGE_MIN_MS = 2_000;
 
 export type FleetPanelRenderResult = { ok: boolean; imageUpdated: boolean };
 
-/** Separate card embeds (stacked) + one shared control block at the bottom. */
+/** Separate musicard gallery (stacked) + one shared control block at the bottom. */
 export async function renderUnifiedFleetPanel(
   client: any,
   guildId: string,
@@ -205,7 +208,12 @@ async function renderUnifiedFleetPanelInner(
     ? await getGuildPresentPlayers(guild)
     : await resolvePresentWorkers(client, guildId);
 
-  const { state, map } = await buildSlotMap(client, guildId, presentWorkers, options?.slotOverrides);
+  const { state, map } = await buildSlotMap(
+    client,
+    guildId,
+    presentWorkers,
+    options?.slotOverrides,
+  );
   const displaySlots = presentWorkers
     .map((id) => map.get(id))
     .filter((slot): slot is FleetSlot => Boolean(slot));
@@ -215,18 +223,19 @@ async function renderUnifiedFleetPanelInner(
 
   const now = Date.now();
   const lastImageEdit = lastPanelImageEditAt.get(guildId) ?? 0;
-  if (
-    refreshImage &&
-    !options?.forcePanelUpdate &&
-    now - lastImageEdit < PANEL_IMAGE_MIN_MS
-  ) {
+  if (refreshImage && !options?.forcePanelUpdate && now - lastImageEdit < PANEL_IMAGE_MIN_MS) {
     // Wanted a new progress image but rate-limited — skip edit so callers don't mark image fresh.
     if (requestedImage) return { ok: true, imageUpdated: false };
     refreshImage = false;
   }
 
   if (!refreshImage) {
-    await message.edit(buildFleetPanelControlsOnlyPayload(controlOptions));
+    await message.edit(
+      buildFleetPanelControlsOnlyPayload({
+        ...controlOptions,
+        fileNames: fleetCardFileNames(presentWorkers),
+      }),
+    );
     return { ok: true, imageUpdated: false };
   }
 
@@ -246,9 +255,7 @@ export async function renderFleetPlayerPanel(
   workerId: WorkerId,
   options?: { refreshImage?: boolean; slotOverride?: FleetSlot },
 ) {
-  const overrides = options?.slotOverride
-    ? { [workerId]: options.slotOverride }
-    : undefined;
+  const overrides = options?.slotOverride ? { [workerId]: options.slotOverride } : undefined;
 
   return renderUnifiedFleetPanel(client, guildId, {
     refreshImage: options?.refreshImage,

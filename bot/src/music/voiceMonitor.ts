@@ -14,7 +14,6 @@ import {
 import {
   editNowPlayingState,
   resolveMusicardBuffer,
-  stopNowPlayingUpdater,
 } from '@/music/nowPlayingCard';
 import { syncPanelIdle } from '@/music/panel';
 import { isWorkerBot } from '@/config/botRole';
@@ -55,7 +54,6 @@ export function countHumansInVoiceChannel(
 }
 
 export async function stopPlaybackClearQueue(client: any, player: any, destroy = false) {
-  stopNowPlayingUpdater(player);
   clearEmptyVcTimeout(player.guildId);
   clearPausedForEmptyVc(player.guildId);
   player.queueEndedByUser = 'empty_vc';

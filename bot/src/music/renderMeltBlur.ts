@@ -1,51 +1,22 @@
-import { createRequire } from 'node:module';
-import path from 'node:path';
-
 import { createCanvas, loadImage } from '@napi-rs/canvas';
 import { cropImage } from 'cropify';
-import { GlobalFonts, initializeFonts } from 'musicard';
-
-const require = createRequire(import.meta.url);
-const musicardRoot = path.dirname(require.resolve('musicard/package.json'));
-const generateSvg = require(path.join(musicardRoot, 'dist/Functions/GenerateSvg.js')).default as (
-  svg: string,
-) => string;
-const { MeltBS: rawMeltBS } = require(path.join(musicardRoot, 'dist/Theme/BaseStructure.js')) as {
-  MeltBS: (options: Record<string, unknown>) => string;
-};
-
-/** musicard MeltBS console.log(volumeBarStyle) every render — mute that noise. */
-function MeltBS(options: Record<string, unknown>) {
-  const originalLog = console.log;
-  console.log = (...args: unknown[]) => {
-    if (
-      args.length === 1 &&
-      typeof args[0] === 'object' &&
-      args[0] !== null &&
-      'barColor' in (args[0] as Record<string, unknown>)
-    ) {
-      return;
-    }
-    originalLog.apply(console, args as []);
-  };
-  try {
-    return rawMeltBS(options);
-  } finally {
-    console.log = originalLog;
-  }
-}
+import { GlobalFonts, initializeFonts } from '@/musicard';
+import generateSvg from '@/musicard/Functions/GenerateSvg';
+import { MeltBS as rawMeltBS } from '@/musicard/Theme/BaseStructure';
 
 import { FALLBACK_ART, loadCanvasArt, loadCanvasCover, normalizeAlbumArt } from '@/music/albumArt';
+import { drawBadgesOnContext, type CardBadgeOverlay } from '@/music/cardBadges';
 import { fitCanvasText } from '@/music/canvasText';
 import { getMeltPalette, type MeltPalette } from '@/music/cardPalettes';
-import type { MusicCardMode } from '@/music/themes';
+import { HIDDEN_PROGRESS_BAR_STYLE } from '@/music/musicardNoProgress';
+import type { MusicCardMode, MusicTheme } from '@/music/themes';
 
 const CANVAS_W = 1415;
 const CANVAS_H = 477;
 const PANEL_MARGIN = 28;
 const PANEL_RADIUS = 118;
-/** Right edge for title/artist text (before time labels). */
-const TEXT_RIGHT = 1195;
+/** Leave room for top-right player badge (Main Aira / M1 / M2). */
+const TEXT_RIGHT = 1120;
 const TITLE_X = 634;
 const ARTIST_X = 634;
 const ARTIST_X_EXPLICIT = 695;
@@ -55,11 +26,14 @@ export type MeltBlurInput = {
   artistName: string;
   albumArt: string;
   isExplicit?: boolean;
-  timeStart: string;
-  timeEnd: string;
-  progressBar: number;
   volumeBar: number;
+  badges?: CardBadgeOverlay;
+  theme?: MusicTheme;
 };
+
+function MeltBS(options: Record<string, unknown>) {
+  return rawMeltBS(options as Parameters<typeof rawMeltBS>[0]);
+}
 
 function roundRect(
   ctx: ReturnType<ReturnType<typeof createCanvas>['getContext']>,
@@ -95,9 +69,9 @@ async function loadMeltStructure(input: MeltBlurInput, palette: MeltPalette) {
   const svg = generateSvg(
     MeltBS({
       isExplicit: input.isExplicit ?? false,
-      progressBar: input.progressBar,
+      progressBar: 0,
       volumeBar: input.volumeBar,
-      progressBarStyle: { barColor: palette.barColor, barColorDuo: true },
+      progressBarStyle: HIDDEN_PROGRESS_BAR_STYLE,
       volumeBarStyle: { barColor: palette.barColor, barColorDuo: true },
       backgroundColor: 'transparent',
       explicitColor: palette.explicitColor,
@@ -114,7 +88,8 @@ export async function renderMeltBlurCard(
 ): Promise<Buffer> {
   initializeFonts();
 
-  const palette = getMeltPalette(mode);
+  const theme = input.theme ?? 'melt';
+  const palette = getMeltPalette(mode, theme);
 
   const albumArt = normalizeAlbumArt(input.albumArt) || FALLBACK_ART;
   const rawTitle = input.trackName || 'Unknown Track';
@@ -163,15 +138,9 @@ export async function renderMeltBlurCard(
   const artistName = fitCanvasText(ctx, rawArtist, TEXT_RIGHT - artistX);
   ctx.fillText(artistName, artistX, 235);
 
-  ctx.font = `25px ${GlobalFonts}`;
-  ctx.fillStyle = palette.time;
-  ctx.textAlign = 'left';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(input.timeStart, 634, 340);
-  ctx.textAlign = 'right';
-  ctx.fillText(input.timeEnd, 1215, 340);
-  ctx.textAlign = 'start';
-  ctx.textBaseline = 'alphabetic';
+  if (input.badges) {
+    drawBadgesOnContext(ctx, theme, mode, input.badges, CANVAS_W);
+  }
 
   return cropImage({
     imagePath: canvas.toBuffer('image/png'),

@@ -1,9 +1,4 @@
 import type { FleetSlot, WorkerId } from '@/music/fleet/types';
-import { getSlotPositionMs } from '@/music/playerPosition';
-
-/** ~12s between progress PNG uploads — lighter than the old 4s cadence. */
-const PROGRESS_IMAGE_MS = 12_000;
-const PROGRESS_BUCKET_MS = 12_000;
 
 type FleetUiSnapshot = {
   trackKey: string;
@@ -11,7 +6,6 @@ type FleetUiSnapshot = {
   workerId: string;
   loop: string;
   lastImageAt: number;
-  positionBucket: number;
 };
 
 const panelUiByScope = new Map<string, FleetUiSnapshot>();
@@ -49,10 +43,7 @@ function getSnapshot(scope: { guildId: string; workerId?: WorkerId } | { player:
   return panelUiByScope.get(scopeKey(scope.guildId, scope.workerId));
 }
 
-function positionBucket(slot: FleetSlot | undefined) {
-  return Math.floor(Math.max(0, getSlotPositionMs(slot ?? {})) / PROGRESS_BUCKET_MS);
-}
-
+/** Refresh card image only on track/status change — no progress timeline. */
 export function shouldRefreshFleetImage(
   scope: { guildId: string; workerId?: WorkerId } | { player: object },
   slot: FleetSlot | undefined,
@@ -62,11 +53,7 @@ export function shouldRefreshFleetImage(
 
   const trackKey = buildTrackKey(slot);
   const snapshot = getSnapshot(scope);
-  const bucket = positionBucket(slot);
-
-  if (!snapshot || snapshot.trackKey !== trackKey) return true;
-  if (snapshot.positionBucket !== bucket) return true;
-  return Date.now() - snapshot.lastImageAt >= PROGRESS_IMAGE_MS;
+  return !snapshot || snapshot.trackKey !== trackKey;
 }
 
 export function shouldRefreshFleetControls(
@@ -100,8 +87,6 @@ export function markFleetUiRefreshed(
     paused,
     workerId,
     loop,
-    positionBucket:
-      options?.image === false && prev ? prev.positionBucket : positionBucket(slot),
     lastImageAt:
       options?.image === false && prev
         ? prev.lastImageAt

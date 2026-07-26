@@ -4,10 +4,14 @@ import { buildFleetSlotFromPlayer } from '@/music/fleet/workerState';
 import { cacheMusicard } from '@/music/nowPlayingCard';
 import { isManagerBot } from '@/config/botRole';
 import { getPlayer } from '@/music/utils';
+import {
+  buildMusicardV2ControlsOnly,
+  buildMusicardV2StripControls,
+  musicardFileNamesFromMessage,
+  MUSICARD_FILENAME,
+  type MusicardActionRows,
+} from '@/music/ui/buildMusicardV2';
 import { logger } from '@/utils/logger';
-
-const IMAGE_UPDATE_MS = 12_000;
-const POSITION_BUCKET_MS = 12_000;
 
 type FleetPlayReplyRef = {
   message: any;
@@ -15,7 +19,6 @@ type FleetPlayReplyRef = {
   guildId: string;
   finalized: boolean;
   trackKey: string;
-  positionBucket: number;
   lastImageAt: number;
   paused: boolean;
 };
@@ -33,14 +36,8 @@ function buildTrackKey(slot: FleetSlot | undefined) {
   return `${slot.workerId}|${slot.trackTitle}|${slot.trackAuthor ?? ''}|${slot.status}`;
 }
 
-function positionBucket(positionMs: number) {
-  return Math.floor(Math.max(0, positionMs) / POSITION_BUCKET_MS);
-}
-
 function isActiveSlot(slot: FleetSlot | undefined) {
-  return Boolean(
-    slot?.trackTitle && (slot.status === 'playing' || slot.status === 'paused'),
-  );
+  return Boolean(slot?.trackTitle && (slot.status === 'playing' || slot.status === 'paused'));
 }
 
 export function registerFleetPlayReply(guildId: string, workerId: WorkerId, message: any) {
@@ -51,7 +48,6 @@ export function registerFleetPlayReply(guildId: string, workerId: WorkerId, mess
     guildId,
     finalized: false,
     trackKey: '',
-    positionBucket: -1,
     lastImageAt: 0,
     paused: false,
   });
@@ -97,36 +93,30 @@ async function resolveSlot(
 
 function shouldRefreshImage(ref: FleetPlayReplyRef, slot: FleetSlot, force = false) {
   if (force) return true;
-
-  const trackKey = buildTrackKey(slot);
-  const bucket = positionBucket(slot.positionMs ?? 0);
-
-  if (ref.trackKey !== trackKey) return true;
-  if (ref.positionBucket !== bucket) return true;
-  return Date.now() - ref.lastImageAt >= IMAGE_UPDATE_MS;
+  return ref.trackKey !== buildTrackKey(slot);
 }
 
 function shouldRefreshControls(ref: FleetPlayReplyRef, slot: FleetSlot) {
   return ref.paused !== Boolean(slot.paused);
 }
 
-/** Strip buttons from a /play reply — music card image only. */
-export async function endFleetPlayReplyCard(
-  guildId: string,
-  workerId: WorkerId,
-  _player?: any,
-) {
+/** Strip buttons from a /play reply — keep music card image only. */
+export async function endFleetPlayReplyCard(guildId: string, workerId: WorkerId, _player?: any) {
   const ref = playReplyByKey.get(refKey(guildId, workerId));
   if (!ref || ref.finalized) return false;
 
   ref.finalized = true;
 
-  await ref.message.edit({ components: [] }).catch(() => null);
+  await ref.message
+    .edit(
+      buildMusicardV2StripControls(musicardFileNamesFromMessage(ref.message, [MUSICARD_FILENAME])),
+    )
+    .catch(() => null);
 
   return true;
 }
 
-/** Keep /play slash reply progress + controls in sync while a track plays. */
+/** Keep /play slash reply image + controls in sync on track/control events. */
 export async function syncFleetPlayReplyCard(
   client: any,
   guildId: string,
@@ -154,9 +144,7 @@ export async function syncFleetPlayReplyCard(
 
   if (!refreshImage && !refreshControls) return false;
 
-  const player =
-    options?.player ??
-    (workerId === '0' ? getPlayer(client, guildId) : undefined);
+  const player = options?.player ?? (workerId === '0' ? getPlayer(client, guildId) : undefined);
 
   const payload = player
     ? await buildFleetVcCardPayload(client, guildId, workerId, player)
@@ -169,21 +157,19 @@ export async function syncFleetPlayReplyCard(
 
   try {
     if (refreshImage) {
-      await ref.message.edit({
-        content: null,
-        embeds: payload.embeds,
-        files: payload.files,
-        attachments: payload.attachments,
-        components: payload.components,
-      });
+      await ref.message.edit(payload);
       if (payload.files?.[0]?.attachment) {
         cacheMusicard(ref.message.id, payload.files[0].attachment as Buffer);
       }
       ref.lastImageAt = Date.now();
       ref.trackKey = buildTrackKey(activeSlot);
-      ref.positionBucket = positionBucket(activeSlot.positionMs ?? 0);
     } else {
-      await ref.message.edit({ components: payload.components });
+      await ref.message.edit(
+        buildMusicardV2ControlsOnly({
+          fileNames: musicardFileNamesFromMessage(ref.message, [MUSICARD_FILENAME]),
+          components: (payload.components ?? []).slice(1) as MusicardActionRows,
+        }),
+      );
     }
 
     ref.paused = Boolean(activeSlot.paused);

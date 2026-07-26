@@ -18,8 +18,7 @@ import { buildFleetSlotFromPlayer, buildIdleFleetSlot } from '@/music/fleet/work
 import { publishFleetEvent } from '@/music/fleet/publish';
 import { updateFleetSlot } from '@/music/fleet/state';
 import { destroyGuildPlayer } from '@/music/playerConnection';
-import { syncFleetPlayingUi, resetFleetPlayingUi, syncFleetPanelIdle } from '@/music/fleet/syncFleetPlayingUi';
-import { syncFleetPlayReplyCard } from '@/music/fleet/fleetPlayReply';
+import { resetFleetPlayingUi, syncFleetPanelIdle } from '@/music/fleet/syncFleetPlayingUi';
 import { maybeForceNaturalQueueEnd } from '@/music/forceNaturalEnd';
 import { destroyIfStillIdle, ensureQueueEndLeave } from '@/music/leaveTimeouts';
 import { logger } from '@/utils/logger';
@@ -76,11 +75,10 @@ export function startWorkerFleetStateUpdater(player: any, client: any) {
     void import('@/music/fleet/workerControl').then(({ syncFleetPlayerState }) =>
       syncFleetPlayerState(client, player.guildId).catch(() => null),
     );
-    void syncFleetPlayingUi(client, player.guildId, { player, vcOnly: true }).catch(() => null);
   }, FLEET_STATE_INTERVAL_MS);
 }
 
-/** Main Aira slot 0 — keep Redis + fleet panel progress in sync. */
+/** Main Aira slot 0 — keep Redis + voice status in sync (no card polling). */
 export function startManagerFleetStateUpdater(player: any, client: any) {
   stopFleetStateUpdater(player);
 
@@ -109,10 +107,7 @@ export function startManagerFleetStateUpdater(player: any, client: any) {
     }
 
     player._fleetIdlePanelSynced = false;
-
     void publishManagerFleetState(client, player.guildId);
-    void syncFleetPlayingUi(client, player.guildId, { player }).catch(() => null);
-    void syncFleetPlayReplyCard(client, player.guildId, '0', { player }).catch(() => null);
   }, FLEET_STATE_INTERVAL_MS);
 }
 
@@ -179,9 +174,8 @@ export async function handleManagerFleetControl(
         player.queueEndedByUser = 'stop';
         stopFleetStateUpdater(player);
 
-        const { endFleetVoiceChannelCard, markFleetVcCardFinalized } = await import(
-          '@/music/fleet/fleetVcCard'
-        );
+        const { endFleetVoiceChannelCard, markFleetVcCardFinalized } =
+          await import('@/music/fleet/fleetVcCard');
         const { endFleetPlayReplyCard } = await import('@/music/fleet/fleetPlayReply');
         markFleetVcCardFinalized(player);
         void endFleetVoiceChannelCard(player, '0').catch(() => null);

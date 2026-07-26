@@ -44,12 +44,13 @@ const DARK_STYLE: StyleConfig = {
   explicitStyle: { iconColor: '#ffffff', iconOpacity: 72 },
 };
 
+/** Solid fills for every theme × mode (non-melt cards composite over these). */
 const THEME_BACKGROUNDS: Record<MusicTheme, Record<MusicCardMode, string>> = {
-  melt: { light: '#f5f5f5', dark: '#050505' },
-  bloom: { light: '#ffffff', dark: '#141414' },
+  melt: { light: '#f0f0f0', dark: '#050505' },
+  bloom: { light: '#f5f5f5', dark: '#141414' },
   haze: { light: '#f2f2f2', dark: '#0a0a0a' },
-  ease: { light: '#fafafa', dark: '#101010' },
-  drift: { light: '#f7f7f7', dark: '#121212' },
+  ease: { light: '#f4f4f4', dark: '#101010' },
+  drift: { light: '#f3f3f3', dark: '#121212' },
   calm: { light: '#f4f4f4', dark: '#0e0e0e' },
 };
 
@@ -78,18 +79,46 @@ export const MELT_PALETTES: Record<MusicCardMode, MeltPalette> = {
   },
 };
 
-export function getThemeRenderOptions(
-  theme: MusicTheme,
-  mode: MusicCardMode,
-): ThemeRenderOptions {
+/** Theme-tinted melt surfaces — same melt layout, different fills. */
+const THEME_MELT_TINTS: Record<MusicTheme, Partial<Record<MusicCardMode, Partial<MeltPalette>>>> = {
+  melt: {},
+  bloom: {
+    dark: { canvasFill: '#141414', panelFill: 'rgba(20, 20, 20, 0.94)' },
+    light: { canvasFill: '#f5f5f5', panelFill: 'rgba(255, 255, 255, 0.96)' },
+  },
+  haze: {
+    dark: { canvasFill: '#0a0a0a', panelFill: 'rgba(16, 16, 16, 0.94)' },
+    light: { canvasFill: '#f2f2f2', panelFill: 'rgba(255, 255, 255, 0.96)' },
+  },
+  ease: {
+    dark: { canvasFill: '#101010', panelFill: 'rgba(18, 18, 18, 0.94)' },
+    light: { canvasFill: '#f4f4f4', panelFill: 'rgba(255, 255, 255, 0.96)' },
+  },
+  drift: {
+    dark: { canvasFill: '#121212', panelFill: 'rgba(20, 20, 20, 0.94)' },
+    light: { canvasFill: '#f3f3f3', panelFill: 'rgba(255, 255, 255, 0.96)' },
+  },
+  calm: {
+    dark: { canvasFill: '#0e0e0e', panelFill: 'rgba(18, 18, 18, 0.94)' },
+    light: { canvasFill: '#f4f4f4', panelFill: 'rgba(255, 255, 255, 0.96)' },
+  },
+};
+
+export function getThemeBackgroundColor(theme: MusicTheme, mode: MusicCardMode) {
+  return THEME_BACKGROUNDS[theme]?.[mode] ?? THEME_BACKGROUNDS.bloom[mode];
+}
+
+export function getThemeRenderOptions(theme: MusicTheme, mode: MusicCardMode): ThemeRenderOptions {
   const styleConfig = mode === 'light' ? LIGHT_STYLE : DARK_STYLE;
 
   return {
-    backgroundColor: THEME_BACKGROUNDS[theme][mode],
+    backgroundColor: getThemeBackgroundColor(theme, mode),
     styleConfig,
   };
 }
 
-export function getMeltPalette(mode: MusicCardMode): MeltPalette {
-  return MELT_PALETTES[mode];
+export function getMeltPalette(mode: MusicCardMode, theme: MusicTheme = 'melt'): MeltPalette {
+  const base = MELT_PALETTES[mode];
+  const tint = THEME_MELT_TINTS[theme]?.[mode] ?? {};
+  return { ...base, ...tint };
 }

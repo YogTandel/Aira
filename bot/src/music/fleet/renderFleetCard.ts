@@ -6,12 +6,14 @@ import { buildFleetControlRows } from '@/music/fleet/buildFleetControls';
 import type { MusicPlayerControlState } from '@/music/playerControls';
 import { normalizeAlbumArt } from '@/music/albumArt';
 import { getMusicSettings } from '@/music/db/musicDb';
+import { shortPlayerBadge } from '@/music/cardBadges';
+import { idlePlayHint } from '@/music/musicCardCopy';
 import { renderMusicCard } from '@/music/musicardRender';
-import { formatTrackTime } from '@/music/utils';
-import { getSlotPositionMs } from '@/music/playerPosition';
 import { getBotAvatar, getBotProfile } from '@/utils/getBotProfile';
-import { playerBotId, playerLabel } from '@/music/fleet/guildWorkers';
-import { AttachmentBuilder, EmbedBuilder } from 'discord.js';
+import { getGuildPrefix } from '@/utils/getGuildPrefix';
+import { playerBotId } from '@/music/fleet/guildWorkers';
+import { formatDurationLabel } from '@/music/utils';
+import { buildSingleMusicardV2Payload, type MusicardActionRows } from '@/music/ui/buildMusicardV2';
 
 export function fleetSlotToControlState(slot: FleetSlot): MusicPlayerControlState {
   return {
@@ -47,21 +49,16 @@ export async function renderFleetSlotMusicard(
   const guild = client.guilds.cache.get(guildId);
   const defaultArt = getBotAvatar(client, profile, guild);
 
-  const lengthMs = slot.durationMs;
-  const position = getSlotPositionMs(slot);
-  const progressPercent = lengthMs
-    ? Math.min(100, Math.round((position / lengthMs) * 100))
-    : 0;
-
   return renderMusicCard(
     theme,
     {
       trackName: slot.trackTitle,
       artistName: slot.trackAuthor ?? 'Unknown Artist',
       albumArt: normalizeAlbumArt(slot.trackArtUrl) || defaultArt,
-      timeStart: formatTrackTime(position),
-      timeEnd: formatTrackTime(lengthMs),
-      progressBar: progressPercent,
+      status: slot.paused || slot.status === 'paused' ? 'paused' : 'playing',
+      durationLabel: formatDurationLabel(slot.durationMs || 0),
+      requestedBy: slot.trackRequester ?? undefined,
+      playerBadge: shortPlayerBadge(slot.workerId),
       volumeBar: slot.volume ?? 100,
     },
     mode,
@@ -105,20 +102,14 @@ export async function buildFleetVcCardPayload(
   const musicard = await renderFleetSlotMusicard(client, guildId, slot);
   const controlState = fleetSlotToControlState(slot);
 
-  return {
-    embeds: [new EmbedBuilder().setImage('attachment://nowplaying.png')],
-    files: [new AttachmentBuilder(musicard, { name: 'nowplaying.png' })],
-    attachments: [] as [],
-    components: buildFleetControlRows(workerId, controlState, false),
-  };
+  return buildSingleMusicardV2Payload(
+    musicard,
+    buildFleetControlRows(workerId, controlState, false) as MusicardActionRows,
+  );
 }
 
 /** Music card + fleet control rows (same design as the single-bot now-playing message). */
-export async function buildFleetPlayReplyPayload(
-  client: any,
-  guildId: string,
-  workerId: WorkerId,
-) {
+export async function buildFleetPlayReplyPayload(client: any, guildId: string, workerId: WorkerId) {
   return buildFleetVcCardPayload(client, guildId, workerId);
 }
 
@@ -140,26 +131,21 @@ async function resolveWorkerAvatar(client: any, guildId: string, workerId: Worke
   return getBotAvatar(client, profile, guild);
 }
 
-export async function renderFleetWorkerIdleCard(
-  client: any,
-  guildId: string,
-  workerId: WorkerId,
-) {
+export async function renderFleetWorkerIdleCard(client: any, guildId: string, workerId: WorkerId) {
   const { theme, mode } = await getMusicSettings(guildId);
+  const prefix = await getGuildPrefix(guildId);
   const albumArt = await resolveWorkerAvatar(client, guildId, workerId);
 
   return renderMusicCard(
     theme,
     {
-      trackName: playerLabel(workerId),
-      artistName: 'Ready for Requests · Type a song name or /play',
+      trackName: 'Nothing Playing',
+      artistName: idlePlayHint(prefix),
       albumArt,
-      timeStart: '0:00',
-      timeEnd: '0:00',
-      progressBar: 0,
+      status: 'idle',
+      playerBadge: shortPlayerBadge(workerId),
       volumeBar: 100,
     },
     mode,
   );
 }
-

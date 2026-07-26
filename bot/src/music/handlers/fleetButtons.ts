@@ -9,15 +9,13 @@ import { getWorkerForMember } from '@/music/fleet/assign';
 import { getFleetState } from '@/music/fleet/state';
 import { fleetControl } from '@/music/fleet/router';
 import { syncFleetPlayingUi, syncFleetPanelIdle } from '@/music/fleet/syncFleetPlayingUi';
+import { refreshVolumeMusicards } from '@/music/refreshVolumeMusicards';
 import { isSlotControllable } from '@/music/fleet/masterPanel';
 import type { WorkerId } from '@/music/fleet/types';
 import { playerLabel } from '@/music/fleet/guildWorkers';
 import { buildPlaylistSelectRow } from '@/music/ui/buildPlaylistUI';
 import { closeLiveLyrics, startLiveLyrics } from '@/music/lyrics/liveLyrics';
-import {
-  showCurrentLyrics,
-  showCurrentLyricsEmbed,
-} from '@/music/lyrics/currentLyrics';
+import { showCurrentLyrics, showCurrentLyricsEmbed } from '@/music/lyrics/currentLyrics';
 import { resolveLyricsWorkerId } from '@/music/lyrics/resolveLyricsWorker';
 import { getPlayer } from '@/music/utils';
 
@@ -45,7 +43,10 @@ async function assertSameVoiceAsSlot(interaction: any, workerId: WorkerId) {
   if (!slot?.voiceChannelId) {
     return {
       ok: false as const,
-      error: buildSimpleReply(`${icons.cross} ${playerLabel(workerId)} is not in a voice channel.`, true),
+      error: buildSimpleReply(
+        `${icons.cross} ${playerLabel(workerId)} is not in a voice channel.`,
+        true,
+      ),
     };
   }
 
@@ -74,11 +75,7 @@ async function resolveFleetWorkerForInteraction(interaction: any) {
     };
   }
 
-  const slot = await getWorkerForMember(
-    interaction.guild.id,
-    voiceChannelId,
-    interaction.client,
-  );
+  const slot = await getWorkerForMember(interaction.guild.id, voiceChannelId, interaction.client);
 
   if (!slot) {
     return {
@@ -201,7 +198,7 @@ export async function handleFleetMusicButton(interaction: any) {
         return true;
       }
 
-      if ((baseAction === 'queue') && result.data) {
+      if (baseAction === 'queue' && result.data) {
         if (deferred) await interaction.editReply(result.data as any);
         return true;
       }
@@ -244,13 +241,21 @@ export async function handleFleetMusicButton(interaction: any) {
         ? getPlayer(interaction.client, interaction.guild.id)
         : undefined;
 
+    if (fleetAction === 'voldown' || fleetAction === 'volup') {
+      void refreshVolumeMusicards({
+        client: interaction.client,
+        guildId: interaction.guild.id,
+        player: localPlayer,
+        workerId,
+        fleet: true,
+      }).catch(() => null);
+      return true;
+    }
+
     void syncFleetPlayingUi(interaction.client, interaction.guild.id, {
       workerId,
       player: localPlayer,
-      forceImage:
-        fleetAction === 'skip' ||
-        fleetAction === 'previous' ||
-        fleetAction === 'replay',
+      forceImage: fleetAction === 'skip' || fleetAction === 'previous' || fleetAction === 'replay',
     }).catch(() => null);
     return true;
   }
@@ -387,6 +392,17 @@ export async function handleFleetMusicButton(interaction: any) {
     workerId === '0' && isManagerBot()
       ? getPlayer(interaction.client, interaction.guild.id)
       : undefined;
+
+  if (action === 'voldown' || action === 'volup') {
+    void refreshVolumeMusicards({
+      client: interaction.client,
+      guildId: interaction.guild.id,
+      player: localPlayer,
+      workerId,
+      fleet: true,
+    }).catch(() => null);
+    return true;
+  }
 
   void syncFleetPlayingUi(interaction.client, interaction.guild.id, {
     workerId,

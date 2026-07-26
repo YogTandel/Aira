@@ -2,6 +2,7 @@ import { icons } from '@/utils/icons';
 import { buildSimpleReply } from '@/ui/SimpleUI';
 import { assertPlayer, assertSameVoice, assertVoice } from '@/music/utils';
 import { MAX_PLAYER_VOLUME, MIN_PLAYER_VOLUME, setPlayerVolume } from '@/music/volume';
+import { refreshVolumeMusicards } from '@/music/refreshVolumeMusicards';
 
 export async function run(source: any, amount: number) {
   const member =
@@ -18,6 +19,13 @@ export async function run(source: any, amount: number) {
   if (!same.ok) return source.reply(same.error);
 
   setPlayerVolume(playerResult.player, amount);
+
+  void refreshVolumeMusicards({
+    client: source.client,
+    guildId,
+    player: playerResult.player,
+    message: playerResult.player.message,
+  }).catch(() => null);
 
   return source.reply(buildSimpleReply(`${icons.music} Volume set to **${amount}%**.`, false));
 }

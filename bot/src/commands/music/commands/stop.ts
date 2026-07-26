@@ -3,7 +3,6 @@ import { buildSimpleReply } from '@/ui/SimpleUI';
 import {
   editNowPlayingState,
   resolveMusicardBuffer,
-  stopNowPlayingUpdater,
 } from '@/music/nowPlayingCard';
 import { syncPanelIdle } from '@/music/panel';
 import { hasMusicPanel, isStay247Enabled, getMusicSettings } from '@/music/db/musicDb';
@@ -42,8 +41,6 @@ export async function run(source: any) {
       buildSimpleReply(`${icons.music} Stopped playback and cleared the queue.`, false),
     );
   }
-
-  stopNowPlayingUpdater(player);
 
   if (player.message) {
     await editNowPlayingState(player.message, musicard, {

@@ -3,6 +3,7 @@ import { getPlayerControlState } from '@/music/playerControls';
 import { getEnrichedTrackInfo } from '@/music/spotifyApi';
 import { getPlayerPositionMs } from '@/music/playerPosition';
 import type { FleetSlot, FleetSlotStatus, WorkerId } from '@/music/fleet/types';
+import { trackRequesterLabel } from '@/music/trackRequester';
 import { env } from '@/config/env';
 
 export function buildFleetSlotFromPlayer(
@@ -12,9 +13,7 @@ export function buildFleetSlotFromPlayer(
   player: any,
 ): FleetSlot {
   const guild = client.guilds.cache.get(guildId);
-  const voiceChannel = player?.voiceChannel
-    ? guild?.channels.cache.get(player.voiceChannel)
-    : null;
+  const voiceChannel = player?.voiceChannel ? guild?.channels.cache.get(player.voiceChannel) : null;
 
   const track = player?.current;
   const info = track ? getEnrichedTrackInfo(track) : null;
@@ -43,6 +42,7 @@ export function buildFleetSlotFromPlayer(
     trackAuthor: active ? (info?.author ?? track?.info?.author ?? null) : null,
     trackAlbum: active ? (track?.spotifyMeta?.album ?? null) : null,
     trackArtUrl: active ? normalizeAlbumArt(info?.thumbnail) || null : null,
+    trackRequester: active ? (trackRequesterLabel(track) ?? null) : null,
     positionMs: active ? getPlayerPositionMs(player) : 0,
     durationMs: active ? (info?.length ?? 0) : 0,
     memberCount: members,
@@ -64,6 +64,7 @@ export function buildIdleFleetSlot(workerId: WorkerId, botUserId: string): Fleet
     trackAuthor: null,
     trackAlbum: null,
     trackArtUrl: null,
+    trackRequester: null,
     positionMs: 0,
     durationMs: 0,
     memberCount: 0,

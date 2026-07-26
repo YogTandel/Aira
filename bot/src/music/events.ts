@@ -1,7 +1,5 @@
 import { icons } from '@/utils/icons';
-import {
-  buildNowPlayingPayload,
-} from '@/commands/music/ui/buildNowPlayingUI';
+import { buildNowPlayingPayload } from '@/commands/music/ui/buildNowPlayingUI';
 import {
   getMusicSettings,
   hasMusicPanel,
@@ -15,10 +13,8 @@ import {
   getCachedMusicard,
   renderNowPlayingCard,
   resolveMusicardBuffer,
-  startNowPlayingUpdater,
-  stopNowPlayingUpdater,
 } from '@/music/nowPlayingCard';
-import { syncPanelIdle, syncPanelPlaying, fetchPanelMessage, ensureStandardPanelPlaying } from '@/music/panel';
+import { syncPanelIdle, syncPanelPlaying, fetchPanelMessage } from '@/music/panel';
 import { enrichTrackFromSpotify, getEnrichedTrackInfo } from '@/music/spotifyApi';
 import { handleLastfmTrackEnd, handleLastfmTrackStart } from '@/music/lastfm/manager';
 import { isWorkerBot, getWorkerId, isManagerBot, isFleetMode } from '@/config/botRole';
@@ -29,8 +25,16 @@ import {
   startManagerFleetStateUpdater,
   startWorkerFleetStateUpdater,
 } from '@/music/fleet/managerFleetControl';
-import { syncFleetPlayingUi, syncFleetPanelIdle, resetFleetPlayingUi } from '@/music/fleet/syncFleetPlayingUi';
-import { endFleetVoiceChannelCard, markFleetVcCardActive, markFleetVcCardFinalized } from '@/music/fleet/fleetVcCard';
+import {
+  syncFleetPlayingUi,
+  syncFleetPanelIdle,
+  resetFleetPlayingUi,
+} from '@/music/fleet/syncFleetPlayingUi';
+import {
+  endFleetVoiceChannelCard,
+  markFleetVcCardActive,
+  markFleetVcCardFinalized,
+} from '@/music/fleet/fleetVcCard';
 import {
   endFleetPlayReplyCard,
   markFleetPlayReplyActive,
@@ -65,7 +69,12 @@ import {
 
 const skipNoticeAt = new Map<string, number>();
 
-async function sendSkipNotice(client: any, guildId: string, channelId: string | null | undefined, notice: string) {
+async function sendSkipNotice(
+  client: any,
+  guildId: string,
+  channelId: string | null | undefined,
+  notice: string,
+) {
   if (!channelId) return;
   const now = Date.now();
   const last = skipNoticeAt.get(guildId) ?? 0;
@@ -103,7 +112,6 @@ export function registerMusicEvents(client: any) {
       if (!player._standardIdleSynced && !isWorkerBot()) {
         player._standardIdleSynced = true;
         player.current = null;
-        stopNowPlayingUpdater(player);
         void syncPanelIdle(client, player.guildId).catch(() => null);
       }
       return;
@@ -112,28 +120,12 @@ export function registerMusicEvents(client: any) {
     if (!player?.current || (!player.playing && !player.paused)) return;
 
     maybeForceNaturalQueueEnd(player);
-
     refreshLiveLyricsForGuild(player.guildId);
-
-    if (isWorkerBot()) {
-      void syncFleetPlayingUi(client, player.guildId, { player, vcOnly: true }).catch(() => null);
-      return;
-    }
-
-    // Safety net: if trackStart missed the setup card, flip it on the next Lavalink tick.
-    void ensureStandardPanelPlaying(client, player).catch(() => null);
-
-    if (isManagerBot() && isFleetMode()) {
-      void syncFleetPlayingUi(client, player.guildId, { player }).catch(() => null);
-      void syncFleetPlayReplyCard(client, player.guildId, '0', { player }).catch(() => null);
-    }
   });
 
   riffy.on('trackStart', async (player: any, track: any) => {
     try {
       void handleLastfmTrackStart(client, player, track).catch(() => null);
-
-      stopNowPlayingUpdater(player);
       player.queueEndedByUser = undefined;
       player._fleetIdlePanelSynced = false;
       player._standardPanelTrackKey = undefined;
@@ -150,7 +142,6 @@ export function registerMusicEvents(client: any) {
       // Never clearFilters while audio is already flowing — only volume + soft rate pin.
       syncPlayerVolumeOnly(player);
       await ensureNativePlaybackRate(player);
-
 
       void setPlayingVoiceStatus(client, player, track);
       void enrichTrackFromSpotify(track);
@@ -215,7 +206,6 @@ export function registerMusicEvents(client: any) {
           startManagerFleetStateUpdater(player, client);
         } else {
           await syncPanelPlaying(player, client, track);
-          startNowPlayingUpdater(player, client);
         }
         return;
       }
@@ -231,7 +221,6 @@ export function registerMusicEvents(client: any) {
         if (!synced) {
           logger.warn(`[Music] standard panel sync missed for guild ${player.guildId}`);
         }
-        startNowPlayingUpdater(player, client);
         return;
       }
 
@@ -252,7 +241,6 @@ export function registerMusicEvents(client: any) {
           player.message = panelMessage;
           await syncPanelPlaying(player, client, track);
         }
-        startNowPlayingUpdater(player, client);
         return;
       }
 
@@ -277,8 +265,6 @@ export function registerMusicEvents(client: any) {
       if (guildHasPanel) {
         await syncPanelPlaying(player, client, track);
       }
-
-      startNowPlayingUpdater(player, client);
     } catch (err) {
       logger.error('[Music] trackStart error:', err);
     }
@@ -302,7 +288,6 @@ export function registerMusicEvents(client: any) {
     };
 
     try {
-      stopNowPlayingUpdater(player);
       stopFleetStateUpdater(player);
       player._standardPanelTrackKey = undefined;
 
@@ -392,9 +377,7 @@ export function registerMusicEvents(client: any) {
         }
 
         if (channel?.isTextBased?.() && !stay247 && !endedByStop) {
-          await channel.send(
-            buildSimpleReply(`${icons.music} Queue ended.`, false),
-          );
+          await channel.send(buildSimpleReply(`${icons.music} Queue ended.`, false));
         }
         return;
       }

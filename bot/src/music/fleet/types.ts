@@ -18,6 +18,8 @@ export type FleetSlot = {
   trackAuthor: string | null;
   trackAlbum: string | null;
   trackArtUrl: string | null;
+  /** Display name of who queued the current track (optional). */
+  trackRequester: string | null;
   positionMs: number;
   durationMs: number;
   memberCount: number;
