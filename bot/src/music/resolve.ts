@@ -805,6 +805,9 @@ export function isPlaylistLoadType(loadType: string | null | undefined) {
   return loadType === 'playlist' || loadType === 'PLAYLIST_LOADED';
 }
 
+/** Hard cap on how many tracks a single playlist/album load may enqueue. */
+export const PLAYLIST_MAX_TRACKS = 100;
+
 function isPlainTextQuery(query: string) {
   return query.length > 0 && !URL_PREFIX.test(query) && !SPOTIFY_URI.test(query);
 }
@@ -1158,7 +1161,9 @@ export async function enqueueResolvedMusic(
   }
 
   if (isPlaylistLoadType(loadType)) {
-    for (const track of resolve.tracks) {
+    // Take only the first 100 tracks when a playlist is larger.
+    const capped = (resolve.tracks as any[]).slice(0, PLAYLIST_MAX_TRACKS);
+    for (const track of capped) {
       track.info.requester = requester;
       player.queue.add(track);
     }
@@ -1166,7 +1171,7 @@ export async function enqueueResolvedMusic(
     return {
       ok: true,
       type: 'playlist',
-      count: tracks.length,
+      count: capped.length,
       name: playlistInfo?.name ?? 'playlist',
     };
   }

@@ -1,5 +1,6 @@
 import { startPlayerPlayback } from '@/music/playerConnection';
 import {
+  PLAYLIST_MAX_TRACKS,
   isSpotifyCollectionUrl,
   rematchSpotifyLoadedTrack,
   resolveSpotifyPlaylistCatalog,
@@ -34,14 +35,15 @@ async function loadPlaylistTrackRefs(
   requester: any,
 ): Promise<{ name: string; tracks: PlaylistTrackRef[] } | null> {
   // Prefer Spotify Web API — reliable track IDs without NodeLink catalog quirks.
-  const apiCatalog = await fetchSpotifyCollectionCatalog(query, 100);
+  const apiCatalog = await fetchSpotifyCollectionCatalog(query, PLAYLIST_MAX_TRACKS);
   if (apiCatalog?.tracks?.length) {
+    const tracks = apiCatalog.tracks.slice(0, PLAYLIST_MAX_TRACKS);
     logger.info(
-      `[Music] Playlist catalog via Spotify API: "${apiCatalog.name}" (${apiCatalog.tracks.length})`,
+      `[Music] Playlist catalog via Spotify API: "${apiCatalog.name}" (${tracks.length}/${apiCatalog.tracks.length})`,
     );
     return {
       name: apiCatalog.name,
-      tracks: apiCatalog.tracks.map((t) => ({
+      tracks: tracks.map((t) => ({
         url: t.url,
         title: t.title,
         artist: t.artist,
@@ -54,7 +56,7 @@ async function loadPlaylistTrackRefs(
 
   const name = String(nodeCatalog.playlistInfo?.name ?? 'Playlist');
   const tracks: PlaylistTrackRef[] = [];
-  for (const track of nodeCatalog.tracks as any[]) {
+  for (const track of (nodeCatalog.tracks as any[]).slice(0, PLAYLIST_MAX_TRACKS)) {
     const uri = String(track?.info?.uri ?? '');
     const id =
       track?.info?.sourceName === 'spotify' && track?.info?.identifier
