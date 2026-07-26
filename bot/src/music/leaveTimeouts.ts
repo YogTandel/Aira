@@ -1,5 +1,6 @@
 /**
- * Soundy-style leave timers: empty-VC pause grace + delayed destroy after queue end.
+ * Soundy-style leave timers: empty-VC pause grace + destroy after queue end.
+ * Queue-end leave is immediate when 24/7 is off (see QUEUE_END_LEAVE_MS).
  */
 
 import { isStay247Enabled } from '@/music/db/musicDb';
@@ -7,7 +8,8 @@ import { setIdleVoiceStatus } from '@/music/voiceChannelStatus';
 import { getPlayer } from '@/music/utils';
 
 const EMPTY_VC_GRACE_MS = 30_000;
-const QUEUE_END_LEAVE_MS = 60_000;
+/** Natural queue end: leave immediately when 24/7 is disabled (no grace linger). */
+const QUEUE_END_LEAVE_MS = 0;
 
 const emptyVcTimeouts = new Map<string, NodeJS.Timeout>();
 const emptyVcPaused = new Set<string>();

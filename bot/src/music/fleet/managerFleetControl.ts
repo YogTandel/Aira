@@ -65,7 +65,7 @@ export function startWorkerFleetStateUpdater(player: any, client: any) {
       void import('@/music/fleet/workerControl').then(({ syncFleetPlayerState }) =>
         syncFleetPlayerState(client, player.guildId).catch(() => null),
       );
-      // queueEnd missed / race — still leave VC after the normal grace period.
+      // queueEnd missed / race — leave VC immediately when 24/7 is off.
       if (player._hadPlayback) {
         ensureQueueEndLeave(player.guildId, () => destroyIfStillIdle(client, player.guildId));
       }

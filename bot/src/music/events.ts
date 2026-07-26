@@ -64,7 +64,6 @@ import {
   clearQueueEndLeaveTimeout,
   destroyIfStillIdle,
   ensureQueueEndLeave,
-  scheduleQueueEndLeave,
 } from '@/music/leaveTimeouts';
 
 const skipNoticeAt = new Map<string, number>();
@@ -327,7 +326,8 @@ export function registerMusicEvents(client: any) {
           });
         }
         if (!endedByStop && !stay247 && getPlayer(client, player.guildId)) {
-          scheduleQueueEndLeave(player.guildId, () => destroyIfStillIdle(client, player.guildId));
+          clearQueueEndLeaveTimeout(player.guildId);
+          await destroyIfStillIdle(client, player.guildId);
         }
         return;
       }
@@ -373,7 +373,8 @@ export function registerMusicEvents(client: any) {
         }
 
         if (!endedByStop && !stay247 && getPlayer(client, player.guildId)) {
-          scheduleQueueEndLeave(player.guildId, () => destroyIfStillIdle(client, player.guildId));
+          clearQueueEndLeaveTimeout(player.guildId);
+          await destroyIfStillIdle(client, player.guildId);
         }
 
         if (channel?.isTextBased?.() && !stay247 && !endedByStop) {
@@ -388,7 +389,8 @@ export function registerMusicEvents(client: any) {
       }
 
       if (!endedByStop && !stay247 && getPlayer(client, player.guildId)) {
-        scheduleQueueEndLeave(player.guildId, () => destroyIfStillIdle(client, player.guildId));
+        clearQueueEndLeaveTimeout(player.guildId);
+        await destroyIfStillIdle(client, player.guildId);
       }
     } catch (err) {
       logger.error('[Music] queueEnd error:', err);
