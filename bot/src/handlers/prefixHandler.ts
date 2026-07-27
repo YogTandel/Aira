@@ -18,6 +18,7 @@ import {
   isMentionAllowedCommand,
 } from '@/utils/mentionCommandAllowlist';
 import { checkMessageCommandCooldown } from '@/utils/messageCommandCooldown';
+import { safeReply } from '@/utils/safeReply';
 
 import { getNoPrefixAccess } from '@/commands/np/db/npDb';
 
@@ -91,7 +92,8 @@ export async function handlePrefix(message: any, commands: any, client: any) {
       const known = resolveCommand(commands, name);
       if (!known) return;
 
-      await message.reply(
+      await safeReply(
+        message,
         buildPrefixMentionReply(
           message.author,
           [
@@ -108,7 +110,8 @@ export async function handlePrefix(message: any, commands: any, client: any) {
 
     if (typeof command.executePrefix !== 'function') {
       const slashName = command.data?.name ?? name;
-      await message.reply(
+      await safeReply(
+        message,
         buildPrefixMentionReply(
           message.author,
           `${icons.info} \`/${slashName}\` is available as a slash command. Type \`/\` and pick **${slashName}**.`,
@@ -122,7 +125,7 @@ export async function handlePrefix(message: any, commands: any, client: any) {
     if (isCooldownTrackedCommand(canonicalName)) {
       const cd = checkMessageCommandCooldown(message.author.id);
       if (!cd.allowed) {
-        await message.reply({
+        await safeReply(message, {
           components: [buildCommandCooldownUI(client, cd.remaining)],
           flags: MessageFlags.IsComponentsV2,
           allowedMentions: { repliedUser: true },
@@ -166,7 +169,9 @@ export async function handlePrefix(message: any, commands: any, client: any) {
 
           // Best-effort in-channel notice (may also fail with Missing Permissions).
           if (message.channel) {
-            await message.reply(buildPrefixErrorReply(message.author, content)).catch(() => null);
+            await safeReply(message, buildPrefixErrorReply(message.author, content)).catch(
+              () => null,
+            );
           }
         } else {
           const text =
@@ -174,9 +179,10 @@ export async function handlePrefix(message: any, commands: any, client: any) {
               ? err.message
               : 'Something went wrong while running that command.';
           if (message.channel) {
-            await message
-              .reply(buildPrefixErrorReply(message.author, `${icons.cross} ${text}`))
-              .catch(() => null);
+            await safeReply(
+              message,
+              buildPrefixErrorReply(message.author, `${icons.cross} ${text}`),
+            ).catch(() => null);
           }
         }
       }
