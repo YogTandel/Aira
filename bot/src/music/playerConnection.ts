@@ -45,7 +45,12 @@ function isVoiceNotReadyError(message: string) {
     lower.includes('not initiated') ||
     lower.includes('connection is not') ||
     (lower.includes('voice') && lower.includes('ready')) ||
-    lower.includes('createconnection')
+    lower.includes('createconnection') ||
+    // Riffy's Player.connection is nulled out by destroy(); if voiceStateUpdate's
+    // "bot kicked" handler tears down the player concurrently mid-handshake (e.g. the
+    // Discord voice handshake stalls/gets force-reset right after a container restart),
+    // play() throws this raw TypeError instead of its usual "not initiated" Error.
+    lower.includes("evaluating 'this.connection")
   );
 }
 
@@ -74,6 +79,17 @@ export async function startPlayerPlayback(
 
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
+      // Player may have been destroyed concurrently — e.g. Discord force-resets the
+      // bot's voice state mid-handshake and voiceMonitor's "bot kicked" handler tears
+      // the player down. destroy() nulls out `connection`, and calling play() on that
+      // crashes Riffy with a raw TypeError instead of a catchable Error. Detect it here
+      // and recreate rather than let it reach active.play().
+      if (!active?.connection) {
+        active = getOrCreateMusicPlayer(client, guildId, voiceChannelId, textChannelId);
+        if (!active) break;
+        await waitForPlayerConnection(active, 8_000);
+      }
+
       if (!isPlayerConnected(active)) {
         await waitForPlayerConnection(active, attempt === 0 ? 4_000 : 6_000);
       }
