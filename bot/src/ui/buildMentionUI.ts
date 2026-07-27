@@ -45,6 +45,7 @@ export function buildMentionUI(client: any, message: any, prefix: string) {
         new TextDisplayBuilder().setContent(
           `### Here’s how you can get started:\n` +
             `> Use \`${prefix}help\` to see everything I can do!\n` +
+            `> Music: \`@${client.user.username} play <song>\` or \`${prefix}p <song>\`\n` +
             `> Use \`${prefix}antinuke\` to protect your server.`,
         ),
       )

@@ -1,8 +1,11 @@
+import { MessageFlags } from 'discord.js';
+
 import { env } from '@/config/env';
 import { logger } from '@/utils/logger';
 import { sendCommandLog, sendErrorLog } from '@/utils/webhookLogger';
 import { getGuildPrefix } from '@/utils/getGuildPrefix';
 import { buildPrefixErrorReply, buildPrefixMentionReply } from '@/ui/SimpleUI';
+import { buildCommandCooldownUI } from '@/ui/buildCommandCooldownUI';
 import { icons } from '@/utils/icons';
 import {
   formatMissingBotPermissionsMessage,
@@ -10,8 +13,23 @@ import {
   isMissingPermissionError,
   resolveBotMember,
 } from '@/utils/botPermissions';
+import {
+  isCooldownTrackedCommand,
+  isMentionAllowedCommand,
+} from '@/utils/mentionCommandAllowlist';
+import { checkMessageCommandCooldown } from '@/utils/messageCommandCooldown';
 
 import { getNoPrefixAccess } from '@/commands/np/db/npDb';
+
+function resolveCommand(commands: any, name: string) {
+  let command = commands.get(name);
+  if (command) return command;
+
+  for (const cmd of commands.values()) {
+    if (cmd.aliases?.includes(name)) return cmd;
+  }
+  return null;
+}
 
 export async function handlePrefix(message: any, commands: any, client: any) {
   let ranCommandName: string | null = null;
@@ -36,6 +54,7 @@ export async function handlePrefix(message: any, commands: any, client: any) {
     let name: string | undefined;
     let args: string[] = [];
     let usedPrefix = false;
+    let usedMention = false;
 
     if (content.startsWith(prefix)) {
       usedPrefix = true;
@@ -43,6 +62,20 @@ export async function handlePrefix(message: any, commands: any, client: any) {
       const sliced = content.slice(prefix.length).trim().split(/\s+/);
       name = sliced.shift()?.toLowerCase();
       args = sliced;
+    } else if (client?.user?.id) {
+      const mentionMatch = content.match(new RegExp(`^<@!?${client.user.id}>\\s+(.+)$`, 's'));
+      if (mentionMatch?.[1]) {
+        usedMention = true;
+        const sliced = mentionMatch[1].trim().split(/\s+/);
+        name = sliced.shift()?.toLowerCase();
+        args = sliced;
+      } else if (isNoPrefixUser) {
+        const split = content.split(/\s+/);
+        name = split.shift()?.toLowerCase();
+        args = split;
+      } else {
+        return;
+      }
     } else if (isNoPrefixUser) {
       const split = content.split(/\s+/);
       name = split.shift()?.toLowerCase();
@@ -53,17 +86,24 @@ export async function handlePrefix(message: any, commands: any, client: any) {
 
     if (!name) return;
 
-    let command = commands.get(name);
+    // Mention invocations are limited to music + a few select commands.
+    if (usedMention && !isMentionAllowedCommand(name)) {
+      const known = resolveCommand(commands, name);
+      if (!known) return;
 
-    if (!command) {
-      for (const cmd of commands.values()) {
-        if (cmd.aliases?.includes(name)) {
-          command = cmd;
-          break;
-        }
-      }
+      await message.reply(
+        buildPrefixMentionReply(
+          message.author,
+          [
+            `${icons.info} Mention commands are limited to **music**, **spotify**, **lyrics**, **lastfm**, **afk**, and **help**.`,
+            `> Try \`@${client.user.username} play <song>\` or use \`${prefix}${name}\` instead.`,
+          ].join('\n'),
+        ),
+      );
+      return;
     }
 
+    const command = resolveCommand(commands, name);
     if (!command) return;
 
     if (typeof command.executePrefix !== 'function') {
@@ -77,10 +117,24 @@ export async function handlePrefix(message: any, commands: any, client: any) {
       return;
     }
 
+    const canonicalName = String(command.data?.name ?? name).toLowerCase();
+
+    if (isCooldownTrackedCommand(canonicalName)) {
+      const cd = checkMessageCommandCooldown(message.author.id);
+      if (!cd.allowed) {
+        await message.reply({
+          components: [buildCommandCooldownUI(client, cd.remaining)],
+          flags: MessageFlags.IsComponentsV2,
+          allowedMentions: { repliedUser: true },
+        });
+        return;
+      }
+    }
+
     ranCommandName = name;
     await command.executePrefix(message, args, name);
 
-    const mode = usedPrefix ? 'PX' : 'NP';
+    const mode = usedMention ? 'MN' : usedPrefix ? 'PX' : 'NP';
 
     logger.info(`${mode}: ${name}`);
 
