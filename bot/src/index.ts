@@ -196,7 +196,17 @@ client.on('raw', (packet) => {
     return;
   }
 
-  (client as any).riffy?.updateVoiceState(packet);
+  // Discord can send VOICE_SERVER_UPDATE with a null endpoint during disconnect /
+  // region change races. Riffy's setServerUpdate throws on that — swallow it so it
+  // doesn't become an unhandledRejection (Sentry AIRA-BOT-19).
+  void Promise.resolve((client as any).riffy?.updateVoiceState(packet)).catch((err: unknown) => {
+    const message = String((err as Error)?.message ?? err ?? '');
+    if (message.includes("Missing 'endpoint' property")) {
+      logger.debug(`[Music] Ignoring VOICE_SERVER_UPDATE without endpoint: ${message}`);
+      return;
+    }
+    logger.warn(`[Music] updateVoiceState failed: ${message}`);
+  });
 });
 
 const baseShutdown = createShutdownHandler(client);
