@@ -196,8 +196,10 @@ async function softPinNativeTimescale(player: any, force = false) {
 
 /**
  * Pin speed/pitch to 1.0 on the node.
- * Prefer calling this BEFORE play() — clearFilters mid-stream causes start lag.
- * When already playing, only clear if a stuck timescale is detected.
+ * Prefer calling this BEFORE play() — clearFilters / soft-pin mid-stream causes
+ * audible start lag (especially noticeable after a few queued tracks).
+ * When already playing, only touch filters if a stuck timescale is detected or
+ * the caller forces a re-pin (node migrate / recovery).
  */
 export async function ensureNativePlaybackRate(
   player: any,
@@ -213,16 +215,17 @@ export async function ensureNativePlaybackRate(
   }
 
   const stuck = hasStuckSpeedFilter(filters);
+  const playing = Boolean(player.playing || player.paused);
+
+  // Clean + already synced: do nothing mid-stream. Soft-pinning every trackStart
+  // does two updateFilters round-trips while audio is flowing and is the main
+  // cause of "queue feels laggy after a few songs".
   if (!options?.force && !stuck && player._syncedFilter === desired) {
-    // Still soft-pin once per track — node may retain a dirty timescale.
-    if (player.playing || player.paused) {
-      await softPinNativeTimescale(player);
-    }
     return;
   }
 
-  // Already playing + clean local → soft unity ping (avoid clearFilters stutter).
-  if (!options?.force && (player.playing || player.paused) && !stuck) {
+  // Mid-stream + not stuck: soft-pin once, then leave alone until migrate/force.
+  if (!options?.force && playing && !stuck) {
     await softPinNativeTimescale(player);
     player._syncedFilter = desired;
     return;

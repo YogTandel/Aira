@@ -139,11 +139,11 @@ export function registerMusicEvents(client: any) {
 
       rememberCurrentTrack(player, track);
       clearNaturalEndWatch(player);
-      // Reset per-track pin so we re-assert native rate once after start.
-      player._nativeRatePinned = false;
-      // Never clearFilters while audio is already flowing — only volume + soft rate pin.
+      // Volume only on trackStart — do NOT reset/re-pin filters every song.
+      // Soft-pinning mid-stream (two updateFilters) causes audible lag after a
+      // few queued tracks. ensureNativePlaybackRate only acts if stuck / force.
       syncPlayerVolumeOnly(player);
-      await ensureNativePlaybackRate(player);
+      void ensureNativePlaybackRate(player);
 
       void setPlayingVoiceStatus(client, player, track);
       void enrichTrackFromSpotify(track);

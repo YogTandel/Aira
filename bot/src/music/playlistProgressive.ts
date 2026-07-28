@@ -16,9 +16,15 @@ import { setIdleVoiceStatus, setPlayingVoiceStatus } from '@/music/voiceChannelS
 import { logger } from '@/utils/logger';
 
 /** Space between rematches so NodeLink/YouTube are not hammered mid-playback. */
-const REMATCH_GAP_MS = 2_500;
+const REMATCH_GAP_MS = 4_000;
 /** Fully resolve these before starting playback (prevents first-track MP4 stuck). */
 const PRELOAD_COUNT = 5;
+/**
+ * Keep at most this many already-resolved tracks sitting in the queue ahead of
+ * what's playing. Background rematch pauses when the buffer is full so NodeLink
+ * search doesn't contend with audio after songs 3–4 of a long playlist.
+ */
+const QUEUE_AHEAD_TARGET = 3;
 
 export type PlaylistLoadProgress = {
   phase: 'fetching' | 'resolving' | 'queuing' | 'starting';
@@ -292,6 +298,18 @@ async function fillPlaylistQueueBackground(options: {
 
   let filled = 0;
   for (let i = 0; i < remaining.length; i++) {
+    // Pause rematch while the live queue already has enough buffer — continuous
+    // Spotify→YouTube rematch during songs 1–4 was contending with NodeLink audio.
+    while (true) {
+      const live = getPlayer(client, guildId);
+      if (!live?.connected) {
+        logger.warn(`[Music] Background playlist fill stopped — player gone (${name})`);
+        return;
+      }
+      if ((live.queue?.length ?? 0) < QUEUE_AHEAD_TARGET) break;
+      await sleep(REMATCH_GAP_MS);
+    }
+
     const player = getPlayer(client, guildId);
     if (!player?.connected) {
       logger.warn(`[Music] Background playlist fill stopped — player gone (${name})`);
