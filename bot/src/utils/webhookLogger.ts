@@ -304,24 +304,26 @@ export async function sendReportLog(data: {
 export async function sendShutdownLog(client: any, signal?: string) {
   const timestamp = Math.floor(Date.now() / 1000);
 
+  const shutdownSection = new SectionBuilder().addTextDisplayComponents(
+    new TextDisplayBuilder().setContent(
+      [
+        `## ${icons.warn} Bot Shutting Down`,
+        `**Reason:** ${signal || 'Manual'}`,
+        `**Servers:** ${client.guilds?.cache?.size ?? 0}`,
+        `**Bot:** ${client.user?.tag ?? 'Unknown'}`,
+      ].join('\n'),
+    ),
+  );
+
+  if (client.user) {
+    shutdownSection.setThumbnailAccessory(
+      new ThumbnailBuilder().setURL(client.user.displayAvatarURL({ size: 256 })),
+    );
+  }
+
   const container = new ContainerBuilder()
     .setAccentColor(0xfee75c)
-    .addSectionComponents(
-      new SectionBuilder()
-        .addTextDisplayComponents(
-          new TextDisplayBuilder().setContent(
-            [
-              `## ${icons.warn} Bot Shutting Down`,
-              `**Reason:** ${signal || 'Manual'}`,
-              `**Servers:** ${client.guilds.cache.size}`,
-              `**Bot:** ${client.user.tag}`,
-            ].join('\n'),
-          ),
-        )
-        .setThumbnailAccessory(
-          new ThumbnailBuilder().setURL(client.user.displayAvatarURL({ size: 256 })),
-        ),
-    )
+    .addSectionComponents(shutdownSection)
     .addSeparatorComponents(
       new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small),
     )
@@ -503,4 +505,4 @@ export async function sendFleetBotGuildLog(client: any, data: {
     .addTextDisplayComponents(new TextDisplayBuilder().setContent(`-# <t:${timestamp}:F>`));
 
   await send(client, container, CHANNELS.guild);
-}
+}
