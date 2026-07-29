@@ -209,9 +209,10 @@ const TABLE_MIGRATIONS: string[] = [
     enabled INTEGER NOT NULL DEFAULT 0,
     channel_id TEXT,
     log_channel_id TEXT,
-    action TEXT NOT NULL DEFAULT 'none',
+    action TEXT NOT NULL DEFAULT 'softban',
     message_id TEXT,
     last_triggered_at INTEGER NOT NULL DEFAULT 0,
+    trigger_count INTEGER NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP),
     updated_at TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP)
   )`,
@@ -595,6 +596,11 @@ const COLUMN_MIGRATIONS: ColumnMigration[] = [
     table: 'bot_presence',
     column: 'presence_mode',
     sql: `ALTER TABLE bot_presence ADD COLUMN presence_mode TEXT NOT NULL DEFAULT 'custom'`,
+  },
+  {
+    table: 'honeypot_settings',
+    column: 'trigger_count',
+    sql: `ALTER TABLE honeypot_settings ADD COLUMN trigger_count INTEGER NOT NULL DEFAULT 0`,
   },
 ];
 

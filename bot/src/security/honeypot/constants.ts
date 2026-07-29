@@ -1,4 +1,7 @@
-export const HONEYPOT_ACCENT = 0xd88a3d;
+export const HONEYPOT_ACCENT = 0xffd700;
+
+/** Official honeypot thumbnail (RiskyMH / honeypot.riskymh.dev). */
+export const HONEYPOT_THUMBNAIL = 'https://honeypot.riskymh.dev/honeypot.png';
 
 export const CUSTOM_IDS = {
   trapChannel: 'honeypot_trap_channel',
@@ -6,20 +9,54 @@ export const CUSTOM_IDS = {
   action: 'honeypot_action',
   toggle: 'honeypot_toggle',
   preview: 'honeypot_preview',
+  moderatedCount: 'honeypot_moderated_count',
+  unbanPrefix: 'honeypot_unban:',
 } as const;
 
-export type HoneypotAction = 'kick' | 'ban' | 'none';
+/**
+ * Softban = ban + unban (purges recent messages via Discord's delete_message_seconds).
+ * Matches the standalone honeypot bot at honeypot.riskymh.dev.
+ */
+export type HoneypotAction = 'softban' | 'ban' | 'disabled';
 
-export const DEFAULT_TRAP_CHANNEL_NAME = '🍯・general-chat';
-
-export const TRAP_WARNING_TITLE = 'DO NOT SEND MESSAGES IN THIS CHANNEL';
-export const TRAP_WARNING_DESCRIPTION = [
-  'This channel is used to catch spam bots and raiders.',
-  "Any message sent here **WILL** trigger this server's automated protection.",
-].join('\n');
+export const DEFAULT_TRAP_CHANNEL_NAME = 'honeypot';
 
 export function actionLabel(action: HoneypotAction): string {
-  if (action === 'kick') return 'Kick';
+  if (action === 'softban') return 'Softban';
   if (action === 'ban') return 'Ban';
-  return 'Cleanup only';
+  return 'Disabled (track only)';
+}
+
+export function actionText(action: HoneypotAction): string {
+  if (action === 'ban') return 'an immediate ban';
+  if (action === 'softban') return 'a softban';
+  return 'no action (honeypot is disabled)';
+}
+
+export function pastTenseAction(action: HoneypotAction): string {
+  if (action === 'ban') return 'banned';
+  if (action === 'softban') return 'kicked';
+  return 'flagged';
+}
+
+export function countButtonLabel(action: HoneypotAction, count: number): string {
+  const noun = action === 'ban' ? 'Bans' : action === 'softban' ? 'Kicks' : 'Triggers';
+  return `${noun}: ${count.toLocaleString()}`;
+}
+
+/** Map legacy Aira actions onto the new softban/ban/disabled model. */
+export function normalizeHoneypotAction(raw: string | null | undefined): HoneypotAction {
+  if (raw === 'ban') return 'ban';
+  if (raw === 'disabled' || raw === 'none') return 'disabled';
+  // kick (legacy) and softban both become softban
+  return 'softban';
+}
+
+export function isHoneypotUnbanId(customId: string) {
+  return customId.startsWith(CUSTOM_IDS.unbanPrefix);
+}
+
+export function parseHoneypotUnbanUserId(customId: string) {
+  if (!isHoneypotUnbanId(customId)) return null;
+  return customId.slice(CUSTOM_IDS.unbanPrefix.length) || null;
 }

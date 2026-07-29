@@ -15,7 +15,13 @@ import {
 } from 'discord.js';
 
 import { icons } from '@/utils/icons';
-import { actionLabel, CUSTOM_IDS, HONEYPOT_ACCENT, type HoneypotAction } from './constants';
+import {
+  actionLabel,
+  CUSTOM_IDS,
+  HONEYPOT_ACCENT,
+  HONEYPOT_THUMBNAIL,
+  type HoneypotAction,
+} from './constants';
 import { getHoneypotSettings, type HoneypotSettings } from './settings';
 
 export async function buildHoneypotSetupUI(
@@ -29,7 +35,8 @@ export async function buildHoneypotSetupUI(
   const icon =
     guild?.iconURL?.({ size: 1024 }) ||
     user?.displayAvatarURL?.({ size: 512 }) ||
-    client?.user?.displayAvatarURL?.();
+    client?.user?.displayAvatarURL?.() ||
+    HONEYPOT_THUMBNAIL;
 
   const trapLabel = cfg.channelId ? `<#${cfg.channelId}>` : '*Not set*';
   const logLabel = cfg.logChannelId ? `<#${cfg.logChannelId}>` : '*Not set*';
@@ -42,7 +49,7 @@ export async function buildHoneypotSetupUI(
         .addTextDisplayComponents(
           new TextDisplayBuilder().setContent(`${icons.antinuke} **Honeypot**`),
           new TextDisplayBuilder().setContent(
-            `> Trap raiders and spam bots in a decoy channel and auto-punish anyone who posts there.`,
+            `> Trap spam bots in a decoy channel. Anyone who posts there gets a **softban** (ban + unban to purge messages) or a permanent **ban**.`,
           ),
         )
         .setThumbnailAccessory(new ThumbnailBuilder().setURL(icon)),
@@ -57,6 +64,7 @@ export async function buildHoneypotSetupUI(
           `- **Logs channel:** ${logLabel}`,
           `- **Action:** **${actionLabel(cfg.action)}**`,
           `- **Status:** ${statusLabel}`,
+          `- **Triggers:** **${cfg.triggerCount.toLocaleString()}**`,
         ].join('\n'),
       ),
     )
@@ -66,14 +74,18 @@ export async function buildHoneypotSetupUI(
     .addTextDisplayComponents(
       new TextDisplayBuilder().setContent('**Trap channel**'),
       new TextDisplayBuilder().setContent(
-        '> Select an existing channel to use as the honeypot, or leave unset — one will be created for you when you enable it.',
+        '> Select an existing channel, or leave unset — one named `honeypot` will be created when you enable.',
       ),
     )
     .addActionRowComponents(
       new ActionRowBuilder<ChannelSelectMenuBuilder>().addComponents(
         new ChannelSelectMenuBuilder()
           .setCustomId(CUSTOM_IDS.trapChannel)
-          .setPlaceholder(cfg.channelId ? `Trap: #${guild.channels.cache.get(cfg.channelId)?.name ?? 'channel'}` : 'Select trap channel')
+          .setPlaceholder(
+            cfg.channelId
+              ? `Trap: #${guild.channels.cache.get(cfg.channelId)?.name ?? 'channel'}`
+              : 'Select trap channel',
+          )
           .setMinValues(1)
           .setMaxValues(1)
           .setChannelTypes(ChannelType.GuildText)
@@ -86,14 +98,18 @@ export async function buildHoneypotSetupUI(
     .addTextDisplayComponents(
       new TextDisplayBuilder().setContent('**Logs channel**'),
       new TextDisplayBuilder().setContent(
-        '> Select a channel where every honeypot trigger gets reported.',
+        '> Optional — every honeypot trigger is reported here (ban logs include an Unban button).',
       ),
     )
     .addActionRowComponents(
       new ActionRowBuilder<ChannelSelectMenuBuilder>().addComponents(
         new ChannelSelectMenuBuilder()
           .setCustomId(CUSTOM_IDS.logChannel)
-          .setPlaceholder(cfg.logChannelId ? `Logs: #${guild.channels.cache.get(cfg.logChannelId)?.name ?? 'channel'}` : 'Select logs channel')
+          .setPlaceholder(
+            cfg.logChannelId
+              ? `Logs: #${guild.channels.cache.get(cfg.logChannelId)?.name ?? 'channel'}`
+              : 'Select logs channel (optional)',
+          )
           .setMinValues(1)
           .setMaxValues(1)
           .setChannelTypes(ChannelType.GuildText, ChannelType.GuildAnnouncement)
@@ -106,7 +122,7 @@ export async function buildHoneypotSetupUI(
     .addTextDisplayComponents(
       new TextDisplayBuilder().setContent('**Action**'),
       new TextDisplayBuilder().setContent(
-        '> What happens to anyone who posts in the trap channel.',
+        '> Softban = ban then unban (purges their recent messages). Ban = permanent.',
       ),
     )
     .addActionRowComponents(
@@ -117,22 +133,22 @@ export async function buildHoneypotSetupUI(
           .setDisabled(disabled)
           .addOptions(
             {
-              label: 'Kick',
-              value: 'kick' satisfies HoneypotAction,
-              description: 'Kick the member who posted in the trap channel.',
-              default: cfg.action === 'kick',
+              label: 'Softban',
+              value: 'softban' satisfies HoneypotAction,
+              description: 'Ban + unban to purge messages (recommended).',
+              default: cfg.action === 'softban',
             },
             {
               label: 'Ban',
               value: 'ban' satisfies HoneypotAction,
-              description: 'Ban the member who posted in the trap channel.',
+              description: 'Permanently ban the member.',
               default: cfg.action === 'ban',
             },
             {
-              label: 'Cleanup only',
-              value: 'none' satisfies HoneypotAction,
-              description: 'Delete their messages, no kick/ban.',
-              default: cfg.action === 'none',
+              label: 'Disabled (track only)',
+              value: 'disabled' satisfies HoneypotAction,
+              description: 'React / count triggers only — no kick or ban.',
+              default: cfg.action === 'disabled',
             },
           ),
       ),
@@ -146,7 +162,7 @@ export async function buildHoneypotSetupUI(
           .setCustomId(CUSTOM_IDS.toggle)
           .setLabel(cfg.enabled ? 'Disable Honeypot' : 'Enable Honeypot')
           .setStyle(cfg.enabled ? ButtonStyle.Danger : ButtonStyle.Success)
-          .setDisabled(disabled || (!cfg.enabled && !cfg.logChannelId)),
+          .setDisabled(disabled),
         new ButtonBuilder()
           .setCustomId(CUSTOM_IDS.preview)
           .setLabel('Preview trap message')
@@ -154,14 +170,6 @@ export async function buildHoneypotSetupUI(
           .setDisabled(disabled),
       ),
     );
-
-  if (!cfg.enabled && !cfg.logChannelId) {
-    container.addTextDisplayComponents(
-      new TextDisplayBuilder().setContent(
-        `> ${icons.warn} Set a logs channel before enabling the honeypot.`,
-      ),
-    );
-  }
 
   return {
     components: [container],

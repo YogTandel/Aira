@@ -1,7 +1,7 @@
 import { db } from '@/db';
 import { eq } from 'drizzle-orm';
 import { honeypotSettings } from '@/db/schema';
-import type { HoneypotAction } from './constants';
+import { normalizeHoneypotAction, type HoneypotAction } from './constants';
 
 export type HoneypotSettings = {
   guildId: string;
@@ -11,6 +11,7 @@ export type HoneypotSettings = {
   action: HoneypotAction;
   messageId: string | null;
   lastTriggeredAt: number;
+  triggerCount: number;
 };
 
 function normalize(
@@ -22,9 +23,10 @@ function normalize(
     enabled: row?.enabled ?? false,
     channelId: row?.channelId ?? null,
     logChannelId: row?.logChannelId ?? null,
-    action: (row?.action as HoneypotAction) ?? 'none',
+    action: normalizeHoneypotAction(row?.action),
     messageId: row?.messageId ?? null,
     lastTriggeredAt: row?.lastTriggeredAt ?? 0,
+    triggerCount: row?.triggerCount ?? 0,
   };
 }
 
@@ -46,6 +48,7 @@ export async function upsertHoneypotSettings(
     action: HoneypotAction;
     messageId: string | null;
     lastTriggeredAt: number;
+    triggerCount: number;
   }>,
 ): Promise<HoneypotSettings> {
   const current = await getHoneypotSettings(guildId);
@@ -56,6 +59,7 @@ export async function upsertHoneypotSettings(
     action: patch.action ?? current.action,
     messageId: patch.messageId !== undefined ? patch.messageId : current.messageId,
     lastTriggeredAt: patch.lastTriggeredAt ?? current.lastTriggeredAt,
+    triggerCount: patch.triggerCount ?? current.triggerCount,
     updatedAt: new Date().toISOString(),
   };
 

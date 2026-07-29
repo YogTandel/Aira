@@ -1,15 +1,46 @@
-import { ContainerBuilder, MessageFlags, TextDisplayBuilder } from 'discord.js';
+import {
+  ActionRowBuilder,
+  ButtonBuilder,
+  ButtonStyle,
+  ContainerBuilder,
+  MessageFlags,
+  SectionBuilder,
+  TextDisplayBuilder,
+  ThumbnailBuilder,
+} from 'discord.js';
 
-import { icons } from '@/utils/icons';
-import { HONEYPOT_ACCENT, TRAP_WARNING_DESCRIPTION, TRAP_WARNING_TITLE } from './constants';
+import {
+  CUSTOM_IDS,
+  HONEYPOT_THUMBNAIL,
+  actionText,
+  countButtonLabel,
+  type HoneypotAction,
+} from './constants';
 
-export function buildTrapMessagePayload() {
-  const container = new ContainerBuilder()
-    .setAccentColor(HONEYPOT_ACCENT)
-    .addTextDisplayComponents(
-      new TextDisplayBuilder().setContent(`# ${icons.warn} ${TRAP_WARNING_TITLE}`),
-      new TextDisplayBuilder().setContent(`> ${TRAP_WARNING_DESCRIPTION}`),
-    );
+/** Trap-channel warning — matches the standalone honeypot bot UI. */
+export function buildTrapMessagePayload(
+  action: HoneypotAction = 'softban',
+  moderatedCount = 0,
+) {
+  const container = new ContainerBuilder().addSectionComponents(
+    new SectionBuilder()
+      .addTextDisplayComponents(
+        new TextDisplayBuilder().setContent(
+          `## DO NOT SEND MESSAGES IN THIS CHANNEL\n\nThis channel is used to catch spam bots. Any messages sent here will result in **${actionText(action)}**.`,
+        ),
+      )
+      .setThumbnailAccessory(new ThumbnailBuilder().setURL(HONEYPOT_THUMBNAIL)),
+  );
+
+  container.addActionRowComponents(
+    new ActionRowBuilder<ButtonBuilder>().addComponents(
+      new ButtonBuilder()
+        .setCustomId(CUSTOM_IDS.moderatedCount)
+        .setStyle(ButtonStyle.Secondary)
+        .setEmoji('🍯')
+        .setLabel(countButtonLabel(action, moderatedCount)),
+    ),
+  );
 
   return {
     components: [container],

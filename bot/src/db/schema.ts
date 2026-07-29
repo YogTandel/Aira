@@ -970,9 +970,11 @@ export const honeypotSettings = sqliteTable('honeypot_settings', {
   enabled: integer('enabled', { mode: 'boolean' }).default(false).notNull(),
   channelId: text('channel_id'),
   logChannelId: text('log_channel_id'),
-  action: text('action').default('none').notNull(), // kick | ban | none
+  /** softban | ban | disabled (legacy kick→softban, none→disabled) */
+  action: text('action').default('softban').notNull(),
   messageId: text('message_id'),
   lastTriggeredAt: integer('last_triggered_at').default(0).notNull(),
+  triggerCount: integer('trigger_count').default(0).notNull(),
   createdAt: text('created_at')
     .default(sql`(CURRENT_TIMESTAMP)`)
     .notNull(),

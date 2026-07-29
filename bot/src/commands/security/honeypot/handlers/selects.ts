@@ -3,6 +3,7 @@ import { MessageFlags } from 'discord.js';
 import { buildNoPermissionUI } from '@/commands/security/antinuke/ui/PunishmentUI';
 import { hasHoneypotAccess } from '@/commands/security/honeypot/utils/honeypotPermission';
 import { CUSTOM_IDS, type HoneypotAction } from '@/security/honeypot/constants';
+import { refreshTrapMessage } from '@/security/honeypot/refreshTrap';
 import { buildHoneypotSetupUI } from '@/security/honeypot/setupUI';
 import { upsertHoneypotSettings } from '@/security/honeypot/settings';
 import { logger } from '@/utils/logger';
@@ -28,10 +29,17 @@ export async function handleHoneypotChannelSelect(interaction: any): Promise<boo
 
   try {
     await interaction.deferUpdate();
-    const channelId = interaction.values[0];
+    const channelId = interaction.values[0] ?? null;
 
     if (id === CUSTOM_IDS.trapChannel) {
-      await upsertHoneypotSettings(interaction.guild.id, { channelId });
+      if (!channelId) return true;
+      const next = await upsertHoneypotSettings(interaction.guild.id, {
+        channelId,
+        messageId: null,
+      });
+      if (next.enabled) {
+        await refreshTrapMessage(interaction.guild, next);
+      }
     } else {
       await upsertHoneypotSettings(interaction.guild.id, { logChannelId: channelId });
     }
@@ -59,7 +67,10 @@ export async function handleHoneypotStringSelect(interaction: any): Promise<bool
   try {
     await interaction.deferUpdate();
     const value = interaction.values[0] as HoneypotAction;
-    await upsertHoneypotSettings(interaction.guild.id, { action: value });
+    const next = await upsertHoneypotSettings(interaction.guild.id, { action: value });
+    if (next.enabled && next.channelId) {
+      await refreshTrapMessage(interaction.guild, next);
+    }
     await refreshSetup(interaction);
   } catch (err) {
     logger.error(`[Honeypot] string select: ${(err as Error).message}`);
