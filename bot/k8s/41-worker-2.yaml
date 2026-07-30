@@ -1,0 +1,63 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: aira-worker-2
+  namespace: aira
+  labels:
+    app: aira-worker-2
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: aira-worker-2
+  template:
+    metadata:
+      labels:
+        app: aira-worker-2
+    spec:
+      containers:
+        - name: aira-worker-2
+          image: IMAGE_AIRA_BOT
+          imagePullPolicy: IfNotPresent
+          command: ["sh", "-c", "bun run start"]
+          envFrom:
+            - secretRef:
+                name: aira-secrets
+            - configMapRef:
+                name: aira-config
+          env:
+            - name: BOT_ROLE
+              value: worker
+            - name: WORKER_ID
+              value: "2"
+            - name: SKIP_COMMAND_DEPLOY
+              value: "1"
+            - name: TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: aira-secrets
+                  key: WORKER_2_TOKEN
+            - name: CLIENT_ID
+              valueFrom:
+                secretKeyRef:
+                  name: aira-secrets
+                  key: WORKER_2_CLIENT_ID
+            - name: REDIS_URL
+              value: redis://redis:6379
+            - name: LAVALINK_HOST
+              value: nodelink
+            - name: LAVALINK_PORT
+              value: "2333"
+            - name: LAVALINK_SECURE
+              value: "false"
+            - name: LAVALINK_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: aira-secrets
+                  key: LAVALINK_PASSWORD
+          resources:
+            requests:
+              memory: 256Mi
+              cpu: 50m
+            limits:
+              memory: 384Mi

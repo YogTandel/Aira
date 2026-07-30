@@ -1,0 +1,96 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: aira-manager
+  namespace: aira
+  labels:
+    app: aira-manager
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: aira-manager
+  template:
+    metadata:
+      labels:
+        app: aira-manager
+    spec:
+      containers:
+        - name: aira-manager
+          # Replace with your pushed image, e.g. ghcr.io/<org>/aira-bot:latest
+          image: IMAGE_AIRA_BOT
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 3920
+              name: webhook
+          envFrom:
+            - secretRef:
+                name: aira-secrets
+            - configMapRef:
+                name: aira-config
+          env:
+            - name: BOT_ROLE
+              value: manager
+            - name: NODE_OPTIONS
+              value: "--max-old-space-size=896"
+            - name: REDIS_URL
+              value: redis://redis:6379
+            - name: LAVALINK_HOST
+              value: nodelink
+            - name: LAVALINK_PORT
+              value: "2333"
+            - name: LAVALINK_SECURE
+              value: "false"
+            - name: LAVALINK_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: aira-secrets
+                  key: LAVALINK_PASSWORD
+            - name: WORKER_1_BOT_ID
+              valueFrom:
+                secretKeyRef:
+                  name: aira-secrets
+                  key: WORKER_1_BOT_ID
+            - name: WORKER_2_BOT_ID
+              valueFrom:
+                secretKeyRef:
+                  name: aira-secrets
+                  key: WORKER_2_BOT_ID
+            - name: BOT_WEBHOOK_PORT
+              value: "3920"
+            - name: TRANSCRIPT_DIR
+              value: /data/transcripts
+            - name: AIRA_WEBHOOK_BASE_URL
+              value: http://aira-webhooks:8787
+          volumeMounts:
+            - name: transcripts
+              mountPath: /data/transcripts
+          resources:
+            requests:
+              memory: 512Mi
+              cpu: 100m
+            limits:
+              memory: 1024Mi
+          readinessProbe:
+            tcpSocket:
+              port: 3920
+            initialDelaySeconds: 20
+            periodSeconds: 10
+            failureThreshold: 12
+      volumes:
+        - name: transcripts
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: aira-manager
+  namespace: aira
+spec:
+  type: ClusterIP
+  selector:
+    app: aira-manager
+  ports:
+    - name: webhook
+      port: 3920
+      targetPort: 3920

@@ -1,0 +1,100 @@
+# Aira Kubernetes layout (alternate to Docker Compose)
+
+Plain manifests mirroring [`bot/docker-compose.yml`](../docker-compose.yml): Redis, **NodeLink**, manager, workers 1–2, and webhooks.
+
+Compose remains the supported day-to-day path on a single VPS. This folder is for when you run the same stack on a cluster.
+
+**Not included:** Dozzle, ngrok, WARP/Instagram profiles, worker-3.
+
+## Prerequisites
+
+- `kubectl` pointed at a cluster with a default StorageClass (Redis PVC)
+- Images built and pushable to a registry your cluster can pull
+
+## Build images
+
+From the repo root:
+
+```bash
+# Bot image (manager + workers) — Dockerfile runs `bun run cmd && bun run start`
+docker build -t IMAGE_AIRA_BOT -f bot/Dockerfile bot/
+
+# Webhooks (cloudflare service)
+docker build -t IMAGE_AIRA_WEBHOOKS -f cloudflare/Dockerfile cloudflare/
+
+# Tag / push, then replace IMAGE_AIRA_BOT and IMAGE_AIRA_WEBHOOKS in:
+#   30-manager.yaml, 40-worker-1.yaml, 41-worker-2.yaml, 50-webhooks.yaml
+# or:
+kubectl -n aira set image deploy/aira-manager aira-manager=ghcr.io/<org>/aira-bot:<tag>
+kubectl -n aira set image deploy/aira-worker-1 aira-worker-1=ghcr.io/<org>/aira-bot:<tag>
+kubectl -n aira set image deploy/aira-worker-2 aira-worker-2=ghcr.io/<org>/aira-bot:<tag>
+kubectl -n aira set image deploy/aira-webhooks aira-webhooks=ghcr.io/<org>/aira-webhooks:<tag>
+```
+
+## Secrets
+
+Do **not** commit `secrets.yaml`. Prefer creating the Secret from your existing Compose env:
+
+```bash
+kubectl apply -f bot/k8s/00-namespace.yaml
+
+kubectl create secret generic aira-secrets \
+  --from-env-file=bot/.env \
+  -n aira \
+  --dry-run=client -o yaml | kubectl apply -f -
+```
+
+Required keys used by these manifests (in addition to whatever else your bot `.env` already has):
+
+| Key | Used by |
+|-----|---------|
+| `TOKEN`, `CLIENT_ID` | manager |
+| `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN` | manager / workers |
+| `LAVALINK_PASSWORD` | manager, workers, NodeLink (`NODELINK_SERVER_PASSWORD`) |
+| `WORKER_1_TOKEN`, `WORKER_1_CLIENT_ID`, `WORKER_1_BOT_ID` | worker-1 / manager |
+| `WORKER_2_TOKEN`, `WORKER_2_CLIENT_ID`, `WORKER_2_BOT_ID` | worker-2 / manager |
+| `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET` | NodeLink + bot |
+| `YOUTUBE_OAUTH_REFRESH_TOKEN` | NodeLink (optional) |
+
+See [`01-secrets.example.yaml`](01-secrets.example.yaml) for a documented template (copy to `secrets.yaml` only if you must; that path is gitignored).
+
+## Apply order
+
+```bash
+kubectl apply -f bot/k8s/00-namespace.yaml
+# create aira-secrets (see above)
+kubectl apply -f bot/k8s/02-configmap.yaml
+kubectl apply -f bot/k8s/10-redis.yaml
+kubectl apply -f bot/k8s/20-nodelink.yaml
+kubectl apply -f bot/k8s/30-manager.yaml
+kubectl apply -f bot/k8s/40-worker-1.yaml
+kubectl apply -f bot/k8s/41-worker-2.yaml
+kubectl apply -f bot/k8s/50-webhooks.yaml
+```
+
+## Networking notes
+
+| In-cluster DNS | Port | Role |
+|----------------|------|------|
+| `redis` | 6379 | Redis |
+| `nodelink` | 2333 | NodeLink (Lavalink v4 API) |
+| `aira-manager` | 3920 | Bot webhook / Spotify callback / transcripts |
+| `aira-webhooks` | 8787 | Public-facing OAuth / EventSub proxy |
+
+Deployments force:
+
+- `REDIS_URL=redis://redis:6379`
+- `LAVALINK_HOST=nodelink` (Riffy still uses `LAVALINK_*` names)
+- `AIRA_BOT_WEBHOOK_URL=http://aira-manager:3920/social/stream-events`
+
+Expose `aira-webhooks` (and optionally manager) with Ingress / Cloudflare Tunnel / LoadBalancer instead of ngrok when you leave Compose.
+
+## Sanity checks
+
+```bash
+kubectl -n aira get pods,svc,pvc
+kubectl -n aira logs deploy/nodelink --tail=50
+kubectl -n aira logs deploy/aira-manager --tail=80
+```
+
+Never scale a worker Deployment above `replicas: 1` with the same Discord token.

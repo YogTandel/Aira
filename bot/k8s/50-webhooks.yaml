@@ -1,0 +1,62 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: aira-webhooks
+  namespace: aira
+  labels:
+    app: aira-webhooks
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: aira-webhooks
+  template:
+    metadata:
+      labels:
+        app: aira-webhooks
+    spec:
+      containers:
+        - name: aira-webhooks
+          # Replace with your pushed image, e.g. ghcr.io/<org>/aira-webhooks:latest
+          image: IMAGE_AIRA_WEBHOOKS
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8787
+              name: http
+          envFrom:
+            - secretRef:
+                name: aira-secrets
+            - configMapRef:
+                name: aira-config
+          env:
+            - name: PORT
+              value: "8787"
+            - name: AIRA_BOT_WEBHOOK_URL
+              value: http://aira-manager:3920/social/stream-events
+            - name: AIRA_BOT_INTERNAL_URL
+              value: http://aira-manager:3920
+          resources:
+            requests:
+              memory: 64Mi
+              cpu: 25m
+            limits:
+              memory: 128Mi
+          readinessProbe:
+            tcpSocket:
+              port: 8787
+            initialDelaySeconds: 5
+            periodSeconds: 10
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: aira-webhooks
+  namespace: aira
+spec:
+  type: ClusterIP
+  selector:
+    app: aira-webhooks
+  ports:
+    - name: http
+      port: 8787
+      targetPort: 8787
