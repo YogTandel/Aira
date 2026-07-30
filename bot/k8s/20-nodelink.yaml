@@ -78,7 +78,6 @@ spec:
             periodSeconds: 10
             timeoutSeconds: 3
             failureThreshold: 6
-            startPeriodSeconds: 30
           livenessProbe:
             exec:
               command:

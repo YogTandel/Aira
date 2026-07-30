@@ -38,8 +38,24 @@ Do **not** commit `secrets.yaml`. Prefer creating the Secret from your existing 
 ```bash
 kubectl apply -f bot/k8s/00-namespace.yaml
 
+# Deduplicate keys first — kubectl rejects duplicate env names (e.g. SOCIAL_HTTP_PROXY twice).
+python3 - <<'PY'
+from pathlib import Path
+vals, order = {}, []
+for line in Path("bot/.env").read_text().splitlines():
+    s = line.strip()
+    if not s or s.startswith("#") or "=" not in s:
+        continue
+    k, _, v = s.partition("=")
+    if k not in vals:
+        order.append(k)
+    vals[k] = v  # last wins
+Path("/tmp/aira.env.dedup").write_text("\n".join(f"{k}={vals[k]}" for k in order) + "\n")
+print(f"wrote {len(order)} keys")
+PY
+
 kubectl create secret generic aira-secrets \
-  --from-env-file=bot/.env \
+  --from-env-file=/tmp/aira.env.dedup \
   -n aira \
   --dry-run=client -o yaml | kubectl apply -f -
 ```
