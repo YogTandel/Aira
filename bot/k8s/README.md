@@ -17,14 +17,36 @@ From the repo root:
 
 ```bash
 # Bot image (manager + workers) — Dockerfile runs `bun run cmd && bun run start`
-docker build -t IMAGE_AIRA_BOT -f bot/Dockerfile bot/
+docker build -t aira-bot:latest -f bot/Dockerfile bot/
 
 # Webhooks (cloudflare service)
-docker build -t IMAGE_AIRA_WEBHOOKS -f cloudflare/Dockerfile cloudflare/
+docker build -t aira-webhooks:latest -f cloudflare/Dockerfile cloudflare/
+```
 
-# Tag / push, then replace IMAGE_AIRA_BOT and IMAGE_AIRA_WEBHOOKS in:
-#   30-manager.yaml, 40-worker-1.yaml, 41-worker-2.yaml, 50-webhooks.yaml
-# or:
+### k3s on the same VPS (local images, no registry)
+
+```bash
+docker save aira-bot:latest | sudo k3s ctr images import -
+docker save aira-webhooks:latest | sudo k3s ctr images import -
+sudo k3s ctr images ls | grep aira
+
+# Manifests default to IfNotPresent, which still hits Docker Hub if the tag
+# isn't found. For local imports, force Never:
+sed -i \
+  -e 's|IMAGE_AIRA_BOT|docker.io/library/aira-bot:latest|g' \
+  -e 's|imagePullPolicy: IfNotPresent|imagePullPolicy: Never|g' \
+  bot/k8s/30-manager.yaml bot/k8s/40-worker-1.yaml bot/k8s/41-worker-2.yaml
+sed -i \
+  -e 's|IMAGE_AIRA_WEBHOOKS|docker.io/library/aira-webhooks:latest|g' \
+  -e 's|imagePullPolicy: IfNotPresent|imagePullPolicy: Never|g' \
+  bot/k8s/50-webhooks.yaml
+```
+
+### Registry (GHCR / Docker Hub)
+
+Tag / push, then replace `IMAGE_AIRA_*` (keep `IfNotPresent` or `Always`):
+
+```bash
 kubectl -n aira set image deploy/aira-manager aira-manager=ghcr.io/<org>/aira-bot:<tag>
 kubectl -n aira set image deploy/aira-worker-1 aira-worker-1=ghcr.io/<org>/aira-bot:<tag>
 kubectl -n aira set image deploy/aira-worker-2 aira-worker-2=ghcr.io/<org>/aira-bot:<tag>
