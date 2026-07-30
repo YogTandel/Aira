@@ -21,6 +21,7 @@ export const HELP_CATEGORY_LINES = [
   `${icons.logs} **: Logger**`,
   `${icons.fun} **: Fun**`,
   `${icons.Games} **: Games**`,
+  `${icons.paintbrush} **: Image**`,
   `${icons.youtube} **: YouTube**`,
   `${icons.twitch} **: Twitch**`,
   `${icons.kick} **: Kick**`,
@@ -159,6 +160,12 @@ export const HELP_SELECT_OPTIONS = [
     value: 'games',
     description: 'Show all Games commands',
     emoji: { id: '1526529127312658492', name: 'Games' },
+  },
+  {
+    label: 'Image',
+    value: 'image',
+    description: 'Show all Image editing commands',
+    emoji: { id: '1496508015757758617', name: 'customize' },
   },
   {
     label: 'YouTube',
