@@ -119,26 +119,27 @@ async function sendTriggerLog(
     const actionText = pastTenseAction(settings.action);
     const text =
       `<@${message.author.id}> was ${actionText} for triggering the honeypot in <#${message.channelId}>\n` +
-      `-# User ID: \`${message.author.id}\`` +
-      (applied ? '' : reason ? `\n-# Action not applied: ${reason}` : '');
+      `User ID: \`${message.author.id}\`` +
+      (applied ? '' : reason ? `\nAction not applied: ${reason}` : '');
 
-    // Softban / disabled: plain content (matches standalone honeypot).
-    if (settings.action !== 'ban') {
-      await (channel as any).send({ content: text, allowedMentions: { parse: [] } });
-      return;
+    const container = new ContainerBuilder();
+
+    if (settings.action === 'ban') {
+      // Ban: Section + Unban button accessory.
+      container.addSectionComponents(
+        new SectionBuilder()
+          .addTextDisplayComponents(new TextDisplayBuilder().setContent(text))
+          .setButtonAccessory(
+            new ButtonBuilder()
+              .setCustomId(`${CUSTOM_IDS.unbanPrefix}${message.author.id}`)
+              .setStyle(ButtonStyle.Secondary)
+              .setLabel('Unban'),
+          ),
+      );
+    } else {
+      // Softban / disabled: same copy, Components V2 text only.
+      container.addTextDisplayComponents(new TextDisplayBuilder().setContent(text));
     }
-
-    // Ban: Components V2 section with Unban button.
-    const container = new ContainerBuilder().addSectionComponents(
-      new SectionBuilder()
-        .addTextDisplayComponents(new TextDisplayBuilder().setContent(text))
-        .setButtonAccessory(
-          new ButtonBuilder()
-            .setCustomId(`${CUSTOM_IDS.unbanPrefix}${message.author.id}`)
-            .setStyle(ButtonStyle.Secondary)
-            .setLabel('Unban'),
-        ),
-    );
 
     await (channel as any).send({
       components: [container],
