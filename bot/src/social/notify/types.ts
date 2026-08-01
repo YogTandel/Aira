@@ -14,6 +14,11 @@ export type NotifyContent = {
   authorName?: string;
   authorIconUrl?: string;
   isLive?: boolean;
+  /** Instagram Graph media_type (IMAGE / VIDEO / CAROUSEL_ALBUM). */
+  mediaType?: string;
+  mediaUrl?: string;
+  /** ISO timestamp from Instagram Graph. */
+  postedAt?: string;
 };
 
 export type FetchResult = {

@@ -61,33 +61,41 @@ export async function subscribeCreator(options: {
         message: `Could not verify ${options.label} target: ${(err as Error).message}`,
       };
     }
+  } else if (options.platform === 'instagram') {
+    try {
+      const {
+        assertInstagramGraphUsername,
+        getLatestInstagramGraphPost,
+      } = await import('@/social/notify/fetchers/instagramGraph');
+      verifiedTarget = await assertInstagramGraphUsername(
+        await normalizeSubscribeTarget(options.platform, options.target),
+      );
+      const latest = await getLatestInstagramGraphPost();
+      initialLastSeenId = latest?.id ?? null;
+    } catch (err) {
+      verifiedTarget = await normalizeSubscribeTarget(options.platform, options.target);
+      if (!/^[\w.]{2,30}$/.test(verifiedTarget)) {
+        return { ok: false, message: 'Invalid Instagram username.' };
+      }
+      if (socialNotifyConfig.instagramRequireVerify) {
+        return {
+          ok: false,
+          message: formatInstagramFetchError(
+            (err as Error).message ||
+              `Could not verify Instagram @${verifiedTarget}. Set INSTAGRAM_ACCESS_TOKEN and use the linked account username.`,
+          ),
+        };
+      }
+    }
   } else {
     try {
       verifiedTarget = await normalizeSubscribeTarget(options.platform, options.target);
-      const content = await fetchPlatformContent(options.platform, verifiedTarget);
-      if (options.platform === 'instagram') {
-        initialLastSeenId = content.contents[0]?.contentId ?? null;
-      }
+      await fetchPlatformContent(options.platform, verifiedTarget);
     } catch (err) {
-      if (options.platform === 'instagram') {
-        verifiedTarget = await normalizeSubscribeTarget(options.platform, options.target);
-        if (!/^[\w.]{2,30}$/.test(verifiedTarget)) {
-          return { ok: false, message: 'Invalid Instagram username.' };
-        }
-        if (socialNotifyConfig.instagramRequireVerify) {
-          return {
-            ok: false,
-            message: formatInstagramFetchError(
-              `Could not verify Instagram profile @${verifiedTarget}. Run \`/instagram find\` first.`,
-            ),
-          };
-        }
-      } else {
-        return {
-          ok: false,
-          message: `Could not verify ${options.label} target: ${(err as Error).message}`,
-        };
-      }
+      return {
+        ok: false,
+        message: `Could not verify ${options.label} target: ${(err as Error).message}`,
+      };
     }
   }
 

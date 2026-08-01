@@ -20,7 +20,13 @@ export const socialNotifyConfig = {
   twitchClientSecret: process.env.TWITCH_CLIENT_SECRET?.trim() || '',
   youtubeApiKey: process.env.YOUTUBE_API_KEY?.trim() || '',
   xBearerToken: readBearerToken(process.env.X_BEARER_TOKEN),
-  /** HTML/JSON profile proxy: GET {base}/{username}. */
+  /**
+   * Instagram Graph API long-lived token for the linked Creator/Business account.
+   * Required for /social instagram notify (same role as ACCESS_TOKEN in the
+   * discord-instagram-reel-auto-notifier reference).
+   */
+  instagramAccessToken: process.env.INSTAGRAM_ACCESS_TOKEN?.trim() || '',
+  /** HTML/JSON profile proxy: GET {base}/{username}. (legacy scrape — unused by Graph notify) */
   instagramProxyUrl: process.env.INSTAGRAM_PROXY_URL?.trim() || '',
   /**
    * Optional sessionid cookie — NOT recommended (Meta often suspends accounts).
@@ -29,7 +35,7 @@ export const socialNotifyConfig = {
   instagramSessionId: process.env.INSTAGRAM_SESSION_ID?.trim() || '',
   /** Explicit opt-in to use INSTAGRAM_SESSION_ID (default: false — ban risk). */
   instagramAllowSession: process.env.INSTAGRAM_ALLOW_SESSION === 'true',
-  /** When true (default), /instagram subscribe fails if profile cannot be fetched. */
+  /** When true (default), /instagram subscribe fails if Graph verify fails. */
   instagramRequireVerify: process.env.INSTAGRAM_REQUIRE_VERIFY !== 'false',
   /**
    * HTTP CONNECT proxy for Meta scrapes (e.g. http://warp-proxy:9091).

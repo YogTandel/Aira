@@ -93,14 +93,22 @@ async function resolveXMeta(username: string): Promise<SubscriptionMeta> {
 }
 
 async function resolveInstagramMeta(username: string): Promise<SubscriptionMeta> {
-  const { fetchInstagramProfile } = await import('@/social/notify/fetchers/instagramClient');
+  const { getInstagramGraphMe } = await import('@/social/notify/fetchers/instagramGraph');
   const { instagramAvatarForDiscord } = await import('@/social/notify/instagramAvatar');
-  const profile = await fetchInstagramProfile(username);
+  const me = await getInstagramGraphMe();
+  const want = username.trim().replace(/^@/, '').toLowerCase();
+  if (want && want !== me.username) {
+    throw new Error(
+      `Instagram notify is linked to @${me.username} (INSTAGRAM_ACCESS_TOKEN). ` +
+        `Subscribe with that username, not @${want}.`,
+    );
+  }
 
   return {
-    target: profile.username,
-    displayName: profile.displayName,
-    avatarUrl: instagramAvatarForDiscord(profile.username, profile.avatarUrl),
+    target: me.username,
+    platformId: me.id,
+    displayName: `@${me.username}`,
+    avatarUrl: instagramAvatarForDiscord(me.username),
   };
 }
 
