@@ -303,7 +303,8 @@ export async function fetchInstagramProfile(
     }
   };
 
-  // Sessionless mirrors first (fast + don't burn Meta rate limits).
+  // Sessionless sources in parallel: mirrors + sidecar + anonymous Meta via WARP.
+  // Never use INSTAGRAM_SESSION_ID unless INSTAGRAM_ALLOW_SESSION=true (ban risk).
   const mirrorJobs: Array<Promise<void>> = [
     trySource('oginstagram', () => fetchViaOgInstagramProfile(target)),
     trySource('imginn', () => fetchViaImginnMirrors(target)),
@@ -313,27 +314,30 @@ export async function fetchInstagramProfile(
     mirrorJobs.push(trySource('sidecar', () => fetchViaConfiguredProxy(target)));
   }
 
-  await Promise.all(mirrorJobs);
-
-  const hasFreshPost = candidates.some((c) => c.latestShortcode);
   const useSession =
     socialNotifyConfig.instagramAllowSession && Boolean(socialNotifyConfig.instagramSessionId);
-  // Anonymous Meta via WARP (no cookie) — often fails, but never risks an account ban.
   const canTryAnonymousMeta = Boolean(getSocialHttpProxy());
 
-  if (!hasFreshPost && (canTryAnonymousMeta || useSession)) {
-    if (useSession) {
-      await Promise.all([
-        trySource('web_profile_info', () => fetchViaWebProfileInfo(target)),
-        trySource('direct HTML', () => fetchViaDirectHtml(target)),
-      ]);
-    } else if (canTryAnonymousMeta) {
-      // Force no-cookie Meta scrape even if a session env var is present but not allowed.
-      await Promise.all([
-        trySource('web_profile_info (anon)', () => fetchViaWebProfileInfoAnonymous(target)),
-        trySource('direct HTML (anon)', () => fetchViaDirectHtmlAnonymous(target)),
-      ]);
-    }
+  // Run anon Meta alongside mirrors when WARP/proxy is up — waiting until mirrors
+  // fail left us with empty cycles when mirrors returned profile-only (no shortcode).
+  if (canTryAnonymousMeta && !useSession) {
+    mirrorJobs.push(
+      trySource('web_profile_info (anon)', () => fetchViaWebProfileInfoAnonymous(target)),
+    );
+    mirrorJobs.push(trySource('direct HTML (anon)', () => fetchViaDirectHtmlAnonymous(target)));
+  }
+
+  await Promise.all(mirrorJobs);
+
+  let hasFreshPost = candidates.some((c) => c.latestShortcode);
+
+  // Session path only when explicitly opted in (discouraged).
+  if (!hasFreshPost && useSession) {
+    await Promise.all([
+      trySource('web_profile_info', () => fetchViaWebProfileInfo(target)),
+      trySource('direct HTML', () => fetchViaDirectHtml(target)),
+    ]);
+    hasFreshPost = candidates.some((c) => c.latestShortcode);
   }
 
   const best = pickFreshestProfile(candidates);

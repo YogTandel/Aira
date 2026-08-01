@@ -63,15 +63,17 @@ export async function subscribeCreator(options: {
     }
   } else if (options.platform === 'instagram') {
     try {
-      const {
-        assertInstagramGraphUsername,
-        getLatestInstagramGraphPost,
-      } = await import('@/social/notify/fetchers/instagramGraph');
-      verifiedTarget = await assertInstagramGraphUsername(
-        await normalizeSubscribeTarget(options.platform, options.target),
-      );
-      const latest = await getLatestInstagramGraphPost();
-      initialLastSeenId = latest?.id ?? null;
+      verifiedTarget = await normalizeSubscribeTarget(options.platform, options.target);
+      const content = await fetchPlatformContent(options.platform, verifiedTarget);
+      initialLastSeenId = content.contents[0]?.contentId ?? null;
+      if (!content.contents.length && socialNotifyConfig.instagramRequireVerify) {
+        return {
+          ok: false,
+          message: formatInstagramFetchError(
+            `Could not load posts for Instagram @${verifiedTarget}. Check WARP / instagram-proxy, then retry \`/social instagram find\`.`,
+          ),
+        };
+      }
     } catch (err) {
       verifiedTarget = await normalizeSubscribeTarget(options.platform, options.target);
       if (!/^[\w.]{2,30}$/.test(verifiedTarget)) {
@@ -82,7 +84,7 @@ export async function subscribeCreator(options: {
           ok: false,
           message: formatInstagramFetchError(
             (err as Error).message ||
-              `Could not verify Instagram @${verifiedTarget}. Set INSTAGRAM_ACCESS_TOKEN and use the linked account username.`,
+              `Could not verify Instagram @${verifiedTarget}. Run \`/social instagram find\` first.`,
           ),
         };
       }

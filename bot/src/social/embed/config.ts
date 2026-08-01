@@ -21,21 +21,21 @@ export const socialNotifyConfig = {
   youtubeApiKey: process.env.YOUTUBE_API_KEY?.trim() || '',
   xBearerToken: readBearerToken(process.env.X_BEARER_TOKEN),
   /**
-   * Instagram Graph API long-lived token for the linked Creator/Business account.
-   * Required for /social instagram notify (same role as ACCESS_TOKEN in the
-   * discord-instagram-reel-auto-notifier reference).
+   * Optional Instagram Graph token for the bot owner’s own Creator/Business account.
+   * Public @username subscribe uses sessionless scrape; Graph is only a fast-path
+   * when the subscribed username matches /me.
    */
   instagramAccessToken: process.env.INSTAGRAM_ACCESS_TOKEN?.trim() || '',
-  /** HTML/JSON profile proxy: GET {base}/{username}. (legacy scrape — unused by Graph notify) */
+  /** HTML/JSON profile proxy sidecar: GET {base}/{username}. */
   instagramProxyUrl: process.env.INSTAGRAM_PROXY_URL?.trim() || '',
   /**
    * Optional sessionid cookie — NOT recommended (Meta often suspends accounts).
-   * Only used when INSTAGRAM_ALLOW_SESSION=true.
+   * Only used when INSTAGRAM_ALLOW_SESSION=true. Keep false.
    */
   instagramSessionId: process.env.INSTAGRAM_SESSION_ID?.trim() || '',
   /** Explicit opt-in to use INSTAGRAM_SESSION_ID (default: false — ban risk). */
   instagramAllowSession: process.env.INSTAGRAM_ALLOW_SESSION === 'true',
-  /** When true (default), /instagram subscribe fails if Graph verify fails. */
+  /** When true (default), /instagram subscribe fails if profile cannot be fetched. */
   instagramRequireVerify: process.env.INSTAGRAM_REQUIRE_VERIFY !== 'false',
   /**
    * HTTP CONNECT proxy for Meta scrapes (e.g. http://warp-proxy:9091).

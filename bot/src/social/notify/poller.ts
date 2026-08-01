@@ -14,11 +14,6 @@ import {
   logInstagramStartupStatus,
 } from '@/social/notify/fetchers/instagramDiagnostics';
 import {
-  getInstagramGraphMe,
-  getLatestInstagramGraphPost,
-  notifyContentFromGraphPost,
-} from '@/social/notify/fetchers/instagramGraph';
-import {
   recordNotifyFetchFailure,
   recordNotifyFetchSuccess,
 } from '@/social/notify/notifyFetchDiagnostics';
@@ -82,6 +77,14 @@ async function postAlert(client: Client, sub: NotifySubscription, content: Notif
 async function processContentSubscription(client: Client, sub: NotifySubscription) {
   const result = await fetchPlatformContent(sub.platform as NotifyPlatform, sub.target);
 
+  if (sub.platform === 'instagram' && !result.contents.length) {
+    throw new Error(
+      formatInstagramFetchError(
+        `Instagram @${sub.target}: profile loaded but no latest post shortcode (mirrors may be stale).`,
+      ),
+    );
+  }
+
   for (const content of result.contents) {
     if (!(await shouldAlert(sub, content, result.live))) continue;
     await postAlert(client, sub, content);
@@ -92,59 +95,6 @@ async function processContentSubscription(client: Client, sub: NotifySubscriptio
     lastLive: result.live,
     lastSeenId: latest?.contentId ?? sub.lastSeenId,
   });
-}
-
-/**
- * One Graph /me/media call per poll, then fan-out to every Instagram subscription.
- * Dedup + lastSeenId remain per-subscription.
- */
-async function processInstagramSubscriptions(client: Client, subs: NotifySubscription[]) {
-  if (!subs.length) return;
-
-  let meUsername: string;
-  let post;
-  try {
-    meUsername = (await getInstagramGraphMe()).username;
-    post = await getLatestInstagramGraphPost();
-  } catch (err) {
-    for (const sub of subs) {
-      recordNotifyFetchFailure(sub.platform, sub.guildId, sub.target, err);
-    }
-    return;
-  }
-
-  if (!post) {
-    const err = new Error('Instagram Graph /me/media returned no posts.');
-    for (const sub of subs) {
-      recordNotifyFetchFailure(sub.platform, sub.guildId, sub.target, err);
-    }
-    return;
-  }
-
-  const content = notifyContentFromGraphPost(post, meUsername);
-
-  for (const sub of subs) {
-    try {
-      if (!(await shouldAlert(sub, content, false))) {
-        await updateSubscriptionState(sub.id, {
-          lastLive: false,
-          lastSeenId: content.contentId,
-        });
-        recordNotifyFetchSuccess(sub.platform, sub.guildId, sub.target);
-        continue;
-      }
-
-      await postAlert(client, sub, content);
-      await updateSubscriptionState(sub.id, {
-        lastLive: false,
-        lastSeenId: content.contentId,
-      });
-      recordNotifyFetchSuccess(sub.platform, sub.guildId, sub.target);
-    } catch (err) {
-      // Do not advance lastSeenId on send failure — retry next poll.
-      recordNotifyFetchFailure(sub.platform, sub.guildId, sub.target, err);
-    }
-  }
 }
 
 async function processSubscription(client: Client, sub: NotifySubscription) {
@@ -171,16 +121,15 @@ async function pollOnce(client: Client) {
   polling = true;
   try {
     const subs = await listEnabledSubscriptions();
-    const igSubs = subs.filter((s) => s.platform === 'instagram');
-    const otherSubs = subs.filter((s) => s.platform !== 'instagram');
-
-    await processInstagramSubscriptions(client, igSubs);
-
-    for (const sub of otherSubs) {
+    for (const sub of subs) {
       try {
         await processSubscription(client, sub);
       } catch (err) {
         logger.error('[Social] subscription poll failed:', err);
+      }
+      // Space Instagram scrapes so mirrors / WARP are not hammered.
+      if (sub.platform === 'instagram') {
+        await new Promise((r) => setTimeout(r, 2_500));
       }
     }
   } catch (err) {
@@ -233,14 +182,23 @@ export async function testSubscription(
     const result = await fetchPlatformContent(sub.platform as NotifyPlatform, sub.target);
     if (!result.contents.length) {
       if (sub.platform === 'instagram') {
-        throw new Error('No posts found for the linked Instagram Graph account.');
+        throw new Error(
+          formatInstagramFetchError(
+            'No posts found for this Instagram account (profile loaded but timeline empty).',
+          ),
+        );
       }
       throw new Error('No content found for this subscription');
     }
     await postAlert(client, sub, result.contents[0]!);
   } catch (err) {
     if (sub.platform === 'instagram') {
-      throw new Error(formatInstagramFetchError((err as Error).message));
+      const msg = (err as Error).message;
+      throw new Error(
+        msg.includes('Public profile mirrors') || msg.includes('WARP') || msg.includes('sidecar')
+          ? msg
+          : formatInstagramFetchError(msg),
+      );
     }
     throw err;
   }
