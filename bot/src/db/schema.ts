@@ -1411,3 +1411,40 @@ export const rankUsers = sqliteTable(
     guildIdx: index('rank_users_guild_idx').on(table.guildId),
   }),
 );
+
+/** GitHub → Discord watches (ghook-style public Events API polling). */
+export type GithubWatchKind = 'repo' | 'org' | 'user';
+
+export const githubWatches = sqliteTable(
+  'github_watches',
+  {
+    id: text('id')
+      .primaryKey()
+      .$defaultFn(() => crypto.randomUUID()),
+    guildId: text('guild_id').notNull(),
+    channelId: text('channel_id').notNull(),
+    kind: text('kind').notNull(),
+    target: text('target').notNull(),
+    /** Optional event allow-list (push, release, …). null = all supported. */
+    events: jsonField<string[] | null>()('events'),
+    /** Recently seen GitHub event ids (seeded on first poll to avoid backlog spam). */
+    seenIds: jsonField<string[]>()('seen_ids').notNull(),
+    enabled: integer('enabled', { mode: 'boolean' }).default(true).notNull(),
+    createdBy: text('created_by'),
+    createdAt: text('created_at')
+      .default(sql`(CURRENT_TIMESTAMP)`)
+      .notNull(),
+    updatedAt: text('updated_at')
+      .default(sql`(CURRENT_TIMESTAMP)`)
+      .notNull(),
+  },
+  (table) => ({
+    uniqueWatch: uniqueIndex('github_watches_guild_kind_target_channel').on(
+      table.guildId,
+      table.kind,
+      table.target,
+      table.channelId,
+    ),
+    guildIdx: index('github_watches_guild_idx').on(table.guildId),
+  }),
+);

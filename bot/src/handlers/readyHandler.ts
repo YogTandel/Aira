@@ -17,6 +17,7 @@ import { getLavalinkNodeSummary } from '@/config/lavalink';
 import { startWorkerFleetListener } from '@/music/fleet/workerListener';
 import { startManagerFleetListener } from '@/music/fleet/managerListener';
 import { startSocialNotifyPoller } from '@/social/notify/poller';
+import { startGithubNotifyPoller } from '@/github/poller';
 import { initCounterManager } from '@/counter/manager';
 import { initGiveawayManager } from '@/giveaway/manager';
 import { initCurfewManager } from '@/security/curfew/manager';
@@ -111,6 +112,7 @@ export async function handleReady(client: Client<true>) {
     });
   }, 5_000);
   startSocialNotifyPoller(client);
+  startGithubNotifyPoller(client);
   initCounterManager(client);
   initGiveawayManager(client);
   initCurfewManager(client);

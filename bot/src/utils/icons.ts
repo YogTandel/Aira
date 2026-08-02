@@ -37,6 +37,7 @@ export const icons = {
   kick: '<:kick:1524417865149583490>',
   x: '<:X_:1524417778533273763>',
   instagram: '<:instagram:1524418713149898823>',
+  github: '<:Github:1530211524378099763>',
   automod: '<:Automod:1496465364270448721>',
   youtube: '<:YT:1496479436156047553>',
   utility: '<:utility:1496508597381628115>',
