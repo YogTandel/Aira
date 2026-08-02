@@ -12,8 +12,9 @@ import {
 import { buildSimpleReply, buildPrefixErrorReply } from '@/ui/SimpleUI';
 import { icons } from '@/utils/icons';
 
-/** Developer-only GitHub notify (ghook-style). Prefix only — no slash deploy. */
+/** Developer-only GitHub notify (ghook-style). Prefix only — no slash / no NP. */
 export const skipSlashDeploy = true;
+export const requirePrefix = true;
 
 export const data = new SlashCommandBuilder()
   .setName('git')
@@ -91,7 +92,11 @@ export async function executePrefix(message: any, args: string[]) {
     return message.reply(buildPrefixErrorReply(message.author, `${icons.cross} Not allowed`));
   }
 
-  const prefix = message.content?.trim()?.split(/\s+/)?.[0]?.replace(/git$/i, '') || '.';
+  const { getGuildPrefix } = await import('@/utils/getGuildPrefix');
+  const { env } = await import('@/config/env');
+  const prefix = message.guild?.id
+    ? await getGuildPrefix(message.guild.id)
+    : env.PREFIX;
   const sub = (args[0] || 'help').toLowerCase();
 
   if (sub === 'help' || sub === 'h') {

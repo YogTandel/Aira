@@ -108,6 +108,11 @@ export async function handlePrefix(message: any, commands: any, client: any) {
     const command = resolveCommand(commands, name);
     if (!command) return;
 
+    // Some commands (e.g. git) must use the guild prefix — ignore NP / mention.
+    if (command.requirePrefix && !usedPrefix) {
+      return;
+    }
+
     if (typeof command.executePrefix !== 'function') {
       const slashName = command.data?.name ?? name;
       await safeReply(
