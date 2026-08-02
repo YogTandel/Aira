@@ -45,29 +45,47 @@ export function buildGithubEventEmbed(
 
   switch (event) {
     case 'push': {
-      const commits = payload.commits || [];
-      if (!commits.length) return null;
-      const ref = String(payload.ref || '');
+      const commits = Array.isArray(payload.commits) ? payload.commits : [];
+      const ref = String(payload.ref || 'refs/heads/main');
       const isTag = ref.startsWith('refs/tags/');
-      const branch = ref.replace('refs/heads/', '').replace('refs/tags/', '');
+      const branch = ref.replace('refs/heads/', '').replace('refs/tags/', '') || 'main';
+      const count = commits.length || Number(payload.distinct_size || payload.size || 1);
       const display = commits.slice(0, 5);
-      const remaining = commits.length - display.length;
+      const remaining = Math.max(0, count - display.length);
       let list = display
-        .map((c: any) => `[\`${String(c.id).slice(0, 7)}\`](${c.url}) ${String(c.message).split('\n')[0]}`)
+        .map((c: any) => {
+          const sha = String(c.id || c.sha || '').slice(0, 7) || '???????';
+          const url =
+            c.url ||
+            (c.id || c.sha
+              ? `https://github.com/${repository.full_name}/commit/${c.id || c.sha}`
+              : repository.html_url);
+          const msg = String(c.message || 'commit').split('\n')[0];
+          return `[\`${sha}\`](${url}) ${msg}`;
+        })
         .join('\n');
+      if (!list) {
+        list = payload.head
+          ? `[\`${String(payload.head).slice(0, 7)}\`](https://github.com/${repository.full_name}/commit/${payload.head}) New commit`
+          : `New push to \`${branch}\``;
+      }
       if (remaining > 0) list += `\n*…and ${remaining} more*`;
       const pusher = payload.pusher || sender;
       return build({
         author: authorFields({
-          login: pusher.name || pusher.login,
-          html_url: `https://github.com/${pusher.name || pusher.login}`,
+          login: pusher?.name || pusher?.login || sender?.login,
+          html_url: `https://github.com/${pusher?.name || pusher?.login || sender?.login}`,
           avatar_url: sender?.avatar_url,
         }),
         title: isTag
-          ? `Pushed ${commits.length} commit${commits.length === 1 ? '' : 's'} to tag \`${branch}\``
-          : `Pushed ${commits.length} commit${commits.length === 1 ? '' : 's'} to \`${branch}\``,
+          ? `Pushed ${count} commit${count === 1 ? '' : 's'} to tag \`${branch}\``
+          : `Pushed ${count} commit${count === 1 ? '' : 's'} to \`${branch}\``,
         description: list,
-        url: payload.compare,
+        url:
+          payload.compare ||
+          (payload.head
+            ? `https://github.com/${repository.full_name}/commit/${payload.head}`
+            : repository.html_url),
         color: 0x238636,
         fields: [
           {

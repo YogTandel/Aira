@@ -39,7 +39,12 @@ async function pollWatch(client: Client, watch: GithubWatchRow) {
 
   if (result.status === 304 || result.status === 0) return;
   if (result.status !== 200) {
-    logger.warn(`[GitHub] poll ${key} → HTTP ${result.status}`);
+    logger.warn(
+      `[GitHub] poll ${key} → HTTP ${result.status}` +
+        (result.status === 401 || result.status === 403 || result.status === 404
+          ? ' (check GITHUB_TOKEN can read this repo — private needs Contents+Metadata)'
+          : ''),
+    );
     return;
   }
   if (result.etag) etags.set(key, result.etag);
@@ -47,6 +52,10 @@ async function pollWatch(client: Client, watch: GithubWatchRow) {
   const events = Array.isArray(result.data) ? result.data : [];
   const seen = new Set(watch.seenIds ?? []);
   const seeding = seen.size === 0;
+
+  if (seeding) {
+    logger.info(`[GitHub] seeding ${key} (${events.length} existing events, no spam)`);
+  }
 
   const repoNames = new Set(
     events.map((e) => e.repo?.name).filter((n): n is string => Boolean(n)),
@@ -59,6 +68,8 @@ async function pollWatch(client: Client, watch: GithubWatchRow) {
         if (details) repoCache[n] = details;
       }),
   );
+
+  let posted = 0;
 
   // API returns newest-first; reverse for chronological notify order.
   for (const apiEvent of [...events].reverse()) {
@@ -74,15 +85,25 @@ async function pollWatch(client: Client, watch: GithubWatchRow) {
     if (watch.events?.length && !watch.events.includes(normalized.event)) continue;
 
     const embed = buildGithubEventEmbed(normalized.event, normalized.payload);
-    if (!embed) continue;
+    if (!embed) {
+      logger.debug(`[GitHub] skip ${key} ${normalized.event} (no embed)`);
+      continue;
+    }
 
     try {
       await postEmbed(client, watch.channelId, embed);
+      posted += 1;
+      logger.info(`[GitHub] posted ${normalized.event} for ${key} → #${watch.channelId}`);
     } catch (err) {
       logger.warn(
         `[GitHub] send failed ${watch.guildId}/${watch.channelId}: ${(err as Error).message}`,
       );
     }
+  }
+
+  if (!seeding && posted === 0 && events.length) {
+    // Useful when debugging "webhook fired but bot silent"
+    logger.debug(`[GitHub] ${key}: ${events.length} events fetched, 0 new to post`);
   }
 
   const bounded = [...seen];

@@ -49,10 +49,49 @@ export function normalizeGithubEvent(
     html_url: `https://github.com/${apiEvent.actor.login}`,
   };
 
+  const raw = { ...(apiEvent.payload || {}) };
+
+  // Events API PushEvent uses `sha` (not webhook `id`) and may omit commits.
+  if (eventName === 'push') {
+    const commits = Array.isArray(raw.commits)
+      ? raw.commits.map((c: any) => ({
+          ...c,
+          id: c.id || c.sha,
+          url:
+            c.url ||
+            (c.sha || c.id
+              ? `https://github.com/${fullName}/commit/${c.sha || c.id}`
+              : undefined),
+        }))
+      : [];
+
+    if (!commits.length && (raw.head || raw.size)) {
+      const head = String(raw.head || '');
+      if (head) {
+        commits.push({
+          id: head,
+          sha: head,
+          message: 'New commit',
+          url: `https://github.com/${fullName}/commit/${head}`,
+        });
+      }
+    }
+
+    raw.commits = commits;
+    if (!raw.pusher) {
+      raw.pusher = { name: sender.login, login: sender.login };
+    }
+    if (!raw.compare && raw.before && raw.head) {
+      raw.compare = `https://github.com/${fullName}/compare/${raw.before}...${raw.head}`;
+    } else if (!raw.compare && raw.head) {
+      raw.compare = `https://github.com/${fullName}/commit/${raw.head}`;
+    }
+  }
+
   return {
     event: eventName,
     payload: {
-      ...apiEvent.payload,
+      ...raw,
       repository,
       sender,
     },
