@@ -172,7 +172,7 @@ services:
       redis:
         condition: service_started
       nodelink:
-        condition: service_started
+        condition: service_healthy
     env_file:
       - .env
     environment:
@@ -245,7 +245,7 @@ services:
       redis:
         condition: service_started
       nodelink:
-        condition: service_started
+        condition: service_healthy
     env_file:
       - .env
     environment:
@@ -275,7 +275,7 @@ services:
       redis:
         condition: service_started
       nodelink:
-        condition: service_started
+        condition: service_healthy
     env_file:
       - .env
     environment:
@@ -306,7 +306,7 @@ services:
       redis:
         condition: service_started
       nodelink:
-        condition: service_started
+        condition: service_healthy
     env_file:
       - .env
     environment:
@@ -328,7 +328,7 @@ services:
 
   # Docker UI — https://getarcane.app/
   arcane:
-    image: ghcr.io/getarcaneapp/manager:latest
+    image: ghcr.io/getarcaneapp/manager:v2.7.0
     container_name: aira-arcane
     restart: unless-stopped
     volumes:

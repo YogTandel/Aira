@@ -3,6 +3,18 @@ import { logger } from '@/utils/logger';
 import { sendLavalinkStatusLog } from '@/utils/webhookLogger';
 import { Riffy } from 'riffy';
 import { LAVALINK_DEFAULT_SEARCH, lavalinkNodes } from '@/config/lavalink';
+
+/** Riffy defaults to 3 tries then destroy() — NodeLink 1006 drops left music dead until restart. */
+const NODE_RECONNECT_TRIES = Number(process.env.LAVALINK_RECONNECT_TRIES) || 10_000;
+const NODE_RECONNECT_TIMEOUT_MS = Number(process.env.LAVALINK_RECONNECT_TIMEOUT_MS) || 8_000;
+
+function requestAudioNodeRecovery(client: any) {
+  // Lazy import avoids circular dep with lavalinkReachability ↔ riffyClient.
+  void import('@/music/lavalinkReachability').then(({ scheduleRiffyReconnect }) => {
+    scheduleRiffyReconnect(client);
+  });
+}
+
 export function setupRiffy(client: any) {
   const nodes = lavalinkNodes.map((node) => ({
     name: node.name,
@@ -37,6 +49,8 @@ export function setupRiffy(client: any) {
     autoMigratePlayers: true,
     migrateOnDisconnect: true,
     migrateOnFailure: true,
+    reconnectTries: NODE_RECONNECT_TRIES,
+    reconnectTimeout: NODE_RECONNECT_TIMEOUT_MS,
     bypassChecks: {
       nodeFetchInfo: false,
     },
@@ -124,6 +138,16 @@ export function setupRiffy(client: any) {
       error: message,
       connectedCount: ctx.connectedCount(),
     }).catch(() => {});
+
+    // Riffy destroys the node after reconnectTries — recreate when NodeLink is back.
+    if (/Unable to connect with .+ after \d+ attempts/i.test(message)) {
+      requestAudioNodeRecovery(client);
+    }
+  });
+
+  riffy.on('nodeDestroy', (node: any) => {
+    logger.warn(`🎵 Audio node "${node?.name ?? 'unknown'}" destroyed — scheduling recovery`);
+    requestAudioNodeRecovery(client);
   });
 
   riffy.on('playerMigrated', (player: any, oldNode: any, newNode: any) => {
