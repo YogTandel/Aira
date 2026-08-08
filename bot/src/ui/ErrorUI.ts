@@ -1,16 +1,14 @@
 import { icons } from '@/utils/icons';
-import { ContainerBuilder, SectionBuilder, TextDisplayBuilder, MessageFlags } from 'discord.js';
+import { ContainerBuilder, TextDisplayBuilder, MessageFlags } from 'discord.js';
 
 /**
  * Generic error UI for operation failures
  * Used for: failed operations, error states, general failures
  */
 export function buildErrorUI(title: string, description?: string) {
-  const builder = new ContainerBuilder().addSectionComponents(
-    new SectionBuilder().addTextDisplayComponents(
-      new TextDisplayBuilder().setContent(`${icons.cross} **${title}**`),
-      ...(description ? [new TextDisplayBuilder().setContent(`> ${description}`)] : []),
-    ),
+  const builder = new ContainerBuilder().addTextDisplayComponents(
+    new TextDisplayBuilder().setContent(`${icons.cross} **${title}**`),
+    ...(description ? [new TextDisplayBuilder().setContent(`> ${description}`)] : []),
   );
 
   return builder;

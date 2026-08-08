@@ -1,16 +1,14 @@
 import { icons } from '@/utils/icons';
-import { ContainerBuilder, SectionBuilder, TextDisplayBuilder, MessageFlags } from 'discord.js';
+import { ContainerBuilder, TextDisplayBuilder, MessageFlags } from 'discord.js';
 
 /**
  * Generic error UI for operation failures
  * Used for: failed operations, error states, general failures
  */
 export function buildErrorUI(title: string, description?: string) {
-  return new ContainerBuilder().addSectionComponents(
-    new SectionBuilder().addTextDisplayComponents(
-      new TextDisplayBuilder().setContent(`${icons.cross} **${title}**`),
-      ...(description ? [new TextDisplayBuilder().setContent(`> ${description}`)] : []),
-    ),
+  return new ContainerBuilder().addTextDisplayComponents(
+    new TextDisplayBuilder().setContent(`${icons.cross} **${title}**`),
+    ...(description ? [new TextDisplayBuilder().setContent(`> ${description}`)] : []),
   );
 }
 
@@ -42,11 +40,9 @@ export function buildValidationErrorUI(title: string, details: string) {
  * Success UI for successful operations
  */
 export function buildSuccessUI(title: string, description?: string) {
-  return new ContainerBuilder().addSectionComponents(
-    new SectionBuilder().addTextDisplayComponents(
-      new TextDisplayBuilder().setContent(`${icons.tick} **${title}**`),
-      ...(description ? [new TextDisplayBuilder().setContent(`> ${description}`)] : []),
-    ),
+  return new ContainerBuilder().addTextDisplayComponents(
+    new TextDisplayBuilder().setContent(`${icons.tick} **${title}**`),
+    ...(description ? [new TextDisplayBuilder().setContent(`> ${description}`)] : []),
   );
 }
 
@@ -78,4 +74,4 @@ export function buildSuccessReplyForPrefix(title: string, description?: string) 
     components: [buildSuccessUI(title, description)],
     flags: MessageFlags.Ephemeral,
   };
-}
+}
