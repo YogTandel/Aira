@@ -1,4 +1,4 @@
-import { SlashCommandBuilder, MessageFlags } from 'discord.js';
+import { SlashCommandBuilder, MessageFlags, InteractionContextType } from 'discord.js';
 
 import { db } from '@/db';
 import { eq, and } from 'drizzle-orm';
@@ -34,7 +34,8 @@ export const data = new SlashCommandBuilder()
       .addUserOption((opt) => opt.setName('user').setDescription('User').setRequired(true)),
   )
   .addSubcommand((sub) => sub.setName('list').setDescription('List extra owners'))
-  .addSubcommand((sub) => sub.setName('reset').setDescription('Remove all extra owners'));
+  .addSubcommand((sub) => sub.setName('reset').setDescription('Remove all extra owners'))
+  .setContexts(InteractionContextType.Guild);
 
 /**
  * PREFIX ALIASES
