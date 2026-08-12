@@ -109,7 +109,7 @@ export async function endFleetPlayReplyCard(guildId: string, workerId: WorkerId,
 
   await ref.message
     .edit(
-      buildMusicardV2StripControls(musicardFileNamesFromMessage(ref.message, [MUSICARD_FILENAME])),
+      buildMusicardV2StripControls(musicardFileNamesFromMessage(ref.message)),
     )
     .catch(() => null);
 
@@ -164,12 +164,23 @@ export async function syncFleetPlayReplyCard(
       ref.lastImageAt = Date.now();
       ref.trackKey = buildTrackKey(activeSlot);
     } else {
-      await ref.message.edit(
-        buildMusicardV2ControlsOnly({
-          fileNames: musicardFileNamesFromMessage(ref.message, [MUSICARD_FILENAME]),
-          components: (payload.components ?? []).slice(1) as MusicardActionRows,
-        }),
-      );
+      const fileNames = musicardFileNamesFromMessage(ref.message);
+      if (fileNames.length === 0) {
+        // No attachment on the message — do a full edit to re-upload the image.
+        await ref.message.edit(payload);
+        if (payload.files?.[0]?.attachment) {
+          cacheMusicard(ref.message.id, payload.files[0].attachment as Buffer);
+        }
+        ref.lastImageAt = Date.now();
+        ref.trackKey = buildTrackKey(activeSlot);
+      } else {
+        await ref.message.edit(
+          buildMusicardV2ControlsOnly({
+            fileNames,
+            components: (payload.components ?? []).slice(1) as MusicardActionRows,
+          }),
+        );
+      }
     }
 
     ref.paused = Boolean(activeSlot.paused);

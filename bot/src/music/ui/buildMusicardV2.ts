@@ -83,7 +83,7 @@ export function buildMusicardV2ControlsOnly(options: {
 }
 
 /** Keep card image, drop all control rows (ended / stopped VC cards). */
-export function buildMusicardV2StripControls(fileNames: string[] = [MUSICARD_FILENAME]) {
+export function buildMusicardV2StripControls(fileNames: string[] = []) {
   return {
     components: galleryContainersFromNames(fileNames),
     flags: MessageFlags.IsComponentsV2,
@@ -93,7 +93,7 @@ export function buildMusicardV2StripControls(fileNames: string[] = [MUSICARD_FIL
 
 export function musicardFileNamesFromMessage(
   message: any,
-  fallback: string[] = [MUSICARD_FILENAME],
+  fallback: string[] = [],
 ) {
   try {
     const names = [...(message?.attachments?.values?.() ?? [])]

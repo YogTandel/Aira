@@ -90,13 +90,18 @@ export async function syncFleetVoiceChannelCard(
   try {
     if (player.vcMessage?.channelId === channel.id) {
       if (options?.refreshImage === false) {
-        await player.vcMessage.edit(
-          buildMusicardV2ControlsOnly({
-            fileNames: musicardFileNamesFromMessage(player.vcMessage, [MUSICARD_FILENAME]),
-            components: (payload.components ?? []).slice(1) as MusicardActionRows,
-          }),
-        );
-        return true;
+        const fileNames = musicardFileNamesFromMessage(player.vcMessage);
+        if (fileNames.length === 0) {
+          // No attachment on the message — fall through to a full edit to re-upload the image.
+        } else {
+          await player.vcMessage.edit(
+            buildMusicardV2ControlsOnly({
+              fileNames,
+              components: (payload.components ?? []).slice(1) as MusicardActionRows,
+            }),
+          );
+          return true;
+        }
       }
 
       await player.vcMessage.edit(payload);
@@ -135,7 +140,7 @@ export async function endFleetVoiceChannelCard(
   markFleetVcCardFinalized(player);
 
   await message
-    .edit(buildMusicardV2StripControls(musicardFileNamesFromMessage(message, [MUSICARD_FILENAME])))
+    .edit(buildMusicardV2StripControls(musicardFileNamesFromMessage(message)))
     .catch(() => null);
 
   if (player && player.vcMessage?.id === message.id) {
