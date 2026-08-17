@@ -488,7 +488,7 @@ export async function handleFleetLyricsCommand(interaction: any) {
   const playerOpt = interaction.options.getString('player') as WorkerId | null;
   const workerId = await resolveLyricsWorkerId(
     interaction.client,
-    interaction.guild.id,
+    interaction.guildId,
     interaction.member,
     playerOpt,
   );
