@@ -22,9 +22,10 @@
 - Copy each project's `.env.example` to `.env`; secrets and local `.env` files must not be committed. The bot validates required variables at startup, including Discord, Turso, Cloudinary, developer IDs, and Sentry settings.
 - The bot supports `BOT_ROLE=manager` and `BOT_ROLE=worker`; workers need `WORKER_ID` and use `SKIP_COMMAND_DEPLOY=1`. Only the manager loads the full command/event handlers; workers are music-only.
 - `bun run cmd` deploys all manager commands, but with `SKIP_COMMAND_DEPLOY=1` it deploys only the worker `/info` command. Do not run deployment casually against a production Discord application.
-- Bot startup runs pending database migrations automatically in `src/db/index.ts`; schema changes should be reflected in `src/db/schema.ts` and the migration implementation before deploying.
-- For the integrated local/production-like stack, run from `bot/`: `docker compose up -d --build`. It starts Redis, NodeLink, the manager, workers, and the webhook proxy; inspect with `docker compose logs -f <service>`.
-- Optional stack services use Compose profiles: `worker3`, `warp`, and `instagram-proxy`. The webhook server listens on port `8787` and forwards to the manager webhook on port `3920`.
+- Bot startup runs pending migrations automatically (`src/db/index.ts` -> `src/db/migrate.ts`); drizzle config is `bot/drizzle.config.ts` (Turso dialect, schema `src/db/schema.ts`, output `bot/drizzle/`). Prefer `db:generate` + `db:migrate` for versioned changes; `db:push` is for dev prototyping only.
+- Compose file lives at `bot/docker-compose.yml`, so run stack commands from `bot/`: `docker compose up -d --build`; inspect with `docker compose logs -f <service>`. It starts Redis, NodeLink, manager, workers 1-2, webhooks proxy, ngrok, and Arcane UI.
+- Optional Compose profiles: `worker3` (worker 3 off by default; fleet code only uses IDs `1`,`2` in `src/music/fleet/types.ts`), `warp`, and `instagram-proxy`. The webhook server listens on port `8787` and forwards to the manager webhook on port `3920`.
+- Runtime is Bun (not Node): bot/cloudflare run via `bun run src/*.ts`; dashboard installs/builds also use Bun per CI (`bun install --frozen-lockfile`).
 
 ## Style
 
