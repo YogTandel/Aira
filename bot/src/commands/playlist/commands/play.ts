@@ -133,7 +133,7 @@ export async function run(source: any, name: string) {
 
   if (!(await waitForMusicBoot(source.client))) {
     const err = buildSimpleReply(
-      `${icons.cross} Music is still starting after a restart. Try again in a few seconds.`,
+      `${icons.cross} Audio node is not connected. Check \`/node\` status and \`src/config/nodes.ts\`, then try again.`,
       false,
     );
     return isSlash ? source.editReply(err) : source.reply(err);

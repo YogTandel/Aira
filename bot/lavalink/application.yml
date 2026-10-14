@@ -1,0 +1,89 @@
+lavalink:
+  plugins:
+    - dependency: com.github.topi314.lavasrc:lavasrc-plugin:4.8.3
+      repository: https://maven.lavalink.dev/releases
+    - dependency: dev.lavalink.youtube:youtube-plugin:1.18.2
+      repository: https://maven.lavalink.dev/releases
+  server:
+    bufferDurationMs: 400
+    filters:
+      channelMix: true
+      distortion: true
+      equalizer: true
+      karaoke: true
+      lowPass: true
+      rotation: true
+      timescale: true
+      tremolo: true
+      vibrato: true
+      volume: true
+    frameBufferDurationMs: 5000
+    gc-warnings: true
+    opusEncodingQuality: 10
+    password: CHANGE-ME-SET-VIA-HOST-PANEL
+    playerUpdateInterval: 5
+    resamplingQuality: LOW
+    soundcloudSearchEnabled: true
+    sources:
+      bandcamp: true
+      http: true
+      local: false
+      nico: true
+      soundcloud: true
+      twitch: true
+      vimeo: true
+      youtube: false
+    timeouts:
+      connectTimeoutMs: 3000
+      connectionRequestTimeoutMs: 3000
+      socketTimeoutMs: 3000
+    trackStuckThresholdMs: 10000
+    useSeekGhosting: true
+    youtubePlaylistLoadLimit: 6
+    youtubeSearchEnabled: true
+logging:
+  level:
+    lavalink: INFO
+    root: INFO
+metrics:
+  prometheus:
+    enabled: false
+    endpoint: /metrics
+plugins:
+  lavasrc:
+    providers:
+      - ytsearch:"%ISRC%"
+      - ytsearch:%QUERY%
+    sources:
+      applemusic: false
+      deezer: false
+      spotify: true
+    spotify:
+      albumLoadLimit: 6
+      clientId: PASTE-SPOTIFY-CLIENT-ID
+      clientSecret: PASTE-SPOTIFY-CLIENT-SECRET
+      countryCode: US
+      playlistLoadLimit: 6
+  youtube:
+    allowDirectPlaylistIds: true
+    allowDirectVideoIds: true
+    allowSearch: true
+    clients:
+      - TV
+      - MUSIC
+      - WEB
+      - MWEB
+      - ANDROID_VR
+    enabled: true
+    remoteCipher:
+      url: 'https://cipher.kikkia.dev/'
+    oauth:
+      enabled: true
+      refreshToken: PASTE-YOUTUBE-REFRESH-TOKEN
+      skipInitialization: true
+sentry:
+  dsn: ''
+  environment: ''
+server:
+  address: 0.0.0.0
+  port: 13005

@@ -408,8 +408,8 @@ export function playErrorText(
     return fleetPlayErrorText(reason);
   }
 
-  if (reason === 'no_lavalink' && isManagerBot() && isFleetMode()) {
-    return `${icons.cross} Audio node is not connected. Check that aira-nodelink and the manager bot are running.`;
+  if (reason === 'no_lavalink') {
+    return `${icons.cross} Audio node is not connected. Check \`/node\` status and \`src/config/nodes.ts\`, then try again.`;
   }
 
   switch (reason) {
@@ -417,10 +417,8 @@ export function playErrorText(
       return `${icons.cross} Join a voice channel first.`;
     case 'wrong_voice':
       return `${icons.cross} I'm already playing in another voice channel. Join that channel to add songs.`;
-    case 'no_lavalink':
-      return `${icons.cross} Audio node is not connected.`;
     case 'music_booting':
-      return `${icons.cross} Music is still starting after a restart. Try again in a few seconds.`;
+      return `${icons.cross} Audio node is not connected. Check \`/node\` status and \`src/config/nodes.ts\`, then try again.`;
     case 'spotify_api':
       return `${icons.cross} Could not load that Spotify track. Try the **song name**, or check WARP/YouTube (\`docker compose --profile warp ps\`).`;
     case 'spotify_playlist':

@@ -181,11 +181,13 @@ services:
       NODE_OPTIONS: '--max-old-space-size=896'
       BOT_ROLE: manager
       REDIS_URL: redis://redis:6379
-      # Bot still uses LAVALINK_* connection aliases (Riffy v4 nodes API)
-      LAVALINK_HOST: nodelink
-      LAVALINK_PORT: '2333'
-      LAVALINK_SECURE: 'false'
-      LAVALINK_PASSWORD: '${LAVALINK_PASSWORD:-youshallnotpass}'
+      # Bot still uses LAVALINK_* connection aliases (Riffy v4 nodes API).
+      # Defaults target self-hosted NodeLink; override in .env for public Lavalink
+      # (e.g. LAVALINK_HOST=lavalinkv4.serenetia.com LAVALINK_PORT=443 LAVALINK_SECURE=true).
+      LAVALINK_HOST: ${LAVALINK_HOST:-nodelink}
+      LAVALINK_PORT: ${LAVALINK_PORT:-2333}
+      LAVALINK_SECURE: ${LAVALINK_SECURE:-false}
+      LAVALINK_NAME: ${LAVALINK_NAME:-local}
       WORKER_1_BOT_ID: '${WORKER_1_BOT_ID:-}'
       WORKER_2_BOT_ID: '${WORKER_2_BOT_ID:-}'
       WORKER_3_BOT_ID: '${WORKER_3_BOT_ID:-}'
@@ -256,9 +258,9 @@ services:
       TOKEN: ${WORKER_1_TOKEN}
       CLIENT_ID: ${WORKER_1_CLIENT_ID}
       REDIS_URL: redis://redis:6379
-      LAVALINK_HOST: nodelink
-      LAVALINK_PORT: '2333'
-      LAVALINK_SECURE: 'false'
+      LAVALINK_HOST: ${LAVALINK_HOST:-nodelink}
+      LAVALINK_PORT: ${LAVALINK_PORT:-2333}
+      LAVALINK_SECURE: ${LAVALINK_SECURE:-false}
       LAVALINK_PASSWORD: '${LAVALINK_PASSWORD:-youshallnotpass}'
     command: ['sh', '-c', 'bun run start']
     networks:
@@ -286,9 +288,9 @@ services:
       TOKEN: ${WORKER_2_TOKEN}
       CLIENT_ID: ${WORKER_2_CLIENT_ID}
       REDIS_URL: redis://redis:6379
-      LAVALINK_HOST: nodelink
-      LAVALINK_PORT: '2333'
-      LAVALINK_SECURE: 'false'
+      LAVALINK_HOST: ${LAVALINK_HOST:-nodelink}
+      LAVALINK_PORT: ${LAVALINK_PORT:-2333}
+      LAVALINK_SECURE: ${LAVALINK_SECURE:-false}
       LAVALINK_PASSWORD: '${LAVALINK_PASSWORD:-youshallnotpass}'
     command: ['sh', '-c', 'bun run start']
     networks:

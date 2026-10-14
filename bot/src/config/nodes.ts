@@ -1,11 +1,13 @@
 /**
- * Audio node list (Lavalink-v4 protocol — NodeLink or Lavalink).
- * Edit this file to add failover / extra nodes.
- *
- * Prefer env for secrets so passwords stay in `.env`, not git.
+ * Audio node file defaults (Lavalink-v4 protocol — NodeLink or Lavalink).
+ * Env wins over this file (see `lavalink.ts`): `LAVALINK_NODES` JSON, or
+ * `LAVALINK_*` (+ optional `LAVALINK_2_*` backup). Edit here only for
+ * Docker/VPS defaults or extra failover nodes with secrets in `.env`.
  *
  * Docker VPS: host `nodelink` (compose service name)
  * Local without Docker: host `localhost`
+ * Render free + public node: set LAVALINK_HOST/LAVALINK_PORT/LAVALINK_PASSWORD/
+ * LAVALINK_SECURE in env and leave this file untouched.
  */
 export type LavalinkNodeConfig = {
   name: string;
@@ -18,19 +20,10 @@ export type LavalinkNodeConfig = {
 
 export const nodes: LavalinkNodeConfig[] = [
   {
-    name: process.env.LAVALINK_NAME?.trim() || 'Main-Node',
-    host: process.env.LAVALINK_HOST?.trim() || 'nodelink',
-    port: Number(process.env.LAVALINK_PORT || 2333),
-    password: process.env.LAVALINK_PASSWORD || 'youshallnotpass',
-    secure: process.env.LAVALINK_SECURE === 'true',
+    name: 'heavencloud',
+    host: 'premium-de.heavencloud.in',
+    port: 13005,
+    password: process.env.LAVALINK_PASSWORD || 'change-me-set-LAVALINK_PASSWORD-env',
+    secure: false,
   },
-
-  // Uncomment / duplicate to add more NodeLink nodes (host IP or docker hostname):
-  // {
-  //   name: 'Backup',
-  //   host: '127.0.0.1',
-  //   port: 2334,
-  //   password: process.env.LAVALINK_BACKUP_PASSWORD || 'change-me',
-  //   secure: false,
-  // },
 ];

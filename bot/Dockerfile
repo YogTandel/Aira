@@ -10,4 +10,4 @@ RUN bun install --frozen-lockfile --production
 COPY tsconfig.json ./
 COPY src ./src
 
-CMD ["sh", "-c", "bun run cmd && bun run start"]
+CMD ["sh", "-c", "if [ \"$SKIP_COMMAND_DEPLOY\" != \"1\" ]; then bun run cmd; fi; bun run start"]

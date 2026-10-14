@@ -14,14 +14,14 @@ export function formatTrackPlaybackError(title: string | undefined, rawMessage: 
   if (msg.includes('requires login') || msg.includes('sign in') || msg.includes('not a bot')) {
     return (
       `${icons.cross} **${track}** was blocked by YouTube (login / bot check). Skipping to next…\n` +
-      `> Spotify search still streams via YouTube on this VPS. Try a **SoundCloud / Spotify link**, or a residential / remote Lavalink.`
+      `> Complete YouTube OAuth on the Lavalink host (device code → \`refreshToken\` + \`skipInitialization: true\`), and include the TV client.`
     );
   }
 
   if (msg.includes('all clients failed')) {
     return (
       `${icons.cross} **${track}** could not load from YouTube. Skipping to next…\n` +
-      `> Search via Spotify still needs YouTube audio here. Try SoundCloud or a remote Lavalink node.`
+      `> All YouTube clients failed — usually missing/invalid OAuth on the host. Add the TV client and a valid \`refreshToken\`.`
     );
   }
 
