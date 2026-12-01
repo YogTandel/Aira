@@ -111,7 +111,7 @@ export async function sendStartupLog(client: any) {
           ),
         )
         .setThumbnailAccessory(
-          new ThumbnailBuilder().setURL(client.user.displayAvatarURL({ size: 256 })),
+          new ThumbnailBuilder().setURL(client.user?.displayAvatarURL({ size: 256 }) ?? ''),
         ),
     )
     .addSeparatorComponents(
@@ -314,12 +314,12 @@ export async function sendShutdownLog(client: any, signal?: string) {
               `## ${icons.warn} Bot Shutting Down`,
               `**Reason:** ${signal || 'Manual'}`,
               `**Servers:** ${client.guilds.cache.size}`,
-              `**Bot:** ${client.user.tag}`,
+              `**Bot:** ${client.user?.tag ?? 'Unknown'}`,
             ].join('\n'),
           ),
         )
         .setThumbnailAccessory(
-          new ThumbnailBuilder().setURL(client.user.displayAvatarURL({ size: 256 })),
+          new ThumbnailBuilder().setURL(client.user?.displayAvatarURL({ size: 256 }) ?? ''),
         ),
     )
     .addSeparatorComponents(
@@ -494,7 +494,7 @@ export async function sendFleetBotGuildLog(client: any, data: {
       new SectionBuilder()
         .addTextDisplayComponents(new TextDisplayBuilder().setContent(lines.join('\n')))
         .setThumbnailAccessory(
-          new ThumbnailBuilder().setURL(client.user.displayAvatarURL({ size: 256 })),
+          new ThumbnailBuilder().setURL(client.user?.displayAvatarURL({ size: 256 }) ?? ''),
         ),
     )
     .addSeparatorComponents(
